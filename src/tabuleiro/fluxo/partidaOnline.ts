@@ -58,6 +58,8 @@ export function criarPartidaOnline(dependencias: DependenciasDaPartidaOnline) {
     comemorarFimDaSala,
     executarLanceComAnimacao,
   } = dependencias
+  /** Quanto o lance que fizemos espera a confirmação do servidor antes de o tabuleiro ser remontado a partir dele. */
+  const ESPERA_DA_CONFIRMACAO_MS = 5000
 
   /** Anda com os lances do adversário, um de cada vez e nunca por cima de outra animação. */
   function processarFilaDaSala() {
@@ -105,6 +107,14 @@ export function criarPartidaOnline(dependencias: DependenciasDaPartidaOnline) {
     limparDestaques()
     atualizarStatusTexto()
   }
+  /** O estado do servidor é o nosso tabuleiro sem o último lance, e esse lance é nosso: ele ainda está a caminho. */
+  function meuLanceAindaNaoConfirmado(estado: EstadoDaSala, local: string[]) {
+    if (estado.status !== 'andamento' || local.length !== estado.lances.length + 1) return false
+    const corDoUltimo = (local.length - 1) % 2 === 0 ? 'w' : 'b'
+    return corDoUltimo === estado.minhaCor && estado.lances.every((san, i) => san === local[i])
+  }
+  let conferirDepois: number | undefined
+
   // a conexão voltou ou a partida mudou de fase: confere se este tabuleiro está igual ao do servidor
   function receberEstadoDaSala(estado: EstadoDaSala) {
     const atual = salaRef.current
@@ -119,6 +129,17 @@ export function criarPartidaOnline(dependencias: DependenciasDaPartidaOnline) {
     if (faltaUm) {
       andamento.filaDaSala.push(estado.lances[estado.lances.length - 1])
       processarFilaDaSala()
+    } else if (meuLanceAindaNaoConfirmado(estado, local)) {
+      // o servidor ainda não tinha o nosso último lance quando mandou isto (o lance entra no tabuleiro no clique e a
+      // confirmação vem depois): o tabuleiro fica como está. Antes, ele era remontado sem o lance, que sumia do registro
+      // e voltava com a confirmação, a peça andando duas vezes (bug visto pelo usuário, 28/11). Se a confirmação não
+      // chegar, remonta do servidor
+      window.clearTimeout(conferirDepois)
+      conferirDepois = window.setTimeout(() => {
+        const agora = salaRef.current?.estado
+        if (agora && agora.lances.length < chessRef.current.history().length) carregarSala()
+      }, ESPERA_DA_CONFIRMACAO_MS)
+      atualizarStatusTexto()
     } else if (estado.lances.length !== local.length || local.some((san, i) => san !== estado.lances[i])) {
       carregarSala()
     } else {

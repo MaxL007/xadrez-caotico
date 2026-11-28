@@ -71,6 +71,11 @@ As pastas de `src` são por função:
   e a do jogo lê em Amigos (`QrCode.tsx`: o leitor do navegador quando há, senão o jsQR, baixado só nessa hora).
 - Todo pedido de amizade novo vira aviso na tela inicial, uma vez por pedido (`pedidosAvisados`, no aparelho); tocar
   abre Amigos, onde os pedidos ficam no topo com Confirmar e Recusar.
+- O registro de lances na partida online (bug visto pelo usuário, 28/11): o nosso lance entra no tabuleiro no clique e a
+  confirmação do servidor vem depois. Um estado da sala que chegava nesse meio-tempo (o adversário entrando ou saindo)
+  ainda sem o lance fazia o tabuleiro ser remontado: o lance sumia do registro e voltava com a confirmação, a peça
+  andando duas vezes. Agora, se o estado é o nosso tabuleiro sem o nosso último lance (`meuLanceAindaNaoConfirmado`, em
+  partidaOnline.ts), o tabuleiro fica; sem a confirmação em 5 s, remonta do servidor.
 - "Novo jogo" numa partida amistosa chama o mesmo amigo (`/salas/<código>/revanche`), não a máquina. O aviso chega pela
   conexão da partida aberta; se os dois pedem, o segundo entra na partida do primeiro.
 - O menu confere `/amigos` a cada 15 s (`useAmigos`), só com a aba à vista: conta nos 100 mil pedidos por dia. Com um
