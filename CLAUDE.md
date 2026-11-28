@@ -309,6 +309,16 @@ As pastas de `src` são por função:
   `combate/habilidades.ts`): o brilho com o "tiin" no começo (os olhos, a palma, a lâmina), o impulso quando o golpe sai
   (estalo, linhas de foco, a câmera fechando) e, no golpe que decide, o quadro de impacto, as linhas de foco, a faísca e
   a câmera abrindo. Os sons são `anime:brilho` e `anime:estala`. Uma habilidade nova chama os três.
+- O ar empurrado por tudo que gira (pedido do usuário, 28/11): `redemoinhoDeAr` (efeitosDeAnime.ts) é uma meia-lua de
+  vento no plano do giro, girando pro mesmo lado, abrindo e sumindo; fica onde nasceu, então quem gira e anda deixa um
+  rastro de redemoinho. A força (0 a 1) é a rapidez do giro: mais forte, maior e mais visível. Em toda habilidade:
+  - Espiral: a cada meia volta da broca (que gira 4 vezes por volta da espiral, 12 na queda, acelerando; eram 2), em três
+    alturas do corpo, pro lado em que ela gira (`aoVento`); no giro rápido, também o risco do vento passando;
+  - Puxão: a cada quarto de volta da hélice, no meio do corpo, no plano dela (mais forte no meio do giro);
+  - Dempsey Roll: a cada meia volta do oito, deitada no peito do peão, pro lado do balanço (`aoBalancar`), e a cada
+    gancho, no queixo da vítima;
+  - Retalhamento: a cada corte, no plano da lâmina, um pra cada lado;
+  - Empurrão: três meias-luas abrindo em volta da rainha quando a barreira explode.
 - Os efeitos de anime ficam em `src/tabuleiro/combate/efeitosDeAnime.ts` (cada um já sai no tamanho do começo: sem
   isso, o primeiro quadro mostrava a faísca e o anel no tamanho 1, um clarão enorme) (`emDois`, `acaso` pro tremor desenho a
   desenho, `linhasDeVelocidade`, `faisca`, `criarLeque`, o borrão atrás do que gira) e, os de tela, na
@@ -389,7 +399,8 @@ As pastas de `src` são por função:
 2. **Cadastro** em `src/conta/habilidades.ts`: a peça, o alcance e a arma exigida. Uma arma nova exigida pede dois
    textos: o aviso na Personalização e o complemento na Loja.
 3. **Animação** em `CAPTURAS` (`combate/habilidades.ts`): o padrão de anime (`brilhoDeAnime` no começo,
-   `impulsoDeAnime` quando o golpe sai, `impactoDeAnime` no golpe que decide); no acerto, `c.sentirImpacto()` e, depois do
+   `impulsoDeAnime` quando o golpe sai, `impactoDeAnime` no golpe que decide; `redemoinhoDeAr` em todo giro ou arco
+   rápido, com a força da rapidez); no acerto, `c.sentirImpacto()` e, depois do
    congelamento, `c.fim()` quando a vítima já saiu (ou `nocautear`, que chama `fim`). Uma pose do corpo própria segue o
    puxão e a Dempsey Roll:
    - um módulo em `combate/`;

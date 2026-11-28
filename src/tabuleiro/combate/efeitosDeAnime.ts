@@ -204,6 +204,42 @@ export function rastroDeBrilho(cena: THREE.Object3D, ponto: THREE.Vector3, cor: 
   )
 }
 
+/** A meia-lua do vento: um anel fino aberto (três quartos de volta), deitado, que todo redemoinho divide. */
+const geometriaDoVento = new THREE.RingGeometry(0.86, 1, 40, 1, 0, Math.PI * 1.5)
+
+/**
+ * O ar empurrado por quem gira rápido (pedido do usuário, 28/11, o Espiral Absoluto): uma meia-lua de vento deitada em
+ * volta de `centro`, girando pro mesmo lado (`sentido` 1 ou -1, visto de cima) a partir de `giro`, abrindo e sumindo.
+ * Fica onde nasceu: com quem gira descendo, as meias-luas ficam pra trás, no ar, como o rastro de um redemoinho.
+ * `forca` de 0 a 1 é o quanto o giro está rápido: mais forte, maior, mais visível e mais longe vai. `eixo` é o eixo do
+ * giro (deitada no chão, o de sempre, é o de cima; num corte, o eixo do arco da lâmina). Toda habilidade que gira usa.
+ */
+export function redemoinhoDeAr(cena: THREE.Object3D, centro: THREE.Vector3, raio: number, giro: number, sentido: number, forca: number, cor: THREE.ColorRepresentation, ms = 380, eixo: THREE.Vector3 = new THREE.Vector3(0, 1, 0)) {
+  const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).lerp(new THREE.Color(0xffffff), 0.75), transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+  const vento = new THREE.Mesh(geometriaDoVento, material)
+  vento.position.copy(centro)
+  // o anel é desenhado em volta do z dele: deita no plano do giro
+  const plano = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), eixo.clone().normalize())
+  const emVolta = new THREE.Quaternion()
+  const Z = new THREE.Vector3(0, 0, 1)
+  cena.add(vento)
+  const opacidade = 0.25 + 0.5 * forca
+  const abre = 0.7 + 1.1 * forca
+  animar(
+    ms,
+    (u) => {
+      // gira pro lado do giro, mais depressa no começo, e abre pra fora
+      vento.quaternion.copy(plano).multiply(emVolta.setFromAxisAngle(Z, giro + sentido * (1.2 + 1.6 * forca) * (1 - (1 - u) ** 2)))
+      vento.scale.setScalar(raio * (1 + abre * u))
+      material.opacity = opacidade * (u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85)
+    },
+    () => {
+      vento.removeFromParent()
+      material.dispose()
+    },
+  )
+}
+
 /** O anel de impacto do anime: uma onda que abre no ponto do golpe, de frente pra \`direcao\` dele, e some. */
 export function anelDeImpacto(cena: THREE.Object3D, ponto: THREE.Vector3, direcao: THREE.Vector3, cor: THREE.ColorRepresentation, tamanho: number, ms = 220) {
   const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).lerp(new THREE.Color(0xffffff), 0.6), transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })

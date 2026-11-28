@@ -67,8 +67,9 @@ const GANCHO_ACERTA = 0.6
 interface AvisosDaDempsey {
   /** Agachou na guarda: o brilho nos olhos (o "tiin"). */
   aoEntrar: (olhos: THREE.Vector3) => void
-  /** Cada meia volta do oito (o vento do corpo passando). */
-  aoBalancar: () => void
+  /** Cada meia volta do oito (o vento do corpo passando): `peito` de quem bate, `lado` pra onde o corpo vai (1 ou -1) e
+   * `forca` de 0 a 1, o quanto o balanço está rápido. */
+  aoBalancar: (peito: THREE.Vector3, lado: number, forca: number) => void
   /** A cada quadro do oito: onde está a cabeça (o rastro de luz do ∞). */
   aoRolar: (cabeca: THREE.Vector3) => void
   /** O aquecimento acabou e os ganchos começam: o impulso de anime. */
@@ -450,7 +451,9 @@ function avisar(d: Dempsey, t: number) {
     const meias = Math.floor(anguloDoCorpo(t) / Math.PI) + (t >= ROLA_DE ? VOLTAS_DO_AQUECIMENTO * 2 : 0)
     if (meias > d.meiasVoltas) {
       d.meiasVoltas = meias
-      d.avisos.aoBalancar()
+      // o oito acelera: no aquecimento, de leve; nos ganchos, cada vez mais forte
+      const forca = t >= ROLA_DE ? 0.55 + 0.45 * fracao(t, ROLA_DE, ROLA_ATE) : 0.25 + 0.25 * fracao(t, AQUECE_DE, ROLA_DE)
+      d.avisos.aoBalancar(d.peca.localToWorld(new THREE.Vector3(0, 0.45, 0)), ladoDoOito(t) >= 0 ? 1 : -1, forca)
     }
   }
   if (primeiraVez(d, 'ganchos', t, ROLA_DE)) d.avisos.aoComecarOsGanchos(queixoNoMundo())

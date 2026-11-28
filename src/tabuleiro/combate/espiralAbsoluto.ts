@@ -44,8 +44,9 @@ const APICE_ATE = 1450
 /** A broca: os dois caindo e girando. No fim dela o peão solta. */
 const ESPIRAL_ATE = 2250
 const VOLTAS = 3
-/** Quantas vezes a broca gira em volta dela mesma a cada volta da espiral. */
-const GIROS_DA_BROCA = 2
+/** Quantas vezes a broca gira em volta dela mesma a cada volta da espiral (era 2; mais intensa a pedido do usuário,
+ * 28/11): 12 voltas na queda, acelerando. */
+const GIROS_DA_BROCA = 4
 /** A cabeça da vítima bate no chão; fica fincada um instante e tomba de costas. */
 const COLIDE = 2310
 const FINCADA_ATE = 2560
@@ -125,6 +126,9 @@ interface AvisosDoEspiral {
   aoComecarAEspiral: (ponto: THREE.Vector3) => void
   /** Cada meia volta da espiral. */
   aoGirar: (volta: number) => void
+  /** Cada meia volta da broca em volta dela mesma: o ar empurrado (`centro` num ponto do corpo, `raio` o da broca,
+   * `giro` e `sentido` como ela gira, vista de cima, e `forca` de 0 a 1, o quanto o giro está rápido). */
+  aoVento: (centro: THREE.Vector3, raio: number, giro: number, sentido: number, forca: number) => void
   /** A cada quadro da broca: por onde passam os pés da vítima (o rastro de luz da espiral). */
   aoRastro: (ponto: THREE.Vector3) => void
   /** O peão soltou a vítima. */
@@ -179,6 +183,9 @@ interface Espiral {
   ultimoGiro: number
   ultimo: { ponto: THREE.Vector3; t: number } | null
   meiasVoltas: number
+  /** As meias voltas da broca em volta dela mesma (cada uma solta o vento) e o rumo dela no quadro anterior (o sentido). */
+  meiosGiros: number
+  rumoDaBroca: number | null
   marcos: Set<string>
   colidiu: boolean
   deitou: boolean
@@ -275,6 +282,8 @@ export function espiralAbsoluto(peca: THREE.Object3D, vitima: THREE.Object3D, ce
     ultimoGiro: 0,
     ultimo: null,
     meiasVoltas: 0,
+    meiosGiros: 0,
+    rumoDaBroca: null,
     marcos: new Set(),
     colidiu: false,
     deitou: false,
@@ -575,6 +584,24 @@ function avisar(e: Espiral, t: number) {
     }
     // um ponto por quadro, nos pés dela (lá em cima, na broca): o rastro desenha a espiral sem pesar no celular fraco
     e.avisos.aoRastro(e.vitima.localToWorld(new THREE.Vector3(0, 0.05, 0)))
+  }
+  // o ar da broca (pedido do usuário, 28/11): a cada meia volta dela em volta dela mesma, uma meia-lua de vento no corpo,
+  // girando pro mesmo lado; mais forte quanto mais rápido o giro. Até a cabeça bater no chão
+  if (t >= APICE_ATE && t < COLIDE) {
+    const frente = LADO.clone().transformDirection(e.vitima.matrixWorld)
+    const rumo = Math.atan2(frente.x, frente.z)
+    const sentido = e.rumoDaBroca === null ? 1 : Math.sign(Math.sin(rumo - e.rumoDaBroca)) || 1
+    e.rumoDaBroca = rumo
+    const meios = Math.floor(e.ultimoGiro / Math.PI)
+    if (meios > e.meiosGiros) {
+      e.meiosGiros = meios
+      const s = fracao(t, APICE_ATE, ESPIRAL_ATE)
+      // a rapidez do giro: a derivada do ângulo da espiral, de 0,18 no começo a 1 no fim
+      const forca = t < ESPIRAL_ATE ? (0.3 + 1.4 * s) / 1.7 : 1
+      // em três alturas do corpo, uma depois da outra: o vento desce pelo corpo junto com a broca
+      const altura = (e.meio / e.vitimaEscala) * (0.5 + 0.45 * Math.cos((meios * 2 * Math.PI) / 3))
+      e.avisos.aoVento(e.vitima.localToWorld(new THREE.Vector3(0, altura, 0)), 0.2 * e.vitimaEscala, rumo, sentido, forca)
+    }
   }
   if (primeiraVez(e, 'solta', t, ESPIRAL_ATE)) e.avisos.aoSoltar()
   if (primeiraVez(e, 'pouso', t, POUSO)) e.avisos.aoPousar(e.pouso.clone().setY(0))

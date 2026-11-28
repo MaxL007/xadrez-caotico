@@ -10,7 +10,7 @@ import { depoisDoCongelamento, type SensacaoDaPartida } from '../sensacao/golpeQ
 import { despedacar, rachadurasNoTabuleiro, rastroDeCorte, tremerTabuleiro } from './efeitosDasArmas'
 import { massaDaPeca } from '../sensacao/realismo'
 import { abrirCratera, afundarNaCratera } from './cratera'
-import { anelDeImpacto, estouroDeRiscos, faisca, rastroDeBrilho, respingos } from './efeitosDeAnime'
+import { anelDeImpacto, estouroDeRiscos, faisca, linhasDeVelocidade, rastroDeBrilho, redemoinhoDeAr, respingos } from './efeitosDeAnime'
 import { dempseyRoll } from './dempseyRoll'
 import { empurraoUniversal } from './empurraoUniversal'
 import { espiralAbsoluto } from './espiralAbsoluto'
@@ -110,6 +110,9 @@ function retalhar(c: CapturaComHabilidade) {
       // a reação a cada corte: recua e cambaleia, um corte pra cada lado
       const rumo = Math.atan2(c.posVitima.x - c.atacante.position.x, c.posVitima.z - c.atacante.position.z) + (feitos % 2 === 0 ? 0.6 : -0.6)
       sacudir(c.vitima, { x: Math.sin(rumo), z: Math.cos(rumo) }, 0.9)
+      // o ar do corte: a meia-lua no plano da lâmina, um corte pra cada lado, cada um mais forte
+      const frente = new THREE.Vector3(c.posVitima.x - c.atacante.position.x, 0, c.posVitima.z - c.atacante.position.z).normalize()
+      redemoinhoDeAr(c.cena, meioDo(c.vitima, 0.4 + 0.08 * feitos), 0.3 * c.vitima.scale.x, feitos, feitos % 2 === 0 ? 1 : -1, Math.min(1, 0.45 + 0.15 * feitos), corDoCorte, 300, frente)
       faisca(c.cena, meioDo(c.vitima, 0.35 + 0.1 * feitos), corDoCorte, 0.35 * c.vitima.scale.x, 160)
     }, 170)
     if (!tocou) window.setTimeout(proximo, 300)
@@ -139,6 +142,8 @@ function puxar(c: CapturaComHabilidade) {
       faisca(c.cena, mao, cor, 0.6 * tamanho)
     },
     aoGirar: () => tocarSom('puxao:gira'),
+    // o ar empurrado pelo corpo na hélice: no plano dela, girando junto
+    aoVento: (centro, eixo, raio, forca) => redemoinhoDeAr(c.cena, centro, raio, 0, 1, forca, cor, 360, eixo),
     aoBaixar: () => tocarSom('anime:estala', 0, 0.75),
     aoEsmagar: ({ meio, rumo, comprimento, meiaGrossura }) => {
       // a pancada pesa o que a peça pesa: rachaduras, tremor e cratera crescem com a massa dela
@@ -176,7 +181,11 @@ function dempsey(c: CapturaComHabilidade) {
   const tipoVitima = String(c.vitima.userData.tipo ?? 'p')
   dempseyRoll(c.atacante, c.vitima, c.vigente, {
     aoEntrar: (olhos) => brilhoDeAnime(c, olhos, 0.28),
-    aoBalancar: () => tocarSom('dempsey:balanco'),
+    aoBalancar: (peito, lado, forca) => {
+      tocarSom('dempsey:balanco')
+      // o ar do oito: a meia-lua deitada no peito, pro lado do balanço
+      redemoinhoDeAr(c.cena, peito, 0.2 * tamanho, 0, lado, forca, cor, 320)
+    },
     // o rastro do oito: a cor da facção forte e mais demorado, pra ficar o desenho do ∞ no ar
     aoRolar: (cabeca) => rastroDeBrilho(c.cena, cabeca, cor, 0.3 * tamanho, 380),
     // o aquecimento acabou: o estalo e as linhas de foco marcam o começo dos ganchos
@@ -190,6 +199,8 @@ function dempsey(c: CapturaComHabilidade) {
       anelDeImpacto(c.cena, queixo, direcao, cor, 0.2 * tamanhoDaVitima)
       estouroDeRiscos(c.cena, queixo, 7, 0.12 * tamanhoDaVitima, cor)
       respingos(c.cena, queixo, direcao, 0.008 * tamanhoDaVitima)
+      // o ar do gancho: o punho passando em arco, pro lado do golpe, cada um mais forte
+      redemoinhoDeAr(c.cena, queixo, 0.14 * tamanhoDaVitima, 0, numero % 2 === 0 ? 1 : -1, Math.min(1, 0.55 + 0.08 * numero), cor, 260)
       c.sensacao.socoNaCamera(-1.2, 160)
       congelar(26 + 4 * numero)
     },
@@ -243,6 +254,10 @@ function empurrar(c: CapturaComHabilidade) {
       // a onda saindo da rainha pra todo lado: no chão e na poeira em volta dela
       ondaDaMarretada(c.cena, centro.x, centro.z, cor)
       poeiraDaPancada(c.cena, centro.x, centro.z)
+      // o ar empurrado pela barreira: meias-luas abrindo em volta da rainha, rente ao chão e no meio do corpo, girando
+      // pros dois lados
+      const alto = c.atacante.scale.x
+      for (const [altura, lado] of [[0.06, 1], [0.35, -1], [0.65, 1]] as const) redemoinhoDeAr(c.cena, new THREE.Vector3(centro.x, altura * alto, centro.z), 0.35 * alto, altura * 4, lado, 1, cor, 520)
       tremerTabuleiro(c.cena, 0.05, 260)
     },
     aoEstourar: (ponto) => {
@@ -312,6 +327,11 @@ function espiral(c: CapturaComHabilidade) {
     },
     aoComecarAEspiral: (ponto) => impulsoDeAnime(c, ponto, 0.85),
     aoGirar: (volta) => tocarSom('espiral:gira', 0, 1 + 0.04 * volta),
+    // o ar empurrado pela broca: a meia-lua de vento e, no giro rápido, o risco do vento passando
+    aoVento: (centro, raio, giro, sentido, forca) => {
+      redemoinhoDeAr(c.cena, centro, raio, giro, sentido, forca, cor)
+      if (forca > 0.5) linhasDeVelocidade(c.cena, centro, new THREE.Vector3(Math.cos(giro), 0, -Math.sin(giro)).multiplyScalar(sentido * 6 * forca), raio * 1.4, cor, 1)
+    },
     // o rastro da espiral: a cor da facção, demorado, pra ficar o desenho do caminho no ar
     aoRastro: (ponto) => rastroDeBrilho(c.cena, ponto, cor, 0.26 * tamanho, 420),
     aoSoltar: () => tocarSom('anime:estala', 0, 0.75),

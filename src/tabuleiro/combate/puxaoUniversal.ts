@@ -192,6 +192,9 @@ interface AvisosDoPuxao {
   aoAgarrar: (mao: THREE.Vector3) => void
   /** Cada meia volta da hélice. */
   aoGirar: () => void
+  /** A cada quarto de volta da hélice, o ar empurrado pelo corpo girando: `centro` o meio do corpo, `eixo` o da hélice e
+   * `forca` de 0 a 1, o quanto ela está rápida. */
+  aoVento: (centro: THREE.Vector3, eixo: THREE.Vector3, raio: number, forca: number) => void
   /** A pancada começou a descer. */
   aoBaixar: () => void
   /** A peça bateu no chão, deitada de peito pra cima: daqui em diante quem cuida da altura e do tamanho dela é quem
@@ -236,6 +239,8 @@ interface Puxao {
   /** Pra as linhas de velocidade: onde estava a vítima no quadro anterior, e quando. */
   ultimo: { ponto: THREE.Vector3; t: number } | null
   meiasVoltas: number
+  /** Os quartos de volta da hélice (cada um solta o vento). */
+  quartosDeVolta: number
   marcos: Set<string>
   esmagou: boolean
   /** O corpo da rainha já voltou ao clipe (o puxão só segue cuidando da vítima). */
@@ -305,6 +310,7 @@ export function puxaoUniversal(rainha: THREE.Object3D, vitima: THREE.Object3D, c
     cor: new THREE.Color(cor),
     ultimo: null,
     meiasVoltas: 0,
+    quartosDeVolta: 0,
     marcos: new Set(),
     esmagou: false,
     rainhaSolta: false,
@@ -540,6 +546,14 @@ function moverVitima(p: Puxao, t: number, agora: number, ondeEstaAMao: THREE.Vec
     if (meias > p.meiasVoltas) {
       p.meiasVoltas = meias
       p.avisos.aoGirar()
+    }
+    // o ar da hélice (pedido do usuário, 28/11): a cada quarto de volta, no meio do corpo, mais forte quanto mais
+    // rápida (a hélice acelera e freia: o mais rápido é no meio)
+    const quartos = Math.floor(angulo / (Math.PI / 2))
+    if (quartos > p.quartosDeVolta) {
+      p.quartosDeVolta = quartos
+      const meio = cabeca.clone().addScaledVector(pesHelice, 0.5 * L * Math.cos(angulo)).addScaledVector(ladoHelice, 0.5 * L * Math.sin(angulo))
+      p.avisos.aoVento(meio, p.zq.clone(), 0.55 * L, Math.min(1, 4 * s * (1 - s)))
     }
     return
   }
