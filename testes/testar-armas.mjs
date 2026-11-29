@@ -108,11 +108,12 @@ try {
   conferir('a katana sem a habilidade equipada não retalha', !katana.tocados.includes('retalho:corte'), katana.tocados.join(' '))
   const espada = await capturar('espada', { ...COM_PEAO, vestir: { p: { arma: 'espada' } } })
   conferir('a espada tem outro som ao sair da bainha', espada.tocados.includes('espada:saca') && !espada.tocados.includes('katana:saca'), espada.tocados.join(' '))
-  // a kunai (29/11): uma em cada mão, sacadas dos estojos das coxas, com o som delas (nem o da katana nem o da espada)
+  // a kunai (29/11): uma em cada mão, sacadas das bolsas das coxas e arremessadas de longe, com o som delas
+  const naOrdemDaKunai = (tocados, sons) => sons.every((som, i) => i === 0 || tocados.indexOf(sons[i - 1]) < tocados.indexOf(som)) && sons.every((som) => tocados.includes(som))
   const kunai = await capturar('kunai', { ...COM_PEAO, vestir: { p: { arma: 'kunai' } } })
   conferir(
-    'as kunais saem dos estojos com o som delas e a captura acontece',
-    kunai.tocados.includes('kunai:saca') && !kunai.tocados.includes('katana:saca') && !kunai.tocados.includes('espada:saca') && kunai.problemas.length === 0,
+    'a kunai é de longe: o peão saca as duas, arremessa e elas cravam na peça (sem o som da katana nem da espada)',
+    naOrdemDaKunai(kunai.tocados, ['kunai:saca', 'kunai:arremessa', 'kunai:crava']) && !kunai.tocados.includes('katana:saca') && !kunai.tocados.includes('espada:saca') && kunai.problemas.length === 0,
     `${kunai.tocados.join(' ')} | ${kunai.problemas.join('; ')}`,
   )
   await h('forcarGolpeSemArma', 'socos')

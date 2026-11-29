@@ -312,9 +312,10 @@ As pastas de `src` são por função:
   lugar e usa a mão esquerda (a direita fica com a arma).
   - A mão erguida pra peça, a palma acende ("tiin").
   - A areia se junta: 150 grãos saem do chão em volta, numa espiral, e vão formando, de baixo pra cima, um cristal de
-    areia (um prisma de seis faces com as pontas em pirâmide, `LatheGeometry` com 6 lados, textura de areia e as
-    arestas na cor da facção) em volta da vítima, que se encolhe com medo, presa e tremendo. O cristal cresce por um
-    plano de recorte que sobe (`corte`). O vento da areia gira em volta (`redemoinhoDeAr`, cor de areia).
+    areia (textura de areia e as arestas na cor da facção) em volta da vítima, que se encolhe com medo, presa e tremendo. O cristal é o da logo
+    (pedido do usuário, 29/11): um losango alto de sete faces de larguras diferentes, a ponta de cima mais longa, com
+    dez fragmentos de cristal flutuando em volta, que estouram junto no aperto. Cresce por um plano de recorte que sobe
+    (`corte`). O vento da areia gira em volta (`redemoinhoDeAr`, cor de areia).
   - Formado, o cristal sobe um pouco (0,55 do tamanho da vítima: "uma distância não tão longe do chão") com ela dentro,
     e um terço dos grãos corre do chão até ele, como uma coluna de areia.
   - O "ma": parado no alto, tremendo, a mão estendida tremendo em dois.
@@ -450,9 +451,17 @@ As pastas de `src` são por função:
   (`kunaiNaMao`, em equipamentos.ts: o anel no fim do cabo, o cabo enrolado com duas faixas e a lâmina em folha) e as
   duas guardadas em bolsas próprias, uma em cada coxa (pedido do usuário: presas por duas tiras de couro em volta da
   perna, a bolsa por fora com a tampa e a fivela, e o cabo e o anel da kunai pra fora, inclinados; `kunaisNasBolsas`). Usa as camadas da
-  espada (`naMao`/`naBainha`): aparecem e somem no sacar e guardar, e a katana e a bainha dela somem. A captura é o golpe
-  de espada; o saque tem som próprio (`kunai:saca`, dois raspões e o tilintar dos anéis). O expositor mostra o par cruzado
+  espada (`naMao`/`naBainha`): aparecem e somem no sacar e guardar, e a katana e a bainha dela somem. A kunai é de longe
+  (pedido do usuário, 29/11: "faça jus a isso"): na captura o peão não vai até a vítima, vira, saca as duas e arremessa
+  uma de cada mão, a direita e logo depois a esquerda (`combate/kunaiArremessada.ts`). Cada uma voa reta e rápida (11
+  casas por segundo), girando em volta do comprimento, com o rastro de luz e as linhas de velocidade, e crava no peito,
+  presa na vítima (vai junto no nocaute). A primeira faz cambalear, a segunda derruba (`acerto`). Os sons: `kunai:saca`
+  (dois raspões e o tilintar dos anéis), `kunai:arremessa` e `kunai:crava`. A bolsa mostra também o cabo de uma segunda
+  kunai, que fica sempre. O expositor mostra o par cruzado
   em X (`parDeKunais`), pra ficar claro que são duas. Pesa 0,8 no golpe que pesa.
+- O peão sem arma não faz os movimentos da katana (bug visto pelo usuário, 29/11): a katana do modelo some, mas os dados
+  do saque ficavam, e os gestos sacavam e guardavam com a mão vazia. Agora `espadaRPG.semLamina` (em `vestirPeca`) faz o
+  sacar e o guardar não acontecerem, e ele só faz os gestos de mão livre (os outros são feitos segurando a espada).
 - Sem arma (`userData.arma === 'nenhuma'`), toda peça menos o cavalo, que pisoteia com as patas, vai até a vítima e luta
   com o corpo (`src/tabuleiro/combate/lutaSemArma.ts`): um jab e um direto, ou um chute de frente, sorteados, com sons próprios
   (`soco:jab`, `soco`, `chute:ar`, `chute`). A pose vai osso por osso por cima do clipe, com o IK de dois ossos de

@@ -116,6 +116,9 @@ export interface EspadaRPG {
   segundoSaque: number
   segundoGuarda: number
   fora: boolean
+  /** O peão sem arma (a katana do modelo escondida e nada no lugar): não saca, não guarda e não faz os gestos de espada
+   * (bug visto pelo usuário, 29/11: sem nada na mão, ele repetia os movimentos da katana). */
+  semLamina?: boolean
 }
 
 /** Monta o grupo da peça a partir do modelo RPG carregado — mesmo "contrato" da peça geométrica
@@ -263,7 +266,7 @@ export function sequenciaRPGValida(mesh: THREE.Object3D, senha: number): boolean
  * fica em guarda; `depois` roda ao fim do clipe. Sem espada (outras peças), chama `depois` direto. */
 export function sacarEspadaRPG(mesh: THREE.Object3D, senha: number, depois: () => void) {
   const espada = mesh.userData.espadaRPG as EspadaRPG | undefined
-  if (!espada || espada.fora) {
+  if (!espada || espada.fora || espada.semLamina) {
     depois()
     return
   }
@@ -287,7 +290,7 @@ export function sacarEspadaRPG(mesh: THREE.Object3D, senha: number, depois: () =
  * Parado; `depois` (opcional) roda ao fim. */
 export function guardarEspadaRPG(mesh: THREE.Object3D, senha: number, depois?: () => void) {
   const espada = mesh.userData.espadaRPG as EspadaRPG | undefined
-  if (!espada || !espada.fora) {
+  if (!espada || !espada.fora || espada.semLamina) {
     depois?.()
     return
   }
@@ -314,7 +317,7 @@ export function guardarEspadaRPG(mesh: THREE.Object3D, senha: number, depois?: (
 export function tocarGolpeRPG(mesh: THREE.Object3D) {
   const golpes = clipesRPGComPrefixo(mesh, 'Attack')
   if (golpes.length) {
-    tocarClipeRPGUmaVez(mesh, golpes[Math.floor(Math.random() * golpes.length)], { voltarAoParado: !mesh.userData.espadaRPG })
+    tocarClipeRPGUmaVez(mesh, golpes[Math.floor(Math.random() * golpes.length)], { voltarAoParado: !mesh.userData.espadaRPG || Boolean((mesh.userData.espadaRPG as EspadaRPG).semLamina) })
   }
 }
 

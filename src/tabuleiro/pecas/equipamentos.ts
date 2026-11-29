@@ -236,10 +236,12 @@ function kunaiNaMao(s: 1 | -1, lado: Lado): Parte[] {
   const osso = `${lado}Hand`
   const z = 0.006
   return [
-    { geo: new THREE.TorusGeometry(0.013, 0.0032, 6, 14), papel: 'coroa', osso, pos: [s * 0.268, Y_MAO, z], camada: 'naMao' },
-    { geo: cilindro(0.0072, 0.0072, 0.056, 8), papel: 'detalhe', osso, pos: [s * 0.309, Y_MAO, z], rot: [0, 0, Math.PI / 2], camada: 'naMao' },
-    ...[0.293, 0.325].map((x): Parte => ({ geo: cilindro(0.0085, 0.0085, 0.006, 8), papel: 'coroa', osso, pos: [s * x, Y_MAO, z], rot: [0, 0, Math.PI / 2], camada: 'naMao' })),
-    { geo: new THREE.OctahedronGeometry(0.02), papel: 'lamina', osso, pos: [s * 0.376, Y_MAO, z], esc: [2.15, 0.34, 1.35], camada: 'naMao' },
+    // o anel, mais grosso, e o cabo enrolado com três faixas
+    { geo: new THREE.TorusGeometry(0.015, 0.0042, 6, 16), papel: 'coroa', osso, pos: [s * 0.264, Y_MAO, z], camada: 'naMao' },
+    { geo: cilindro(0.0075, 0.0075, 0.058, 8), papel: 'detalhe', osso, pos: [s * 0.309, Y_MAO, z], rot: [0, 0, Math.PI / 2], camada: 'naMao' },
+    ...[0.289, 0.309, 0.329].map((x): Parte => ({ geo: cilindro(0.0088, 0.0088, 0.005, 8), papel: 'coroa', osso, pos: [s * x, Y_MAO, z], rot: [0, 0, Math.PI / 2], camada: 'naMao' })),
+    // a lâmina em folha, maior
+    { geo: new THREE.OctahedronGeometry(0.02), papel: 'lamina', osso, pos: [s * 0.384, Y_MAO, z], esc: [2.45, 0.36, 1.5], camada: 'naMao' },
   ]
 }
 const kunaisNasMaos = () => porLado(kunaiNaMao)
@@ -264,6 +266,9 @@ function kunaisNasBolsas(): Parte[] {
       { geo: cilindro(0.0068, 0.0068, 0.04, 8), papel: 'detalhe', osso, pos: [x + s * 0.004, 0.326, 0], rot: inclina, camada: 'naBainha' },
       { geo: cilindro(0.0082, 0.0082, 0.005, 8), papel: 'coroa', osso, pos: [x + s * 0.002, 0.316, 0], rot: inclina, camada: 'naBainha' },
       { geo: new THREE.TorusGeometry(0.012, 0.003, 6, 14), papel: 'coroa', osso, pos: [x + s * 0.01, 0.357, 0], rot: [0, Math.PI / 2, -s * 0.18], camada: 'naBainha' },
+      // a bolsa leva mais de uma: o cabo e o anel de outra kunai, ao lado, que fica sempre (é arma de arremesso)
+      { geo: cilindro(0.006, 0.006, 0.032, 8), papel: 'detalhe', osso, pos: [x - s * 0.002, 0.322, 0.016], rot: [0.2, 0, -s * 0.1] },
+      { geo: new THREE.TorusGeometry(0.0105, 0.0028, 6, 14), papel: 'coroa', osso, pos: [x + s * 0.002, 0.346, 0.02], rot: [0, Math.PI / 2, -s * 0.1] },
     ]
   })
 }
@@ -461,6 +466,7 @@ export interface EspadaDoPeao {
   naMao: THREE.Object3D[]
   naBainha: THREE.Object3D[]
   fora: boolean
+  semLamina?: boolean
 }
 
 /**
@@ -570,6 +576,9 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     }
     espada.naMao = naMao
     espada.naBainha = naBainha
+    // sem arma nenhuma, nada pra sacar: o peão não faz mais os movimentos da katana (bug visto pelo usuário, 29/11)
+    espada.semLamina = arma === 'nenhuma'
+    if (espada.semLamina) espada.fora = false
     for (const parte of naMao) parte.visible = espada.fora
     for (const parte of naBainha) parte.visible = !espada.fora
   }

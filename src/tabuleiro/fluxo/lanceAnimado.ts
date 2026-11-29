@@ -17,6 +17,7 @@ import { animarComemoracao, voltarAoDescanso } from '../animacoes/gestos'
 import { animarPosicao, animarPosicaoRPG, deslocarRPG, pararRPG, pecaSaltaRPG, rumoEntre, virarRPG } from '../animacoes/movimento'
 import { anelDeImpacto, estouroDeRiscos, faisca, respingos } from '../combate/efeitosDeAnime'
 import { nocautear, sacudir } from '../combate/nocaute'
+import { arremessarKunais } from '../combate/kunaiArremessada'
 import { massaDaPeca } from '../sensacao/realismo'
 import { congelar } from '../sensacao/relogioDoJogo'
 import { squareToPosPeca } from '../casas'
@@ -388,7 +389,8 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // de longe: a habilidade que não sai do lugar e os poderes (rei, dama e bispo com arma); o resto vai até a vítima.
       // Jogam a vítima pela força os golpes simples e a Dempsey Roll; as armas com efeito próprio, não
       const habilidadeDeLonge = habilidade ? HABILIDADES[habilidade].alcance === 'aDistancia' : false
-      const deLonge = habilidade ? habilidadeDeLonge : ehRPG && armaDoAtacante !== 'nenhuma' && ['b', 'q', 'k'].includes(tipoAtacante)
+      // a kunai do peão também é de longe: arremessada (pedido do usuário, 29/11)
+      const deLonge = habilidade ? habilidadeDeLonge : ehRPG && armaDoAtacante !== 'nenhuma' && (['b', 'q', 'k'].includes(tipoAtacante) || (tipoAtacante === 'p' && armaDoAtacante === 'kunai'))
       // o cavalo de lança vem a galope e para no alcance dela (pedido do usuário): espeta pelo peito, puxa, e a vítima cai
       const comLanca = tipoAtacante === 'n' && ehRPG && armaDoAtacante === 'lanca' && !habilidade
       const paradaDoCavalo = comLanca ? paradaDaLanca(atacante, vitima) : undefined
@@ -569,7 +571,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       const semArma = ehRPG && tipoAtacante !== 'n' && armaDoAtacante === 'nenhuma' && !habilidade
       // com arma, rei, dama e bispo atacam à distância (cada arma com o seu poder); peão e torre vão até a
       // vítima e golpeiam com a arma
-      const aDistancia = ehRPG && !semArma && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k')
+      const aDistancia = ehRPG && !semArma && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k' || (tipoAtacante === 'p' && armaDoAtacante === 'kunai'))
 
       /** Vira pra vítima e vai até ficar a `alcance` dela; `depois` roda ao chegar. */
       const chegarPerto = (alcance: number, depois: () => void) => {
@@ -785,6 +787,20 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           if (!aDistancia) {
             tocarSom(`golpe:${tipoAtacante}`)
             acerto()
+          } else if (armaAtacante === 'kunai') {
+            // as duas kunais arremessadas, uma de cada mão: a primeira faz a vítima cambalear, a segunda derruba
+            arremessarKunais(scene, atacante, vitima, alvo, corPoder, {
+              aoArremessar: (numero) => {
+                tocarSom('kunai:arremessa', 0, numero === 0 ? 1 : 1.12)
+                // as da mão saíram: o peão fica com as das bolsas
+                if (numero === 1) mostrarEspadaRPG(atacante, false)
+              },
+              aoCravar: (numero, ponto, rumo) => {
+                tocarSom('kunai:crava', 0, numero === 0 ? 1 : 0.9)
+                if (numero === 0) sacudir(vitima, { x: rumo.x, z: rumo.z }, 0.6)
+              },
+              aoAcertar: acerto,
+            }, vigente)
           } else if (armaAtacante === 'cajado') {
             // o raio, como era o da rainha, saindo da mão do cajado
             tocarSom('raio:q')

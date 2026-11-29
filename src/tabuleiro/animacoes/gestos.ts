@@ -21,10 +21,12 @@ export function atualizarGestoRPG(mesh: THREE.Object3D, agora: number) {
     Boolean((mesh.userData.espadaRPG as EspadaRPG | undefined)?.fora) ||
     Object.entries(acoes).some(([nome, acao]) => nome !== 'Parado' && acao.enabled && acao.isScheduled() && acao.getEffectiveWeight() > 0.01)
   if (ocupada) return
-  const gestos = clipesRPGComPrefixo(mesh, 'Gesto')
+  // o peão sem arma só faz os gestos de mão livre: os outros são feitos segurando a espada
+  const semLamina = Boolean((mesh.userData.espadaRPG as EspadaRPG | undefined)?.semLamina)
+  const gestos = clipesRPGComPrefixo(mesh, 'Gesto').filter((gesto) => !semLamina || !gestoComEspada(gesto))
   if (!gestos.length) return
   const gesto = gestos[Math.floor(Math.random() * gestos.length)]
-  if (!mesh.userData.espadaRPG || !gestoComEspada(gesto)) {
+  if (!mesh.userData.espadaRPG || semLamina || !gestoComEspada(gesto)) {
     tocarClipeRPGUmaVez(mesh, gesto, { entrada: 0.5, saida: 0.6 })
     return
   }

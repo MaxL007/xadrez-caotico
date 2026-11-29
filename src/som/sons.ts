@@ -410,6 +410,18 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sino(s, 3700, 0.3, 0.03, 0.17)
     return 0.6
   },
+  // a kunai arremessada: o assobio curto e agudo cortando o ar; e cravando na peça, o baque seco com o metal vibrando
+  'kunai:arremessa': (s) => {
+    sopro(s, { ataque: 0.01, dur: 0.16, vol: 0.22, freq: 1800, ate: 4800, q: 2.6 })
+    tom(s, { freq: 2400, ate: 1600, ataque: 0.01, dur: 0.14, vol: 0.03 })
+    return 0.25
+  },
+  'kunai:crava': (s) => {
+    pancada(s, 210, 120, 0.07, 0.32)
+    sopro(s, { dur: 0.04, vol: 0.2, freq: 3200, q: 3 })
+    sino(s, 2900, 0.25, 0.03, 0.01)
+    return 0.3
+  },
   'golpe:p': (s) => {
     sopro(s, { ataque: 0.05, dur: 0.1, vol: 0.2, freq: 900, ate: 3600, q: 1.2 })
     tom(s, { freq: 2600, ate: 1900, dur: 0.22, vol: 0.05, inicio: 0.12 })

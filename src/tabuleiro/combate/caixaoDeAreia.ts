@@ -95,6 +95,8 @@ interface Caixao {
   /** De quem ataca pra vítima, no chão. */
   rumo: THREE.Vector3
   cristal: THREE.Mesh
+  /** Os fragmentos que flutuam em volta do cristal (como na logo), girando, e estouram junto no aperto. */
+  fragmentos: { malha: THREE.Mesh; angulo: number; altura: number; distancia: number; giro: number; rumo: THREE.Vector3 }[]
   arestas: THREE.LineSegments
   /** O corte que faz o cristal crescer de baixo pra cima. */
   corte: THREE.Plane
@@ -135,17 +137,43 @@ function areia(): THREE.CanvasTexture {
   return texturaDaAreia
 }
 
-/** O cristal: um prisma de seis faces com as pontas em pirâmide, como um cristal de quartzo, em volta da vítima. */
-function geometriaDoCristal(altura: number, raio: number): THREE.LatheGeometry {
+/** O cristal, como o da logo (o desenho do usuário): um losango alto, a ponta de cima mais longa que a de baixo e mais
+ * largo perto de 40% da altura (a ponta de baixo desce abaixo dos pés: no chão ela fica escondida no tabuleiro, e no alto
+ * aparece, sem a base da peça escapar por ela), quebrado em facetas de tamanhos diferentes (cada face com a largura dela) e com um anel
+ * de quebra no meio. A vítima cabe dentro com folga. */
+function geometriaDoCristal(altura: number, raio: number): THREE.BufferGeometry {
   const perfil = [
-    new THREE.Vector2(0.001, -0.08 * altura),
-    new THREE.Vector2(raio * 0.78, 0.06 * altura),
-    new THREE.Vector2(raio, 0.24 * altura),
-    new THREE.Vector2(raio, 0.84 * altura),
-    new THREE.Vector2(raio * 0.72, 1.04 * altura),
-    new THREE.Vector2(0.001, 1.2 * altura),
+    new THREE.Vector2(0.001, -0.32 * altura),
+    new THREE.Vector2(raio * 0.74, 0.04 * altura),
+    new THREE.Vector2(raio * 1.0, 0.42 * altura),
+    new THREE.Vector2(raio * 0.86, 0.6 * altura),
+    new THREE.Vector2(raio * 0.92, 0.74 * altura),
+    new THREE.Vector2(raio * 0.48, 1.12 * altura),
+    new THREE.Vector2(0.001, 1.52 * altura),
   ]
-  return new THREE.LatheGeometry(perfil, 6)
+  const lados = 7
+  const geo = new THREE.LatheGeometry(perfil, lados)
+  // as facetas quebradas: cada coluna de vértices (um ângulo da volta) com o raio dela, e as alturas um pouco desencontradas
+  const larguras = Array.from({ length: lados + 1 }, (_, k) => [1, 0.82, 1.08, 0.9, 1.12, 0.78, 0.98, 1][k % (lados + 1)])
+  larguras[lados] = larguras[0]
+  const pos = geo.attributes.position
+  for (let v = 0; v < pos.count; v++) {
+    const coluna = Math.floor(v / perfil.length)
+    const linha = v % perfil.length
+    const largura = larguras[coluna] ?? 1
+    pos.setX(v, pos.getX(v) * largura)
+    pos.setZ(v, pos.getZ(v) * largura)
+    if (linha > 0 && linha < perfil.length - 1) pos.setY(v, pos.getY(v) + (((coluna * 37 + linha * 11) % 7) - 3) * 0.012 * altura)
+  }
+  geo.computeVertexNormals()
+  return geo
+}
+
+/** Um fragmento de cristal, como os que voam em volta na logo: um losango estreito, achatado. */
+function geometriaDoFragmento(tamanho: number): THREE.BufferGeometry {
+  const geo = new THREE.OctahedronGeometry(tamanho)
+  geo.scale(0.55, 1.5, 0.4)
+  return geo
 }
 
 export function caixaoDeAreia(bispo: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDoCaixao) {
@@ -170,6 +198,20 @@ export function caixaoDeAreia(bispo: THREE.Object3D, vitima: THREE.Object3D, cen
   )
   cristal.add(arestas)
   cena.add(cristal)
+  // os fragmentos em volta: dez losangos de areia, em alturas e distâncias diferentes, cada um girando do seu jeito
+  const materialDosFragmentos = new THREE.MeshStandardMaterial({ map: areia(), color: COR_DA_AREIA, roughness: 0.9, flatShading: true, transparent: true, opacity: 0 })
+  const fragmentos = Array.from({ length: 10 }, (_, k) => {
+    const malha = new THREE.Mesh(geometriaDoFragmento(0.085 * altura * (0.7 + (k % 3) * 0.35)), materialDosFragmentos)
+    cena.add(malha)
+    return {
+      malha,
+      angulo: (k / 10) * Math.PI * 2 + (k % 2) * 0.3,
+      altura: 0.15 + ((k * 7) % 10) / 10 * 1.1,
+      distancia: raio * (1.7 + ((k * 3) % 5) * 0.22),
+      giro: (k % 2 ? 1 : -1) * (0.8 + (k % 4) * 0.4),
+      rumo: new THREE.Vector3().randomDirection().setY(Math.random() * 0.6 + 0.2).normalize(),
+    }
+  })
 
   // os grãos: saem do chão em volta, em espiral, e param na casca do cristal (de baixo pra cima, conforme ele cresce)
   const graos = new THREE.InstancedMesh(
@@ -208,6 +250,7 @@ export function caixaoDeAreia(bispo: THREE.Object3D, vitima: THREE.Object3D, cen
     raio,
     rumo,
     cristal,
+    fragmentos,
     arestas,
     corte,
     graos,
@@ -280,13 +323,34 @@ function posarVitima(c: Caixao, t: number, agora: number) {
   if (tronco) girarOssoNoMundo(tronco, new THREE.Quaternion().setFromAxisAngle(eixo, -0.18 * medo + treme))
 }
 
+function moverFragmentos(c: Caixao, t: number) {
+  const aparece = sobe(t, FORMA_ATE - 500, FORMA_ATE)
+  const some = sobe(t, DESFAZ_DE, DESFAZ_ATE)
+  const material = c.fragmentos[0]?.malha.material as THREE.MeshStandardMaterial | undefined
+  if (material) material.opacity = aparece * (1 - some)
+  for (const f of c.fragmentos) {
+    f.malha.visible = aparece > 0.01 && some < 0.99
+    if (t < APERTA) {
+      // em volta do cristal, subindo com ele e girando devagar
+      const angulo = f.angulo + t / 900
+      f.malha.position.set(c.cristal.position.x + Math.cos(angulo) * f.distancia, c.cristal.position.y + f.altura * c.altura, c.cristal.position.z + Math.sin(angulo) * f.distancia)
+    } else {
+      // o estouro: voam pra fora com o resto da areia e caem
+      const s = Math.min((t - APERTA) / 1000, 0.6)
+      f.malha.position.addScaledVector(f.rumo, 0.035 * c.altura * (1 - s))
+      f.malha.position.y = Math.max(c.base.y + 0.02, f.malha.position.y - 0.05 * s * c.altura)
+    }
+    f.malha.rotation.set(0.3, f.angulo + (t / 1000) * f.giro * 3, 0.2 * f.giro)
+  }
+}
+
 function moverCristal(c: Caixao, t: number, agora: number) {
   const { cristal } = c
   const alto = subida(c, t)
   cristal.position.copy(c.base).add(new THREE.Vector3(0, alto, 0))
   // cresce de baixo pra cima: o corte sobe do pé até a ponta do cristal
   const cresce = sobe(t, JUNTA_DE + 150, FORMA_ATE)
-  c.corte.constant = cristal.position.y - 0.1 * c.altura + 1.32 * c.altura * cresce
+  c.corte.constant = cristal.position.y - 0.08 * c.altura + 1.62 * c.altura * cresce
   // o aperto: compacta de uma vez e fica tremendo; desfazendo, desce e some
   const aperta = t < MA_ATE ? 0 : 1 - (1 - fracao(t, MA_ATE, APERTA)) ** 4
   const desenho = Math.floor(agora / QUADRO_EM_DOIS)
@@ -370,6 +434,11 @@ function encerrar(c: Caixao) {
   delete c.bispo.userData.poseDeHabilidade
   delete c.vitima.userData.poseDeHabilidade
   c.cristal.removeFromParent()
+  for (const f of c.fragmentos) {
+    f.malha.removeFromParent()
+    f.malha.geometry.dispose()
+  }
+  ;(c.fragmentos[0]?.malha.material as THREE.Material | undefined)?.dispose()
   c.cristal.geometry.dispose()
   ;(c.cristal.material as THREE.Material).dispose()
   c.arestas.geometry.dispose()
@@ -417,6 +486,7 @@ export function atualizarCaixoes(agora: number) {
       posarVitima(c, t, agora)
     }
     moverGraos(c, t)
+    moverFragmentos(c, t)
     avisar(c, t)
   }
 }
