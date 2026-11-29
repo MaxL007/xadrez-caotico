@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import desenhoDaDempsey from './desenhos/dempsey.json'
 import desenhoDoEspiral from './desenhos/espiral.json'
+import desenhoDoCaixao from './desenhos/caixao.json'
 
 // O símbolo de cada habilidade especial, pro expositor da Personalização e da Loja (no lugar da arma, que não é o que
 // se compra). Todos vêm de desenhos do usuário: o do Puxão Universal (dois elos cercados de arcos), o do Espiral Absoluto
@@ -331,7 +332,26 @@ function espiral(): THREE.Group {
   return emblema
 }
 
-const EMBLEMAS: Record<string, () => THREE.Group> = { retalhamento, puxao, dempsey, empurrao, espiral }
+// --- o Caixão de Areia, do desenho do usuário (29/11): o cristal grande em pé, quebrado em facetas, com os cristais
+// menores e os grãos de areia voando em volta. Cada parte preta sai da imagem como ela é: o contorno, seguido pixel a
+// pixel e simplificado, e os vãos brancos de dentro (as facetas). Os pontos (1254 px de lado) ficam em
+// desenhos/caixao.json, com o bisel fino da Dempsey (as linhas entre as facetas são finas).
+const QUADRO_DO_CAIXAO: Quadro = { centro: new THREE.Vector2(desenhoDoCaixao.centro[0], desenhoDoCaixao.centro[1]), escala: 1 / 790 }
+
+function caixao(): THREE.Group {
+  const emblema = new THREE.Group()
+  const ponto = doDesenho(QUADRO_DO_CAIXAO)
+  for (const { contorno, buracos } of desenhoDoCaixao.formas as { contorno: [number, number][]; buracos: [number, number][][] }[]) {
+    const forma = new THREE.Shape(contorno.map(ponto))
+    for (const buraco of buracos) forma.holes.push(new THREE.Path(buraco.map(ponto)))
+    const parte = new THREE.Mesh(extrudarFino(forma), acoEscuro)
+    parte.castShadow = true
+    emblema.add(parte)
+  }
+  return emblema
+}
+
+const EMBLEMAS: Record<string, () => THREE.Group> = { retalhamento, puxao, dempsey, empurrao, espiral, caixao }
 
 /** O bloco de habilidade na Loja: `numero` placas lado a lado, a última dourada (a que o bloco libera). */
 export function emblemaDoBloco(numero: number): THREE.Group {

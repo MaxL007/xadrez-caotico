@@ -217,6 +217,19 @@ try {
   await fotografar('enquadra-puxao', { pgn: '1. e4 e5 2. Qh5 Nc6', de: 'h5', para: 'f7', camera: null, vestir: { q: { golpe: 'puxao' } }, momentos: [['puxao:arrasta', 120, 'enquadra-puxao-resiste.png'], ['puxao:gira', 200, 'enquadra-puxao-helice.png'], ['puxao:esmaga', 300, 'enquadra-puxao-cratera.png']] })
   await fotografar('enquadra-retalho', { ...PEAO, camera: null, vestir: { p: { arma: 'katana', golpe: 'retalhamento' } }, momentos: [['retalho:corte', 60, 'enquadra-retalho-corte.png'], ['retalho:pedacos', 200, 'enquadra-retalho-pedacos.png']] })
   await fotografar('enquadra-torre', { ...TORRE, camera: null, golpe: 'socos', vestir: {}, momentos: [['soco', 0, 'enquadra-torre-soco.png'], ['soco', 300, 'enquadra-torre-voando.png']] })
+  // o Caixão de Areia: a mão erguida, a areia juntando em espiral, o cristal formado no alto, o aperto e a areia caindo
+  await fotografar('caixao', {
+    ...BISPO,
+    camera: null,
+    vestir: { b: { golpe: 'caixao' } },
+    momentos: [
+      ['anime:brilho', 40, 'caixao-mao.png'],
+      ['caixao:junta', 600, 'caixao-juntando.png'],
+      ['caixao:sobe', 500, 'caixao-no-alto.png'],
+      ['caixao:esmaga', 60, 'caixao-esmaga.png'],
+      ['caixao:desfaz', 300, 'caixao-desfaz.png'],
+    ],
+  })
   await fotografar('enquadra-bispo', { ...BISPO, camera: null, vestir: { b: { arma: 'cajado' } }, momentos: [['raio:q', 250, 'enquadra-bispo-raio.png']] })
   // a ascensão com o foco: começa de longe (como na partida) e a câmera fecha na peça, que vira de frente pra ela
   await fotografar('ascensao', {

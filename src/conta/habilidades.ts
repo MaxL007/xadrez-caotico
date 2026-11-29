@@ -32,6 +32,9 @@ export const HABILIDADES: Record<string, DadosDaHabilidade> = {
   // o peão chuta a peça pro alto pelo queixo, pula, agarra e os dois caem girando numa espiral até ela bater no chão;
   // luta com o corpo, então vale com ou sem arma (ideia do usuário)
   espiral: { peca: 'p', alcance: 'corpoACorpo', maosLivres: true },
+  // o bispo junta a areia num cristal em volta da peça, ergue um pouco e compacta, esmagando; de longe, com ou sem a
+  // arma (ideia do usuário, 29/11)
+  caixao: { peca: 'b', alcance: 'aDistancia' },
 }
 
 /**

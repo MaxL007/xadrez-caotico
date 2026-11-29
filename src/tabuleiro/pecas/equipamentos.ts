@@ -229,6 +229,45 @@ function espadaNaMao(): Parte[] {
   ]
 }
 
+// --- a kunai do peão (pedido do usuário, 29/11): uma em cada mão, e as duas guardadas em estojos nas coxas ----------
+/** Uma kunai na mão do lado `s` (o braço direito vai pra -X): o anel no fim do cabo, o cabo enrolado com duas faixas e
+ * a lâmina em folha, achatada, apontando pra frente do braço. */
+function kunaiNaMao(s: 1 | -1, lado: Lado): Parte[] {
+  const osso = `${lado}Hand`
+  const z = 0.006
+  return [
+    { geo: new THREE.TorusGeometry(0.013, 0.0032, 6, 14), papel: 'coroa', osso, pos: [s * 0.268, Y_MAO, z], camada: 'naMao' },
+    { geo: cilindro(0.0072, 0.0072, 0.056, 8), papel: 'detalhe', osso, pos: [s * 0.309, Y_MAO, z], rot: [0, 0, Math.PI / 2], camada: 'naMao' },
+    ...[0.293, 0.325].map((x): Parte => ({ geo: cilindro(0.0085, 0.0085, 0.006, 8), papel: 'coroa', osso, pos: [s * x, Y_MAO, z], rot: [0, 0, Math.PI / 2], camada: 'naMao' })),
+    { geo: new THREE.OctahedronGeometry(0.02), papel: 'lamina', osso, pos: [s * 0.376, Y_MAO, z], esc: [2.15, 0.34, 1.35], camada: 'naMao' },
+  ]
+}
+const kunaisNasMaos = () => porLado(kunaiNaMao)
+
+/** As bolsas de kunai, uma em cada coxa (pedido do usuário, 29/11: bolsas próprias pra guardar as kunais): presas
+ * por duas tiras de couro em volta da perna, a bolsa por fora com a tampa e a fivela, e a kunai guardada dentro, com o
+ * cabo e o anel pra fora, um pouco inclinados pra fora (é por eles que o peão saca). */
+function kunaisNasBolsas(): Parte[] {
+  return porLado((s, lado) => {
+    const osso = `${lado}UpLeg`
+    const meioDaCoxa = s * 0.056
+    const x = s * 0.104
+    const inclina: [number, number, number] = [0, 0, -s * 0.18]
+    return [
+      // as tiras em volta da coxa, deitadas
+      ...[0.232, 0.292].map((y): Parte => ({ geo: new THREE.TorusGeometry(0.047, 0.0045, 6, 18), papel: 'detalhe', osso, pos: [meioDaCoxa, y, 0], rot: [Math.PI / 2, 0, 0] })),
+      // a bolsa, a tampa dobrada por cima e a fivela
+      { geo: caixa(0.03, 0.082, 0.052, 0.008), papel: 'detalhe', osso, pos: [x, 0.258, 0] },
+      { geo: caixa(0.034, 0.022, 0.056, 0.006), papel: 'armadura', osso, pos: [x + s * 0.002, 0.3, 0] },
+      { geo: caixa(0.008, 0.014, 0.016, 0.002), papel: 'coroa', osso, pos: [x + s * 0.018, 0.288, 0] },
+      // a kunai guardada: o cabo e o anel saindo pela tampa
+      { geo: cilindro(0.0068, 0.0068, 0.04, 8), papel: 'detalhe', osso, pos: [x + s * 0.004, 0.326, 0], rot: inclina, camada: 'naBainha' },
+      { geo: cilindro(0.0082, 0.0082, 0.005, 8), papel: 'coroa', osso, pos: [x + s * 0.002, 0.316, 0], rot: inclina, camada: 'naBainha' },
+      { geo: new THREE.TorusGeometry(0.012, 0.003, 6, 14), papel: 'coroa', osso, pos: [x + s * 0.01, 0.357, 0], rot: [0, Math.PI / 2, -s * 0.18], camada: 'naBainha' },
+    ]
+  })
+}
+
 /** A bainha segue a linha da bainha da katana: do cabo que sai dela até a ponta. */
 function espadaNaBainha(cabo: THREE.Vector3, ponta: THREE.Vector3): Parte[] {
   const direcao = ponta.clone().sub(cabo).normalize()
@@ -477,6 +516,8 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     const linha = linhaDaBainha(malhas)
     if (linha) partes.push(...daParte([...espadaNaMao(), ...espadaNaBainha(linha.cabo, linha.ponta)], 'arma'))
   }
+  // as duas kunais: uma em cada mão quando o peão saca, nas bolsas das coxas quando guarda (no lugar da katana, como a espada)
+  if (tipo === 'p' && arma === 'kunai') partes.push(...daParte([...kunaisNasMaos(), ...kunaisNasBolsas()], 'arma'))
 
   if (tipo === 'n') {
     for (const [parte, catalogo] of Object.entries(MONTARIA)) {
@@ -549,6 +590,8 @@ export function equipamentoSozinho(tipo: string, parte: string, opcao: string, m
   let partes: Parte[] = []
   if (parte === 'arma') {
     if (tipo === 'p' && opcao === 'espada') partes = espadaNaMao()
+    // a kunai: o par, cruzado (vai nas duas mãos)
+    else if (tipo === 'p' && opcao === 'kunai') return parDeKunais(materiais)
     else if (tipo === 'n' && opcao === 'lanca') partes = lanca()
     else if (MAO_DO_CAJADO[tipo] && CAJADOS[opcao]) partes = CAJADOS[opcao](1, 'Left')
   } else if (tipo === 'n' && MONTARIA[parte]) {
@@ -566,6 +609,28 @@ export function equipamentoSozinho(tipo: string, parte: string, opcao: string, m
   }
   if (parte === 'arma') grupo.rotation.z = EM_PE
   return grupo
+}
+
+/** O par de kunais no expositor: as duas cruzadas em X, como armas cruzadas (são de usar nas duas mãos). */
+function parDeKunais(materiais: MateriaisDaPeca): THREE.Object3D {
+  const par = new THREE.Group()
+  for (const lado of [1, -1]) {
+    const kunai = new THREE.Group()
+    for (const p of kunaiNaMao(1, 'Left')) {
+      const malha = new THREE.Mesh(p.geo, materiais[p.papel])
+      malha.applyMatrix4(matrizDaParte(p))
+      kunai.add(malha)
+    }
+    // o meio do cabo no centro do expositor (as partes vêm na altura da mão), e cada uma inclinada pra um lado
+    kunai.position.set(-0.335, -Y_MAO, -0.006)
+    const giro = new THREE.Group()
+    giro.add(kunai)
+    // espelhadas, cruzando no meio do comprimento: o X das armas cruzadas, as pontas pra baixo e os anéis pra cima
+    giro.rotation.z = EM_PE + lado * 0.5
+    giro.position.z = lado * 0.012
+    par.add(giro)
+  }
+  return par
 }
 
 /** A katana que vem no modelo do peão, sozinha e em pé. */

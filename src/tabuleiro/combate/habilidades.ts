@@ -14,6 +14,7 @@ import { anelDeImpacto, estouroDeRiscos, faisca, linhasDeVelocidade, rastroDeBri
 import { dempseyRoll } from './dempseyRoll'
 import { empurraoUniversal } from './empurraoUniversal'
 import { espiralAbsoluto } from './espiralAbsoluto'
+import { caixaoDeAreia } from './caixaoDeAreia'
 import { nocautear, sacudir } from './nocaute'
 import { congelar } from '../sensacao/relogioDoJogo'
 import { animarImpacto } from './golpes'
@@ -362,8 +363,52 @@ function espiral(c: CapturaComHabilidade) {
   })
 }
 
+/** O Caixão de Areia (bispo, com ou sem arma; a ideia e a descrição são do usuário, 29/11, com o Gaara de Naruto como
+ * referência): a palma acende, a areia sai do chão em espiral e forma um cristal em volta da peça, que sobe um pouco
+ * com ela dentro; o bispo fecha a mão, o cristal compacta esmagando a peça e a areia estoura e cai no tabuleiro (ver
+ * caixaoDeAreia.ts). */
+function caixao(c: CapturaComHabilidade) {
+  novaSequenciaRPG(c.vitima)
+  mostrarEspadaRPG(c.vitima, false)
+  const cor = corDoBrilho(c)
+  const tamanho = c.vitima.scale.x
+  const AREIA = 0xe2c27e
+  caixaoDeAreia(c.atacante, c.vitima, c.cena, cor, c.vigente, {
+    aoBrilhar: (palma) => brilhoDeAnime(c, palma, 0.34),
+    aoJuntar: (meio) => {
+      tocarSom('caixao:junta')
+      tocarSom(`dor:${String(c.vitima.userData.tipo ?? 'p')}`, 0.5)
+      impulsoDeAnime(c, meio)
+    },
+    // o ar da areia girando em volta da peça
+    aoRedemoinho: (centro, raio, giro, forca) => redemoinhoDeAr(c.cena, centro, raio, giro, 1, forca, AREIA, 420),
+    aoSubir: () => tocarSom('caixao:sobe'),
+    aoApertar: (palma) => {
+      tocarSom('caixao:aperta')
+      faisca(c.cena, palma, cor, 0.4 * c.atacante.scale.x, 200)
+    },
+    // o aperto: a areia compacta esmagando a peça (o golpe que decide)
+    aoEsmagar: (meio) => {
+      tocarSom('caixao:esmaga')
+      impactoDeAnime(c, meio)
+      estouroDeRiscos(c.cena, meio, 14, 0.22 * tamanho, AREIA, 260)
+      anelDeImpacto(c.cena, meio, new THREE.Vector3(0, 1, 0), AREIA, 0.5 * tamanho, 320)
+      tremerTabuleiro(c.cena, 0.06, 300)
+      c.sentirImpacto(1.2, false)
+      c.comemorarAliadas()
+    },
+    aoDesfazer: (onde) => {
+      tocarSom('caixao:desfaz')
+      poeiraDaPancada(c.cena, onde.x, onde.z)
+    },
+    aoTerminar: () => {
+      if (c.vigente()) c.fim()
+    },
+  })
+}
+
 /** A captura de cada habilidade, pelo nome dela no catálogo. */
-export const CAPTURAS: Record<string, (c: CapturaComHabilidade) => void> = { retalhamento: retalhar, puxao: puxar, dempsey, empurrao: empurrar, espiral }
+export const CAPTURAS: Record<string, (c: CapturaComHabilidade) => void> = { retalhamento: retalhar, puxao: puxar, dempsey, empurrao: empurrar, espiral, caixao }
 
 /** O que falta em cada habilidade do catálogo: o cadastro, a peça certa, a animação, o símbolo, o preço na Loja e os
  * textos nos três idiomas. Vazio quando está tudo certo (o teste das armas confere). */

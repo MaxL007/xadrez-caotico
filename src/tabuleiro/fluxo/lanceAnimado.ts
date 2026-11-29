@@ -393,9 +393,9 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       const comLanca = tipoAtacante === 'n' && ehRPG && armaDoAtacante === 'lanca' && !habilidade
       const paradaDoCavalo = comLanca ? paradaDaLanca(atacante, vitima) : undefined
       const comEfeitoProprio =
-        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaDoAtacante) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || comLanca
+        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaDoAtacante) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || comLanca
       sensacao.comecarLuta(
-        areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao', parada: paradaDoCavalo, praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral' }),
+        areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao', parada: paradaDoCavalo, praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao' }),
         peso,
         tomDaTroca(andamento.capturasSeguidas),
       )
@@ -826,8 +826,8 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // o som do saque cai no instante em que a lâmina deixa a bainha: o da katana, agudo; o da espada, mais grave
       const espadaDoPeao = atacante.userData.espadaRPG as EspadaRPG | undefined
       const armaDoPeao = atacante.userData.arma as string | undefined
-      if (espadaDoPeao && !espadaDoPeao.fora && (armaDoPeao === 'katana' || armaDoPeao === 'espada')) {
-        tocarSom(armaDoPeao === 'katana' ? 'katana:saca' : 'espada:saca', espadaDoPeao.segundoSaque)
+      if (espadaDoPeao && !espadaDoPeao.fora && (armaDoPeao === 'katana' || armaDoPeao === 'espada' || armaDoPeao === 'kunai')) {
+        tocarSom(armaDoPeao === 'katana' ? 'katana:saca' : armaDoPeao === 'kunai' ? 'kunai:saca' : 'espada:saca', espadaDoPeao.segundoSaque)
       }
       sacarEspadaRPG(atacante, senha, () => {
         if (!ehRPG) {

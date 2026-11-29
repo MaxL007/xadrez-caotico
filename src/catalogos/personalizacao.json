@@ -39,7 +39,8 @@
     "p": [
       "nenhuma",
       "katana",
-      "espada"
+      "espada",
+      "kunai"
     ],
     "r": [
       "nenhuma",
@@ -98,7 +99,8 @@
       "nenhuma",
       "puxao",
       "empurrao"
-    ]
+    ],
+    "b": ["nenhuma", "caixao"]
   },
   "itens": {},
   "loja": {
@@ -113,6 +115,7 @@
       "botas:ferro": 25,
       "arma:katana": 35,
       "arma:espada": 30,
+      "arma:kunai": 30,
       "golpe:retalhamento": 80,
       "golpe:dempsey": 300,
       "golpe:espiral": 250
@@ -154,7 +157,8 @@
       "calca:grevas": 40,
       "botas:ferro": 30,
       "arma:cajado": 35,
-      "arma:cristal": 35
+      "arma:cristal": 35,
+      "golpe:caixao": 200
     },
     "q": {
       "cabeca:elmo": 50,

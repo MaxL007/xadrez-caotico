@@ -108,6 +108,13 @@ try {
   conferir('a katana sem a habilidade equipada não retalha', !katana.tocados.includes('retalho:corte'), katana.tocados.join(' '))
   const espada = await capturar('espada', { ...COM_PEAO, vestir: { p: { arma: 'espada' } } })
   conferir('a espada tem outro som ao sair da bainha', espada.tocados.includes('espada:saca') && !espada.tocados.includes('katana:saca'), espada.tocados.join(' '))
+  // a kunai (29/11): uma em cada mão, sacadas dos estojos das coxas, com o som delas (nem o da katana nem o da espada)
+  const kunai = await capturar('kunai', { ...COM_PEAO, vestir: { p: { arma: 'kunai' } } })
+  conferir(
+    'as kunais saem dos estojos com o som delas e a captura acontece',
+    kunai.tocados.includes('kunai:saca') && !kunai.tocados.includes('katana:saca') && !kunai.tocados.includes('espada:saca') && kunai.problemas.length === 0,
+    `${kunai.tocados.join(' ')} | ${kunai.problemas.join('; ')}`,
+  )
   await h('forcarGolpeSemArma', 'socos')
   const semArma = await capturar('sem arma', { ...COM_PEAO, vestir: {} })
   conferir('sem arma, não há som de saque', !semArma.tocados.some((s) => s.endsWith(':saca')), semArma.tocados.join(' '))
@@ -167,6 +174,23 @@ try {
   conferir('cristal: convocado e quebrado na peça', cristal.tocados.includes('cristal:convoca') && cristal.tocados.includes('cristal:quebra') && cristal.problemas.length === 0, `${cristal.tocados.join(' ')} | ${cristal.problemas.join('; ')}`)
   const cajado = await capturar('cajado', { ...COM_BISPO, vestir: { b: { arma: 'cajado' } } })
   conferir('cajado: o raio', cajado.tocados.includes('raio:q') && cajado.problemas.length === 0, cajado.tocados.join(' '))
+  // o Caixão de Areia (bispo, ideia do usuário, 29/11): a areia forma um cristal em volta da peça, ele sobe um pouco e o
+  // bispo compacta, esmagando; de longe, sem sair do lugar, com ou sem a arma
+  const CAIXAO = ['anime:brilho', 'caixao:junta', 'caixao:sobe', 'caixao:aperta', 'caixao:esmaga', 'caixao:desfaz']
+  const ateOAperto = (tocados) => tocados.slice(0, tocados.indexOf('caixao:esmaga'))
+  const caixao = await capturar('caixão de areia', { ...COM_BISPO, vestir: { b: { golpe: 'caixao' } }, vigiar: true })
+  conferir(
+    'caixão de areia: o brilho, a areia juntando, a subida, o aperto, o esmagamento e a areia caindo — sem socos nem raio',
+    naOrdem(caixao.tocados, CAIXAO) && !ateOAperto(caixao.tocados).some((som) => som.startsWith('soco') || som.startsWith('chute') || som === 'raio:q') && caixao.problemas.length === 0,
+    `${caixao.tocados.join(' ')} | ${caixao.problemas.join('; ')}`,
+  )
+  conferir('no caixão, a peça sobe um pouco do chão, sem sair da casa', caixao.caminho.alto > 0.25 && caixao.caminho.alto < 1.2 && caixao.caminho.andou < 0.3, JSON.stringify(caixao.caminho))
+  const caixaoComCajado = await capturar('caixão com o cajado', { ...COM_BISPO, vestir: { b: { arma: 'cajado', golpe: 'caixao' } } })
+  conferir(
+    'com o cajado na mão, o caixão de areia continua valendo (sem o raio)',
+    naOrdem(caixaoComCajado.tocados, CAIXAO) && !ateOAperto(caixaoComCajado.tocados).includes('raio:q') && caixaoComCajado.problemas.length === 0,
+    `${caixaoComCajado.tocados.join(' ')} | ${caixaoComCajado.problemas.join('; ')}`,
+  )
   await h('forcarGolpeSemArma', 'chute')
   const bispoSemArma = await capturar('bispo sem arma', { ...COM_BISPO, vestir: {} })
   conferir('bispo sem arma: vai até a peça e chuta, sem poder', chutou(bispoSemArma) && !bispoSemArma.tocados.includes('magia:b') && bispoSemArma.problemas.length === 0, `${bispoSemArma.tocados.join(' ')} | ${bispoSemArma.problemas.join('; ')}`)

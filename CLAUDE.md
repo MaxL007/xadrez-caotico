@@ -307,6 +307,28 @@ As pastas de `src` são por função:
   cheias sem buracos, traçadas da imagem pixel a pixel e simplificadas (`pecas/desenhos/espiral.json`, bisel fino como o
   da Dempsey). Fica em `combate/espiralAbsoluto.ts`; as fotos saem
   de `SO=espiral,espiral-de-lado node testes/fotos-armas.mjs`.
+- O bispo tem o Caixão de Areia (`b:golpe:caixao`, 200 óticoins; a ideia e a descrição são do usuário, 29/11, com o
+  Gaara de Naruto como referência, num desenho próprio). De longe (`aDistancia`), com ou sem a arma: o bispo não sai do
+  lugar e usa a mão esquerda (a direita fica com a arma).
+  - A mão erguida pra peça, a palma acende ("tiin").
+  - A areia se junta: 150 grãos saem do chão em volta, numa espiral, e vão formando, de baixo pra cima, um cristal de
+    areia (um prisma de seis faces com as pontas em pirâmide, `LatheGeometry` com 6 lados, textura de areia e as
+    arestas na cor da facção) em volta da vítima, que se encolhe com medo, presa e tremendo. O cristal cresce por um
+    plano de recorte que sobe (`corte`). O vento da areia gira em volta (`redemoinhoDeAr`, cor de areia).
+  - Formado, o cristal sobe um pouco (0,55 do tamanho da vítima: "uma distância não tão longe do chão") com ela dentro,
+    e um terço dos grãos corre do chão até ele, como uma coluna de areia.
+  - O "ma": parado no alto, tremendo, a mão estendida tremendo em dois.
+  - O aperto: o bispo fecha a mão de uma vez e puxa o tronco; o cristal compacta (58% da largura, 82% da altura), a peça
+    some esmagada dentro (o golpe que decide: `impactoDeAnime`, o estouro de riscos e o anel cor de areia, o tremor) e
+    os grãos estouram pra fora e caem no tabuleiro.
+  - O cristal se desfaz (desce e some) com a areia caindo, e o bispo segue pra casa.
+
+  Fica em `combate/caixaoDeAreia.ts` (as duas peças por cima do clipe, desfeito e refeito no laço, como o Puxão). Os
+  sons são `caixao:junta`, `caixao:sobe`, `caixao:aperta`, `caixao:esmaga` e `caixao:desfaz`. O símbolo é o
+  desenho do usuário (29/11): o cristal grande em pé, quebrado em facetas, com os cristais menores e os grãos voando em
+  volta, traçado da imagem pixel a pixel com os vãos brancos de dentro (`pecas/desenhos/caixao.json`, bisel fino como o
+  da Dempsey). A câmera inclui o alto do cristal (`caixao` em `areaDaLuta`). Fotos:
+  `SO=caixao node testes/fotos-armas.mjs`. Com uma habilidade só, o bispo ainda não tem o 2º bloco à venda.
 - Nas outras habilidades a vítima também reage: no Puxão, vê a rainha carregando, vira pra ela e se inclina pra trás com
   os braços na frente; puxada, resiste inclinada pra trás e arrastando os pés, se debatendo, até ser arrancada do chão
   (`ARRASTA_ATE`, `ARRANCA_ATE`). No Retalhamento, recua e cambaleia a cada corte, um pra cada lado (`sacudir`).
@@ -422,8 +444,15 @@ As pastas de `src` são por função:
      (`habilidadesIncompletas`).
 - Toda peça começa sem arma: as armas aparecem só em quem liberou e vestiu. O adversário online veste o que comprou, e a
   máquina veste o sorteio da partida (ver abaixo).
-  Peão: katana ou espada. Torre: marreta, machado (lâmina em meia-lua) ou maça. Cavalo: lança. Bispo: cajado ou cristal.
+  Peão: katana, espada ou kunai. Torre: marreta, machado (lâmina em meia-lua) ou maça. Cavalo: lança. Bispo: cajado ou cristal.
   Rainha: cajado, cristal ou lua. Rei: cajado, cristal ou cetro.
+- A kunai do peão (pedido do usuário, 29/11; `p:arma:kunai`, 30 óticoins) vai nas duas mãos: uma em cada mão
+  (`kunaiNaMao`, em equipamentos.ts: o anel no fim do cabo, o cabo enrolado com duas faixas e a lâmina em folha) e as
+  duas guardadas em bolsas próprias, uma em cada coxa (pedido do usuário: presas por duas tiras de couro em volta da
+  perna, a bolsa por fora com a tampa e a fivela, e o cabo e o anel da kunai pra fora, inclinados; `kunaisNasBolsas`). Usa as camadas da
+  espada (`naMao`/`naBainha`): aparecem e somem no sacar e guardar, e a katana e a bainha dela somem. A captura é o golpe
+  de espada; o saque tem som próprio (`kunai:saca`, dois raspões e o tilintar dos anéis). O expositor mostra o par cruzado
+  em X (`parDeKunais`), pra ficar claro que são duas. Pesa 0,8 no golpe que pesa.
 - Sem arma (`userData.arma === 'nenhuma'`), toda peça menos o cavalo, que pisoteia com as patas, vai até a vítima e luta
   com o corpo (`src/tabuleiro/combate/lutaSemArma.ts`): um jab e um direto, ou um chute de frente, sorteados, com sons próprios
   (`soco:jab`, `soco`, `chute:ar`, `chute`). A pose vai osso por osso por cima do clipe, com o IK de dois ossos de

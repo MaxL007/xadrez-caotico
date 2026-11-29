@@ -17,6 +17,7 @@ import { atualizarPuxoes, desfazerPosesDosPuxoes } from './combate/puxaoUniversa
 import { atualizarNocautes, desfazerPosesDosNocautes } from './combate/nocaute'
 import { atualizarDempseys, desfazerPosesDasDempseys } from './combate/dempseyRoll'
 import { atualizarEspirais, desfazerPosesDosEspirais } from './combate/espiralAbsoluto'
+import { atualizarCaixoes, desfazerPosesDosCaixoes } from './combate/caixaoDeAreia'
 import { atualizarEmpurroes, desfazerPosesDosEmpurroes } from './combate/empurraoUniversal'
 import { atualizarLancas, desfazerPosesDasLancas } from './combate/lancaDoCavalo'
 import { desesmaecer, esmaecer } from './cena/esmaecer'
@@ -1267,6 +1268,7 @@ export function ChessBoard3D() {
       desfazerInercia()
       desfazerPosturas()
       desfazerPosesDosNocautes()
+      desfazerPosesDosCaixoes()
       desfazerPosesDosEspirais()
       desfazerPosesDosEmpurroes()
       desfazerPosesDasLancas()
@@ -1284,6 +1286,7 @@ export function ChessBoard3D() {
       atualizarLancas(agoraDoCorpo)
       atualizarEmpurroes(agoraDoCorpo)
       atualizarEspirais(agoraDoCorpo)
+      atualizarCaixoes(agoraDoCorpo)
       atualizarNocautes(agoraDoCorpo)
       atualizarPosturas(agora)
       // a inércia é a última pose: o tronco inclinando ao andar e balançando ao parar

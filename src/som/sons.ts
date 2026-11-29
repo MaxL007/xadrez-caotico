@@ -402,6 +402,14 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sino(s, 1480, 1, 0.08, 0.45)
     return 1.5
   },
+  // as duas kunais saindo dos estojos das coxas: dois raspões curtos e agudos, quase juntos, e o tilintar dos anéis
+  'kunai:saca': (s) => {
+    sopro(s, { ataque: 0.01, dur: 0.12, vol: 0.2, freq: 2600, ate: 5200, q: 3 })
+    sopro(s, { inicio: 0.07, ataque: 0.01, dur: 0.11, vol: 0.18, freq: 2900, ate: 5600, q: 3 })
+    sino(s, 3300, 0.35, 0.04, 0.12)
+    sino(s, 3700, 0.3, 0.03, 0.17)
+    return 0.6
+  },
   'golpe:p': (s) => {
     sopro(s, { ataque: 0.05, dur: 0.1, vol: 0.2, freq: 900, ate: 3600, q: 1.2 })
     tom(s, { freq: 2600, ate: 1900, dur: 0.22, vol: 0.05, inicio: 0.12 })
@@ -662,6 +670,35 @@ export const SONS: Record<string, (s: Saida) => number> = {
     pancada(s, 110, 55, 0.16, 0.35)
     sopro(s, { dur: 0.12, vol: 0.1, freq: 600, q: 1.2 })
     return 0.25
+  },
+  // o Caixão de Areia (bispo): a areia correndo pelo chão e se juntando (um chiado que cresce), o cristal subindo (um
+  // ronco grave), a mão fechando (o tranco), o esmagamento (a areia compactando de uma vez, rangendo) e a areia caindo
+  'caixao:junta': (s) => {
+    sopro(s, { ataque: 0.5, dur: 1.4, vol: 0.2, freq: 3200, ate: 5200, q: 0.8, sustenta: 0.7 })
+    sopro(s, { inicio: 0.2, ataque: 0.6, dur: 1.2, vol: 0.12, freq: 900, ate: 1600, q: 1.1 })
+    for (let i = 0; i < 9; i++) sopro(s, { inicio: 0.15 + i * 0.13 + Math.random() * 0.05, dur: 0.05, vol: 0.05, freq: 5000 + Math.random() * 2500, q: 4 })
+    return 1.5
+  },
+  'caixao:sobe': (s) => {
+    tom(s, { freq: 70, ate: 95, ataque: 0.15, dur: 0.6, vol: 0.12, tipo: 'sawtooth' })
+    sopro(s, { ataque: 0.2, dur: 0.6, vol: 0.14, freq: 420, ate: 800, q: 1.2 })
+    return 0.7
+  },
+  'caixao:aperta': (s) => {
+    sopro(s, { ataque: 0.01, dur: 0.12, vol: 0.2, freq: 1800, ate: 900, q: 1.4 })
+    pancada(s, 120, 70, 0.1, 0.3)
+    return 0.25
+  },
+  'caixao:esmaga': (s) => {
+    pancada(s, 95, 32, 0.5, 0.6)
+    sopro(s, { dur: 0.35, vol: 0.4, freq: 2600, ate: 700, q: 0.8 })
+    for (let i = 0; i < 8; i++) sopro(s, { inicio: 0.02 + i * 0.05 + Math.random() * 0.02, dur: 0.02, vol: 0.13 - i * 0.012, freq: 1200 + Math.random() * 2600, q: 5 })
+    sopro(s, { inicio: 0.08, ataque: 0.05, dur: 0.6, vol: 0.18, freq: 5200, ate: 3000, q: 0.7 })
+    return 0.9
+  },
+  'caixao:desfaz': (s) => {
+    sopro(s, { ataque: 0.1, dur: 0.7, vol: 0.16, freq: 4200, ate: 2400, q: 0.7 })
+    return 0.8
   },
   // a hélice: o vento de cada meia volta, zunindo
   'puxao:gira': (s) => {
