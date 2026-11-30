@@ -9,6 +9,8 @@ import { acessoDaOpcao, blocoLiberado, escolhaDaParte, escolherOpcao, opcaoLiber
 import { nomeDaConquista } from './PainelConquistas'
 import { BLOCOS_DE_HABILIDADE, HABILIDADES, habilidadesDaPeca, numeroDoBloco, PRECO_DO_BLOCO, textoDoQueFaz } from '../conta/habilidades'
 import { criarExpositor, desenharNoExpositor, noSuporte } from '../tabuleiro/pecas/expositor'
+import { useCorDaVitrine, type CorDaVitrine } from './corDaVitrine'
+import { SeletorDeCor } from './SeletorDeCor'
 
 // Personalização, como no desenho do peão: a peça no meio e, dos lados, um quadrado por parte, ligado a ela por um
 // traço. O quadrado é um expositor: o equipamento daquela parte sozinho, girando sobre um pedestal, ou vazio. Na peça
@@ -39,7 +41,8 @@ function ossoDaParte(peca: Peca, parte: string): string {
   return ossos[parte]
 }
 
-type MontarExpositor = (tipo: string, parte: string, opcao: string) => THREE.Object3D | null
+type MontarExpositor = (tipo: string, parte: string, opcao: string, cor?: CorDaVitrine) => THREE.Object3D | null
+type MontarVitrine = (tipo: string, escolhas: Record<string, string>, cor?: CorDaVitrine) => VitrineDaPeca | null
 
 const rotuloDaParte = (t: Traduzir, peca: Peca, parte: string) => t((parte === 'arma' ? `personalizacao.arma.${peca}` : `personalizacao.parte.${parte}`) as ChaveTexto)
 /** Embaixo do quadrado cabe pouco: a habilidade especial vira só "Habilidade". */
@@ -63,11 +66,13 @@ interface PropsDaVitrine {
   escolhas: Record<string, string>
   selecionada: string
   onSelecionar: (parte: string) => void
-  montarVitrine: (tipo: string, escolhas: Record<string, string>) => VitrineDaPeca | null
+  montarVitrine: MontarVitrine
   montarExpositor: MontarExpositor
+  /** A cor das peças e dos equipamentos (as brancas ou as pretas). */
+  cor: CorDaVitrine
 }
 
-function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, montarExpositor }: PropsDaVitrine) {
+function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, montarExpositor, cor }: PropsDaVitrine) {
   const caixaRef = useRef<HTMLDivElement>(null)
   const quadradosRef = useRef<(HTMLButtonElement | null)[]>([])
   const tracosRef = useRef<SVGSVGElement>(null)
@@ -212,21 +217,21 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
     let tentativa = 0
     function montar() {
       const vestido = JSON.parse(assinatura) as Record<string, string>
-      const vitrine = montarVitrine(peca, vestido)
+      const vitrine = montarVitrine(peca, vestido, cor)
       if (!vitrine) {
         tentativa = window.setTimeout(montar, 400)
         return
       }
       const equipamentos = partesDaPeca(peca).map((parte) => {
         const escolha = vestido[parte.parte] ?? parte.opcoes[0]
-        return temAlgoVestido(parte, escolha) ? montarExpositor(peca, parte.parte, escolha) : null
+        return temAlgoVestido(parte, escolha) ? montarExpositor(peca, parte.parte, escolha, cor) : null
       })
       cenaRef.current?.trocar(vitrine, peca, equipamentos)
       setCarregando(false)
     }
     montar()
     return () => window.clearTimeout(tentativa)
-  }, [peca, assinatura, montarVitrine, montarExpositor])
+  }, [peca, assinatura, montarVitrine, montarExpositor, cor])
 
   function arrastar(e: PointerEvent<HTMLDivElement>) {
     if (arrasteRef.current === null) return
@@ -301,11 +306,12 @@ export function PainelPersonalizacao({
   montarExpositor,
 }: {
   t: Traduzir
-  montarVitrine: (tipo: string, escolhas: Record<string, string>) => VitrineDaPeca | null
+  montarVitrine: MontarVitrine
   /** O equipamento sozinho, fora da peça, pro expositor de cada quadrado. */
   montarExpositor: MontarExpositor
 }) {
   const personalizacao = usePersonalizacao()
+  const corDaVitrine = useCorDaVitrine()
   const [peca, setPeca] = useState<Peca>('p')
   const [selecionada, setSelecionada] = useState('cabeca')
   const [erro, setErro] = useState(false)
@@ -382,6 +388,8 @@ export function PainelPersonalizacao({
         ))}
       </div>
 
+      <SeletorDeCor t={t} />
+
       <Vitrine
         t={t}
         peca={peca}
@@ -390,6 +398,7 @@ export function PainelPersonalizacao({
         onSelecionar={setSelecionada}
         montarVitrine={montarVitrine}
         montarExpositor={montarExpositor}
+        cor={corDaVitrine}
       />
 
       {!personalizacao.conta && <p className="text-xs text-[#c9b48a]">🔒 {t('personalizacao.entrar')}</p>}

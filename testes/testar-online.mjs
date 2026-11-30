@@ -176,6 +176,13 @@ try {
       (await ana.locator('[data-item="k:arma:cetro"] [data-peca-da-arma]').innerText()) === 'Rei' &&
       (await ana.locator('[data-item="k:arma:cetro"]').innerText()).includes('50'),
   )
+  // a cor das peças na Loja e na Personalização (30/11): escolhida ali e guardada no aparelho
+  await ana.locator('[data-cor-da-vitrine] [role=radio]').nth(1).click()
+  conferir(
+    'a Loja mostra as peças nas pretas, e a cor fica guardada pra próxima vez',
+    (await ana.locator('[data-cor-da-vitrine]').first().getAttribute('data-cor-da-vitrine')) === 'b' && (await ana.evaluate(() => localStorage.getItem('xadrezCaotico:corDaVitrine'))) === 'b',
+  )
+  await ana.locator('[data-cor-da-vitrine] [role=radio]').nth(0).click()
   conferir('a lista comprida não aumenta o desenho além da parte à vista', await ana.evaluate(() => document.querySelector('[data-loja] > canvas').getBoundingClientRect().height <= document.querySelector('section[role=dialog]').getBoundingClientRect().height + 1))
   await ana.locator('[data-item="b:arma:livro"] button').first().click()
   await ana.locator('[data-item-aberto="b:arma:livro"]').waitFor()
@@ -186,7 +193,7 @@ try {
   await ana.locator('[data-habilidades-da-peca="p"]').waitFor()
   const habilidadesNaLoja = await ana.locator('[data-loja] [data-item]').evaluateAll((cartoes) => cartoes.map((c) => c.dataset.item))
   conferir(
-    'a aba Habilidades vende o retalhamento do peão, com o preço e o aviso da katana, a Dempsey Roll do peão por 300, o Espiral Absoluto do peão por 250, o Trovão Divino do cavalo por 300, o Caixão de Areia do bispo por 200, o Puxão e o Empurrão Universal da rainha por 500, e o 2º e o 3º bloco de cada peça com habilidade',
+    'a aba Habilidades vende o retalhamento do peão (sem depender da katana), a Dempsey Roll do peão por 300, o Espiral Absoluto do peão por 250, o Trovão Divino do cavalo por 300, o Caixão de Areia do bispo por 200, o Puxão e o Empurrão Universal da rainha por 500, e o 2º e o 3º bloco de cada peça com habilidade',
     habilidadesNaLoja.join(',') === 'p:golpe:retalhamento,p:golpe:dempsey,p:golpe:espiral,p:bloco:2,p:bloco:3,n:golpe:trovao,n:bloco:2,n:bloco:3,b:golpe:caixao,b:bloco:2,b:bloco:3,q:golpe:puxao,q:golpe:empurrao,q:bloco:2,q:bloco:3' &&
       (await ana.locator('[data-item="b:golpe:caixao"]').innerText()).includes('200') &&
       (await ana.locator('[data-item="n:golpe:trovao"]').innerText()).includes('300') &&
@@ -201,7 +208,7 @@ try {
       (await ana.locator('[data-item="q:golpe:puxao"]').innerText()).includes('500') &&
       (await ana.locator('[data-item="q:golpe:puxao"] [data-peca-da-arma]').innerText()) === 'Rainha' &&
       (await ana.locator('[data-item="p:golpe:retalhamento"]').innerText()).includes('80') &&
-      (await ana.locator('[data-item="p:golpe:retalhamento"] [data-peca-da-arma]').innerText()) === 'Peão · com a katana',
+      (await ana.locator('[data-item="p:golpe:retalhamento"] [data-peca-da-arma]').innerText()) === 'Peão',
     habilidadesNaLoja.join(', '),
   )
   await ana.getByRole('tab', { name: 'Armaduras', exact: true }).click()
@@ -473,13 +480,9 @@ try {
   conferir('voltar ao padrão tira a peça nova', true)
   await ana.locator('[data-caixa="golpe"]').click()
   await ana.locator('[data-opcoes="golpe"]').getByRole('radio', { name: 'Retalhamento', exact: true }).click()
-  await ana.locator('[data-dica-habilidade]').getByText('Vista a katana', { exact: false }).waitFor({ timeout: 30000 })
-  conferir('equipar o retalhamento com a espada na mão avisa que ele é da katana', true)
-  await ana.locator('[data-caixa="arma"]').click()
-  await ana.locator('[data-opcoes="arma"]').getByRole('radio', { name: 'Katana', exact: true }).click()
-  await ana.locator('[data-caixa="golpe"]').click()
-  await ana.waitForFunction(() => !document.querySelector('[data-dica-habilidade]')?.textContent.includes('Vista a katana'), null, { timeout: 30000, polling: 300 })
-  conferir('com a katana, o aviso some e o retalhamento fica equipado', (await ana.locator('[data-opcoes="golpe"]').getByRole('radio', { name: 'Retalhamento', exact: true }).getAttribute('aria-checked')) === 'true')
+  // o retalhamento deixou de ser da katana (30/11): com a espada na mão, fica equipado sem aviso
+  await ana.waitForFunction(() => document.querySelector('[data-opcoes="golpe"] [role=radio][aria-checked=true]')?.textContent.includes('Retalhamento'), null, { timeout: 30000, polling: 300 })
+  conferir('o retalhamento fica equipado com a espada na mão, sem aviso de katana', !(await ana.locator('[data-dica-habilidade]').innerText().catch(() => '')).includes('Vista a katana'))
   await botao(ana, 'Voltar').click()
   await botao(ana, 'Loja').click()
   await ana.locator('[data-loja] [data-item]').first().waitFor()

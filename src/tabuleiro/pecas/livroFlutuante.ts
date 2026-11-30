@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { DESENHO_NA_MEMORIA } from '../casas'
+import type { MateriaisDaPeca } from './equipamentos'
 
 // O livro de magia do bispo (pedido do usuário, 30/11: `b:arma:livro`, 100 óticoins). Não fica na mão: flutua ao lado
 // do bispo, na altura do peito, subindo e descendo devagar, entreaberto, e de vez em quando dá uma volta em torno da peça,
@@ -10,6 +11,9 @@ import { DESENHO_NA_MEMORIA } from '../casas'
 // lombada pra fora, as páginas pra dentro; a capa das peças é a que fica de frente. Como os grimórios antigos: a capa de couro com duas molduras douradas (as linhas
 // que limitam a capa), as cantoneiras de metal, as nervuras na lombada e as seis peças do xadrez em relevo dourado; por
 // dentro, as páginas, umas 100 (50 em cada metade, riscadas na borda), com texto e um diagrama.
+//
+// A capa e a lombada são da cor da peça (o material do corpo dela, o das brancas ou o das pretas) e os enfeites, do
+// dourado dela (pedido do usuário, 30/11: toda arma segue as cores da peça); só as folhas são de papel.
 //
 // O livro é um grupo filho da peça (fora do esqueleto): a lombada na origem, em pé, e as duas metades abrindo pra +X
 // (a da frente pra +Z, a de trás pra -Z). Na captura, o feitiço (combate/feiticoDoLivro.ts) o leva pra frente do bispo,
@@ -60,7 +64,6 @@ export interface Livro {
 // --- as texturas: a borda das folhas, riscada, e a página ---------------------------------------------------------
 
 interface Materiais {
-  couro: THREE.MeshStandardMaterial
   /** O miolo: a borda da frente e a do lado da lombada, a de cima e a de baixo, a página e o verso liso. */
   miolo: THREE.Material[]
   folha: THREE.MeshStandardMaterial
@@ -146,8 +149,6 @@ function materiaisDoLivro(): Materiais {
   const daPagina = papel(textoDaPagina)
   const liso = new THREE.MeshStandardMaterial({ color: 0xe9dab4, roughness: 0.95 })
   materiais = {
-    // dos dois lados: o vão da lombada, por dentro, aparece com o livro aberto
-    couro: new THREE.MeshStandardMaterial({ color: 0x4a1e14, roughness: 0.78, metalness: 0.05, side: THREE.DoubleSide }),
     // a ordem das faces da caixa: +x, -x, +y, -y, +z, -z
     miolo: [borda, borda, deitada, deitada, liso, daPagina],
     folha: new THREE.MeshStandardMaterial({ color: 0xffffff, map: textoDaPagina, roughness: 0.95, side: THREE.DoubleSide }),
@@ -216,6 +217,8 @@ interface Geometrias {
   enfeitesDeTras: THREE.BufferGeometry
   miolo: THREE.BufferGeometry
   lombada: THREE.BufferGeometry
+  /** A parede de dentro da lombada, que fecha o meio cilindro (aparece com o livro aberto). */
+  dentroDaLombada: THREE.BufferGeometry
   nervuras: THREE.BufferGeometry
   folha: THREE.BufferGeometry
 }
@@ -263,18 +266,21 @@ function geometriasDoLivro(): Geometrias {
       return geo
     }),
   )
+  const dentroDaLombada = new THREE.BoxGeometry(0.0012, ALTURA, raio * 2)
   const folha = new THREE.PlaneGeometry(LARGURA - 0.01, ALTURA - 0.016)
   folha.translate((LARGURA - 0.01) / 2 + 0.003, 0, 0)
-  geometrias = { capa, enfeitesDaFrente: juntar(enfeites), enfeitesDeTras: deTras, miolo, lombada, nervuras, folha }
+  geometrias = { capa, enfeitesDaFrente: juntar(enfeites), enfeitesDeTras: deTras, miolo, lombada, dentroDaLombada, nervuras, folha }
   return geometrias
 }
 
 // --- o livro ------------------------------------------------------------------------------------------------------
 
-/** O livro montado, fechado. `dourado` é o ouro da peça (o das coroas). */
-export function criarLivro(dourado: THREE.Material): Livro {
+/** O livro montado, fechado, nas cores da peça: a capa no material do corpo e os enfeites no dourado. */
+export function criarLivro(daPeca: MateriaisDaPeca): Livro {
   const g = geometriasDoLivro()
   const m = materiaisDoLivro()
+  const couro = daPeca.armadura
+  const dourado = daPeca.coroa
   const grupo = new THREE.Group()
   grupo.name = 'livro'
   const malha = (geo: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], pai: THREE.Object3D) => {
@@ -285,17 +291,18 @@ export function criarLivro(dourado: THREE.Material): Livro {
     return parte
   }
   const frente = new THREE.Group()
-  malha(g.capa, m.couro, frente)
+  malha(g.capa, couro, frente)
   // nesta capa, só as molduras: as de trás, espelhadas pra cá
   malha(g.enfeitesDeTras, dourado, frente).scale.z = -1
   malha(g.miolo, m.miolo, frente)
   const tras = new THREE.Group()
   // a metade de trás é a da frente espelhada (a capa e o miolo são simétricos), e leva a capa das peças: com o miolo
   // virado pro bispo, é esta que fica de frente
-  malha(g.capa, m.couro, tras).scale.z = -1
+  malha(g.capa, couro, tras).scale.z = -1
   malha(g.miolo, m.miolo, tras).scale.z = -1
   malha(g.enfeitesDaFrente, dourado, tras).scale.z = -1
-  malha(g.lombada, m.couro, grupo)
+  malha(g.lombada, couro, grupo)
+  malha(g.dentroDaLombada, couro, grupo)
   malha(g.nervuras, dourado, grupo)
   grupo.add(frente, tras)
   const folhas = Array.from({ length: FOLHAS_QUE_VIRAM }, () => {
@@ -347,8 +354,8 @@ function abrir(livro: Livro, angulo: number) {
 }
 
 /** O livro sozinho, pro expositor e pra promoção: meio aberto, mostrando a capa e as páginas. */
-export function livroSozinho(dourado: THREE.Material, angulo = 1.3): THREE.Group {
-  const livro = criarLivro(dourado)
+export function livroSozinho(daPeca: MateriaisDaPeca, angulo = 1.3): THREE.Group {
+  const livro = criarLivro(daPeca)
   abrir(livro, angulo)
   // a capa das peças (a da metade de trás) e as páginas pra frente
   livro.grupo.rotation.set(0.12, 0.9 + Math.PI, 0)

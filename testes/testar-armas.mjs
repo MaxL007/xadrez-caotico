@@ -131,8 +131,14 @@ try {
     retalho.tocados.filter((s) => s === 'retalho:corte').length >= 3 && retalho.tocados.includes('retalho:pedacos') && retalho.problemas.length === 0,
     `${retalho.tocados.join(' ')} | ${retalho.problemas.join('; ')}`,
   )
+  // o retalhamento vale com qualquer arma (30/11): com a espada, corta com ela; sem arma, com a lâmina de energia (sem socos)
+  const retalhou = (r) => r.tocados.filter((s) => s === 'retalho:corte').length >= 3 && r.tocados.includes('retalho:pedacos') && r.problemas.length === 0
   const retalhoDeEspada = await capturar('retalhamento com espada', { ...COM_PEAO, vestir: { p: { arma: 'espada', golpe: 'retalhamento' } } })
-  conferir('equipado, mas com a espada na mão, não retalha', !retalhoDeEspada.tocados.includes('retalho:corte') && retalhoDeEspada.tocados.includes('espada:saca'), retalhoDeEspada.tocados.join(' '))
+  conferir('com a espada na mão, retalha com ela', retalhou(retalhoDeEspada) && retalhoDeEspada.tocados.includes('espada:saca'), retalhoDeEspada.tocados.join(' '))
+  const retalhoSemArma = await capturar('retalhamento sem arma', { ...COM_PEAO, vestir: { p: { golpe: 'retalhamento' } } })
+  conferir('sem arma, retalha com a lâmina de energia, sem socos', retalhou(retalhoSemArma) && !retalhoSemArma.tocados.some((s) => s.startsWith('soco') || s.startsWith('chute')), retalhoSemArma.tocados.join(' '))
+  const retalhoDeKunai = await capturar('retalhamento com kunai', { ...COM_PEAO, vestir: { p: { arma: 'kunai', golpe: 'retalhamento' } } })
+  conferir('com as kunais, vai até a peça e retalha com elas (sem arremessar)', retalhou(retalhoDeKunai) && !retalhoDeKunai.tocados.includes('kunai:arremessa'), retalhoDeKunai.tocados.join(' '))
 
   // =================== os blocos de habilidade e a katana ===================
   // duas habilidades equipadas: a captura pergunta qual usar; escolhida a Dempsey Roll, a katana fica na bainha

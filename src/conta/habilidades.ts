@@ -21,8 +21,9 @@ export interface DadosDaHabilidade {
 }
 
 export const HABILIDADES: Record<string, DadosDaHabilidade> = {
-  // o peão de katana dá vários cortes rápidos e a peça se desfaz em pedaços
-  retalhamento: { peca: 'p', alcance: 'corpoACorpo', arma: { opcao: 'katana', aviso: 'personalizacao.habilidade.semKatana', naLoja: 'loja.comAKatana' } },
+  // o peão dá vários cortes rápidos e a peça se desfaz em pedaços; com ou sem arma (pedido do usuário, 30/11: deixou de
+  // ser da katana): com a katana, a espada ou as kunais na mão, corta com elas; sem nenhuma, com uma lâmina de energia
+  retalhamento: { peca: 'p', alcance: 'corpoACorpo' },
   // a rainha puxa a peça pela gravidade até a mão e esmaga no chão; vale com ou sem arma
   puxao: { peca: 'q', alcance: 'aDistancia' },
   // o peão boxeador: o oito da Dempsey Roll, ganchos dos dois lados e o gancho final que arremessa; com os punhos

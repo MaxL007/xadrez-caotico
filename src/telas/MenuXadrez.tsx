@@ -362,9 +362,9 @@ export function MenuXadrez({
   onNovoJogo: () => void
   onAbrirSala: (codigo: string) => void
   /** A peça vestida, sozinha, pra vitrine da Personalização. */
-  montarVitrine: (tipo: string, escolhas: Record<string, string>) => VitrineDaPeca | null
+  montarVitrine: (tipo: string, escolhas: Record<string, string>, cor?: 'w' | 'b') => VitrineDaPeca | null
   /** O equipamento sozinho, pro expositor de cada quadrado da Personalização. */
-  montarExpositor: (tipo: string, parte: string, opcao: string) => THREE.Object3D | null
+  montarExpositor: (tipo: string, parte: string, opcao: string, cor?: 'w' | 'b') => THREE.Object3D | null
   onImportou: () => void
   /** A prévia da Loja está passando no tabuleiro: o menu some, sem perder onde estava (a Loja reabre no item). */
   escondido?: boolean

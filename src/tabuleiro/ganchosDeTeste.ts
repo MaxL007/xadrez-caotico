@@ -68,12 +68,14 @@ export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
       })
       return nomes
     },
-    /** As partes da katana do modelo que aparecem na peça da casa. */
+    /** As partes da katana (a do modelo, que hoje fica sempre escondida, e a da arma, na mão ou na bainha) que aparecem
+     * na peça da casa. */
     katanaDaCasa: (casa: string) => {
       const partes: string[] = []
       pieceMeshBySquare.get(casa)?.traverse((filho) => {
         const material = filho.userData.material as string | undefined
         if (filho.visible && material && ['EspadaLamina', 'EspadaCabo', 'CaboBainha', 'BainhaKatana'].includes(material)) partes.push(material)
+        if (filho.visible && /^vestimenta:(naMao|naBainha):/.test(filho.name)) partes.push(filho.name)
       })
       return partes
     },

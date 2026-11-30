@@ -6,6 +6,7 @@ import { existeTexto } from '../../textos/idiomas'
 import { materiaisPorFaccao } from '../pecas/materiais'
 import { clipesRPGComPrefixo, guardarEspadaRPG, mostrarEspadaRPG, novaSequenciaRPG, sequenciaRPGValida, tocarClipeRPGUmaVez } from '../pecas/modelosRPG'
 import { emblemaDaHabilidade } from '../pecas/emblemas'
+import { laminaDeEnergia } from '../pecas/equipamentos'
 import { depoisDoCongelamento, type SensacaoDaPartida } from '../sensacao/golpeQuePesa'
 import { despedacar, rachadurasNoTabuleiro, rastroDeCorte, tremerTabuleiro } from './efeitosDasArmas'
 import { massaDaPeca } from '../sensacao/realismo'
@@ -81,15 +82,29 @@ function impactoDeAnime(c: CapturaComHabilidade, ponto: THREE.Vector3) {
 /** O meio do corpo de uma peça (no tamanho dela). */
 const meioDo = (peca: THREE.Object3D, altura = 0.45) => peca.position.clone().add(new THREE.Vector3(0, altura * peca.scale.y, 0))
 
-/** O retalhamento (peão de katana): o brilho na lâmina e um instante parado, uma série de cortes rápidos (cada um com o
- * rastro e a faísca) e, com a katana já na bainha, o golpe que decide: a peça se desfaz em pedaços. */
+/** O retalhamento (peão, com ou sem arma): o brilho na lâmina e um instante parado, uma série de cortes rápidos (cada um
+ * com o rastro e a faísca) e, com a lâmina já guardada, o golpe que decide: a peça se desfaz em pedaços. Com a katana, a
+ * espada ou as kunais na mão, corta com elas; sem nenhuma, aparece na mão uma lâmina de energia, na cor da facção, que
+ * some no fim (pedido do usuário, 30/11: a habilidade deixou de ser da katana). */
 function retalhar(c: CapturaComHabilidade) {
   const cortes = 4
   let feitos = 0
   const corDoCorte = corDoBrilho(c)
+  const comLamina = ['katana', 'espada', 'kunai'].includes(String(c.atacante.userData.arma ?? 'nenhuma'))
+  const energia = comLamina ? null : laminaDeEnergia(c.atacante, corDoCorte)
+  const apagarEnergia = () => {
+    if (!energia) return
+    energia.removeFromParent()
+    energia.geometry.dispose()
+    ;(energia.material as THREE.Material).dispose()
+  }
   const proximo = () => {
-    if (!c.vigente() || !sequenciaRPGValida(c.atacante, c.senha)) return
+    if (!c.vigente() || !sequenciaRPGValida(c.atacante, c.senha)) {
+      apagarEnergia()
+      return
+    }
     if (feitos === cortes) {
+      apagarEnergia()
       tocarSom('retalho:pedacos')
       impactoDeAnime(c, meioDo(c.vitima))
       const ms = c.sentirImpacto(1, true)
@@ -119,9 +134,9 @@ function retalhar(c: CapturaComHabilidade) {
     }, 170)
     if (!tocou) window.setTimeout(proximo, 300)
   }
-  // o brilho na lâmina e o instante parado antes de o primeiro corte sair
-  const lamina = c.atacante.getObjectByName('EspadaLamina')
-  brilhoDeAnime(c, lamina ? lamina.getWorldPosition(new THREE.Vector3()) : meioDo(c.atacante, 0.62))
+  // o brilho na mão da lâmina e o instante parado antes de o primeiro corte sair
+  const mao = c.atacante.getObjectByName('mixamorigRightHand') ?? c.atacante.getObjectByName('mixamorig:RightHand')
+  brilhoDeAnime(c, mao ? mao.getWorldPosition(new THREE.Vector3()) : meioDo(c.atacante, 0.62))
   window.setTimeout(proximo, 220)
 }
 

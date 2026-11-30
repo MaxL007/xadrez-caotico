@@ -58,8 +58,8 @@ export function posarMaoNaBainha(peca: THREE.Object3D): OssoSalvo[] {
   const depoisDaBoca = arma ? DEPOIS_DA_BOCA[arma] : undefined
   if (depoisDaBoca === undefined) return []
   const saya = sayaDa(peca)
-  // a katana: a saya tem de estar à vista (a promoção e o cavaleiro a escondem). A espada usa a linha da saya escondida
-  if (!saya || (arma === 'katana' && !saya.visible)) return []
+  // a katana e a espada são guardadas na linha da saya do modelo (escondida); o cavaleiro não tem espada
+  if (!saya || !peca.userData.espadaRPG) return []
   const linha = linhaDaBainhaDaKatana(saya)
   const quadril = ossoRPG(peca, 'Hips')
   if (!linha || !quadril) return []

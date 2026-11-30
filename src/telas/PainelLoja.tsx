@@ -7,6 +7,8 @@ import { urlDoAvatar } from '../conta/aparencia'
 import { acessoDaOpcao, blocoLiberado, comprarItem, NA_LOJA, opcaoLiberada, PECAS, usePersonalizacao, type Peca } from '../conta/personalizacao'
 import { CONQUISTAS, type SituacaoDasConquistas } from '../conta/conquistas'
 import { nomeDaConquista } from './PainelConquistas'
+import { useCorDaVitrine, type CorDaVitrine } from './corDaVitrine'
+import { SeletorDeCor } from './SeletorDeCor'
 import { temPrevia } from '../tabuleiro/fluxo/previaDaLoja'
 import { ErroDoServidor } from '../dados/servidor'
 import { Oticoin } from './ElementosDoJogador'
@@ -21,8 +23,8 @@ import { HABILIDADES, textoDoQueFaz } from '../conta/habilidades'
 // joga. Aberto grande, o item diz o que faz, como sair (o preço e, na arma, a conquista que também libera, com o
 // progresso) e, pra quem ainda não tem as óticoins, as conquistas mais perto de sair: a vontade de jogar mais.
 
-type MontarExpositor = (tipo: string, parte: string, opcao: string) => THREE.Object3D | null
-type MontarVitrine = (tipo: string, escolhas: Record<string, string>) => VitrineDaPeca | null
+type MontarExpositor = (tipo: string, parte: string, opcao: string, cor?: CorDaVitrine) => THREE.Object3D | null
+type MontarVitrine = (tipo: string, escolhas: Record<string, string>, cor?: CorDaVitrine) => VitrineDaPeca | null
 /** O item vestido na peça (pedido do usuário, 29/11: ver na Loja o equipamento na peça, mais chamativo): o mesmo item
  * com este final, no palco, é a peça inteira vestida com o que a pessoa já escolheu e o item no lugar. */
 const NA_PECA = '#naPeca'
@@ -75,9 +77,18 @@ function quemRola(el: HTMLElement): HTMLElement | null {
 }
 
 /** Um renderizador por cima da Loja, que só desenha dentro dos retângulos dos expositores. */
-function usePalco(raiz: React.RefObject<HTMLDivElement | null>, montarExpositor: MontarExpositor, itens: string[], montarVitrine?: MontarVitrine, escolhas: Record<string, Record<string, string>> = {}) {
+function usePalco(
+  raiz: React.RefObject<HTMLDivElement | null>,
+  montarExpositor: MontarExpositor,
+  itens: string[],
+  montarVitrine?: MontarVitrine,
+  escolhas: Record<string, Record<string, string>> = {},
+  cor: CorDaVitrine = 'w',
+) {
   const escolhasRef = useRef(escolhas)
   escolhasRef.current = escolhas
+  const corRef = useRef(cor)
+  corRef.current = cor
   const vistasRef = useRef(new Map<string, HTMLElement>())
   const giroManualRef = useRef<number | null>(null)
   const cenaRef = useRef<{ montar: (itens: string[]) => void } | null>(null)
@@ -112,7 +123,7 @@ function usePalco(raiz: React.RefObject<HTMLDivElement | null>, montarExpositor:
           if (item.endsWith(NA_PECA)) {
             // a peça inteira, vestida com o item por cima do que ela já usa
             const { peca, parte, opcao } = partesDoItem(item.slice(0, -NA_PECA.length))
-            const vitrine = montarVitrine?.(peca, { ...(escolhasRef.current[peca] ?? {}), [parte]: opcao })
+            const vitrine = montarVitrine?.(peca, { ...(escolhasRef.current[peca] ?? {}), [parte]: opcao }, corRef.current)
             if (!vitrine) continue
             vitrine.atualizar(0)
             const suporte = noSuporte(vitrine.grupo)
@@ -122,7 +133,7 @@ function usePalco(raiz: React.RefObject<HTMLDivElement | null>, montarExpositor:
             continue
           }
           const { peca, parte, opcao } = partesDoItem(item)
-          const equipamento = montarExpositor(peca, parte, opcao)
+          const equipamento = montarExpositor(peca, parte, opcao, corRef.current)
           if (!equipamento) continue
           const suporte = noSuporte(equipamento)
           equipamentos.set(item, suporte)
@@ -188,9 +199,10 @@ function usePalco(raiz: React.RefObject<HTMLDivElement | null>, montarExpositor:
   }, [raiz, montarExpositor, montarVitrine])
 
   const assinatura = itens.join('|')
+  // e de novo quando muda a cor
   useEffect(() => {
     cenaRef.current?.montar(assinatura.split('|'))
-  }, [assinatura, montarExpositor])
+  }, [assinatura, montarExpositor, cor])
 
   return { vistasRef, giroManualRef }
 }
@@ -247,6 +259,7 @@ export function PainelLoja({
   montarVitrine?: MontarVitrine
 }) {
   const personalizacao = usePersonalizacao()
+  const corDaVitrine = useCorDaVitrine()
   const [aba, setAba] = useState<Aba>('armaduras')
   const [peca, setPeca] = useState<Peca>('p')
   /** O item aberto grande, inteiro ('peça:parte:opção'). */
@@ -271,7 +284,7 @@ export function PainelLoja({
   /** No fim das armaduras, os atalhos pras armas e as habilidades daquela peça. */
   const atalhos = (['armas', 'habilidades'] as AbaPorPeca[]).filter((a) => POR_PECA[a].some((daPeca) => daPeca.peca === peca))
   const listaDoPalco = aba === 'armaduras' ? armaduras.map(([item]) => item) : TODOS_POR_PECA[aba]
-  const { vistasRef, giroManualRef } = usePalco(raizRef, montarExpositor, vistaDoAberto?.endsWith(NA_PECA) ? [...listaDoPalco, vistaDoAberto] : listaDoPalco, montarVitrine, personalizacao.escolhas)
+  const { vistasRef, giroManualRef } = usePalco(raizRef, montarExpositor, vistaDoAberto?.endsWith(NA_PECA) ? [...listaDoPalco, vistaDoAberto] : listaDoPalco, montarVitrine, personalizacao.escolhas, corDaVitrine)
 
   useEffect(() => {
     if (!rolarAte) return
@@ -503,6 +516,7 @@ export function PainelLoja({
         </div>
       )}
 
+      <SeletorDeCor t={t} />
       <p className="text-xs text-[#c9b48a]">{t(aba === 'armas' ? 'loja.explicacaoArmas' : aba === 'habilidades' ? 'loja.explicacaoHabilidades' : 'loja.explicacao')}</p>
       {erro && (
         <p role="alert" className="text-xs font-medium text-[#ffb4a8]">

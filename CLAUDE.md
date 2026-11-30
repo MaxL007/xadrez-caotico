@@ -178,15 +178,23 @@ As pastas de `src` são por função:
 
 - Aberta a toda conta, mas só o padrão de cada parte é livre. Catálogo em `src/catalogos/personalizacao.json`, o mesmo que o
   Worker confere: `loja` traz, por peça, o que se compra e o preço (tabela do usuário; a compra vale só pra aquela peça,
-  item `peça:parte:opção` na tabela `itens`), inclusive as armas e o retalhamento da katana (`p:golpe:retalhamento`);
+  item `peça:parte:opção` na tabela `itens`), inclusive as armas e o retalhamento (`p:golpe:retalhamento`);
   nenhuma arma sai por conquista, só pela Loja (pedido do usuário, 27/11; antes, `itens` dizia a conquista que também
   liberava cada arma, e hoje está vazio: o mecanismo continua no aparelho e no servidor, com `antigas` pra conquistas que
   saíram do catálogo, se um dia voltar). Quem já tinha recebido a conquista que liberava uma arma ficou com
   ela: a migração 0017 a registrou como comprada, em cada peça que a usava (pedido do usuário: o que foi ganho continua). A conta com
   `tudo_liberado` usa tudo. A escolha fica em `usuarios.personalizacao`, só o que foge do padrão; opção que saiu do
   catálogo é ignorada.
+- A Personalização e a Loja mostram as peças e os equipamentos nas brancas ou nas pretas (pedido do usuário, 30/11): o
+  seletor "Cor das peças" (`telas/SeletorDeCor.tsx`) fica nas duas telas, e a escolha é uma só pras duas, guardada no
+  aparelho (`telas/corDaVitrine.ts`, `xadrezCaotico:corDaVitrine`). `montarVitrine` e `montarExpositor` recebem a cor
+  (os materiais da facção, a marreta e os cajados do modelo); os símbolos das habilidades não mudam.
 - Habilidade especial é uma parte própria (`golpe`, catálogo `habilidades`, por peça): o peão, com o
-  retalhamento. Comprar não basta, tem de equipar na Personalização, e ele só sai com a katana na mão (a tela avisa).
+  retalhamento. Comprar não basta, tem de equipar na Personalização. O retalhamento deixou de ser da katana (pedido do
+  usuário, 30/11; o preço continua 80 e quem comprou continua com ele): vale com qualquer arma. Com a katana, a espada ou
+  as kunais na mão, o peão vai até a peça e corta com elas (com as kunais, não arremessa); sem arma, aparece na mão uma
+  lâmina de energia na cor da facção (`laminaDeEnergia`, a lâmina da katana em luz, presa ao osso da mão), que some no
+  fim.
   O expositor mostra o símbolo da habilidade (`src/tabuleiro/pecas/emblemas.ts`), não a arma: o do retalhamento é o desenho do
   usuário, três órbitas cruzadas (faixas achatadas e inclinadas, que de frente ficam grossas nas pontas como pincel) e
   dois cortes em crescente por cima. A compra continua sendo o item `p:golpe:retalhamento`.
@@ -520,6 +528,18 @@ As pastas de `src` são por função:
   do ombro esquerdo ao quadril direito, com a fivela e três kunais de lâmina pra baixo (`kunaisNaBandoleira`; por cima
   da couraça quando ela está vestida), e as bolsas das coxas são maiores, com a tampa dourada. O expositor mostra o par cruzado
   em X (`parDeKunais`), pra ficar claro que são duas. Pesa 0,8 no golpe que pesa.
+- A katana é feita em código (pedido do usuário, 30/11: "siga o padrão de uma katana"; a do modelo era larga e afinava
+  até a ponta, como uma cimitarra, com o cabo curto). A lâmina estreita de largura quase igual, com a curva leve pro dorso
+  (sori) e a ponta angulada (kissaki); a habaki, a tsuba redonda, o cabo longo (um terço da lâmina) trançado em
+  losangos, o menuki e o kashira; e a saya curva, de fio pra cima no obi, com o koiguchi, o kurikata, o sageo e o kojiri
+  (`katanaNaMao`, `katanaNaBainha`, em equipamentos.ts). Na mão, segue o eixo e a guarda da katana do modelo
+  (`baseDaKatanaNaMao`, lidos da pose de ligação), pra pegada dos clipes não mudar; guardada, segue a linha da bainha
+  (bainha.ts). As malhas da katana do modelo ficam sempre escondidas; o sacar e o guardar trocam as camadas, como na
+  espada.
+- Toda arma segue as cores da peça (pedido do usuário, 30/11, também pras armas que vierem): as partes usam os papéis de
+  `MateriaisDaPeca` (corpo, detalhe, dourado, brilho e o aço da lâmina), nunca uma cor fixa, pra arma das pretas sair
+  diferente da das brancas. O livro de magia segue: a capa no corpo da peça e os enfeites no dourado (só as folhas são
+  de papel).
 - O peão sem arma não faz os movimentos da katana (bug visto pelo usuário, 29/11): a katana do modelo some, mas os dados
   do saque ficavam, e os gestos sacavam e guardavam com a mão vazia. Agora `espadaRPG.semLamina` (em `vestirPeca`) faz o
   sacar e o guardar não acontecerem, e ele só faz os gestos de mão livre (os outros são feitos segurando a espada).
@@ -562,7 +582,7 @@ As pastas de `src` são por função:
 
   Fotos: `SO=lanca,enquadra-lanca,cavalo node testes/fotos-armas.mjs`.
 - O ataque da captura segue a arma (`src/tabuleiro/combate/efeitosDasArmas.ts`, cada um com som próprio em `sons.ts`):
-  retalhamento da katana (vários cortes e a peça em pedaços, só pra quem comprou), marreta (rachaduras desenhadas a cada
+  retalhamento (vários cortes e a peça em pedaços, só pra quem comprou), marreta (rachaduras desenhadas a cada
   pancada e o tabuleiro tremendo), machado (a peça cortada ao meio por plano de recorte; a metade de cima é cópia pelo
   `SkeletonUtils`, sem o userData, que tem o mixer), maça (a torre para no alcance do cabo inteiro, `alcanceDaMaca`, e o golpe para
   com a bola encostada no peito, `pancadaNoPeito`: a vítima vira de frente, o espinho da ponta do cabo entra no peito e o
@@ -579,8 +599,8 @@ As pastas de `src` são por função:
   continua mostrando o preço (pedido do usuário, 30/11): "✓ Comprado" com o que foi pago, ou "✓ Liberado" com o preço de
   hoje no que veio de graça (conquista, conta liberada) e no comprado antes de o preço ser guardado.
 - Na aba, cada quadrado é um expositor: o equipamento sozinho, girando num pedestal (`src/tabuleiro/pecas/expositor.ts`),
-  montado por `montarExpositor` (`tabuleiro/pecas/vitrine.ts`) e `equipamentoSozinho` (equipamentos.ts). A katana e o cajado de sempre
-  são recortados do modelo. A Loja usa o mesmo expositor: um canvas por cima dela desenha cada cartão no seu retângulo,
+  montado por `montarExpositor` (`tabuleiro/pecas/vitrine.ts`) e `equipamentoSozinho` (equipamentos.ts). O cajado de sempre
+  é recortado do modelo; a katana é a feita em código (`katanaSozinha`: em pé, com a saya ao lado). A Loja usa o mesmo expositor: um canvas por cima dela desenha cada cartão no seu retângulo,
   e tocar no cartão abre o equipamento grande, pra girar.
 - A prévia da Loja ("Ver em ação", pedido do usuário pra dar vontade de comprar): cada arma e habilidade tem o botão, no
   cartão e no item aberto. O menu some (fica montado, escondido, pra Loja voltar no item), o tabuleiro da tela inicial

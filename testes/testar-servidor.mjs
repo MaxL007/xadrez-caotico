@@ -926,7 +926,7 @@ try {
   conferir('o cabresto de guerra está à venda pelo preço da tabela', (await comprar('n:cabresto:guerra')).status === 402)
   conferir('as armas estão à venda: a lança do cavalo', (await comprar('n:arma:lanca')).status === 402)
   conferir('e o livro de magia do bispo', (await comprar('b:arma:livro')).status === 402)
-  conferir('e o retalhamento da katana', (await comprar('p:golpe:retalhamento')).status === 402)
+  conferir('e o retalhamento', (await comprar('p:golpe:retalhamento')).status === 402)
   const semSaldoProPuxao = await comprar('q:golpe:puxao')
   conferir('o Puxão Universal está à venda (sem saldo, não compra)', semSaldoProPuxao.status === 402, JSON.stringify(semSaldoProPuxao.json))
   conferir('o Empurrão Universal também (sem saldo, não compra)', (await comprar('q:golpe:empurrao')).status === 402)

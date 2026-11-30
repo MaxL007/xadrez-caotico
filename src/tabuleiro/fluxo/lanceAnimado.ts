@@ -573,7 +573,8 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       const semArma = ehRPG && tipoAtacante !== 'n' && armaDoAtacante === 'nenhuma' && !habilidade
       // com arma, rei, dama e bispo atacam à distância (cada arma com o seu poder); peão e torre vão até a
       // vítima e golpeiam com a arma
-      const aDistancia = ehRPG && !semArma && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k' || (tipoAtacante === 'p' && armaDoAtacante === 'kunai'))
+      // (a habilidade que chega aqui é de perto, o retalhamento: com as kunais, ele vai até a vítima e corta com elas)
+      const aDistancia = ehRPG && !semArma && !habilidade && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k' || (tipoAtacante === 'p' && armaDoAtacante === 'kunai'))
 
       /** Vira pra vítima e vai até ficar a `alcance` dela; `depois` roda ao chegar. */
       const chegarPerto = (alcance: number, depois: () => void) => {
