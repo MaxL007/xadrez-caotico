@@ -35,26 +35,38 @@ jobs:
       run:
         working-directory: worker
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # só publica quando o servidor mudou (worker/, os catálogos e o relógio que ele lê); sem o envio anterior (rodado à
+      # mão), publica
+      - name: O servidor mudou?
+        id: mudou
+        working-directory: ${{ github.workspace }}
+        run: |
+          antes='${{ github.event.before }}'
+          if [ -z "$antes" ] || ! git cat-file -e "$antes^{commit}" 2>/dev/null; then echo "sim=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$antes" HEAD -- worker src/catalogos src/jogo; then echo "sim=false" >> "$GITHUB_OUTPUT"
+          else echo "sim=true" >> "$GITHUB_OUTPUT"; fi
       # sem os segredos (não cadastrados, ou com outro nome), o servidor não sai por aqui e o site segue: o aviso fica no
       # resumo da execução, e o servidor é publicado à mão (ver CLAUDE.md)
-      - uses: actions/checkout@v4
       - name: Sem os segredos da Cloudflare, não publica
-        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        if: steps.mudou.outputs.sim == 'true' && (env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '')
         run: echo "::warning::Os segredos CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID não chegaram a este job; o servidor não foi publicado pelo GitHub."
       # o wrangler 4 pede o Node 22
       - uses: actions/setup-node@v4
-        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        if: steps.mudou.outputs.sim == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: worker/package-lock.json
       - run: npm ci
-        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        if: steps.mudou.outputs.sim == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
       - name: Migrações do banco
-        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        if: steps.mudou.outputs.sim == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         run: npx wrangler d1 migrations apply xadrez-caotico --remote
       - name: Publica o Worker
-        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        if: steps.mudou.outputs.sim == 'true' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         run: npx wrangler deploy
 
   build:

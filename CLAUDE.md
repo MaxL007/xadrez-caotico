@@ -685,8 +685,10 @@ As pastas de `src` são por função:
   da linha deles, e mexer nele pede o token com a permissão `workflow`. O `deploy.yml` publica o servidor antes do site (desde 30/11; antes era à mão, pelo MCP da Cloudflare): o job
   `servidor` aplica as migrações novas do D1 (`wrangler d1 migrations apply --remote`) e roda o `wrangler deploy`, com
   os segredos do repositório `CLOUDFLARE_API_TOKEN` (token do login de desenvolvimento, limitado à conta de origem do
-  servidor: Workers Scripts e D1, Edit) e `CLOUDFLARE_ACCOUNT_ID`, com o Node 22 (o wrangler 4 pede). Se ele falhar, o site não
-  sai; sem os segredos, ele só avisa e o site segue, e o servidor sai à mão pelo MCP (em 30/11 os segredos chegaram vazios
+  servidor: Workers Scripts e D1, Edit) e `CLOUDFLARE_ACCOUNT_ID`, com o Node 22 (o wrangler 4 pede). Só age quando o envio
+  mexeu em `worker/`, `src/catalogos` ou `src/jogo` (o passo "O servidor mudou?"). Se ele falhar, o site não sai (em
+  30/11 as migrações deram "database could not be found", 7404: a conta do segredo ou o acesso do token não é a conta de
+  origem); sem os segredos, ele só avisa e o site segue, e o servidor sai à mão pelo MCP (em 30/11 os segredos chegaram vazios
   ao job: o servidor saiu pelo MCP, com o código publicado remendado só com as mudanças, em vez do pacote inteiro). O `deploy.yml` chama
   o testes.yml sem os de tela (`com_tela: false`) antes de publicar: os de tela dependem de tempo e às vezes falham no GitHub
   sem o jogo ter problema, e com o servidor já publicado o site não pode ficar esperando. Mexer em `.github/workflows`
