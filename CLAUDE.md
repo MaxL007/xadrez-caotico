@@ -342,6 +342,8 @@ As pastas de `src` são por função:
     no chão e relâmpagos curtos piscando dentro, cada vez mais seguidos), e o vento gira nela (`redemoinhoDeAr`). A
     vítima olha pra cima: a cabeça e o pescoço pra trás, o peito arqueado, os braços abertos de medo, tremendo em dois.
   - A vítima vira pro cavalo no começo, pro casco acertar o peito pela frente.
+  - O salto de sempre do cavalo só vale sem habilidade (bug visto pelo usuário, 30/11: o ramo do salto, em lanceAnimado,
+    vinha antes do das habilidades, e o Trovão nunca saía; o testar-armas, que pegaria isso, só roda à mão).
   - Uns segundos depois (3 s do começo), o relâmpago sai da nuvem e o cavalo desce dentro dele, reto e acelerando, num
     mergulho (o clipe parado em 0,85 s, o nariz um pouco pra baixo), com uma pata só no peito da vítima, a dianteira
     direita (pedido do usuário, 30/11): ela estica por IK de dois ossos (`Pata_DD` e `Canela_DD`, com o casco na ponta da
@@ -493,8 +495,10 @@ As pastas de `src` são por função:
 - O livro de magia do bispo (`b:arma:livro`, 100 óticoins; pedido do usuário, 30/11) não vai na mão: flutua ao lado dele,
   do lado esquerdo, na altura do peito, subindo e descendo devagar, entreaberto (`pecas/livroFlutuante.ts`: um grupo filho
   da peça, fora do esqueleto, posto a cada quadro por `moverLivros` no tabuleiro e `moverLivro` na vitrine). De 9 a 17 s,
-  dá uma volta em torno da peça, abrindo no caminho; de 6 a 13 s, abre ali mesmo, as páginas viradas pra fora, e seis
-  folhas viram sozinhas (pedido do usuário). Como os grimórios antigos: a capa de couro com duas molduras douradas, as
+  dá uma volta em torno da peça, abrindo no caminho; de 6 a 13 s, abre ali mesmo, as páginas um pouco pra cima, e seis
+  folhas viram sozinhas (pedido do usuário). O miolo fica sempre virado pro bispo, como um livro que ele lê (pedido do
+  usuário, 30/11): a lombada pra fora e as páginas pra dentro, então a lombada fica a 0,32 do meio, pra borda das folhas
+  não encostar no braço; a capa das peças é a da metade de trás do grupo, a que fica de frente. Como os grimórios antigos: a capa de couro com duas molduras douradas, as
   cantoneiras, a lombada com quatro nervuras e as seis peças do xadrez em relevo (torre, rei e rainha em cima; bispo,
   cavalo e peão embaixo); por dentro, 50 folhas de cada lado riscadas na borda (umas 100) e a página com texto, um
   diagrama de tabuleiro e um círculo de feitiço (texturas desenhadas em canvas). As geometrias e os materiais são feitos uma

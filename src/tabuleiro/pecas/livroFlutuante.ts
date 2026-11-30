@@ -6,7 +6,8 @@ import { DESENHO_NA_MEMORIA } from '../casas'
 // O livro de magia do bispo (pedido do usuário, 30/11: `b:arma:livro`, 100 óticoins). Não fica na mão: flutua ao lado
 // do bispo, na altura do peito, subindo e descendo devagar, entreaberto, e de vez em quando dá uma volta em torno da peça,
 // abrindo no caminho, e volta pro lugar. Às vezes, ali mesmo, abre e as folhas viram sozinhas, umas seis, e fecha de novo
-// (pedido do usuário, 30/11). Como os grimórios antigos: a capa de couro com duas molduras douradas (as linhas
+// (pedido do usuário, 30/11). O miolo fica sempre virado pro bispo, como um livro que ele lê (pedido do usuário, 30/11): a
+// lombada pra fora, as páginas pra dentro; a capa das peças é a que fica de frente. Como os grimórios antigos: a capa de couro com duas molduras douradas (as linhas
 // que limitam a capa), as cantoneiras de metal, as nervuras na lombada e as seis peças do xadrez em relevo dourado; por
 // dentro, as páginas, umas 100 (50 em cada metade, riscadas na borda), com texto e um diagrama.
 //
@@ -23,8 +24,9 @@ const FOLHAS_POR_METADE = 50
 /** As folhas soltas que viram no feitiço. */
 const FOLHAS_QUE_VIRAM = 3
 
-/** Onde o livro descansa, no espaço da peça: do lado esquerdo do bispo (+X), um pouco à frente, na altura do peito. */
-const REPOUSO = { x: 0.27, y: 0.47, z: 0.06 }
+/** Onde a lombada descansa, no espaço da peça: do lado esquerdo do bispo (+X), um pouco à frente, na altura do peito. As
+ * folhas vão dali pra dentro, então fica longe o bastante pra borda delas não encostar no braço (até 0,155 do meio). */
+const REPOUSO = { x: 0.31, y: 0.47, z: 0.07 }
 const ANGULO_DO_REPOUSO = Math.atan2(REPOUSO.x, REPOUSO.z)
 const RAIO_DO_REPOUSO = Math.hypot(REPOUSO.x, REPOUSO.z)
 /** A volta em torno da peça: quanto dura e de quanto em quanto tempo (sorteado entre os dois). */
@@ -284,15 +286,15 @@ export function criarLivro(dourado: THREE.Material): Livro {
   }
   const frente = new THREE.Group()
   malha(g.capa, m.couro, frente)
-  malha(g.enfeitesDaFrente, dourado, frente)
+  // nesta capa, só as molduras: as de trás, espelhadas pra cá
+  malha(g.enfeitesDeTras, dourado, frente).scale.z = -1
   malha(g.miolo, m.miolo, frente)
   const tras = new THREE.Group()
-  // a metade de trás é a da frente virada (a capa e o miolo são simétricos; os enfeites de trás são só as molduras)
-  const capaDeTras = malha(g.capa, m.couro, tras)
-  capaDeTras.scale.z = -1
-  const mioloDeTras = malha(g.miolo, m.miolo, tras)
-  mioloDeTras.scale.z = -1
-  malha(g.enfeitesDeTras, dourado, tras)
+  // a metade de trás é a da frente espelhada (a capa e o miolo são simétricos), e leva a capa das peças: com o miolo
+  // virado pro bispo, é esta que fica de frente
+  malha(g.capa, m.couro, tras).scale.z = -1
+  malha(g.miolo, m.miolo, tras).scale.z = -1
+  malha(g.enfeitesDaFrente, dourado, tras).scale.z = -1
   malha(g.lombada, m.couro, grupo)
   malha(g.nervuras, dourado, grupo)
   grupo.add(frente, tras)
@@ -348,7 +350,8 @@ function abrir(livro: Livro, angulo: number) {
 export function livroSozinho(dourado: THREE.Material, angulo = 1.3): THREE.Group {
   const livro = criarLivro(dourado)
   abrir(livro, angulo)
-  livro.grupo.rotation.set(0.12, 0.9, 0)
+  // a capa das peças (a da metade de trás) e as páginas pra frente
+  livro.grupo.rotation.set(0.12, 0.9 + Math.PI, 0)
   const suporte = new THREE.Group()
   suporte.add(livro.grupo)
   return suporte
@@ -366,8 +369,8 @@ export function moverLivro(peca: THREE.Object3D, agora: number) {
   let altura = REPOUSO.y + 0.012 * Math.sin(agora / 650 + livro.fase)
   let abertura = 0.12 + 0.05 * Math.sin(agora / 1100 + livro.fase)
   let balanco = 0.35 * Math.sin(agora / 2700 + livro.fase)
-  /** Na leitura, o quanto o livro já virou as páginas pra fora da peça. */
-  let praFora = 0
+  /** Na leitura, o quanto o livro já abriu pro bispo ler. */
+  let lendo = 0
   if (livro.volta !== null) {
     const u = (agora - livro.volta) / VOLTA_MS
     if (u >= 1) {
@@ -396,19 +399,16 @@ export function moverLivro(peca: THREE.Object3D, agora: number) {
       const aberto = sobe(t, 0, 380) * (1 - sobe(t, LEITURA_MS - 420, LEITURA_MS))
       abertura += (2.15 - abertura) * aberto
       balanco *= 1 - aberto
-      praFora = aberto
+      lendo = aberto
       virarFolhas(livro, t, 480, FOLHAS_DA_LEITURA, 270, 330, abertura)
     }
   }
   const posicao = new THREE.Vector3(Math.sin(angulo) * raio, altura, Math.cos(angulo) * raio)
-  // a capa da frente virada pra fora da peça, sempre
-  let giro = angulo + (Math.PI / 2 - ANGULO_DO_REPOUSO) + balanco
+  // o miolo virado pro bispo, sempre (o livro abre pra +X): a lombada fica pra fora
+  let giro = angulo + Math.PI / 2 + balanco
   let inclina = 0.1
-  // lendo, vira as páginas abertas pra fora da peça, à vista, e um pouco pra cima
-  if (praFora > 0) {
-    giro = entreAngulos(giro, angulo - Math.PI / 2, praFora)
-    inclina += 0.2 * praFora
-  }
+  /** Lendo, as páginas sobem um pouco, pra cabeça dele. */
+  let ergue = 0.3 * lendo
   if (livro.feitico) {
     const t = agora - livro.feitico.inicio
     if (t >= FEITICO.fim) {
@@ -422,13 +422,14 @@ export function moverLivro(peca: THREE.Object3D, agora: number) {
       giro = entreAngulos(giro, Math.atan2(-rumo.z, rumo.x), peso)
       abertura += (2.5 - abertura) * peso
       inclina += 0.25 * peso
+      ergue *= 1 - peso
       // as folhas soltas viram depressa, uma depois da outra, de trás pra frente
       virarFolhas(livro, t, FEITICO.folheiaDe, livro.folhas.length, 140, 260, abertura)
     }
   }
   abrir(livro, abertura)
   livro.grupo.position.copy(posicao)
-  livro.grupo.rotation.set(inclina, giro, 0.06 * Math.sin(agora / 1700 + livro.fase), 'YXZ')
+  livro.grupo.rotation.set(inclina, giro, ergue + 0.06 * Math.sin(agora / 1700 + livro.fase), 'YXZ')
 }
 
 /** O tabuleiro, a cada quadro. */

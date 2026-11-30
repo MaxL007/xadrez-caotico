@@ -497,8 +497,9 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       }
 
       // cavalo: salta até a casa e, ainda no ar, as patas da frente acertam o peito da vítima (que vira pra ele ao ver o
-      // salto): a força do cavalo a joga longe, pela física das massas (nocaute.ts), e ele pousa na casa dela
-      if (tipoAtacante === 'n' && ehRPG && pecaSaltaRPG(atacante)) {
+      // salto): a força do cavalo a joga longe, pela física das massas (nocaute.ts), e ele pousa na casa dela. Com uma
+      // habilidade, é ela que vale (bug visto pelo usuário, 30/11: o Trovão Divino nunca saía, o cavalo saltava sempre)
+      if (tipoAtacante === 'n' && ehRPG && pecaSaltaRPG(atacante) && !habilidade) {
         const de = { x: atacante.position.x, z: atacante.position.z }
         // o lance só termina com o cavalo pousado E a vítima já fora de cena — antes a vez passava
         // com ela ainda voando, e ficava uma peça a mais no tabuleiro até ela sumir
