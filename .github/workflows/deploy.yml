@@ -37,11 +37,10 @@ jobs:
     steps:
       # sem os segredos (não cadastrados, ou com outro nome), o servidor não sai por aqui e o site segue: o aviso fica no
       # resumo da execução, e o servidor é publicado à mão (ver CLAUDE.md)
+      - uses: actions/checkout@v4
       - name: Sem os segredos da Cloudflare, não publica
         if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
         run: echo "::warning::Os segredos CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID não chegaram a este job; o servidor não foi publicado pelo GitHub."
-      - uses: actions/checkout@v4
-        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
       # o wrangler 4 pede o Node 22
       - uses: actions/setup-node@v4
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
