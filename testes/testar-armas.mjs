@@ -109,11 +109,12 @@ try {
   const espada = await capturar('espada', { ...COM_PEAO, vestir: { p: { arma: 'espada' } } })
   conferir('a espada tem outro som ao sair da bainha', espada.tocados.includes('espada:saca') && !espada.tocados.includes('katana:saca'), espada.tocados.join(' '))
   // a kunai (29/11): uma em cada mão, sacadas das bolsas das coxas e arremessadas de longe, com o som delas
-  const naOrdemDaKunai = (tocados, sons) => sons.every((som, i) => i === 0 || tocados.indexOf(sons[i - 1]) < tocados.indexOf(som)) && sons.every((som) => tocados.includes(som))
+  // os sons na ordem dada (cada um depois do anterior), todos tocados
+  const naOrdem = (tocados, sons) => sons.every((som, i) => i === 0 || tocados.indexOf(sons[i - 1]) < tocados.indexOf(som)) && sons.every((som) => tocados.includes(som))
   const kunai = await capturar('kunai', { ...COM_PEAO, vestir: { p: { arma: 'kunai' } } })
   conferir(
     'a kunai é de longe: o peão saca as duas, arremessa e elas cravam na peça (sem o som da katana nem da espada)',
-    naOrdemDaKunai(kunai.tocados, ['kunai:saca', 'kunai:arremessa', 'kunai:crava']) && !kunai.tocados.includes('katana:saca') && !kunai.tocados.includes('espada:saca') && kunai.problemas.length === 0,
+    naOrdem(kunai.tocados, ['kunai:saca', 'kunai:arremessa', 'kunai:crava']) && !kunai.tocados.includes('katana:saca') && !kunai.tocados.includes('espada:saca') && kunai.problemas.length === 0,
     `${kunai.tocados.join(' ')} | ${kunai.problemas.join('; ')}`,
   )
   await h('forcarGolpeSemArma', 'socos')
@@ -171,8 +172,13 @@ try {
 
   // =================== bispo, rainha e rei ===================
   const COM_BISPO = { pgn: '1. e4 e5 2. Bc4 d6', de: 'c4', para: 'f7' }
-  const cristal = await capturar('cristal', { ...COM_BISPO, vestir: { b: { arma: 'cristal' } } })
-  conferir('cristal: convocado e quebrado na peça', cristal.tocados.includes('cristal:convoca') && cristal.tocados.includes('cristal:quebra') && cristal.problemas.length === 0, `${cristal.tocados.join(' ')} | ${cristal.problemas.join('; ')}`)
+  // o livro de magia do bispo (30/11): voa pra frente, abre, as folhas viram e o feitiço sai das páginas e derruba a peça
+  const livro = await capturar('livro de magia', { ...COM_BISPO, vestir: { b: { arma: 'livro' } } })
+  conferir(
+    'livro de magia: abre, as folhas viram, o feitiço sai e explode na peça — sem o raio do cajado',
+    naOrdem(livro.tocados, ['livro:abre', 'livro:folheia', 'livro:feitico', 'explosao:b']) && !livro.tocados.includes('raio:q') && livro.problemas.length === 0,
+    `${livro.tocados.join(' ')} | ${livro.problemas.join('; ')}`,
+  )
   const cajado = await capturar('cajado', { ...COM_BISPO, vestir: { b: { arma: 'cajado' } } })
   conferir('cajado: o raio', cajado.tocados.includes('raio:q') && cajado.problemas.length === 0, cajado.tocados.join(' '))
   // o Caixão de Areia (bispo, ideia do usuário, 29/11): a areia forma um cristal em volta da peça, ele sobe um pouco e o
@@ -205,7 +211,6 @@ try {
   conferir('rei sem arma: chute, sem a onda', chutou(reiSemArma) && !reiSemArma.tocados.includes('onda:k') && reiSemArma.problemas.length === 0, `${reiSemArma.tocados.join(' ')} | ${reiSemArma.problemas.join('; ')}`)
   await h('forcarGolpeSemArma', null)
   // o Puxão Universal: a rainha puxa a peça pela gravidade, segura pela cabeça e esmaga no chão; com ou sem arma
-  const naOrdem = (tocados, sons) => sons.every((som, i) => i === 0 || tocados.indexOf(sons[i - 1]) < tocados.indexOf(som)) && sons.every((som) => tocados.includes(som))
   const PUXAO = ['puxao:chama', 'puxao:arrasta', 'puxao:agarra', 'puxao:esmaga']
   // só o que tocou até a pancada do puxão: depois vem a resposta da máquina (o rei tomando a rainha, por exemplo)
   const ateAPancada = (tocados) => tocados.slice(0, tocados.indexOf('puxao:esmaga'))
@@ -240,11 +245,14 @@ try {
     `${empurrao.tocados.join(' ')} | ${empurrao.problemas.join('; ')}`,
   )
   conferir('a peça empurrada voa pra fora do tabuleiro e cai na mesa', empurrao.caminho.longe > 4.7 && empurrao.caminho.baixo < -0.2, JSON.stringify(empurrao.caminho))
-  const empurraoComCajado = await capturar('empurrão com o cajado', { ...COM_RAINHA, vestir: { q: { arma: 'cajado', golpe: 'empurrao' } } })
+  // o cristal ficou só da rainha (30/11)
+  const cristal = await capturar('cristal', { ...COM_RAINHA, vestir: { q: { arma: 'cristal' } } })
+  conferir('cristal: convocado e quebrado na peça', cristal.tocados.includes('cristal:convoca') && cristal.tocados.includes('cristal:quebra') && cristal.problemas.length === 0, `${cristal.tocados.join(' ')} | ${cristal.problemas.join('; ')}`)
+  const empurraoComCristal = await capturar('empurrão com o cristal', { ...COM_RAINHA, vestir: { q: { arma: 'cristal', golpe: 'empurrao' } } })
   conferir(
-    'com o cajado na mão, o empurrão continua valendo (sem o raio)',
-    naOrdem(empurraoComCajado.tocados, EMPURRAO) && !ateOEstouro(empurraoComCajado.tocados).includes('raio:q') && empurraoComCajado.problemas.length === 0,
-    `${empurraoComCajado.tocados.join(' ')} | ${empurraoComCajado.problemas.join('; ')}`,
+    'com o cristal na mão, o empurrão continua valendo (sem o cristal convocado)',
+    naOrdem(empurraoComCristal.tocados, EMPURRAO) && !ateOEstouro(empurraoComCristal.tocados).includes('cristal:convoca') && empurraoComCristal.problemas.length === 0,
+    `${empurraoComCristal.tocados.join(' ')} | ${empurraoComCristal.problemas.join('; ')}`,
   )
   // o Espiral Absoluto (peão, ideia do usuário): o chute no queixo joga a peça bem alto, o peão pula, agarra, os dois
   // caem girando e ela bate no chão de costas; vale com ou sem arma, e com a katana na mão ela fica na bainha
@@ -280,6 +288,25 @@ try {
     `${lanca.tocados.join(' ')} | ${lanca.problemas.join('; ')}`,
   )
   conferir('a peça espetada desaba ali mesmo, sem voar', lanca.caminho.andou < 0.5, JSON.stringify(lanca.caminho))
+  // o Trovão Divino (ideia do usuário, 30/11): o cavaleiro ergue o braço, o raio do céu leva o cavalo pro alto, a nuvem se
+  // forma em cima da peça e ele desce num raio com as patas no peito dela, esmagando no chão; de longe (sem o salto do lance
+  // nem o galope da lança), com ou sem a lança
+  const TROVAO = ['anime:brilho', 'trovao:invoca', 'trovao:sobe', 'trovao:nuvem', 'trovao:desce', 'trovao:esmaga', 'pouso:n']
+  const ateOAcerto = (tocados) => tocados.slice(0, tocados.indexOf('trovao:esmaga'))
+  const semOGolpeDeSempre = (tocados) => !ateOAcerto(tocados).some((som) => ['salto:n', 'golpe:n', 'golpe:lanca'].includes(som))
+  const trovao = await capturar('trovão divino', { ...COM_CAVALO, vestir: { n: { golpe: 'trovao' } }, vigiar: true })
+  conferir(
+    'trovão divino: o brilho, o raio que leva o cavalo pro céu, a nuvem, a descida, o esmagamento e o pouso — sem o salto de sempre',
+    naOrdem(trovao.tocados, TROVAO) && semOGolpeDeSempre(trovao.tocados) && trovao.problemas.length === 0,
+    `${trovao.tocados.join(' ')} | ${trovao.problemas.join('; ')}`,
+  )
+  conferir('no trovão, a peça é esmagada pra dentro do chão, na casa dela', trovao.caminho.andou < 0.3 && trovao.caminho.baixo < -0.05, JSON.stringify(trovao.caminho))
+  const trovaoComLanca = await capturar('trovão com a lança', { ...COM_CAVALO, vestir: { n: { arma: 'lanca', golpe: 'trovao' } } })
+  conferir(
+    'com a lança, o trovão divino continua valendo (sem o galope nem a estocada)',
+    naOrdem(trovaoComLanca.tocados, TROVAO) && semOGolpeDeSempre(trovaoComLanca.tocados) && trovaoComLanca.problemas.length === 0,
+    `${trovaoComLanca.tocados.join(' ')} | ${trovaoComLanca.problemas.join('; ')}`,
+  )
   // sem a lança: o salto, e as patas acertam o peito ainda no ar; a força joga a vítima longe, pro lado do salto
   const salto = await capturar('cavalo', { ...COM_CAVALO, vestir: {}, vigiar: true })
   const rumoDoSalto = salto.caminho ? salto.caminho.rumo[0] * 1 + salto.caminho.rumo[1] * -2 : 0

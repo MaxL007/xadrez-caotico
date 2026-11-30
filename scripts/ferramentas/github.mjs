@@ -44,8 +44,10 @@ if (comando === 'runs') {
   const texto = await pedir(`/actions/jobs/${a}/logs`, true)
   console.log(texto.split('\n').slice(-(Number(b) || 80)).join('\n'))
 } else if (comando === 'acompanhar') {
+  // o GitHub só acha pelo SHA inteiro: o curto (ou HEAD, ou um ramo) vira o inteiro pelo git
+  const sha = execSync(`git rev-parse ${a ?? 'HEAD'}`).toString().trim()
   for (;;) {
-    const { workflow_runs } = await pedir(`/actions/runs?head_sha=${a}&per_page=50`)
+    const { workflow_runs } = await pedir(`/actions/runs?head_sha=${sha}&per_page=50`)
     const faltam = workflow_runs.filter((e) => e.status !== 'completed')
     console.log(new Date().toISOString().slice(11, 19), workflow_runs.map((e) => `${e.name}: ${situacao(e)}`).join(' | ') || '(nenhuma ainda)')
     if (workflow_runs.length && !faltam.length) {

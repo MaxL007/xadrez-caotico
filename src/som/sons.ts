@@ -528,6 +528,24 @@ export const SONS: Record<string, (s: Saida) => number> = {
     return 0.6
   },
   // cristal: notas de vidro subindo enquanto ele se forma
+  // o livro de magia do bispo: a capa batendo ao abrir, as folhas virando depressa e o feitiço saindo, um sino
+  // subindo com o sopro
+  'livro:abre': (s) => {
+    pancada(s, 180, 110, 0.06, 0.22)
+    sopro(s, { inicio: 0.01, ataque: 0.04, dur: 0.22, vol: 0.14, freq: 2400, ate: 1400, q: 0.9 })
+    return 0.3
+  },
+  'livro:folheia': (s) => {
+    for (let i = 0; i < 5; i++) sopro(s, { inicio: i * 0.11 + Math.random() * 0.02, ataque: 0.01, dur: 0.07, vol: 0.12, freq: 3800 + Math.random() * 1500, ate: 2200, q: 1.2 })
+    return 0.65
+  },
+  'livro:feitico': (s) => {
+    sino(s, 880, 0.5, 0.12)
+    sino(s, 1320, 0.45, 0.08, 0.06)
+    tom(s, { freq: 440, ate: 1320, ataque: 0.02, dur: 0.3, vol: 0.06, tipo: 'triangle' })
+    sopro(s, { ataque: 0.03, dur: 0.3, vol: 0.16, freq: 1200, ate: 4200, q: 1.3 })
+    return 0.6
+  },
   'cristal:convoca': (s) => {
     const notas = [1760, 2093, 2637, 3136, 3520]
     notas.forEach((nota, i) => tom(s, { freq: nota, inicio: i * 0.08, ataque: 0.01, dur: 0.5, vol: 0.03 }))
@@ -711,6 +729,46 @@ export const SONS: Record<string, (s: Saida) => number> = {
   'caixao:desfaz': (s) => {
     sopro(s, { ataque: 0.1, dur: 0.7, vol: 0.16, freq: 4200, ate: 2400, q: 0.7 })
     return 0.8
+  },
+  // o Trovão Divino (cavalo): o zumbido elétrico subindo no braço erguido; o estalo do raio do céu, o trovão rolando e o
+  // relincho do cavalo disparando pra cima; o ronco da nuvem se formando; o estalo da descida; o trovão do esmagamento
+  // (o estrondo, a madeira rachando e o ronco que fica); e o estalinho da eletricidade que sobra
+  'trovao:invoca': (s) => {
+    tom(s, { freq: 110, ate: 330, ataque: 0.05, dur: 0.5, vol: 0.07, tipo: 'sawtooth', corte: 1400 })
+    sopro(s, { ataque: 0.2, dur: 0.4, vol: 0.08, freq: 5000, ate: 8000, q: 2 })
+    return 0.6
+  },
+  'trovao:sobe': (s) => {
+    sopro(s, { dur: 0.09, vol: 0.55, freq: 3200, q: 0.5 })
+    sopro(s, { inicio: 0.02, dur: 0.05, vol: 0.3, freq: 6500, q: 1.5 })
+    pancada(s, 85, 30, 0.7, 0.45, 0.02)
+    sopro(s, { inicio: 0.05, ataque: 0.15, dur: 1.4, vol: 0.28, filtro: 'lowpass', freq: 260, ate: 120, q: 0.7, sustenta: 0.6 })
+    sopro(s, { inicio: 0.04, ataque: 0.03, dur: 0.45, vol: 0.18, freq: 700, ate: 3800, q: 1.4 })
+    relincho(s, 0.06, 0.16)
+    return 1.6
+  },
+  'trovao:nuvem': (s) => {
+    sopro(s, { ataque: 0.6, dur: 2.4, vol: 0.26, filtro: 'lowpass', freq: 170, ate: 240, q: 0.8, sustenta: 0.8 })
+    tom(s, { freq: 42, ate: 52, ataque: 0.5, dur: 2.2, vol: 0.09 })
+    for (let i = 0; i < 3; i++) sopro(s, { inicio: 0.6 + i * 0.55 + Math.random() * 0.2, ataque: 0.05, dur: 0.5, vol: 0.1, filtro: 'lowpass', freq: 380, q: 0.7 })
+    return 2.6
+  },
+  'trovao:desce': (s) => {
+    sopro(s, { dur: 0.06, vol: 0.5, freq: 4200, q: 0.6 })
+    sopro(s, { inicio: 0.01, ataque: 0.02, dur: 0.2, vol: 0.3, freq: 4200, ate: 600, q: 1.2 })
+    return 0.3
+  },
+  'trovao:esmaga': (s) => {
+    sopro(s, { dur: 0.08, vol: 0.6, freq: 2600, q: 0.45 })
+    pancada(s, 75, 24, 0.9, 0.7)
+    pancada(s, 140, 60, 0.25, 0.35, 0.01)
+    for (let i = 0; i < 7; i++) sopro(s, { inicio: 0.03 + i * 0.045 + Math.random() * 0.02, dur: 0.025, vol: 0.14 - i * 0.015, freq: 1400 + Math.random() * 2400, q: 5 })
+    sopro(s, { inicio: 0.06, ataque: 0.2, dur: 1.8, vol: 0.3, filtro: 'lowpass', freq: 220, ate: 90, q: 0.7, sustenta: 0.5 })
+    return 2
+  },
+  'trovao:estala': (s) => {
+    for (let i = 0; i < 5; i++) sopro(s, { inicio: i * 0.018 + Math.random() * 0.012, dur: 0.012, vol: 0.05 + Math.random() * 0.03, freq: 3000 + Math.random() * 4500, q: 6 })
+    return 0.15
   },
   // a hélice: o vento de cada meia volta, zunindo
   'puxao:gira': (s) => {

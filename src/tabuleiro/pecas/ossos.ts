@@ -43,9 +43,10 @@ function levarMembroAte(peca: THREE.Object3D, nomes: [string, string, string], d
   apontarOsso(meio, ponta, naRaiz.clone().addScaledVector(rumo, distancia), peso)
 }
 
-/** Leva a mão até `alvo` dobrando o cotovelo pra fora e pra baixo, como um braço de verdade. */
-export function levarBracoAte(peca: THREE.Object3D, lado: 'Left' | 'Right', alvo: THREE.Vector3, peso: number) {
-  levarMembroAte(peca, [`${lado}Arm`, `${lado}ForeArm`, `${lado}Hand`], new THREE.Vector3(lado === 'Right' ? -1 : 1, -0.8, -0.4), alvo, peso)
+/** Leva a mão até `alvo` dobrando o cotovelo pra fora e pra baixo, como um braço de verdade. `dobra` (no espaço da peça)
+ * troca o lado pra onde o cotovelo vai. */
+export function levarBracoAte(peca: THREE.Object3D, lado: 'Left' | 'Right', alvo: THREE.Vector3, peso: number, dobra?: THREE.Vector3) {
+  levarMembroAte(peca, [`${lado}Arm`, `${lado}ForeArm`, `${lado}Hand`], dobra ?? new THREE.Vector3(lado === 'Right' ? -1 : 1, -0.8, -0.4), alvo, peso)
 }
 
 /** Leva o pé até `alvo` com o joelho dobrando pra frente e pra cima. */

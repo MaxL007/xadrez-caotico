@@ -620,10 +620,17 @@ try {
     ['o cetro na rainha', { peca: 'q', parte: 'arma', opcao: 'cetro' }],
     ['a lua no bispo', { peca: 'b', parte: 'arma', opcao: 'lua' }],
     ['o cetro no bispo', { peca: 'b', parte: 'arma', opcao: 'cetro' }],
+    ['o cajado na rainha', { peca: 'q', parte: 'arma', opcao: 'cajado' }],
+    ['o cajado no rei', { peca: 'k', parte: 'arma', opcao: 'cajado' }],
+    ['o cristal no bispo', { peca: 'b', parte: 'arma', opcao: 'cristal' }],
+    ['o cristal no rei', { peca: 'k', parte: 'arma', opcao: 'cristal' }],
+    ['o livro na rainha', { peca: 'q', parte: 'arma', opcao: 'livro' }],
   ]) {
     conferir(`cada arma na sua peça: ${nome} não`, (await personalizar(corpo)).status === 422)
   }
   conferir('a lança vai no cavalo', (await personalizar({ peca: 'n', parte: 'arma', opcao: 'lanca' })).status === 200)
+  conferir('o livro de magia vai no bispo', (await personalizar({ peca: 'b', parte: 'arma', opcao: 'livro' })).status === 200)
+  conferir('o cristal vai na rainha', (await personalizar({ peca: 'q', parte: 'arma', opcao: 'cristal' })).status === 200)
   const habilidade = await personalizar({ peca: 'p', parte: 'golpe', opcao: 'retalhamento' })
   conferir('o peão equipa a habilidade especial', habilidade.status === 200 && habilidade.json?.personalizacao?.p?.golpe === 'retalhamento', JSON.stringify(habilidade.json))
   conferir('a torre não tem o retalhamento', (await personalizar({ peca: 'r', parte: 'golpe', opcao: 'retalhamento' })).status === 422)
@@ -633,6 +640,8 @@ try {
   conferir('a Dempsey Roll é só do peão', (await personalizar({ peca: 'q', parte: 'golpe', opcao: 'dempsey' })).status === 422)
   conferir('o peão equipa o Espiral Absoluto', (await personalizar({ peca: 'p', parte: 'golpe', opcao: 'espiral' })).json?.personalizacao?.p?.golpe === 'espiral')
   conferir('o Espiral Absoluto é só do peão', (await personalizar({ peca: 'r', parte: 'golpe', opcao: 'espiral' })).status === 422)
+  conferir('o cavalo equipa o Trovão Divino', (await personalizar({ peca: 'n', parte: 'golpe', opcao: 'trovao' })).json?.personalizacao?.n?.golpe === 'trovao')
+  conferir('o Trovão Divino é só do cavalo', (await personalizar({ peca: 'b', parte: 'golpe', opcao: 'trovao' })).status === 422)
   conferir('com três habilidades, o peão usa o 3º bloco', (await personalizar({ peca: 'p', parte: 'golpe3', opcao: 'retalhamento' })).json?.personalizacao?.p?.golpe3 === 'retalhamento')
   conferir('habilidade inventada não entra', (await personalizar({ peca: 'p', parte: 'golpe', opcao: 'voo' })).status === 422)
   // os blocos de habilidade: com tudo liberado, o peão leva as duas; a mesma não fica em dois blocos
@@ -881,6 +890,11 @@ try {
     ['a opção padrão', 'p:cabeca:padrao'],
     ['arma de outra peça', 'b:arma:lua'],
     ['o cetro na rainha', 'q:arma:cetro'],
+    // o cajado ficou só do bispo e o cristal só da rainha (30/11)
+    ['o cajado na rainha', 'q:arma:cajado'],
+    ['o cajado no rei', 'k:arma:cajado'],
+    ['o cristal no bispo', 'b:arma:cristal'],
+    ['o cristal no rei', 'k:arma:cristal'],
     ['arma que não existe', 'n:arma:espada'],
     ['opção que saiu do catálogo', 'p:cabeca:chifres'],
     ['sela fora do cavalo', 'p:sela:guerra'],
@@ -891,6 +905,9 @@ try {
   await receber(['torres-100'], bia.token)
   const compra = await comprar('p:ombros:placas')
   conferir('compra as placas do peão pelo preço da tabela', compra.status === 200 && compra.json?.oticoins === 35 && compra.json?.itens?.includes('p:ombros:placas'), JSON.stringify(compra.json))
+  // o preço pago fica guardado (pedido do usuário, 30/11: a Loja continua mostrando o preço depois da compra)
+  conferir('a compra guarda o preço pago', compra.json?.pagos?.['p:ombros:placas'] === 15, JSON.stringify(compra.json?.pagos))
+  conferir('e o perfil traz o preço pago', (await api('GET', '/perfil', { token: bia.token })).json?.pagos?.['p:ombros:placas'] === 15)
   conferir('comprado, o peão pode vestir', (await personalizar({ peca: 'p', parte: 'ombros', opcao: 'placas' }, bia.token)).status === 200)
   conferir('a compra vale só pra aquela peça', (await personalizar({ peca: 'r', parte: 'ombros', opcao: 'placas' }, bia.token)).status === 403)
   conferir('não compra duas vezes', (await comprar('p:ombros:placas')).status === 409)
@@ -908,6 +925,7 @@ try {
   conferir('a sela de guerra só se veste comprada', (await personalizar({ peca: 'n', parte: 'sela', opcao: 'guerra' }, bia.token)).status === 403)
   conferir('o cabresto de guerra está à venda pelo preço da tabela', (await comprar('n:cabresto:guerra')).status === 402)
   conferir('as armas estão à venda: a lança do cavalo', (await comprar('n:arma:lanca')).status === 402)
+  conferir('e o livro de magia do bispo', (await comprar('b:arma:livro')).status === 402)
   conferir('e o retalhamento da katana', (await comprar('p:golpe:retalhamento')).status === 402)
   const semSaldoProPuxao = await comprar('q:golpe:puxao')
   conferir('o Puxão Universal está à venda (sem saldo, não compra)', semSaldoProPuxao.status === 402, JSON.stringify(semSaldoProPuxao.json))
@@ -925,6 +943,7 @@ try {
   conferir('a rainha também tem o 3º bloco à venda (pede o 2º antes)', terceiroDaRainha.status === 409 && terceiroDaRainha.json?.erro === 'falta-o-bloco-anterior', JSON.stringify(terceiroDaRainha.json))
   conferir('o 2º bloco da rainha é vendido', (await comprar('q:bloco:2')).status === 402)
   conferir('com uma habilidade só, o bispo também tem o 2º bloco à venda', (await comprar('b:bloco:2')).status === 402)
+  conferir('com o Trovão Divino, o cavalo também tem o 2º bloco à venda', (await comprar('n:bloco:2')).status === 402)
   conferir('sem nenhuma habilidade, a torre não tem bloco à venda', (await comprar('r:bloco:2')).status === 422)
   conferir('o 2º bloco só se usa comprado', (await personalizar({ peca: 'p', parte: 'golpe2', opcao: 'dempsey' }, bia.token)).status === 403)
   const doPerfil = (await api('GET', '/perfil', { token: bia.token })).json

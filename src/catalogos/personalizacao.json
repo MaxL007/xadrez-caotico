@@ -55,18 +55,15 @@
     "b": [
       "nenhuma",
       "cajado",
-      "cristal"
+      "livro"
     ],
     "q": [
       "nenhuma",
-      "cajado",
       "cristal",
       "lua"
     ],
     "k": [
       "nenhuma",
-      "cajado",
-      "cristal",
       "cetro"
     ]
   },
@@ -100,7 +97,14 @@
       "puxao",
       "empurrao"
     ],
-    "b": ["nenhuma", "caixao"]
+    "b": [
+      "nenhuma",
+      "caixao"
+    ],
+    "n": [
+      "nenhuma",
+      "trovao"
+    ]
   },
   "itens": {},
   "loja": {
@@ -145,7 +149,8 @@
       "cavalo:armadura": 40,
       "sela:guerra": 40,
       "cabresto:guerra": 15,
-      "arma:lanca": 20
+      "arma:lanca": 20,
+      "golpe:trovao": 300
     },
     "b": {
       "cabeca:elmo": 30,
@@ -157,7 +162,7 @@
       "calca:grevas": 40,
       "botas:ferro": 30,
       "arma:cajado": 35,
-      "arma:cristal": 35,
+      "arma:livro": 100,
       "golpe:caixao": 200
     },
     "q": {
@@ -169,7 +174,6 @@
       "peito:brasao": 70,
       "calca:grevas": 60,
       "botas:ferro": 50,
-      "arma:cajado": 35,
       "arma:cristal": 35,
       "arma:lua": 35,
       "golpe:puxao": 500,
@@ -184,8 +188,6 @@
       "peito:brasao": 70,
       "calca:grevas": 60,
       "botas:ferro": 50,
-      "arma:cajado": 35,
-      "arma:cristal": 35,
       "arma:cetro": 50
     }
   }

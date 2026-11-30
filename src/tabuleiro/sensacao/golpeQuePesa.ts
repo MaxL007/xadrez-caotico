@@ -47,7 +47,7 @@ export function areaDaLuta(
   vitima: THREE.Object3D,
   deLonge: boolean,
   joga: boolean,
-  jeito: { alto?: boolean; parada?: number; praFora?: boolean; espiral?: boolean; caixao?: boolean } = {},
+  jeito: { alto?: boolean; parada?: number; praFora?: boolean; espiral?: boolean; caixao?: boolean; trovao?: boolean } = {},
 ): AreaDaLuta {
   const distanciaDaParada = jeito.parada ?? 0.45
   const alturaDe = (peca: THREE.Object3D) => Math.max(0.5, new THREE.Box3().setFromObject(peca).max.y)
@@ -76,6 +76,9 @@ export function areaDaLuta(
   }
   // o Caixão de Areia: o cristal em volta da vítima, que sobe um pouco do chão com ela dentro, e a areia em volta
   if (jeito.caixao) pontos.push(v.clone().setY(alturaV * 1.85), v.clone().addScaledVector(rumo, 0.6 * alturaV).setY(0.05), v.clone().addScaledVector(rumo, -0.6 * alturaV).setY(0.05))
+  // o Trovão Divino: a nuvem escura em cima da vítima (o cavalo sobe pra fora da tela, como no anime, e desce dela) e
+  // a cratera em volta
+  if (jeito.trovao) pontos.push(v.clone().setY(alturaV * 2.1 + 0.95), v.clone().addScaledVector(rumo, 0.7).setY(alturaV * 2.1 + 0.55), v.clone().addScaledVector(rumo, -0.7).setY(alturaV * 2.1 + 0.55))
   // o Empurrão: a barreira em volta de quem ataca (a bolha cobre o corpo inteiro e abre pros lados) e o começo do voo,
   // alto, pra fora do tabuleiro (o resto do voo sai da tela, como no anime)
   if (jeito.praFora) {
@@ -135,12 +138,14 @@ const PESO_DA_ARMA: Record<string, number> = {
   kunai: 0.8,
   cajado: 0.9,
   cristal: 0.95,
+  livro: 0.95,
   marreta: 1.3,
   machado: 1.25,
   maca: 1.2,
   retalhamento: 1.1,
   puxao: 1.25,
   empurrao: 1.25,
+  trovao: 1.35,
 }
 
 /** De 0 a 1: o peso do golpe pela importância da peça capturada (peão leve, dama forte) e pela arma de quem golpeia. */

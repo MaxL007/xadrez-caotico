@@ -15,8 +15,7 @@ import type { VitrineDaPeca } from '../tabuleiro/pecas/equipamentos'
 import { HABILIDADES, textoDoQueFaz } from '../conta/habilidades'
 
 // A Loja tem três abas: Armaduras, peça por peça; Armas e Habilidades especiais, cada uma numa lista só, separada pela
-// peça que usa. A compra vale só pra aquela peça (o item é 'peça:parte:opção'): por isso o cajado e o cristal aparecem
-// uma vez em cada peça que os usa. Cada equipamento aparece em 3D num expositor (a habilidade, pelo símbolo dela);
+// peça que usa. A compra vale só pra aquela peça (o item é 'peça:parte:opção'): cada arma é de uma peça só. Cada equipamento aparece em 3D num expositor (a habilidade, pelo símbolo dela);
 // tocar abre ele grande, pra girar com o dedo.
 // As armas e as habilidades têm a prévia ("Ver em ação"): a captura de verdade no tabuleiro, com o item na peça de quem
 // joga. Aberto grande, o item diz o que faz, como sair (o preço e, na arma, a conquista que também libera, com o
@@ -396,7 +395,22 @@ export function PainelLoja({
 
   function botaoDeCompra(item: string, preco: number) {
     const { peca: p, parte, opcao } = partesDoItem(item)
-    if (opcaoLiberada(personalizacao, p, parte, opcao)) return <span className="text-xs font-semibold text-[#9fe0a8]">✓ {t('loja.liberado')}</span>
+    if (opcaoLiberada(personalizacao, p, parte, opcao)) {
+      // o preço continua à vista depois de comprar (pedido do usuário, 30/11): o que foi pago ou, no que veio de graça
+      // (conquista, conta liberada) e no comprado antes de o servidor guardar o preço, o de hoje
+      const pago = personalizacao.itens.includes(item) ? personalizacao.pagos[item] : undefined
+      const comprado = personalizacao.itens.includes(item) && pago !== 0
+      const valor = pago || preco
+      return (
+        <span className="flex flex-wrap items-center gap-x-1.5 text-xs font-semibold text-[#9fe0a8]" data-preco-pago={valor}>
+          ✓ {t(comprado ? 'loja.comprado' : 'loja.liberado')}
+          <span className="flex items-center gap-0.5 font-normal text-[#e9dcc0]">
+            <Oticoin tamanho={14} />
+            {valor}
+          </span>
+        </span>
+      )
+    }
     // o 3º bloco de habilidade pede o 2º antes
     if (parte === 'bloco' && Number(opcao) > 2 && !blocoLiberado(personalizacao, p, Number(opcao) - 1)) {
       return <span className="text-[0.65rem] font-semibold text-[#c9b48a]">🔒 {t('loja.blocoAntes', { n: Number(opcao) - 1 })}</span>

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { criarLivro, livroSozinho, type Livro } from './livroFlutuante'
 
 // Armaduras e armas da personalização. Todas as peças têm o mesmo corpo e o mesmo esqueleto do Mixamo, em
 // pose de braços abertos: as medidas abaixo são as desse corpo, no espaço do modelo (frente em +Z, braço
@@ -554,6 +555,17 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   }
   // a arma escolhida fica na peça: o golpe da captura depende dela
   grupo.userData.arma = arma
+  // o livro de magia do bispo não vai na mão: flutua ao lado dele (livroFlutuante.ts), um grupo da peça fora do esqueleto
+  const livroDeAntes = grupo.userData.livro as Livro | undefined
+  if (livroDeAntes) {
+    livroDeAntes.grupo.removeFromParent()
+    delete grupo.userData.livro
+  }
+  if (tipo === 'b' && arma === 'livro') {
+    const livro = criarLivro(materiais.coroa)
+    grupo.add(livro.grupo)
+    grupo.userData.livro = livro
+  }
   if (tipo === 'n' && arma === 'lanca') partes.push(...daParte(lanca(), 'arma'))
 
   const semKatana = tipo === 'p' && arma !== 'katana'
@@ -640,6 +652,8 @@ export function equipamentoSozinho(tipo: string, parte: string, opcao: string, m
     if (tipo === 'p' && opcao === 'espada') partes = espadaNaMao()
     // a kunai: o par, cruzado (vai nas duas mãos)
     else if (tipo === 'p' && opcao === 'kunai') return parDeKunais(materiais)
+    // o livro de magia: meio aberto, a capa e as páginas à vista
+    else if (tipo === 'b' && opcao === 'livro') return livroSozinho(materiais.coroa)
     else if (tipo === 'n' && opcao === 'lanca') partes = lanca()
     else if (MAO_DO_CAJADO[tipo] && CAJADOS[opcao]) partes = CAJADOS[opcao](1, 'Left')
   } else if (tipo === 'n' && MONTARIA[parte]) {
@@ -700,6 +714,8 @@ export interface PedacoQueVoa {
  * cada lado, cada um indo pro seu osso. Vazio pra opção que não monta nada aqui (o cajado de sempre, que vem no
  * modelo: ver `cajadoQueVoa`). */
 export function pecasDoEquipamento(tipo: string, parte: string, opcao: string, materiais: MateriaisDaPeca): PedacoQueVoa[] {
+  // o livro de magia voa fechado até o peito, e lá aparece o de verdade, flutuando
+  if (tipo === 'b' && parte === 'arma' && opcao === 'livro') return [{ objeto: livroSozinho(materiais.coroa, 0.1), osso: 'Spine2' }]
   let partes: Parte[] = []
   if (parte === 'arma') {
     if (tipo === 'n' && opcao === 'lanca') partes = lanca()

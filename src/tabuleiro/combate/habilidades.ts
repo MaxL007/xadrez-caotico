@@ -15,6 +15,7 @@ import { dempseyRoll } from './dempseyRoll'
 import { empurraoUniversal } from './empurraoUniversal'
 import { espiralAbsoluto } from './espiralAbsoluto'
 import { caixaoDeAreia } from './caixaoDeAreia'
+import { eletrizar, trovaoDivino } from './trovaoDivino'
 import { nocautear, sacudir } from './nocaute'
 import { congelar } from '../sensacao/relogioDoJogo'
 import { animarImpacto } from './golpes'
@@ -407,8 +408,80 @@ function caixao(c: CapturaComHabilidade) {
   })
 }
 
+/** O Trovão Divino (cavalo, com ou sem arma; a ideia e a descrição são do usuário, 30/11): o cavaleiro ergue o braço, um
+ * relâmpago leva o cavalo aos céus, uma nuvem escura se forma em cima da peça (que olha pra cima) e, uns segundos depois,
+ * os dois descem num relâmpago com a pata dianteira direita no peito dela, esmagando-a no chão. A eletricidade fica em volta deles por
+ * um tempo (ver trovaoDivino.ts). */
+function trovao(c: CapturaComHabilidade) {
+  novaSequenciaRPG(c.vitima)
+  mostrarEspadaRPG(c.vitima, false)
+  const cor = corDoBrilho(c)
+  const tamanho = c.vitima.scale.x
+  const tipoVitima = String(c.vitima.userData.tipo ?? 'p')
+  const massa = massaDaPeca(tipoVitima)
+  const RAIO = 0xdcecff
+  trovaoDivino(c.atacante, c.vitima, c.cena, cor, c.vigente, {
+    aoBrilhar: (mao) => {
+      brilhoDeAnime(c, mao, 0.34)
+      tocarSom('trovao:invoca')
+    },
+    // o relâmpago do céu e o cavalo disparando pra cima
+    aoSubir: (onde) => {
+      tocarSom('trovao:sobe')
+      impulsoDeAnime(c, onde)
+      faisca(c.cena, onde, RAIO, 0.6 * c.atacante.scale.x, 220)
+      anelDeImpacto(c.cena, onde.clone().setY(0.06), new THREE.Vector3(0, 1, 0), cor, 0.55 * c.atacante.scale.x, 300)
+      poeiraDaPancada(c.cena, onde.x, onde.z)
+    },
+    aoRastro: (ponto, velocidade) => {
+      rastroDeBrilho(c.cena, ponto, cor, 0.3 * c.atacante.scale.x, 260)
+      linhasDeVelocidade(c.cena, ponto, velocidade, 0.32 * c.atacante.scale.x, RAIO, 2)
+    },
+    aoNuvem: () => {
+      tocarSom('trovao:nuvem')
+      // a peça vê a nuvem e geme de medo
+      tocarSom(`dor:${tipoVitima}`, 0.5)
+    },
+    aoVento: (centro, raio, giro, forca) => redemoinhoDeAr(c.cena, centro, raio, giro, 1, forca, 0x9aa4c0, 420),
+    aoPiscar: () => tocarSom('trovao:estala', 0, 0.75 + Math.random() * 0.3),
+    aoDescer: (ponto) => {
+      tocarSom('trovao:desce')
+      impulsoDeAnime(c, ponto, 1.15)
+    },
+    // a pata direita no peito, dentro do relâmpago: o golpe que decide
+    aoAcertar: (peito, chao) => {
+      tocarSom('trovao:esmaga')
+      tocarSom(`dor:${tipoVitima}`, 0.03)
+      impactoDeAnime(c, peito)
+      estouroDeRiscos(c.cena, peito, 16, 0.3 * tamanho, RAIO, 260)
+      anelDeImpacto(c.cena, chao.clone().setY(0.06), new THREE.Vector3(0, 1, 0), cor, 0.75 * tamanho, 380)
+      animarImpacto(c.cena, chao.x, chao.z)
+      ondaDaMarretada(c.cena, chao.x, chao.z, cor)
+      rachadurasNoTabuleiro(c.cena, chao.x, chao.z, 1.3 + 0.09 * massa, 2600, 0.001)
+      poeiraDaPancada(c.cena, chao.x, chao.z)
+      tremerTabuleiro(c.cena, 0.11 + 0.012 * massa)
+      c.sentirImpacto(1.4, false)
+      c.comemorarAliadas()
+      // a eletricidade que fica em volta do cavalo e do cavaleiro
+      eletrizar(c.cena, c.atacante, cor, {
+        aoEstalar: (ponto) => {
+          tocarSom('trovao:estala', 0, 0.85 + Math.random() * 0.35)
+          faisca(c.cena, ponto, RAIO, 0.12 * c.atacante.scale.x, 120)
+        },
+      })
+    },
+    aoPousar: (onde) => {
+      tocarSom('pouso:n')
+      poeiraDaPancada(c.cena, onde.x, onde.z)
+    },
+    aoTerminar: () => {
+      if (c.vigente()) c.fim()
+    },
+  })
+}
+
 /** A captura de cada habilidade, pelo nome dela no catálogo. */
-export const CAPTURAS: Record<string, (c: CapturaComHabilidade) => void> = { retalhamento: retalhar, puxao: puxar, dempsey, empurrao: empurrar, espiral, caixao }
+export const CAPTURAS: Record<string, (c: CapturaComHabilidade) => void> = { retalhamento: retalhar, puxao: puxar, dempsey, empurrao: empurrar, espiral, caixao, trovao }
 
 /** O que falta em cada habilidade do catálogo: o cadastro, a peça certa, a animação, o símbolo, o preço na Loja e os
  * textos nos três idiomas. Vazio quando está tudo certo (o teste das armas confere). */

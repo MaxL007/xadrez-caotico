@@ -65,17 +65,19 @@ interface Estado {
   escolhas: EscolhasDasPecas
   /** Comprados na Loja. */
   itens: string[]
+  /** O preço pago em cada item comprado (os comprados antes de o servidor guardar o preço não estão aqui). */
+  pagos: Record<string, number>
   /** Conquistas recebidas: cada uma libera os itens dela. */
   conquistas: string[]
 }
 
-const SEM_CONTA: Estado = { conta: false, tudoLiberado: false, escolhas: {}, itens: [], conquistas: [] }
+const SEM_CONTA: Estado = { conta: false, tudoLiberado: false, escolhas: {}, itens: [], pagos: {}, conquistas: [] }
 
 function lerDoAparelho(): Estado {
   try {
     const salvo = JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as (Estado & { usuario?: string }) | null
     if (salvo && sessaoAtual() && salvo.usuario === sessaoAtual()?.usuario.id) {
-      return { conta: true, tudoLiberado: Boolean(salvo.tudoLiberado), escolhas: salvo.escolhas ?? {}, itens: salvo.itens ?? [], conquistas: salvo.conquistas ?? [] }
+      return { conta: true, tudoLiberado: Boolean(salvo.tudoLiberado), escolhas: salvo.escolhas ?? {}, itens: salvo.itens ?? [], pagos: salvo.pagos ?? {}, conquistas: salvo.conquistas ?? [] }
     }
   } catch {
     // sem localStorage: tudo chega do servidor
@@ -142,7 +144,7 @@ export async function carregarPersonalizacao() {
   if (!sessaoAtual()) return
   try {
     const perfil = await lerMeuPerfil()
-    mudarEstado({ conta: true, tudoLiberado: perfil.tudoLiberado, escolhas: perfil.personalizacao, itens: perfil.itens, conquistas: perfil.conquistas })
+    mudarEstado({ conta: true, tudoLiberado: perfil.tudoLiberado, escolhas: perfil.personalizacao, itens: perfil.itens, pagos: perfil.pagos ?? {}, conquistas: perfil.conquistas })
   } catch {
     // sem conexão: fica o que estava no aparelho
   }
@@ -179,6 +181,6 @@ export function escolherOpcao(peca: Peca, parte: ParteDaPeca, opcao: string): Pr
 /** Compra o item na Loja; devolve o saldo novo. */
 export async function comprarItem(item: string): Promise<number> {
   const resposta = await comprarNaLoja(item)
-  mudarEstado({ ...estado, itens: resposta.itens })
+  mudarEstado({ ...estado, itens: resposta.itens, pagos: resposta.pagos ?? estado.pagos })
   return resposta.oticoins
 }

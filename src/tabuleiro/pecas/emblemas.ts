@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import desenhoDaDempsey from './desenhos/dempsey.json'
 import desenhoDoEspiral from './desenhos/espiral.json'
 import desenhoDoCaixao from './desenhos/caixao.json'
+import desenhoDoTrovao from './desenhos/trovao.json'
 
 // O símbolo de cada habilidade especial, pro expositor da Personalização e da Loja (no lugar da arma, que não é o que
 // se compra). Todos vêm de desenhos do usuário: o do Puxão Universal (dois elos cercados de arcos), o do Espiral Absoluto
@@ -351,7 +352,26 @@ function caixao(): THREE.Group {
   return emblema
 }
 
-const EMBLEMAS: Record<string, () => THREE.Group> = { retalhamento, puxao, dempsey, empurrao, espiral, caixao }
+// --- o Trovão Divino (cavalo), do desenho do usuário (30/11): o relâmpago descendo em zigue-zague, com o vão branco
+// correndo por dentro do tronco (que o divide em faixas) e os galhos finos se abrindo pros lados, de ponta fina. Cada
+// parte preta sai da imagem como ela é: o contorno, seguido pixel a pixel e simplificado, e os vãos de dentro. Os pontos
+// (1254 px de lado) ficam em desenhos/trovao.json, com o bisel fino da Dempsey (os galhos são finos).
+const QUADRO_DO_TROVAO: Quadro = { centro: new THREE.Vector2(desenhoDoTrovao.centro[0], desenhoDoTrovao.centro[1]), escala: 1 / 820 }
+
+function trovao(): THREE.Group {
+  const emblema = new THREE.Group()
+  const ponto = doDesenho(QUADRO_DO_TROVAO)
+  for (const { contorno, buracos } of desenhoDoTrovao.formas as { contorno: [number, number][]; buracos: [number, number][][] }[]) {
+    const forma = new THREE.Shape(contorno.map(ponto))
+    for (const buraco of buracos) forma.holes.push(new THREE.Path(buraco.map(ponto)))
+    const parte = new THREE.Mesh(extrudarFino(forma), acoEscuro)
+    parte.castShadow = true
+    emblema.add(parte)
+  }
+  return emblema
+}
+
+const EMBLEMAS: Record<string, () => THREE.Group> = { retalhamento, puxao, dempsey, empurrao, espiral, caixao, trovao }
 
 /** O bloco de habilidade na Loja: `numero` placas lado a lado, a última dourada (a que o bloco libera). */
 export function emblemaDoBloco(numero: number): THREE.Group {

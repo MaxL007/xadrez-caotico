@@ -22,8 +22,33 @@ jobs:
     with:
       com_tela: false
 
-  build:
+  # o servidor sai antes do site: as migrações novas do banco e o Worker (worker/wrangler.toml: as ligações, as variáveis
+  # e o cron; os segredos ficam na Cloudflare). O token e a conta vêm dos segredos do repositório (CLOUDFLARE_API_TOKEN e
+  # CLOUDFLARE_ACCOUNT_ID, a conta de origem do servidor). Se ele falhar, o site não sai.
+  servidor:
     needs: testes
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - run: npm ci
+      - name: Migrações do banco
+        run: npx wrangler d1 migrations apply xadrez-caotico --remote
+      - name: Publica o Worker
+        run: npx wrangler deploy
+
+  build:
+    needs: [testes, servidor]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

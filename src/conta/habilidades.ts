@@ -35,6 +35,9 @@ export const HABILIDADES: Record<string, DadosDaHabilidade> = {
   // o bispo junta a areia num cristal em volta da peça, ergue um pouco e compacta, esmagando; de longe, com ou sem a
   // arma (ideia do usuário, 29/11)
   caixao: { peca: 'b', alcance: 'aDistancia' },
+  // o cavalo e o cavaleiro sobem aos céus num relâmpago, uma nuvem escura se forma em cima da peça e eles descem num
+  // relâmpago no peito dela, esmagando no chão; de longe (ele não galopa até ela), com ou sem a arma (ideia do usuário, 30/11)
+  trovao: { peca: 'n', alcance: 'aDistancia' },
 }
 
 /**

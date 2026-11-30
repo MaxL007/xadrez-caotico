@@ -160,32 +160,37 @@ try {
   conferir('o atalho do cavalo abre a aba Armas já na lança', (await ana.getByRole('tab', { name: 'Armas', exact: true }).getAttribute('aria-selected')) === 'true' && lancaAVista)
   const cartoesDasArmas = await ana.locator('[data-loja] [data-item]').evaluateAll((cartoes) => cartoes.map((c) => c.dataset.item))
   conferir(
-    'a aba Armas separa as armas por peça, com o cajado e o cristal em cada peça que os usa',
+    'a aba Armas separa as armas por peça: o cajado e o livro só no bispo, o cristal só na rainha (30/11)',
     (await ana.locator('[data-armas-da-peca]').count()) === 6 &&
-      cartoesDasArmas.length === 14 &&
-      ['b', 'q', 'k'].every((p) => cartoesDasArmas.includes(`${p}:arma:cajado`) && cartoesDasArmas.includes(`${p}:arma:cristal`)),
+      cartoesDasArmas.length === 12 &&
+      cartoesDasArmas.filter((item) => item.endsWith(':arma:cajado')).join() === 'b:arma:cajado' &&
+      cartoesDasArmas.filter((item) => item.endsWith(':arma:cristal')).join() === 'q:arma:cristal' &&
+      cartoesDasArmas.includes('b:arma:livro'),
     cartoesDasArmas.join(', '),
   )
   conferir('o retalhamento saiu das armas: é habilidade', !cartoesDasArmas.some((item) => item.includes(':golpe:')), cartoesDasArmas.join(', '))
   conferir(
     'cada arma mostra de qual peça é, com o preço da tabela',
-    (await ana.locator('[data-item="q:arma:cajado"] [data-peca-da-arma]').innerText()) === 'Rainha' &&
+    (await ana.locator('[data-item="q:arma:cristal"] [data-peca-da-arma]').innerText()) === 'Rainha' &&
+      (await ana.locator('[data-item="b:arma:livro"]').innerText()).includes('100') &&
       (await ana.locator('[data-item="k:arma:cetro"] [data-peca-da-arma]').innerText()) === 'Rei' &&
       (await ana.locator('[data-item="k:arma:cetro"]').innerText()).includes('50'),
   )
   conferir('a lista comprida não aumenta o desenho além da parte à vista', await ana.evaluate(() => document.querySelector('[data-loja] > canvas').getBoundingClientRect().height <= document.querySelector('section[role=dialog]').getBoundingClientRect().height + 1))
-  await ana.locator('[data-item="b:arma:cristal"] button').first().click()
-  await ana.locator('[data-item-aberto="b:arma:cristal"]').waitFor()
+  await ana.locator('[data-item="b:arma:livro"] button').first().click()
+  await ana.locator('[data-item-aberto="b:arma:livro"]').waitFor()
   conferir('a arma aberta grande diz de qual peça é', (await ana.locator('[data-item-aberto] [data-peca-da-arma]').innerText()) === 'Bispo')
   await botao(ana, 'Voltar para a Loja').click()
-  await ana.locator('[data-item="b:arma:cristal"]').waitFor()
+  await ana.locator('[data-item="b:arma:livro"]').waitFor()
   await ana.getByRole('tab', { name: 'Habilidades', exact: true }).click()
   await ana.locator('[data-habilidades-da-peca="p"]').waitFor()
   const habilidadesNaLoja = await ana.locator('[data-loja] [data-item]').evaluateAll((cartoes) => cartoes.map((c) => c.dataset.item))
   conferir(
-    'a aba Habilidades vende o retalhamento do peão, com o preço e o aviso da katana, a Dempsey Roll do peão por 300, o Espiral Absoluto do peão por 250, o Caixão de Areia do bispo por 200, o Puxão e o Empurrão Universal da rainha por 500, e o 2º e o 3º bloco de cada peça com habilidade',
-    habilidadesNaLoja.join(',') === 'p:golpe:retalhamento,p:golpe:dempsey,p:golpe:espiral,p:bloco:2,p:bloco:3,b:golpe:caixao,b:bloco:2,b:bloco:3,q:golpe:puxao,q:golpe:empurrao,q:bloco:2,q:bloco:3' &&
+    'a aba Habilidades vende o retalhamento do peão, com o preço e o aviso da katana, a Dempsey Roll do peão por 300, o Espiral Absoluto do peão por 250, o Trovão Divino do cavalo por 300, o Caixão de Areia do bispo por 200, o Puxão e o Empurrão Universal da rainha por 500, e o 2º e o 3º bloco de cada peça com habilidade',
+    habilidadesNaLoja.join(',') === 'p:golpe:retalhamento,p:golpe:dempsey,p:golpe:espiral,p:bloco:2,p:bloco:3,n:golpe:trovao,n:bloco:2,n:bloco:3,b:golpe:caixao,b:bloco:2,b:bloco:3,q:golpe:puxao,q:golpe:empurrao,q:bloco:2,q:bloco:3' &&
       (await ana.locator('[data-item="b:golpe:caixao"]').innerText()).includes('200') &&
+      (await ana.locator('[data-item="n:golpe:trovao"]').innerText()).includes('300') &&
+      (await ana.locator('[data-item="n:golpe:trovao"] [data-peca-da-arma]').innerText()) === 'Cavalo' &&
       (await ana.locator('[data-item="p:golpe:espiral"]').innerText()).includes('250') &&
       (await ana.locator('[data-item="p:bloco:3"]').innerText()).includes('70') &&
       (await ana.locator('[data-item="q:golpe:empurrao"]').innerText()).includes('500') &&

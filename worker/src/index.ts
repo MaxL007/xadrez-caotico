@@ -487,7 +487,7 @@ async function lerMeuPerfil(pedido: Request, env: Ambiente) {
       .bind(usuario.id)
       .first<LinhaDeJogador & { criado_em: number; tudo_liberado: number; personalizacao: string | null; titulo: string | null }>(),
     env.DB.prepare(RETROSPECTO).bind(usuario.id).first<Retrospecto>(),
-    env.DB.prepare('SELECT item FROM itens WHERE usuario_id = ?1').bind(usuario.id).all<{ item: string }>(),
+    env.DB.prepare('SELECT item, preco FROM itens WHERE usuario_id = ?1').bind(usuario.id).all<ItemComprado>(),
     env.DB.prepare('SELECT conquista FROM conquistas WHERE usuario_id = ?1').bind(usuario.id).all<{ conquista: string }>(),
   ])
   if (!eu) throw new Falha(401, 'sessao')
@@ -497,7 +497,7 @@ async function lerMeuPerfil(pedido: Request, env: Ambiente) {
     geral: comDerrotas(geral),
     tudoLiberado: eu.tudo_liberado === 1,
     personalizacao: lerPersonalizacao(eu.personalizacao),
-    itens: itens.results.map((i) => i.item),
+    ...itensComprados(itens.results),
     conquistas: recebidas.results.map((c) => c.conquista),
     titulo: tituloValido(eu.titulo),
   })
@@ -663,6 +663,19 @@ async function verFoto(env: Ambiente, idJogador: string) {
 }
 
 // --- loja ---------------------------------------------------------------------------------
+interface ItemComprado {
+  item: string
+  preco: number | null
+}
+
+/** Os itens comprados e o preço pago em cada um (pedido do usuário, 30/11: ver o preço depois de comprar). As compras de
+ * antes da migração 0018 não têm o preço guardado: ficam de fora de `pagos`, e o aparelho mostra o preço de hoje. */
+function itensComprados(linhas: ItemComprado[]) {
+  const pagos: Record<string, number> = {}
+  for (const { item, preco } of linhas) if (typeof preco === 'number') pagos[item] = preco
+  return { itens: linhas.map((i) => i.item), pagos }
+}
+
 /** Compra um equipamento de uma peça com óticoins: o item é 'peça:parte:opção', como 'p:cabeca:elmo'. Quem já tem não paga
  * de novo. */
 async function comprarItem(pedido: Request, env: Ambiente) {
@@ -685,7 +698,7 @@ async function comprarItem(pedido: Request, env: Ambiente) {
 
   // o item só entra se havia saldo, e a moeda só sai se o item entrou: as duas coisas na mesma transação
   const [entrada] = await env.DB.batch([
-    env.DB.prepare('INSERT INTO itens (usuario_id, item, comprado_em) SELECT ?1, ?2, ?3 WHERE (SELECT oticoins FROM usuarios WHERE id = ?1) >= ?4 ON CONFLICT DO NOTHING').bind(
+    env.DB.prepare('INSERT INTO itens (usuario_id, item, comprado_em, preco) SELECT ?1, ?2, ?3, ?4 WHERE (SELECT oticoins FROM usuarios WHERE id = ?1) >= ?4 ON CONFLICT DO NOTHING').bind(
       usuario.id,
       item,
       Date.now(),
@@ -700,9 +713,9 @@ async function comprarItem(pedido: Request, env: Ambiente) {
   }
   const [conta, itens] = await Promise.all([
     env.DB.prepare('SELECT oticoins FROM usuarios WHERE id = ?1').bind(usuario.id).first<{ oticoins: number }>(),
-    env.DB.prepare('SELECT item FROM itens WHERE usuario_id = ?1').bind(usuario.id).all<{ item: string }>(),
+    env.DB.prepare('SELECT item, preco FROM itens WHERE usuario_id = ?1').bind(usuario.id).all<ItemComprado>(),
   ])
-  return responder({ oticoins: conta?.oticoins ?? 0, itens: itens.results.map((i) => i.item) })
+  return responder({ oticoins: conta?.oticoins ?? 0, ...itensComprados(itens.results) })
 }
 
 // --- conquistas e óticoins --------------------------------------------------------------

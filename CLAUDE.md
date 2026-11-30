@@ -331,7 +331,36 @@ As pastas de `src` são por função:
   desenho do usuário (29/11): o cristal grande em pé, quebrado em facetas, com os cristais menores e os grãos voando em
   volta, traçado da imagem pixel a pixel com os vãos brancos de dentro (`pecas/desenhos/caixao.json`, bisel fino como o
   da Dempsey). A câmera inclui o alto do cristal (`caixao` em `areaDaLuta`). Fotos:
-  `SO=caixao node testes/fotos-armas.mjs`. Com uma habilidade só, o bispo ainda não tem o 2º bloco à venda.
+  `SO=caixao node testes/fotos-armas.mjs`.
+- O cavalo tem o Trovão Divino (`n:golpe:trovao`, 300 óticoins; a ideia, a descrição e o preço são do usuário, 30/11). De longe (`aDistancia`: ele não galopa nem salta até a vítima), com ou sem a lança.
+  Quem sobe e desce é o cavalo inteiro, com o cavaleiro.
+  - O cavaleiro ergue o braço direito pro céu e a mão acende ("tiin", `trovao:invoca`).
+  - Um relâmpago cai do céu no cavalo e os dois disparam pra cima (7 casas, acelerando, com o rastro de luz e as linhas
+    de velocidade) até sumir; o salto é o do clipe `Mortal`, com o tempo posto a cada quadro (`CLIPE`: agachar e
+    decolar de nariz pra cima; depois a descida de patas esticadas). Lá em cima o cavalo fica escondido.
+  - A nuvem escura se forma em cima da vítima (16 bolhas achatadas, de dentro pra fora, respirando, com a sombra redonda
+    no chão e relâmpagos curtos piscando dentro, cada vez mais seguidos), e o vento gira nela (`redemoinhoDeAr`). A
+    vítima olha pra cima: a cabeça e o pescoço pra trás, o peito arqueado, os braços abertos de medo, tremendo em dois.
+  - A vítima vira pro cavalo no começo, pro casco acertar o peito pela frente.
+  - Uns segundos depois (3 s do começo), o relâmpago sai da nuvem e o cavalo desce dentro dele, reto e acelerando, num
+    mergulho (o clipe parado em 0,85 s, o nariz um pouco pra baixo), com uma pata só no peito da vítima, a dianteira
+    direita (pedido do usuário, 30/11): ela estica por IK de dois ossos (`Pata_DD` e `Canela_DD`, com o casco na ponta da
+    canela, achado na malha), e a esquerda fica encolhida, na pose do topo do salto (`PATAS_ENCOLHIDAS`). O cavalo fica
+    onde o casco cai no ponto da frente do peito (`PATA_DIREITA`, medidas no clipe). O golpe que decide (`impactoDeAnime`,
+    o estouro de riscos, o anel, a onda, as rachaduras, o tremor). A vítima achata sob as patas, o chão cede numa
+    cratera (`abrirCratera`) e a gravidade a engole; o cavalo afunda junto até o chão e anda até o meio da casa.
+  - A eletricidade fica (pedido do usuário: "por um médio período de tempo"): `eletrizar` desenha arcos curtos em volta
+    do cavalo e do cavaleiro por 7,5 s, piscando em dois e cada vez mais raros, com estalos (`trovao:estala`). Segue a
+    peça aonde ela for (o grupo copia a matriz dela; não é filho dela, pra não entrar nas cópias e medições da peça) e
+    some se ela sair do tabuleiro.
+
+  O relâmpago (`criarRelampago`) é instanciado: o miolo branco azulado e o halo da cor da facção, em zigue-zague
+  redesenhado em dois, com galhos curtos. Sem luz nova na cena (uma luz a mais recompila os materiais no celular): o
+  clarão é o brilho da própria nuvem (`emissive`). Fica em `combate/trovaoDivino.ts`. Os sons são `trovao:invoca`,
+  `trovao:sobe` (com o relincho), `trovao:nuvem`, `trovao:desce`, `trovao:esmaga` e `trovao:estala`. O símbolo é o
+  desenho do usuário (30/11): o relâmpago em zigue-zague, com o vão branco correndo por dentro do tronco e os galhos finos
+  pros lados, traçado da imagem pixel a pixel (`pecas/desenhos/trovao.json`, bisel fino como o da Dempsey). A câmera inclui a nuvem
+  (`trovao` em `areaDaLuta`); a subida sai da tela, como no anime. Fotos: `SO=trovao node testes/fotos-armas.mjs`.
 - Nas outras habilidades a vítima também reage: no Puxão, vê a rainha carregando, vira pra ela e se inclina pra trás com
   os braços na frente; puxada, resiste inclinada pra trás e arrastando os pés, se debatendo, até ser arrancada do chão
   (`ARRASTA_ATE`, `ARRANCA_ATE`). No Retalhamento, recua e cambaleia a cada corte, um pra cada lado (`sacudir`).
@@ -388,7 +417,7 @@ As pastas de `src` são por função:
   - O 1º bloco é grátis; o 2º custa 50 e o 3º, 70 óticoins, uma vez por peça (`peça:bloco:2`, `peça:bloco:3`, preços em
     `blocosDeHabilidade` no catálogo).
   - Toda peça com alguma habilidade tem os três blocos, como o peão (pedido do usuário, 29/11; antes, um bloco só era
-    vendido quando a peça tinha habilidades pra ele): hoje o peão, o bispo e a rainha. A peça sem nenhuma (torre, cavalo e
+    vendido quando a peça tinha habilidades pra ele): hoje o peão, o cavalo, o bispo e a rainha. A peça sem nenhuma (torre e
     rei) não tem bloco à venda até ganhar a primeira. O 3º pede o 2º antes (`falta-o-bloco-anterior`). O aparelho
     (`NA_LOJA`) e o servidor (`precoNaLoja`) seguem a mesma regra.
   - Cada bloco é uma parte da peça: `golpe`, `golpe2` e `golpe3`, com as mesmas opções. O servidor confere o bloco
@@ -405,6 +434,14 @@ As pastas de `src` são por função:
     sai antes do estado inteiro: ao contrário, o outro aparelho enfileiraria o lance sem a habilidade. Na promoção com
     captura, a peça da promoção vem antes.
   - A prévia da Loja tira os outros blocos, pra não perguntar.
+- A bainha da katana fica mais inclinada (pedido do usuário, 30/11: "normalmente ambas ficam em um ângulo maior"): no
+  modelo ela vinha 16° pra baixo e aberta 45° pra fora, e o braço esquerdo pendurado passava por dentro dela e da
+  espada guardada. Ao carregar o modelo do peão, a saya e o cabo giram em volta da boca até 38° pra baixo e 32° pra fora
+  (`pecas/bainha.ts`, uma vez: as peças clonadas usam a mesma geometria); a espada segue a mesma linha. O braço do
+  peão encosta no tronco, então não há como a bainha passar sem cruzá-lo: a mão esquerda descansa nela, logo depois da
+  guarda (na espada, depois da cruzeta), com o antebraço na horizontal e o cotovelo pra trás (`animacoes/maoNaBainha.ts`,
+  IK de dois ossos por cima do clipe). Vale no descanso e na reverência, no peso desses clipes na mistura: andando,
+  golpeando e nos gestos a mão solta aos poucos. É a primeira pose depois dos clipes, no tabuleiro e na vitrine.
 - A katana fica na bainha quando a peça não vai usá-la (bug visto pelo usuário). Um gesto com a katana cortado no meio
   por um lance perdia a guarda: a nova sequência invalidava o "guardar" do fim do gesto, e a katana ficava na mão. Com
   ela na mão saíam a Dempsey Roll e os socos. Agora `embainharAntes` (lanceAnimado)
@@ -449,8 +486,22 @@ As pastas de `src` são por função:
      (`habilidadesIncompletas`).
 - Toda peça começa sem arma: as armas aparecem só em quem liberou e vestiu. O adversário online veste o que comprou, e a
   máquina veste o sorteio da partida (ver abaixo).
-  Peão: katana, espada ou kunai. Torre: marreta, machado (lâmina em meia-lua) ou maça. Cavalo: lança. Bispo: cajado ou cristal.
-  Rainha: cajado, cristal ou lua. Rei: cajado, cristal ou cetro.
+  Peão: katana, espada ou kunai. Torre: marreta, machado (lâmina em meia-lua) ou maça. Cavalo: lança. Bispo: cajado ou livro de
+  magia. Rainha: cristal ou lua. Rei: cetro. (Pedido do usuário, 30/11: o cajado ficou só do bispo e o cristal só da rainha;
+  a migração 0018 tirou as compras que deixaram de existir, todas vindas de conquistas, sem óticoin paga, devolvendo o que
+  tivesse sido pago, e desvestiu quem as usava. O cajado de sempre da rainha e do rei, que vem no modelo, fica escondido.)
+- O livro de magia do bispo (`b:arma:livro`, 100 óticoins; pedido do usuário, 30/11) não vai na mão: flutua ao lado dele,
+  do lado esquerdo, na altura do peito, subindo e descendo devagar, entreaberto (`pecas/livroFlutuante.ts`: um grupo filho
+  da peça, fora do esqueleto, posto a cada quadro por `moverLivros` no tabuleiro e `moverLivro` na vitrine). De 9 a 17 s,
+  dá uma volta em torno da peça, abrindo no caminho; de 6 a 13 s, abre ali mesmo, as páginas viradas pra fora, e seis
+  folhas viram sozinhas (pedido do usuário). Como os grimórios antigos: a capa de couro com duas molduras douradas, as
+  cantoneiras, a lombada com quatro nervuras e as seis peças do xadrez em relevo (torre, rei e rainha em cima; bispo,
+  cavalo e peão embaixo); por dentro, 50 folhas de cada lado riscadas na borda (umas 100) e a página com texto, um
+  diagrama de tabuleiro e um círculo de feitiço (texturas desenhadas em canvas). As geometrias e os materiais são feitos uma
+  vez e servem a todos os livros. Na captura (`combate/feiticoDoLivro.ts`), o livro voa pra frente do bispo e abre de todo
+  virado pra vítima, três folhas viram depressa, o círculo do feitiço acende girando e a esfera de luz sai das páginas,
+  com o rastro, e explode na vítima. Sons `livro:abre`, `livro:folheia` e `livro:feitico`. Na promoção, um livro
+  fechado voa até o peito. Fotos: `SO=livro node testes/fotos-armas.mjs`.
 - A kunai do peão (pedido do usuário, 29/11; `p:arma:kunai`, 30 óticoins) vai nas duas mãos: uma em cada mão
   (`kunaiNaMao`, em equipamentos.ts: o anel no fim do cabo, o cabo enrolado com duas faixas e a lâmina em folha) e as
   duas guardadas em bolsas próprias, uma em cada coxa (pedido do usuário: presas por duas tiras de couro em volta da
@@ -519,7 +570,10 @@ As pastas de `src` são por função:
   tabuleiro, recortada no tampo) e lua (tornado que a arremessa pra fora do tabuleiro). O recorte pede
   `renderer.localClippingEnabled`.
 - A compra na Loja grava o item e tira as óticoins no mesmo lote: o item só entra se havia saldo (`INSERT ... SELECT ...
-  WHERE oticoins >= preço`), e a moeda só sai se o item entrou (`changes()`).
+  WHERE oticoins >= preço`), e a moeda só sai se o item entrou (`changes()`). O preço pago fica na compra
+  (`itens.preco`, migração 0018), e `/perfil` e a compra devolvem `pagos` (item → preço). Depois de comprado, o cartão
+  continua mostrando o preço (pedido do usuário, 30/11): "✓ Comprado" com o que foi pago, ou "✓ Liberado" com o preço de
+  hoje no que veio de graça (conquista, conta liberada) e no comprado antes de o preço ser guardado.
 - Na aba, cada quadrado é um expositor: o equipamento sozinho, girando num pedestal (`src/tabuleiro/pecas/expositor.ts`),
   montado por `montarExpositor` (`tabuleiro/pecas/vitrine.ts`) e `equipamentoSozinho` (equipamentos.ts). A katana e o cajado de sempre
   são recortados do modelo. A Loja usa o mesmo expositor: um canvas por cima dela desenha cada cartão no seu retângulo,
@@ -624,8 +678,11 @@ As pastas de `src` são por função:
 - `.github/workflows/testes.yml` roda lint, build, o teste do servidor e parte dos de tela a cada envio: a blitz, o
   registro de erros, o passeio, o adversário automático e o golpe que pesa. O `testar-online` e o `testar-armas` (e os
   outros) ficam fora: rodam só à mão, num computador com o simulador e o site no ar. Pra entrarem, o testes.yml precisa
-  da linha deles, e mexer nele pede o token com a permissão `workflow`. O `deploy.yml` chama
-  ele sem os de tela (`com_tela: false`) antes de publicar: os de tela dependem de tempo e às vezes falham no GitHub
+  da linha deles, e mexer nele pede o token com a permissão `workflow`. O `deploy.yml` publica o servidor antes do site (desde 30/11; antes era à mão, pelo MCP da Cloudflare): o job
+  `servidor` aplica as migrações novas do D1 (`wrangler d1 migrations apply --remote`) e roda o `wrangler deploy`, com
+  os segredos do repositório `CLOUDFLARE_API_TOKEN` (token do login de desenvolvimento, limitado à conta de origem do
+  servidor: Workers Scripts e D1, Edit) e `CLOUDFLARE_ACCOUNT_ID`. Se ele falhar, o site não sai. O `deploy.yml` chama
+  o testes.yml sem os de tela (`com_tela: false`) antes de publicar: os de tela dependem de tempo e às vezes falham no GitHub
   sem o jogo ter problema, e com o servidor já publicado o site não pode ficar esperando. Mexer em `.github/workflows`
   pede token com permissão de workflow no push (o token deste celular não tem).
 

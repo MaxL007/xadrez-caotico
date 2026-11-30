@@ -17,6 +17,7 @@ import { animarComemoracao, voltarAoDescanso } from '../animacoes/gestos'
 import { animarPosicao, animarPosicaoRPG, deslocarRPG, pararRPG, pecaSaltaRPG, rumoEntre, virarRPG } from '../animacoes/movimento'
 import { anelDeImpacto, estouroDeRiscos, faisca, respingos } from '../combate/efeitosDeAnime'
 import { nocautear, sacudir } from '../combate/nocaute'
+import { lancarFeiticoDoLivro } from '../combate/feiticoDoLivro'
 import { arremessarKunais } from '../combate/kunaiArremessada'
 import { massaDaPeca } from '../sensacao/realismo'
 import { congelar } from '../sensacao/relogioDoJogo'
@@ -395,9 +396,9 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       const comLanca = tipoAtacante === 'n' && ehRPG && armaDoAtacante === 'lanca' && !habilidade
       const paradaDoCavalo = comLanca ? paradaDaLanca(atacante, vitima) : undefined
       const comEfeitoProprio =
-        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaDoAtacante) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || comLanca
+        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaDoAtacante) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || comLanca
       sensacao.comecarLuta(
-        areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao', parada: paradaDoCavalo, praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao' }),
+        areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao', parada: paradaDoCavalo, praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao' }),
         peso,
         tomDaTroca(andamento.capturasSeguidas),
       )
@@ -818,6 +819,17 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
             tocarSom('tornado')
             tornadoDaLua(scene, vitima, direcaoGolpe, corPoder, fimDoPoder)
             comemorarAliadas()
+          } else if (armaAtacante === 'livro') {
+            // o livro de magia: voa pra frente do bispo, abre, as folhas viram e o feitiço sai das páginas
+            const lancou = lancarFeiticoDoLivro(scene, atacante, alvo, corPoder, {
+              aoAbrir: () => tocarSom('livro:abre'),
+              aoFolhear: () => tocarSom('livro:folheia'),
+              aoLancar: () => tocarSom('livro:feitico'),
+            }, () => {
+              tocarSom('explosao:b')
+              acerto()
+            })
+            if (!lancou) lancarPoderDoBispo(scene, atacante, alvo, corPoder, acerto)
           } else if (tipoAtacante === 'b') {
             tocarSom('magia:b')
             lancarPoderDoBispo(scene, atacante, alvo, corPoder, () => {

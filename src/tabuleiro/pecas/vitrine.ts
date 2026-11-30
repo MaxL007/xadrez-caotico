@@ -5,6 +5,8 @@ import { cajadoDoModelo, equipamentoSozinho, katanaDoModelo, vestirPeca, type Vi
 import { ARMAS_DA_TORRE, criarMarreta, posarComMarreta, POSE_MARRETA_GUARDA, salvarOssosDoGolpe } from '../combate/marreta'
 import { materiaisDaPeca } from './materiais'
 import { buildPecaRPG, modelosRPG, mostrarEspadaRPG } from './modelosRPG'
+import { posarMaoNaBainha } from '../animacoes/maoNaBainha'
+import { moverLivro } from './livroFlutuante'
 
 // A peça sozinha da vitrine da Personalização e o equipamento sozinho dos expositores (Personalização e Loja).
 
@@ -17,7 +19,20 @@ export function montarVitrine(tipo: string, escolhas: Record<string, string>): V
   vestirPeca(grupo, tipo, escolhas, materiaisDaPeca('w'))
   mostrarEspadaRPG(grupo, true)
   const mixer = grupo.userData.mixer as THREE.AnimationMixer
-  if (tipo !== 'r' || !ARMAS_DA_TORRE.includes(grupo.userData.arma as string)) return { grupo, atualizar: (delta) => mixer.update(delta) }
+  if (tipo !== 'r' || !ARMAS_DA_TORRE.includes(grupo.userData.arma as string)) {
+    // o peão com a katana ou a espada apoia a mão esquerda na bainha, como no tabuleiro
+    let mao: OssoSalvo[] = []
+    return {
+      grupo,
+      atualizar(delta) {
+        restaurarOssos(mao)
+        mixer.update(delta)
+        mao = posarMaoNaBainha(grupo)
+        // o livro de magia do bispo flutuando ao lado dele
+        moverLivro(grupo, performance.now())
+      },
+    }
+  }
   const marreta = criarMarreta('w', grupo.userData.arma as string | undefined)
   marreta.position.set(0, POSE_MARRETA_GUARDA.y, POSE_MARRETA_GUARDA.z)
   marreta.rotation.x = POSE_MARRETA_GUARDA.angulo

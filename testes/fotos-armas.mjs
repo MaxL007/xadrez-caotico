@@ -108,7 +108,14 @@ try {
     momentos: [['maca:espinhos', 60, 'maca-cavalo-golpe.png'], ['maca:espinhos', 350, 'maca-cavalo-foge.png'], ['maca:espinhos', 700, 'maca-cavalo-pula.png'], ['maca:espinhos', 1300, 'maca-cavaleiro-preso.png']],
   })
   await fotografar('retalhamento', { ...PEAO, vestir: { p: { arma: 'katana', golpe: 'retalhamento' } }, momentos: [['retalho:corte', 40, 'retalho-corte.png'], ['retalho:pedacos', 200, 'retalho-pedacos.png'], ['retalho:pedacos', 900, 'retalho-caindo.png']] })
-  await fotografar('cristal', { ...BISPO, vestir: { b: { arma: 'cristal' } }, momentos: [['cristal:convoca', 300, 'cristal-convocado.png'], ['cristal:convoca', 600, 'cristal-descendo.png'], ['cristal:quebra', 60, 'cristal-quebra.png']] })
+  // o livro de magia do bispo (30/11): flutuando ao lado dele, abrindo na frente, as folhas virando e o feitiço
+  await fotografar('livro', {
+    ...BISPO,
+    vestir: { b: { arma: 'livro' } },
+    momentos: [[null, 200, 'livro-flutuando.png'], ['livro:abre', 220, 'livro-abre.png'], ['livro:folheia', 260, 'livro-folheia.png'], ['livro:feitico', 60, 'livro-feitico.png'], ['explosao:b', 80, 'livro-acerta.png']],
+  })
+  // o cristal ficou só da rainha (30/11)
+  await fotografar('cristal', { pgn: '1. e4 e5 2. Qh5 Nc6', de: 'h5', para: 'f7', camera: [4.4, -45, 62], vestir: { q: { arma: 'cristal' } }, momentos: [['cristal:convoca', 300, 'cristal-convocado.png'], ['cristal:convoca', 600, 'cristal-descendo.png'], ['cristal:quebra', 60, 'cristal-quebra.png']] })
   await fotografar('cetro', { pgn: '1. e4 d5 2. Ke2 dxe4 3. Ke3 a6', de: 'e3', para: 'e4', camera: [4.6, 30, 55], vestir: { k: { arma: 'cetro' } }, momentos: [['gravidade', 500, 'cetro.png'], ['gravidade', 1500, 'cetro-afundando.png']] })
   // os golpes simples, fortes de verdade, e a vítima jogada pela força (nocaute.ts): o jab que sacode, o direto que
   // arremessa, o voo e a peça estirada; o chute na barriga; e peão contra peão, que joga bem mais perto
@@ -228,6 +235,23 @@ try {
       ['caixao:sobe', 500, 'caixao-no-alto.png'],
       ['caixao:esmaga', 60, 'caixao-esmaga.png'],
       ['caixao:desfaz', 300, 'caixao-desfaz.png'],
+    ],
+  })
+  // o Trovão Divino: o braço erguido, o raio do céu e o cavalo subindo, a nuvem com a peça olhando pra cima, a descida no
+  // raio, o esmagamento e a eletricidade que fica
+  await fotografar('trovao', {
+    pgn: '1. Nc3 d5',
+    de: 'c3',
+    para: 'd5',
+    camera: null,
+    vestir: { n: { golpe: 'trovao' } },
+    momentos: [
+      ['trovao:invoca', 60, 'trovao-braco.png'],
+      ['trovao:sobe', 200, 'trovao-sobe.png'],
+      ['trovao:nuvem', 1300, 'trovao-nuvem.png'],
+      ['trovao:desce', 90, 'trovao-desce.png'],
+      ['trovao:esmaga', 60, 'trovao-esmaga.png'],
+      ['trovao:esmaga', 1500, 'trovao-eletricidade.png'],
     ],
   })
   await fotografar('enquadra-bispo', { ...BISPO, camera: null, vestir: { b: { arma: 'cajado' } }, momentos: [['raio:q', 250, 'enquadra-bispo-raio.png']] })

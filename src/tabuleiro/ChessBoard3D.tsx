@@ -18,6 +18,7 @@ import { atualizarNocautes, desfazerPosesDosNocautes } from './combate/nocaute'
 import { atualizarDempseys, desfazerPosesDasDempseys } from './combate/dempseyRoll'
 import { atualizarEspirais, desfazerPosesDosEspirais } from './combate/espiralAbsoluto'
 import { atualizarCaixoes, desfazerPosesDosCaixoes } from './combate/caixaoDeAreia'
+import { atualizarTrovoes, desfazerPosesDosTrovoes } from './combate/trovaoDivino'
 import { atualizarEmpurroes, desfazerPosesDosEmpurroes } from './combate/empurraoUniversal'
 import { atualizarLancas, desfazerPosesDasLancas } from './combate/lancaDoCavalo'
 import { desesmaecer, esmaecer } from './cena/esmaecer'
@@ -36,6 +37,8 @@ import { type EstadoDaSala, type LanceDaSala, type ResultadoDaSala } from '../da
 import { registrarAprendizadoDaPartida, type ResultadoPartida as ResultadoPartidaXadrez } from '../dados/xadrezAprendizadoRepo'
 import { carregarPersonalizacao, ouvirPersonalizacao, personalizacaoAtual } from '../conta/personalizacao'
 import { atualizarPosturas, desfazerPosturas } from './animacoes/posturas'
+import { desfazerMaosNasBainhas, posarMaosNasBainhas } from './animacoes/maoNaBainha'
+import { moverLivros } from './pecas/livroFlutuante'
 import { animarComemoracao, animarGestoAmigavel, animarRecusa, atualizarGestoRPG, POOL_GESTOS } from './animacoes/gestos'
 import { COR_DESTINO, COR_SELECIONADA, squareToPos, squareToPosPeca } from './casas'
 import { atualizarMarretadas } from './combate/marreta'
@@ -61,7 +64,7 @@ import { criarPartidaContraMaquina, PAUSA_MAQUINA_MS } from './fluxo/partidaCont
 
 
 /** Na escolha da habilidade da captura, um sinal pra cada uma (a do catálogo sem sinal fica com o brilho). */
-const ICONE_DA_HABILIDADE: Record<string, string> = { retalhamento: '⚔️', puxao: '🌀', dempsey: '🥊', empurrao: '💨', espiral: '🌪️' }
+const ICONE_DA_HABILIDADE: Record<string, string> = { retalhamento: '⚔️', puxao: '🌀', dempsey: '🥊', empurrao: '💨', espiral: '🌪️', trovao: '⚡' }
 
 const PECAS_PROMOCAO: { peca: PecaPromocao; nome: ChaveTexto; branca: string; preta: string }[] = [
   { peca: 'q', nome: 'promocao.rainha', branca: '♕', preta: '♛' },
@@ -1268,6 +1271,7 @@ export function ChessBoard3D() {
       desfazerInercia()
       desfazerPosturas()
       desfazerPosesDosNocautes()
+      desfazerPosesDosTrovoes()
       desfazerPosesDosCaixoes()
       desfazerPosesDosEspirais()
       desfazerPosesDosEmpurroes()
@@ -1275,10 +1279,13 @@ export function ChessBoard3D() {
       desfazerPosesDosPuxoes()
       desfazerPosesDasDempseys()
       desfazerPosesDasLutas()
+      desfazerMaosNasBainhas()
       for (const peca of piecesGroup.children) {
         if (!congelado) (peca.userData.mixer as THREE.AnimationMixer | undefined)?.update(delta)
         atualizarGestoRPG(peca, agora)
       }
+      // a mão do peão na bainha é a primeira pose por cima do clipe: as outras partem dela
+      posarMaosNasBainhas(piecesGroup.children)
       atualizarMarretadas(agoraDoCorpo)
       atualizarLutas(agoraDoCorpo)
       atualizarDempseys(agoraDoCorpo)
@@ -1287,10 +1294,13 @@ export function ChessBoard3D() {
       atualizarEmpurroes(agoraDoCorpo)
       atualizarEspirais(agoraDoCorpo)
       atualizarCaixoes(agoraDoCorpo)
+      atualizarTrovoes(agoraDoCorpo)
       atualizarNocautes(agoraDoCorpo)
       atualizarPosturas(agora)
       // a inércia é a última pose: o tronco inclinando ao andar e balançando ao parar
       aplicarInercia(piecesGroup.children, congelado ? 0 : delta)
+      // o livro de magia dos bispos que o têm, flutuando ao lado deles
+      moverLivros(piecesGroup.children, agora)
       vista.atualizarGiroCamera(agora)
       vista.atualizarAproximacao(agora)
       desenharFoco(agora)
