@@ -539,15 +539,15 @@ const temAlguma = (env: Ambiente, usuarioId: string, conquistas: string[]) =>
  * nem em POR_CONQUISTA é livre. */
 const NA_LOJA = personalizacao.loja as Record<string, Record<string, number>>
 
-/** Os blocos de habilidade (o 1º é grátis): o 2º e o 3º se compram uma vez por peça, e só quando a peça tem habilidades
- * pra eles. */
+/** Os blocos de habilidade (o 1º é grátis): o 2º e o 3º se compram uma vez por peça, em toda peça que tem alguma habilidade
+ * (pedido do usuário, 29/11: os três blocos do peão nas outras peças). Antes, só quando ela tinha habilidades pra eles. */
 const PRECO_DO_BLOCO = personalizacao.blocosDeHabilidade as Record<string, number>
 
 function precoNaLoja(peca: string, parte: string, opcao: string): number | undefined {
   if (parte === 'bloco') {
     const habilidades = Object.hasOwn(personalizacao.habilidades, peca) ? personalizacao.habilidades[peca as keyof typeof personalizacao.habilidades] : []
     const quantas = habilidades.filter((id) => id !== 'nenhuma').length
-    return Object.hasOwn(PRECO_DO_BLOCO, opcao) && Number(opcao) <= quantas ? PRECO_DO_BLOCO[opcao] : undefined
+    return Object.hasOwn(PRECO_DO_BLOCO, opcao) && quantas > 0 ? PRECO_DO_BLOCO[opcao] : undefined
   }
   const daPeca = Object.hasOwn(NA_LOJA, peca) ? NA_LOJA[peca] : undefined
   return daPeca && Object.hasOwn(daPeca, `${parte}:${opcao}`) ? daPeca[`${parte}:${opcao}`] : undefined

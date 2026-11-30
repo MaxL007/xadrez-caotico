@@ -32,11 +32,11 @@ export function partesDaPeca(peca: Peca): ParteDaPeca[] {
 /** `antigas`: conquistas que saíram do catálogo e liberavam o item: quem as recebeu continua com ele. */
 const POR_CONQUISTA = catalogo.itens as Record<string, { conquista: string; antigas?: string[] }>
 /** O que cada peça compra na Loja e o preço em óticoins: a compra vale só pra aquela peça. Os blocos de habilidade
- * (`bloco:2`, `bloco:3`) entram nas peças que têm habilidades pra eles, como o servidor confere. */
+ * (`bloco:2`, `bloco:3`) entram em toda peça que tem alguma habilidade (os três, como no peão), como o servidor confere. */
 export const NA_LOJA = Object.fromEntries(
   PECAS.map((peca) => {
     const daPeca: Record<string, number> = { ...((catalogo.loja as Record<string, Record<string, number>>)[peca] ?? {}) }
-    for (const [numero, preco] of Object.entries(PRECO_DO_BLOCO)) if (Number(numero) <= habilidadesDaPeca(peca).length) daPeca[`bloco:${numero}`] = preco
+    if (habilidadesDaPeca(peca).length > 0) for (const [numero, preco] of Object.entries(PRECO_DO_BLOCO)) daPeca[`bloco:${numero}`] = preco
     return [peca, daPeca]
   }),
 ) as Record<Peca, Record<string, number>>

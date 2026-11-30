@@ -259,8 +259,8 @@ function kunaisNasBolsas(): Parte[] {
       // as tiras em volta da coxa, deitadas
       ...[0.232, 0.292].map((y): Parte => ({ geo: new THREE.TorusGeometry(0.047, 0.0045, 6, 18), papel: 'detalhe', osso, pos: [meioDaCoxa, y, 0], rot: [Math.PI / 2, 0, 0] })),
       // a bolsa, a tampa dobrada por cima e a fivela
-      { geo: caixa(0.03, 0.082, 0.052, 0.008), papel: 'detalhe', osso, pos: [x, 0.258, 0] },
-      { geo: caixa(0.034, 0.022, 0.056, 0.006), papel: 'armadura', osso, pos: [x + s * 0.002, 0.3, 0] },
+      { geo: caixa(0.036, 0.094, 0.06, 0.009), papel: 'detalhe', osso, pos: [x + s * 0.003, 0.256, 0] },
+      { geo: caixa(0.04, 0.024, 0.064, 0.006), papel: 'coroa', osso, pos: [x + s * 0.005, 0.302, 0] },
       { geo: caixa(0.008, 0.014, 0.016, 0.002), papel: 'coroa', osso, pos: [x + s * 0.018, 0.288, 0] },
       // a kunai guardada: o cabo e o anel saindo pela tampa
       { geo: cilindro(0.0068, 0.0068, 0.04, 8), papel: 'detalhe', osso, pos: [x + s * 0.004, 0.326, 0], rot: inclina, camada: 'naBainha' },
@@ -271,6 +271,45 @@ function kunaisNasBolsas(): Parte[] {
       { geo: new THREE.TorusGeometry(0.0105, 0.0028, 6, 14), papel: 'coroa', osso, pos: [x + s * 0.002, 0.346, 0.02], rot: [0, Math.PI / 2, -s * 0.1] },
     ]
   })
+}
+
+/** A bandoleira de kunais (pedido do usuário, 29/11: a kunai ficava escondida no peão): uma tira de couro atravessada no
+ * peito, do ombro esquerdo ao quadril direito, com três kunais presas por presilhas douradas, de lâmina pra baixo. Fica
+ * sempre à vista, de frente; as kunais que o peão saca e arremessa são as das bolsas das coxas. Com a couraça, vai por
+ * cima dela. */
+function kunaisNaBandoleira(comCouraca: boolean): Parte[] {
+  const z = comCouraca ? 0.124 : 0.1
+  const de = new THREE.Vector2(0.075, 0.61)
+  const ate = new THREE.Vector2(-0.085, 0.35)
+  const meio = de.clone().add(ate).multiplyScalar(0.5)
+  const angulo = Math.atan2(ate.y - de.y, ate.x - de.x)
+  const partes: Parte[] = [
+    { geo: caixa(de.distanceTo(ate) + 0.02, 0.03, 0.009, 0.003), papel: 'detalhe', osso: TRONCO, pos: [meio.x, meio.y, z], rot: [0, 0, angulo] },
+    // a fivela no meio
+    { geo: caixa(0.022, 0.026, 0.012, 0.003), papel: 'coroa', osso: TRONCO, pos: [meio.x, meio.y, z + 0.003], rot: [0, 0, angulo] },
+  ]
+  for (const u of [0.22, 0.5, 0.78]) {
+    if (Math.abs(u - 0.5) < 0.01) continue
+    const ponto = de.clone().lerp(ate, u)
+    const x = ponto.x
+    const y = ponto.y
+    const frente = z + 0.008
+    partes.push(
+      // a presilha prendendo o cabo na tira
+      { geo: caixa(0.02, 0.008, 0.012, 0.002), papel: 'coroa', osso: TRONCO, pos: [x, y, frente] },
+      // o anel em cima, o cabo e a lâmina pra baixo
+      { geo: new THREE.TorusGeometry(0.012, 0.0034, 6, 14), papel: 'coroa', osso: TRONCO, pos: [x, y + 0.042, frente] },
+      { geo: cilindro(0.0062, 0.0062, 0.044, 8), papel: 'detalhe', osso: TRONCO, pos: [x, y + 0.012, frente] },
+      { geo: new THREE.OctahedronGeometry(0.02), papel: 'lamina', osso: TRONCO, pos: [x, y - 0.04, frente], esc: [1.3, 2.1, 0.34] },
+    )
+  }
+  // a do meio, na fivela, maior
+  partes.push(
+    { geo: new THREE.TorusGeometry(0.013, 0.0036, 6, 14), papel: 'coroa', osso: TRONCO, pos: [meio.x, meio.y + 0.048, z + 0.012] },
+    { geo: cilindro(0.0066, 0.0066, 0.046, 8), papel: 'detalhe', osso: TRONCO, pos: [meio.x, meio.y + 0.016, z + 0.012] },
+    { geo: new THREE.OctahedronGeometry(0.021), papel: 'lamina', osso: TRONCO, pos: [meio.x, meio.y - 0.038, z + 0.012], esc: [1.35, 2.2, 0.34] },
+  )
+  return partes
 }
 
 /** A bainha segue a linha da bainha da katana: do cabo que sai dela até a ponta. */
@@ -523,7 +562,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     if (linha) partes.push(...daParte([...espadaNaMao(), ...espadaNaBainha(linha.cabo, linha.ponta)], 'arma'))
   }
   // as duas kunais: uma em cada mão quando o peão saca, nas bolsas das coxas quando guarda (no lugar da katana, como a espada)
-  if (tipo === 'p' && arma === 'kunai') partes.push(...daParte([...kunaisNasMaos(), ...kunaisNasBolsas()], 'arma'))
+  if (tipo === 'p' && arma === 'kunai') partes.push(...daParte([...kunaisNasMaos(), ...kunaisNasBolsas(), ...kunaisNaBandoleira(escolha('peito') === 'brasao')], 'arma'))
 
   if (tipo === 'n') {
     for (const [parte, catalogo] of Object.entries(MONTARIA)) {

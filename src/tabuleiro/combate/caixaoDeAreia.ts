@@ -154,7 +154,8 @@ function geometriaDoCristal(altura: number, raio: number): THREE.BufferGeometry 
   const lados = 7
   const geo = new THREE.LatheGeometry(perfil, lados)
   // as facetas quebradas: cada coluna de vértices (um ângulo da volta) com o raio dela, e as alturas um pouco desencontradas
-  const larguras = Array.from({ length: lados + 1 }, (_, k) => [1, 0.82, 1.08, 0.9, 1.12, 0.78, 0.98, 1][k % (lados + 1)])
+  // (de 0,9 a 1,1: uma faceta mais funda que isso deixaria a peça escapar por ela)
+  const larguras = Array.from({ length: lados + 1 }, (_, k) => [1, 0.92, 1.06, 0.95, 1.1, 0.9, 1, 1][k % (lados + 1)])
   larguras[lados] = larguras[0]
   const pos = geo.attributes.position
   for (let v = 0; v < pos.count; v++) {
@@ -169,6 +170,46 @@ function geometriaDoCristal(altura: number, raio: number): THREE.BufferGeometry 
   return geo
 }
 
+/**
+ * O tamanho do cristal pra peça inteira caber dentro (bug visto pelo usuário, 29/11: partes da peça ficavam pra fora).
+ * Mede a peça de verdade, vértice por vértice (com a pose do esqueleto), em três faixas de altura: os pés (a base larga),
+ * o corpo e o alto. O raio é o que cobre a faixa mais exigente, contando o quanto o perfil do cristal afina em cada uma
+ * e a faceta mais funda, com folga pros braços que se abrem de medo.
+ */
+function tamanhoDoCristal(vitima: THREE.Object3D, base: THREE.Vector3): { altura: number; raio: number } {
+  vitima.updateWorldMatrix(true, true)
+  const ponto = new THREE.Vector3()
+  let topo = base.y + 0.5
+  const pontos: THREE.Vector3[] = []
+  vitima.traverse((o) => {
+    const malha = o as THREE.Mesh
+    if (!malha.isMesh || !malha.visible || !malha.geometry?.attributes.position) return
+    const posicoes = malha.geometry.attributes.position
+    const esqueleto = (malha as THREE.SkinnedMesh).isSkinnedMesh ? (malha as THREE.SkinnedMesh) : null
+    // um de cada poucos vértices basta pra medir, e não pesa no celular
+    const passo = Math.max(1, Math.floor(posicoes.count / 900))
+    for (let i = 0; i < posicoes.count; i += passo) {
+      if (esqueleto) esqueleto.getVertexPosition(i, ponto)
+      else ponto.fromBufferAttribute(posicoes, i)
+      malha.localToWorld(ponto)
+      pontos.push(ponto.clone())
+      topo = Math.max(topo, ponto.y)
+    }
+  })
+  const altura = Math.max(0.5, topo - base.y)
+  const precisa = { pes: 0, meio: 0, alto: 0 }
+  for (const p of pontos) {
+    const h = (p.y - base.y) / altura
+    const longe = Math.hypot(p.x - base.x, p.z - base.z)
+    if (h < 0.15) precisa.pes = Math.max(precisa.pes, longe)
+    else if (h < 0.75) precisa.meio = Math.max(precisa.meio, longe)
+    else precisa.alto = Math.max(precisa.alto, longe)
+  }
+  // o perfil do cristal (geometriaDoCristal) em cada faixa, na pior altura dela, e a faceta mais funda (0,9)
+  const raio = 1.15 * Math.max(0.34 * altura, precisa.pes / (0.66 * 0.9), (precisa.meio + 0.04 * altura) / (0.8 * 0.9), precisa.alto / (0.62 * 0.9))
+  return { altura, raio }
+}
+
 /** Um fragmento de cristal, como os que voam em volta na logo: um losango estreito, achatado. */
 function geometriaDoFragmento(tamanho: number): THREE.BufferGeometry {
   const geo = new THREE.OctahedronGeometry(tamanho)
@@ -179,10 +220,8 @@ function geometriaDoFragmento(tamanho: number): THREE.BufferGeometry {
 export function caixaoDeAreia(bispo: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDoCaixao) {
   voltarAoDescanso(vitima)
   novaSequenciaRPG(vitima)
-  const caixa = new THREE.Box3().setFromObject(vitima)
-  const altura = Math.max(0.5, caixa.max.y - caixa.min.y)
-  const raio = 0.34 * altura
   const base = vitima.position.clone()
+  const { altura, raio } = tamanhoDoCristal(vitima, base)
   const rumo = new THREE.Vector3(vitima.position.x - bispo.position.x, 0, vitima.position.z - bispo.position.z).normalize()
 
   const corte = new THREE.Plane(new THREE.Vector3(0, -1, 0), base.y)
@@ -478,6 +517,8 @@ export function atualizarCaixoes(agora: number) {
     }
     c.ossos = salvarOssos(c.bispo, OSSOS_DO_BISPO)
     c.ossosDaVitima = c.vitima.visible ? salvarOssos(c.vitima, OSSOS_DO_CORPO_LARGADO) : []
+    // no aperto o cristal encolhe de uma vez: a peça já some no começo dele, pra nada dela escapar pela areia apertando
+    if (t >= MA_ATE + 30) c.vitima.visible = false
     c.bispo.updateWorldMatrix(true, true)
     posarBispo(c, t, agora)
     moverCristal(c, t, agora)

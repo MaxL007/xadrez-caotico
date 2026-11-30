@@ -665,6 +665,7 @@ export function MenuXadrez({
               saldo={conquistas?.oticoins ?? null}
               onSaldo={(oticoins) => setConquistas((atual) => atual && { ...atual, oticoins })}
               montarExpositor={montarExpositor}
+              montarVitrine={montarVitrine}
               situacao={conquistas}
               onVerEmAcao={onVerEmAcao}
             />

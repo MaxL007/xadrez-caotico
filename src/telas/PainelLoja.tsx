@@ -11,6 +11,7 @@ import { temPrevia } from '../tabuleiro/fluxo/previaDaLoja'
 import { ErroDoServidor } from '../dados/servidor'
 import { Oticoin } from './ElementosDoJogador'
 import { criarExpositor, desenharNoExpositor, noSuporte } from '../tabuleiro/pecas/expositor'
+import type { VitrineDaPeca } from '../tabuleiro/pecas/equipamentos'
 import { HABILIDADES, textoDoQueFaz } from '../conta/habilidades'
 
 // A Loja tem três abas: Armaduras, peça por peça; Armas e Habilidades especiais, cada uma numa lista só, separada pela
@@ -22,6 +23,10 @@ import { HABILIDADES, textoDoQueFaz } from '../conta/habilidades'
 // progresso) e, pra quem ainda não tem as óticoins, as conquistas mais perto de sair: a vontade de jogar mais.
 
 type MontarExpositor = (tipo: string, parte: string, opcao: string) => THREE.Object3D | null
+type MontarVitrine = (tipo: string, escolhas: Record<string, string>) => VitrineDaPeca | null
+/** O item vestido na peça (pedido do usuário, 29/11: ver na Loja o equipamento na peça, mais chamativo): o mesmo item
+ * com este final, no palco, é a peça inteira vestida com o que a pessoa já escolheu e o item no lugar. */
+const NA_PECA = '#naPeca'
 type Aba = 'armaduras' | 'armas' | 'habilidades'
 /** As abas que são uma lista só, separada por peça. */
 type AbaPorPeca = Exclude<Aba, 'armaduras'>
@@ -71,7 +76,9 @@ function quemRola(el: HTMLElement): HTMLElement | null {
 }
 
 /** Um renderizador por cima da Loja, que só desenha dentro dos retângulos dos expositores. */
-function usePalco(raiz: React.RefObject<HTMLDivElement | null>, montarExpositor: MontarExpositor, itens: string[]) {
+function usePalco(raiz: React.RefObject<HTMLDivElement | null>, montarExpositor: MontarExpositor, itens: string[], montarVitrine?: MontarVitrine, escolhas: Record<string, Record<string, string>> = {}) {
+  const escolhasRef = useRef(escolhas)
+  escolhasRef.current = escolhas
   const vistasRef = useRef(new Map<string, HTMLElement>())
   const giroManualRef = useRef<number | null>(null)
   const cenaRef = useRef<{ montar: (itens: string[]) => void } | null>(null)
@@ -93,12 +100,28 @@ function usePalco(raiz: React.RefObject<HTMLDivElement | null>, montarExpositor:
     gerador.dispose()
     const expositor = criarExpositor(reflexo.texture)
     const equipamentos = new Map<string, THREE.Group>()
+    /** As peças vestidas no palco (o item na peça): a cada quadro, a animação de descanso anda. */
+    const vitrines = new Map<string, VitrineDaPeca>()
+    const relogio = new THREE.Clock()
 
     cenaRef.current = {
       montar(lista) {
         for (const antigo of equipamentos.values()) expositor.cena.remove(antigo)
         equipamentos.clear()
+        vitrines.clear()
         for (const item of lista) {
+          if (item.endsWith(NA_PECA)) {
+            // a peça inteira, vestida com o item por cima do que ela já usa
+            const { peca, parte, opcao } = partesDoItem(item.slice(0, -NA_PECA.length))
+            const vitrine = montarVitrine?.(peca, { ...(escolhasRef.current[peca] ?? {}), [parte]: opcao })
+            if (!vitrine) continue
+            vitrine.atualizar(0)
+            const suporte = noSuporte(vitrine.grupo)
+            equipamentos.set(item, suporte)
+            vitrines.set(item, vitrine)
+            expositor.cena.add(suporte)
+            continue
+          }
           const { peca, parte, opcao } = partesDoItem(item)
           const equipamento = montarExpositor(peca, parte, opcao)
           if (!equipamento) continue
@@ -139,6 +162,7 @@ function usePalco(raiz: React.RefObject<HTMLDivElement | null>, montarExpositor:
       renderer.clear()
       renderer.setScissorTest(true)
       const giro = giroManualRef.current ?? performance.now() / 1400
+      const delta = Math.min(relogio.getDelta(), 0.1)
       for (const [item, vista] of vistasRef.current) {
         const equipamento = equipamentos.get(item)
         if (!equipamento || !vista.isConnected) continue
@@ -146,6 +170,7 @@ function usePalco(raiz: React.RefObject<HTMLDivElement | null>, montarExpositor:
         // fora da vista não desenha
         if (r.bottom <= cima || r.top >= baixo || r.width === 0) continue
         equipamento.rotation.y = giro
+        vitrines.get(item)?.atualizar(delta)
         desenharNoExpositor(renderer, expositor, equipamento, equipamentos.values(), [r.left - fora.left, baixo - r.bottom, r.width, r.height])
       }
       renderer.setScissorTest(false)
@@ -161,7 +186,7 @@ function usePalco(raiz: React.RefObject<HTMLDivElement | null>, montarExpositor:
       renderer.domElement.remove()
     }
     // o palco é um só; os equipamentos são trocados pelo efeito de baixo
-  }, [raiz, montarExpositor])
+  }, [raiz, montarExpositor, montarVitrine])
 
   const assinatura = itens.join('|')
   useEffect(() => {
@@ -209,6 +234,7 @@ export function PainelLoja({
   montarExpositor,
   situacao = null,
   onVerEmAcao,
+  montarVitrine,
 }: {
   t: Traduzir
   saldo: number | null
@@ -218,12 +244,19 @@ export function PainelLoja({
   situacao?: SituacaoDasConquistas | null
   /** A prévia no tabuleiro (as armas e as habilidades). */
   onVerEmAcao?: (item: string) => void
+  /** A peça vestida, pra ver o item aberto nela. */
+  montarVitrine?: MontarVitrine
 }) {
   const personalizacao = usePersonalizacao()
   const [aba, setAba] = useState<Aba>('armaduras')
   const [peca, setPeca] = useState<Peca>('p')
   /** O item aberto grande, inteiro ('peça:parte:opção'). */
   const [aberto, setAberto] = useState<string | null>(null)
+  /** O item aberto vestido na peça (o começo) ou sozinho. */
+  const [naPeca, setNaPeca] = useState(true)
+  /** Armaduras e armas aparecem na peça; as habilidades não (na peça parada não se vê), e pra elas vale o Ver em ação. */
+  const podeVerNaPeca = (item: string) => !!montarVitrine && !/^(golpe|bloco)/.test(partesDoItem(item).parte)
+  const vistaDoAberto = aberto && naPeca && podeVerNaPeca(aberto) ? `${aberto}${NA_PECA}` : aberto
   /** Depois de trocar de tela, rola até esse elemento: a parte de uma peça nas Armas (ou Habilidades) ou o cartão que
    * estava aberto. */
   const [rolarAte, setRolarAte] = useState<string | null>(null)
@@ -238,7 +271,8 @@ export function PainelLoja({
     .map(([id, preco]): [string, number] => [`${peca}:${id}`, preco])
   /** No fim das armaduras, os atalhos pras armas e as habilidades daquela peça. */
   const atalhos = (['armas', 'habilidades'] as AbaPorPeca[]).filter((a) => POR_PECA[a].some((daPeca) => daPeca.peca === peca))
-  const { vistasRef, giroManualRef } = usePalco(raizRef, montarExpositor, aba === 'armaduras' ? armaduras.map(([item]) => item) : TODOS_POR_PECA[aba])
+  const listaDoPalco = aba === 'armaduras' ? armaduras.map(([item]) => item) : TODOS_POR_PECA[aba]
+  const { vistasRef, giroManualRef } = usePalco(raizRef, montarExpositor, vistaDoAberto?.endsWith(NA_PECA) ? [...listaDoPalco, vistaDoAberto] : listaDoPalco, montarVitrine, personalizacao.escolhas)
 
   useEffect(() => {
     if (!rolarAte) return
@@ -476,7 +510,7 @@ export function PainelLoja({
             {t('loja.voltar')}
           </button>
           <div
-            ref={vista(aberto)}
+            ref={vista(vistaDoAberto ?? aberto)}
             className="mx-auto aspect-square w-full max-w-[18rem] cursor-grab touch-none rounded-xl bg-[radial-gradient(ellipse_at_center,#3a2614_0%,#1c120a_75%)] active:cursor-grabbing"
             onPointerDown={(e: PointerEvent<HTMLDivElement>) => {
               arrasteRef.current = { x: e.clientX, giro: giroManualRef.current ?? performance.now() / 1400 }
@@ -490,6 +524,11 @@ export function PainelLoja({
             onPointerCancel={() => (arrasteRef.current = null)}
           />
           <p className="text-center text-[0.65rem] text-[#c9b48a]">{t('personalizacao.girar')}</p>
+          {podeVerNaPeca(aberto) && (
+            <button type="button" className="mx-auto block rounded-full border border-[#c9a24a]/60 px-3 py-1 text-xs font-semibold text-[#f5e6c8] hover:bg-[#3a2614]" onClick={() => setNaPeca((agora) => !agora)} data-ver-na-peca={naPeca ? 'peca' : 'item'}>
+              {t(naPeca ? 'loja.verSoOItem' : 'loja.verNaPeca')}
+            </button>
+          )}
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="truncate text-base font-semibold">{nomeDoItem(aberto)}</p>

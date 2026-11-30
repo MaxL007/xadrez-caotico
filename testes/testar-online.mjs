@@ -183,8 +183,9 @@ try {
   await ana.locator('[data-habilidades-da-peca="p"]').waitFor()
   const habilidadesNaLoja = await ana.locator('[data-loja] [data-item]').evaluateAll((cartoes) => cartoes.map((c) => c.dataset.item))
   conferir(
-    'a aba Habilidades vende o retalhamento do peão, com o preço e o aviso da katana, a Dempsey Roll do peão por 300, o Espiral Absoluto do peão por 250, o Puxão e o Empurrão Universal da rainha por 500, o 2º bloco dos dois e o 3º do peão',
-    habilidadesNaLoja.join(',') === 'p:golpe:retalhamento,p:golpe:dempsey,p:golpe:espiral,p:bloco:2,p:bloco:3,q:golpe:puxao,q:golpe:empurrao,q:bloco:2' &&
+    'a aba Habilidades vende o retalhamento do peão, com o preço e o aviso da katana, a Dempsey Roll do peão por 300, o Espiral Absoluto do peão por 250, o Caixão de Areia do bispo por 200, o Puxão e o Empurrão Universal da rainha por 500, e o 2º e o 3º bloco de cada peça com habilidade',
+    habilidadesNaLoja.join(',') === 'p:golpe:retalhamento,p:golpe:dempsey,p:golpe:espiral,p:bloco:2,p:bloco:3,b:golpe:caixao,b:bloco:2,b:bloco:3,q:golpe:puxao,q:golpe:empurrao,q:bloco:2,q:bloco:3' &&
+      (await ana.locator('[data-item="b:golpe:caixao"]').innerText()).includes('200') &&
       (await ana.locator('[data-item="p:golpe:espiral"]').innerText()).includes('250') &&
       (await ana.locator('[data-item="p:bloco:3"]').innerText()).includes('70') &&
       (await ana.locator('[data-item="q:golpe:empurrao"]').innerText()).includes('500') &&

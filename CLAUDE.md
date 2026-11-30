@@ -315,7 +315,9 @@ As pastas de `src` são por função:
     areia (textura de areia e as arestas na cor da facção) em volta da vítima, que se encolhe com medo, presa e tremendo. O cristal é o da logo
     (pedido do usuário, 29/11): um losango alto de sete faces de larguras diferentes, a ponta de cima mais longa, com
     dez fragmentos de cristal flutuando em volta, que estouram junto no aperto. Cresce por um plano de recorte que sobe
-    (`corte`). O vento da areia gira em volta (`redemoinhoDeAr`, cor de areia).
+    (`corte`). O tamanho sai da peça de verdade (`tamanhoDoCristal`: os vértices com a pose do esqueleto, em três faixas
+    de altura, os pés, o corpo e o alto, contando o quanto o perfil afina em cada uma), pra nada dela ficar pra fora
+    (bug visto pelo usuário, 29/11); no aperto ela some logo no começo do encolhimento. O vento da areia gira em volta (`redemoinhoDeAr`, cor de areia).
   - Formado, o cristal sobe um pouco (0,55 do tamanho da vítima: "uma distância não tão longe do chão") com ela dentro,
     e um terço dos grãos corre do chão até ele, como uma coluna de areia.
   - O "ma": parado no alto, tremendo, a mão estendida tremendo em dois.
@@ -385,8 +387,10 @@ As pastas de `src` são por função:
   usar.
   - O 1º bloco é grátis; o 2º custa 50 e o 3º, 70 óticoins, uma vez por peça (`peça:bloco:2`, `peça:bloco:3`, preços em
     `blocosDeHabilidade` no catálogo).
-  - Um bloco só é vendido quando a peça tem habilidades pra ele: hoje o peão tem o 2º e o 3º (três habilidades) e a rainha, o 2º. O 3º pede o 2º
-    antes (`falta-o-bloco-anterior`).
+  - Toda peça com alguma habilidade tem os três blocos, como o peão (pedido do usuário, 29/11; antes, um bloco só era
+    vendido quando a peça tinha habilidades pra ele): hoje o peão, o bispo e a rainha. A peça sem nenhuma (torre, cavalo e
+    rei) não tem bloco à venda até ganhar a primeira. O 3º pede o 2º antes (`falta-o-bloco-anterior`). O aparelho
+    (`NA_LOJA`) e o servidor (`precoNaLoja`) seguem a mesma regra.
   - Cada bloco é uma parte da peça: `golpe`, `golpe2` e `golpe3`, com as mesmas opções. O servidor confere o bloco
     comprado (`bloco-bloqueado`) e a habilidade comprada (a parte `golpe` do catálogo vale pros três). A mesma
     habilidade escolhida noutro bloco muda de bloco, no servidor e no aparelho.
@@ -457,7 +461,9 @@ As pastas de `src` são por função:
   casas por segundo), girando em volta do comprimento, com o rastro de luz e as linhas de velocidade, e crava no peito,
   presa na vítima (vai junto no nocaute). A primeira faz cambalear, a segunda derruba (`acerto`). Os sons: `kunai:saca`
   (dois raspões e o tilintar dos anéis), `kunai:arremessa` e `kunai:crava`. A bolsa mostra também o cabo de uma segunda
-  kunai, que fica sempre. O expositor mostra o par cruzado
+  kunai, que fica sempre. Pra não ficar escondida (pedido do usuário, 29/11), há também a bandoleira atravessada no peito,
+  do ombro esquerdo ao quadril direito, com a fivela e três kunais de lâmina pra baixo (`kunaisNaBandoleira`; por cima
+  da couraça quando ela está vestida), e as bolsas das coxas são maiores, com a tampa dourada. O expositor mostra o par cruzado
   em X (`parDeKunais`), pra ficar claro que são duas. Pesa 0,8 no golpe que pesa.
 - O peão sem arma não faz os movimentos da katana (bug visto pelo usuário, 29/11): a katana do modelo some, mas os dados
   do saque ficavam, e os gestos sacavam e guardavam com a mão vazia. Agora `espadaRPG.semLamina` (em `vestirPeca`) faz o
@@ -528,6 +534,10 @@ As pastas de `src` são por função:
   na hora. De volta, o item aberto diz o que faz (`loja.acao.<arma>` ou o texto da habilidade), "Gostou? É seu por N",
   e, pra quem não tem as óticoins, as três conquistas
   mais perto de sair (`maisPerto`), pra dar vontade de jogar mais.
+- O item aberto na Loja aparece vestido na peça (pedido do usuário, 29/11: mais chamativo): a vitrine da Personalização
+  (`montarVitrine`) no palco da Loja, com o que a pessoa já escolheu e o item no lugar, girando e com a animação de
+  descanso (o item com o final `#naPeca` no `usePalco`). "Ver só o item" volta pro expositor. As habilidades não mudam a
+  peça parada, então ficam só com o "Ver em ação".
 - A Loja tem três abas: Armaduras, peça por peça, com atalhos no fim pras armas e habilidades daquela peça; Armas e
   Habilidades, cada uma numa lista só separada por peça, cada cartão com o retrato e o nome de quem usa. Cajado e
   cristal aparecem em cada peça que os usa, porque a compra é por peça; o retalhamento fica em Habilidades, com o
@@ -611,10 +621,27 @@ As pastas de `src` são por função:
 - Backup: `scripts/backup-do-banco.ps1`, agendado no Windows ("Xadrez Caotico - backup do banco", domingo 20h, ou ao
   ligar se perdeu a hora), exporta o banco de produção para a pasta XYZ da conta do Windows e guarda as 9 últimas
   cópias. Leva uns 7 minutos neste notebook.
-- `.github/workflows/testes.yml` roda lint, build, o teste do servidor e os de tela a cada envio. O `deploy.yml` chama
+- `.github/workflows/testes.yml` roda lint, build, o teste do servidor e parte dos de tela a cada envio: a blitz, o
+  registro de erros, o passeio, o adversário automático e o golpe que pesa. O `testar-online` e o `testar-armas` (e os
+  outros) ficam fora: rodam só à mão, num computador com o simulador e o site no ar. Pra entrarem, o testes.yml precisa
+  da linha deles, e mexer nele pede o token com a permissão `workflow`. O `deploy.yml` chama
   ele sem os de tela (`com_tela: false`) antes de publicar: os de tela dependem de tempo e às vezes falham no GitHub
   sem o jogo ter problema, e com o servidor já publicado o site não pode ficar esperando. Mexer em `.github/workflows`
-  pede token com permissão de workflow no push (o atual tem).
+  pede token com permissão de workflow no push (o token deste celular não tem).
+
+## Ferramentas (`scripts/ferramentas/`)
+
+Para trabalhar do celular, onde não há gh, curl, navegador nem wrangler. Nenhuma guarda token: o do GitHub vem do
+`git credential fill` na hora.
+
+- `github.mjs`: `runs`, `jobs <execução>`, `log <tarefa>`, `acompanhar <sha>` (espera as execuções do commit
+  terminarem; sai com erro se alguma falhou) e `artefatos <execução> [pasta]`.
+- `empacotar-servidor.mjs [pasta]`: empacota `worker/src/index.ts` com o esbuild-wasm (instalado em
+  `~/.cache/xadrez-ferramentas` na primeira vez) e grava o `index.js`, as partes em gzip + base64 de 6000 caracteres e
+  o `manifesto.json` com os SHA-256. Reproduz byte a byte o pacote publicado (conferido em 30/11 com o commit
+  f136782), então o SHA do que está na Cloudflare diz de qual versão ele é.
+- `tracar-desenho.mjs entrada.png saida.json`: o contorno de um desenho preto e branco no formato de
+  `src/tabuleiro/pecas/desenhos/` (os emblemas 3D).
 
 ## Limites do plano gratuito da Cloudflare
 
