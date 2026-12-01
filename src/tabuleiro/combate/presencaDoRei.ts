@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { voltarAoDescanso } from '../animacoes/gestos'
 import { novaSequenciaRPG } from '../pecas/modelosRPG'
-import { girarOssoNoMundo, levarBracoAte, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
+import { apontarOsso, girarOssoNoMundo, levarBracoAte, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { abrirCratera, type Cratera } from './cratera'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
@@ -38,9 +38,34 @@ const REAGE_MS = 340
 const ACHATADA_MS = 520
 const GRAVIDADE = 3
 
+// A pose com a cabeça no chão (medidas no tamanho natural da peça; todas as seis têm a mesma cabeça: uma esfera de raio
+// 0,07, com o centro 0,039 acima do osso da cabeça, e o chapéu, a mitra ou a coroa por cima dela)
+/** O quanto a coxa tomba pra trás quando o quadril recua pros calcanhares. */
+const RECUO_DA_COXA = 0.5
+/** O quanto os joelhos se abrem (a coxa gira pro lado, radianos). */
+const ABRE_OS_JOELHOS = 0.5
+/** O quanto as costas se endireitam com a cabeça no chão (da curva de pé). */
+const ENDIREITA = 0.6
+/** O raio da canela: com ela deitada, o joelho fica a essa altura do chão. */
+const JOELHO = 0.05
+const RAIO_DA_CABECA = 0.07
+const CENTRO_DA_CABECA = 0.039
+const FOLGA_DA_CABECA = 0.004
+/** O pescoço desce do peito até a cabeça; a cabeça quase deitada, o rosto pro chão e o chapéu rente a ele. */
+const PESCOCO_ABAIXO = 0.75
+const CABECA_ABAIXO = 0.1
+/** As mãos espalmadas no chão, dos lados da cabeça. */
+const MAO_AO_LADO_DA_CABECA = 0.13
+const MAO_ATRAS_DA_CABECA = 0.03
+/** Até onde a mão vai, na fração do braço esticado: perto do fim do alcance, um nada a mais na distância joga o cotovelo
+ * longe (o braço estalava ao alcançar o chão). */
+const ALCANCE = 0.93
+/** O quanto o cavaleiro se deita sobre o pescoço do cavalo (radianos, além da curva). */
+const CAVALEIRO_DEITA = 0.45
+
 const CIMA = new THREE.Vector3(0, 1, 0)
 const LADO = new THREE.Vector3(1, 0, 0)
-const OSSOS_DA_VITIMA = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot']
+const OSSOS_DA_VITIMA = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot']
 const OSSOS_DO_REI = ['RightArm', 'RightForeArm', 'RightHand']
 
 const suave = (t: number) => t * t * (3 - 2 * t)
@@ -78,12 +103,18 @@ interface Presenca {
   alturaDaVitima: number
   /** O comprimento da canela (do joelho ao pé), no mundo: o quanto o corpo desce ao ajoelhar. */
   canela: number
+  /** O comprimento da coxa (do quadril ao joelho), no mundo. */
+  coxa: number
+  /** O comprimento do braço esticado (do ombro ao pulso), no mundo. */
+  braco: number
   cavalo: boolean
   campo: CampoDeGravidade
   marcos: Set<string>
   ventos: number
   cratera: Cratera | null
-  esmagada: { desde: number; escala: THREE.Vector3 } | null
+  /** Esmagada: a pose de quando a gravidade saltou (ela fica assim, achatada), a escala e o quanto a peça estava abaixo
+   * do chão naquela hora (o que estava no chão vai pro fundo da cratera). */
+  esmagada: { desde: number; escala: THREE.Vector3; pose: OssoSalvo[]; abaixo: number } | null
   sumiu: boolean
   continua: () => boolean
   avisos: AvisosDaPresenca
@@ -191,9 +222,13 @@ export function presencaDoRei(rei: THREE.Object3D, vitima: THREE.Object3D, cena:
   const ate = de + Math.atan2(Math.sin(alvo - de), Math.cos(alvo - de))
   const alturaDaVitima = Math.max(0.5, new THREE.Box3().setFromObject(vitima).max.y - base.y)
   vitima.updateWorldMatrix(true, true)
+  const coxaDe = ossoRPG(vitima, 'LeftUpLeg')
   const joelho = ossoRPG(vitima, 'LeftLeg')
   const pe = ossoRPG(vitima, 'LeftFoot')
   const canela = joelho && pe ? joelho.getWorldPosition(new THREE.Vector3()).distanceTo(pe.getWorldPosition(new THREE.Vector3())) : alturaDaVitima * 0.2
+  const coxa = coxaDe && joelho ? coxaDe.getWorldPosition(new THREE.Vector3()).distanceTo(joelho.getWorldPosition(new THREE.Vector3())) : alturaDaVitima * 0.2
+  const [ombro, cotovelo, pulso] = ['LeftArm', 'LeftForeArm', 'LeftHand'].map((nome) => ossoRPG(vitima, nome)?.getWorldPosition(new THREE.Vector3()))
+  const braco = ombro && cotovelo && pulso ? ombro.distanceTo(cotovelo) + cotovelo.distanceTo(pulso) : alturaDaVitima * 0.22
   rei.userData.poseDeHabilidade = true
   vitima.userData.poseDeHabilidade = true
   presencas.add({
@@ -209,6 +244,8 @@ export function presencaDoRei(rei: THREE.Object3D, vitima: THREE.Object3D, cena:
     giroDaVitima: { de, ate },
     alturaDaVitima,
     canela,
+    coxa,
+    braco,
     cavalo: vitima.userData.tipo === 'n',
     campo: criarCampo(cena, base, cor),
     marcos: new Set(),
@@ -234,12 +271,15 @@ function forcaDaGravidade(t: number): number {
   return 1.8 * (1 - 0.5 * fracao(t, ESMAGA, ESMAGA + 900))
 }
 
-/** O quanto a peça se ergue numa tentativa de reagir (0 a 1): sobe depressa e cai de novo, mais fundo. */
+/** O quanto a peça se ergue numa tentativa de reagir (0 a 1): sobe depressa, segura um instante e a gravidade vence,
+ * cada vez mais depressa, até cair de novo, mais fundo. */
 function reacao(t: number): number {
   let maior = 0
   for (const de of REAGE) {
     const u = (t - de) / REAGE_MS
-    if (u > 0 && u < 1) maior = Math.max(maior, Math.sin(Math.PI * u) ** 0.7)
+    if (u <= 0 || u >= 1) continue
+    const r = u < 0.4 ? Math.sin((Math.PI / 2) * (u / 0.4)) : 1 - ((u - 0.4) / 0.6) ** 2
+    maior = Math.max(maior, r)
   }
   return maior
 }
@@ -267,9 +307,23 @@ function posarRei(p: Presenca, t: number, agora: number) {
   levarBracoAte(rei, 'Right', mao, peso)
 }
 
+/** Um rumo no plano da frente: `abaixo` radianos abaixo da horizontal, pra frente. */
+function rumoAbaixo(frente: THREE.Vector3, abaixo: number): THREE.Vector3 {
+  return frente.clone().multiplyScalar(Math.cos(abaixo)).addScaledVector(CIMA, -Math.sin(abaixo))
+}
+
+/** O giro (em volta do lado, pra frente) que leva a ponta `v` (a partir do pivô) até a altura `alvoY` do pivô. */
+function giroAteAAltura(v: THREE.Vector3, frente: THREE.Vector3, alvoY: number): number {
+  const vy = v.y
+  const vf = v.dot(frente)
+  const raio = Math.hypot(vy, vf)
+  // vy·cos(a) − vf·sin(a) = alvoY  →  a = acos(alvoY / raio) − atan2(vf, vy)
+  return Math.acos(THREE.MathUtils.clamp(alvoY / raio, -1, 1)) - Math.atan2(vf, vy)
+}
+
 function posarVitima(p: Presenca, t: number, agora: number) {
   const { vitima } = p
-  if (!vitima.visible || p.esmagada) return
+  if (!vitima.visible) return
   vitima.rotation.y = p.giroDaVitima.de + (p.giroDaVitima.ate - p.giroDaVitima.de) * sobe(t, 0, 450)
   const reage = reacao(t)
   // de pé, curvando pro rei; ajoelhando; e curvando até a cabeça no chão. Cada tentativa de reagir desfaz um pouco
@@ -278,60 +332,118 @@ function posarVitima(p: Presenca, t: number, agora: number) {
   const encosta = sobe(t, AJOELHA_ATE - 150, ENCOSTA_ATE) * (1 - 0.35 * reage)
   const desenho = Math.floor(agora / QUADRO_EM_DOIS)
   const treme = (acaso(desenho + 31) - 0.5) * (0.04 + 0.08 * reage) * Math.min(1, forcaDaGravidade(t))
+  const s = vitima.scale.y
 
-  // o corpo desce o comprimento da canela ao ajoelhar (a canela deita pra trás); o cavalo só afunda um pouco
-  const desce = p.cavalo ? 0.12 * p.alturaDaVitima * sobe(t, PESA_DE, ENCOSTA_ATE) : p.canela * ajoelha
-  vitima.position.copy(p.base).add(new THREE.Vector3(0, -desce, 0))
+  // ao ajoelhar, a canela deita pra trás e o corpo desce o que ela deixa de ficar em pé (a borda de baixo dela rente ao
+  // chão o tempo todo, até deitar). Ao encostar a cabeça, os joelhos se abrem e o quadril recua e desce pros calcanhares
+  // (a coxa tomba pra trás e pro lado, com o joelho no chão): o tronco afunda entre as coxas e a cabeça chega ao chão
+  // na frente dos joelhos, entre eles. Com os joelhos juntos, o tronco (curto, nas peças) não passa deles, e a cabeça
+  // ia parar dentro das coxas. O cavalo só afunda um pouco
+  const recua = p.cavalo ? 0 : RECUO_DA_COXA * encosta
+  const abre = p.cavalo ? 0 : ABRE_OS_JOELHOS * encosta
+  const deita = (Math.PI / 2) * ajoelha
+  const desce = p.cavalo
+    ? 0.12 * p.alturaDaVitima * sobe(t, PESA_DE, ENCOSTA_ATE)
+    : p.canela - (p.canela * Math.cos(deita) + JOELHO * s * Math.sin(deita)) + p.coxa * (1 - Math.cos(recua) * Math.cos(abre))
+  vitima.position
+    .copy(p.base)
+    .addScaledVector(p.praORei, -p.coxa * Math.sin(recua))
+    .add(new THREE.Vector3(0, -desce, 0))
   vitima.updateWorldMatrix(true, true)
   const lado = LADO.clone().transformDirection(vitima.matrixWorld)
-  const girar = (nome: string, eixo: THREE.Vector3, angulo: number) => {
+  // a frente da peça é pro rei: girar em volta do lado leva o que aponta pra cima pra frente
+  const frente = new THREE.Vector3().crossVectors(lado, CIMA).normalize()
+  if (frente.dot(p.praORei) < 0) frente.negate()
+  const girarEm = (nome: string, eixo: THREE.Vector3, angulo: number) => {
     const osso = ossoRPG(vitima, nome)
     if (osso && Math.abs(angulo) > 1e-4) girarOssoNoMundo(osso, new THREE.Quaternion().setFromAxisAngle(eixo, angulo))
   }
-  // os joelhos dobram pra trás até a canela deitar no chão (e os pés acompanham, deitados)
-  for (const ladoDoCorpo of ['Left', 'Right']) {
-    girar(`${ladoDoCorpo}Leg`, lado, (Math.PI / 2) * ajoelha)
-    girar(`${ladoDoCorpo}Foot`, lado, 0.6 * ajoelha)
-  }
-  // a curva de pé (o tronco pra frente, a cabeça baixa) e a que vem depois, até a cabeça no chão
-  girar('Spine1', lado, 0.22 * curva + treme)
-  girar('Spine2', lado, 0.2 * curva)
-  girar('Neck', lado, 0.25 * curva + 0.15 * encosta)
-  if (encosta > 0.001) {
-    // o tronco gira em volta do quadril até a cabeça chegar no chão: o ângulo sai da conta, com o corpo de agora
-    const tronco = ossoRPG(vitima, 'Spine')
-    const cabeca = ossoRPG(vitima, 'Head')
-    if (tronco && cabeca) {
-      const quadril = tronco.getWorldPosition(new THREE.Vector3())
-      const v = cabeca.getWorldPosition(new THREE.Vector3()).sub(quadril)
-      const frente = new THREE.Vector3().crossVectors(lado, CIMA).normalize()
-      // a frente da peça é pro rei; a cabeça desce girando em volta do lado
-      const vy = v.y
-      const vf = v.dot(frente.dot(p.praORei) >= 0 ? frente : frente.negate())
-      const alvoY = p.base.y + 0.045 * vitima.scale.y - quadril.y
-      const raio = Math.hypot(vy, vf)
-      // vy·cos(a) − vf·sin(a) = alvoY  →  a = acos(alvoY / raio) − atan2(vf, vy)
-      const angulo = Math.acos(THREE.MathUtils.clamp(alvoY / raio, -1, 1)) - Math.atan2(vf, vy)
-      girar('Spine', lado, Math.max(0, angulo) * encosta)
-    }
-  } else girar('Spine', lado, 0.12 * curva)
-  // as mãos: de pé, nos joelhos, fazendo força; ajoelhada, no chão ao lado da cabeça, tentando empurrar
-  const maosNoChao = sobe(t, AJOELHA_DE, AJOELHA_ATE)
-  const maosNosJoelhos = sobe(t, PESA_DE + 200, CURVA_ATE) * (1 - maosNoChao)
+  const girar = (nome: string, angulo: number) => girarEm(nome, lado, angulo)
+  // girando em volta da frente, o que aponta pra baixo vai pro lado esquerdo da peça (o "Left" do esqueleto) ou pro direito
+  const praEsquerda = Math.sign(new THREE.Vector3(0, -1, 0).applyAxisAngle(frente, 0.5).dot(lado)) || 1
+  // os joelhos dobram pra trás até a canela deitar no chão (e os pés acompanham, deitados); a coxa tomba com o recuo
+  // do quadril e se abre pro lado, e a canela volta pra ficar deitada, reta pra trás
   for (const [ladoDoCorpo, sinal] of [
     ['Left', 1],
     ['Right', -1],
   ] as const) {
-    const peso = Math.max(maosNoChao, maosNosJoelhos)
-    if (peso <= 0.01 || p.cavalo) continue
-    const deLado = lado.clone().multiplyScalar(sinal * 0.11 * vitima.scale.x)
-    const noJoelho = (ossoRPG(vitima, `${ladoDoCorpo}Leg`)?.getWorldPosition(new THREE.Vector3()) ?? p.base.clone()).add(p.praORei.clone().multiplyScalar(0.05 * vitima.scale.x))
-    const noChao = p.base
+    girar(`${ladoDoCorpo}UpLeg`, -recua)
+    girarEm(`${ladoDoCorpo}UpLeg`, frente, abre * sinal * praEsquerda)
+    girarEm(`${ladoDoCorpo}Leg`, frente, -abre * sinal * praEsquerda)
+    girar(`${ladoDoCorpo}Leg`, deita + recua)
+    girar(`${ladoDoCorpo}Foot`, 0.6 * ajoelha)
+  }
+  // a curva de pé (o tronco pra frente, a cabeça baixa); ao deitar, as costas se endireitam: curvadas, encurtariam o
+  // tronco, e a cabeça cairia em cima dos joelhos
+  const endireita = 1 - ENDIREITA * encosta
+  const costas = (0.22 * curva + 0.2 * curva) * endireita + treme
+  girar('Spine1', 0.22 * curva * endireita + treme)
+  girar('Spine2', 0.2 * curva * endireita)
+  girar('Neck', 0.25 * curva * (1 - encosta))
+  const tronco = ossoRPG(vitima, 'Spine')
+  const pescoco = ossoRPG(vitima, 'Neck')
+  const cabeca = ossoRPG(vitima, 'Head')
+  const topo = ossoRPG(vitima, 'HeadTop_End')
+  let centroDaCabeca: THREE.Vector3 | null = null
+  let giroDoTronco = 0.12 * curva
+  girar('Spine', giroDoTronco)
+  if (p.cavalo) {
+    // no cavalo, o cavaleiro não alcança o chão: deita sobre o pescoço do cavalo, a cabeça erguida, sem atravessá-lo
+    girar('Spine', CAVALEIRO_DEITA * encosta)
+    girar('Neck', -0.2 * encosta)
+    return
+  }
+  if (encosta > 0.001 && tronco && pescoco && cabeca && topo) {
+    // o tronco gira em volta do quadril até a cabeça chegar no chão. Quem encosta é a esfera da cabeça, de rosto pro
+    // chão, com o alto da cabeça (e o chapéu, a mitra ou a coroa) deitado pra frente, rente ao chão, não a ponta do
+    // osso: senão a cabeça se dobra pra baixo do peito. O pescoço desce do peito até ela, e a conta acha o giro do
+    // tronco que põe o pescoço na altura certa
+    const rumoDoPescoco = rumoAbaixo(frente, PESCOCO_ABAIXO)
+    const rumoDaCabeca = rumoAbaixo(frente, CABECA_ABAIXO)
+    const noPescoco = pescoco.getWorldPosition(new THREE.Vector3())
+    const comprimento = noPescoco.distanceTo(cabeca.getWorldPosition(new THREE.Vector3()))
+    const alturaDoPescoco = p.base.y + (RAIO_DA_CABECA + FOLGA_DA_CABECA) * s - rumoDoPescoco.y * comprimento - rumoDaCabeca.y * CENTRO_DA_CABECA * s
+    const quadril = tronco.getWorldPosition(new THREE.Vector3())
+    const angulo = giroAteAAltura(noPescoco.sub(quadril), frente, alturaDoPescoco - quadril.y)
+    giroDoTronco += Math.max(0, angulo) * encosta
+    girar('Spine', Math.max(0, angulo) * encosta)
+    // o pescoço e a cabeça: do rumo que o tronco deixou até o rosto pro chão
+    apontarOsso(pescoco, cabeca, pescoco.getWorldPosition(new THREE.Vector3()).add(rumoDoPescoco), encosta)
+    apontarOsso(cabeca, topo, cabeca.getWorldPosition(new THREE.Vector3()).add(rumoDaCabeca), encosta)
+    const noTopo = topo.getWorldPosition(new THREE.Vector3())
+    const naCabeca = cabeca.getWorldPosition(new THREE.Vector3())
+    centroDaCabeca = naCabeca.addScaledVector(noTopo.sub(naCabeca).normalize(), CENTRO_DA_CABECA * s)
+  }
+  // os braços pendem pro chão, não pra onde o tronco curvado os levou: o tronco passa de 90° e, de lá, o braço do clipe
+  // ficaria quase do lado oposto ao do alvo, e o giro mais curto até ele desvira o braço de um quadro pro outro
+  for (const ladoDoCorpo of ['Left', 'Right']) girar(`${ladoDoCorpo}Arm`, -(costas + giroDoTronco))
+  // as mãos: de pé, nos joelhos, fazendo força; ajoelhada, no chão; com a cabeça no chão, espalmadas dos lados dela,
+  // os cotovelos pra fora e pra cima, tentando empurrar o corpo de volta
+  const maosNoChao = sobe(t, AJOELHA_DE, AJOELHA_ATE)
+  const maosNosJoelhos = sobe(t, PESA_DE + 200, CURVA_ATE) * (1 - maosNoChao)
+  const peso = Math.max(maosNoChao, maosNosJoelhos)
+  if (peso <= 0.01) return
+  for (const [ladoDoCorpo, sinal] of [
+    ['Left', 1],
+    ['Right', -1],
+  ] as const) {
+    const noJoelho = (ossoRPG(vitima, `${ladoDoCorpo}Leg`)?.getWorldPosition(new THREE.Vector3()) ?? p.base.clone()).addScaledVector(frente, 0.05 * s)
+    const naFrente = p.base
       .clone()
-      .addScaledVector(p.praORei, 0.32 * vitima.scale.x)
-      .add(deLado)
-      .setY(p.base.y + 0.03 * vitima.scale.y + 0.04 * reage)
-    levarBracoAte(vitima, ladoDoCorpo, noJoelho.lerp(noChao, maosNoChao), peso)
+      .addScaledVector(frente, 0.3 * s)
+      .addScaledVector(lado, sinal * 0.11 * s)
+    const aoLadoDaCabeca = centroDaCabeca
+      ? centroDaCabeca
+          .clone()
+          .addScaledVector(frente, -MAO_ATRAS_DA_CABECA * s)
+          .addScaledVector(lado, sinal * MAO_AO_LADO_DA_CABECA * s)
+      : naFrente
+    const noChao = naFrente.lerp(aoLadoDaCabeca, encosta).setY(p.base.y + 0.03 * s + 0.04 * s * reage)
+    const dobra = new THREE.Vector3(sinal, -0.8, -0.4).lerp(new THREE.Vector3(sinal, 0.7, -0.5), encosta)
+    const alvo = noJoelho.lerp(noChao, maosNoChao)
+    const ombro = ossoRPG(vitima, `${ladoDoCorpo}Arm`)?.getWorldPosition(new THREE.Vector3())
+    if (ombro && alvo.distanceTo(ombro) > ALCANCE * p.braco) alvo.sub(ombro).setLength(ALCANCE * p.braco).add(ombro)
+    levarBracoAte(vitima, ladoDoCorpo, alvo, peso, dobra)
   }
 }
 
@@ -342,11 +454,13 @@ function esmagar(p: Presenca, t: number) {
   const decorrido = t - p.esmagada.desde
   const a = Math.min(1, decorrido / 80)
   const e = p.esmagada.escala
-  vitima.scale.set(e.x * (1 + 0.5 * a), e.y * (1 - 0.8 * a), e.z * (1 + 0.5 * a))
+  const achata = 1 - 0.8 * a
+  vitima.scale.set(e.x * (1 + 0.5 * a), e.y * achata, e.z * (1 + 0.5 * a))
+  // a peça achata contra o chão: o que estava encostado nele (os joelhos, a cabeça, as mãos) fica no fundo da cratera
   const fundo = p.cratera ? p.cratera.fundoEm(p.base.x, p.base.z) : p.base.y
-  let altura = vitima.position.y + (fundo - vitima.position.y) * a
+  let altura = fundo - p.esmagada.abaixo * achata
   const engolindo = (decorrido - ACHATADA_MS) / 1000
-  if (engolindo > 0) altura = fundo - 0.5 * GRAVIDADE * engolindo * engolindo
+  if (engolindo > 0) altura -= 0.5 * GRAVIDADE * engolindo * engolindo
   vitima.position.y = altura
   if (altura < fundo - p.alturaDaVitima * 0.25 - 0.03) {
     p.sumiu = true
@@ -374,8 +488,9 @@ function avisar(p: Presenca, t: number) {
     }
   }
   if (primeiraVez(p, 'esmaga', t, ESMAGA)) {
-    const peito = p.vitima.position.clone().setY(p.base.y + p.alturaDaVitima * 0.25)
-    p.esmagada = { desde: t, escala: p.vitima.scale.clone() }
+    // o peito de agora (curvada, ele fica entre o quadril e a cabeça, perto do chão)
+    const peito = ossoRPG(p.vitima, 'Spine2')?.getWorldPosition(new THREE.Vector3()) ?? p.vitima.position.clone().setY(p.base.y + p.alturaDaVitima * 0.25)
+    p.esmagada = { desde: t, escala: p.vitima.scale.clone(), pose: salvarOssos(p.vitima, OSSOS_DA_VITIMA), abaixo: p.base.y - p.vitima.position.y }
     p.cratera = abrirCratera(p.cena, p.vitima, p.base, p.praORei, p.alturaDaVitima * 0.8, 6)
     p.avisos.aoEsmagar(peito, p.base.clone())
   }
@@ -412,10 +527,12 @@ export function atualizarPresencas(agora: number) {
     }
     const t = agora - p.inicio
     p.ossosDoRei = salvarOssos(p.rei, OSSOS_DO_REI)
-    p.ossosDaVitima = p.vitima.visible && !p.esmagada ? salvarOssos(p.vitima, OSSOS_DA_VITIMA) : []
+    p.ossosDaVitima = p.vitima.visible ? salvarOssos(p.vitima, OSSOS_DA_VITIMA) : []
     p.rei.updateWorldMatrix(true, true)
     posarRei(p, t, agora)
-    posarVitima(p, t, agora)
+    // esmagada, fica na pose em que a gravidade a pegou (achatada com ela), não volta pra do clipe
+    if (p.esmagada) restaurarOssos(p.esmagada.pose)
+    else posarVitima(p, t, agora)
     const forca = forcaDaGravidade(t) * (1 - sobe(t, ESMAGA + 300, ESMAGA + 1100))
     moverCampo(p.campo, forca, agora, p.alturaDaVitima)
     avisar(p, t)

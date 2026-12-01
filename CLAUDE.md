@@ -392,12 +392,25 @@ As pastas de `src` são por função:
   - A gravidade cresce aos poucos no lugar da peça (`forcaDaGravidade`): o chão escurece, quatro anéis se fecham pro meio
     cada vez mais depressa, riscos caem do alto cada vez mais numerosos e o ar gira pra baixo (`redemoinhoDeAr`).
   - A peça vira pro rei e se curva pra ele; tenta reagir três vezes (`REAGE`: se ergue um pouco, tremendo, com o
-    rangido e o gemido), mas não aguenta. Os joelhos cedem: as canelas deitam pra trás e o corpo desce o comprimento da
-    canela (ajoelhada), as mãos vão dos joelhos pro chão, e o tronco gira em volta do quadril até a cabeça encostar no
-    chão (o ângulo sai da conta, com o corpo de agora, pra qualquer peça). O cavalo, sem joelhos de gente, só se curva
-    e afunda.
-  - A gravidade aumenta de uma vez (3,4 s): a peça achata, o chão cede numa cratera e a gravidade a engole (o golpe que
-    decide: `impactoDeAnime`, o anel, a onda, as rachaduras, o tremor).
+    rangido e o gemido), mas não aguenta (cada tentativa sobe depressa e a queda acelera, a gravidade vencendo). Os
+    joelhos cedem: as canelas deitam pra trás e o corpo desce o que elas deixam de ficar em pé (a borda da canela rente
+    ao chão; deitada, o joelho fica à altura do raio dela, `JOELHO`), e as mãos vão dos joelhos pro chão.
+  - A cabeça no chão (corrigido a pedido do usuário, 1/12: a cabeça "se unia ao peito"). Quem encosta é a esfera da
+    cabeça (raio 0,07, centro 0,039 acima do osso, igual nas seis peças), de rosto pro chão, com o alto da cabeça e o
+    chapéu, a mitra ou a coroa deitados pra frente, rente ao chão. Antes a conta levava o osso da cabeça (a base do
+    crânio) ao chão: o tronco passava de 90° e a cabeça se dobrava pra baixo do peito, atravessando o chão. O resto do
+    corpo acompanha: os joelhos se abrem (`ABRE_OS_JOELHOS`) e o quadril recua e desce pros calcanhares
+    (`RECUO_DA_COXA`), com os joelhos no chão; as costas se endireitam (`ENDIREITA`) e o tronco afunda entre as coxas;
+    o pescoço desce do peito até a cabeça (`PESCOCO_ABAIXO`); as mãos espalmam dos lados da cabeça, cotovelos pra fora.
+    Com os joelhos juntos não dá: o tronco das peças é curto (0,17, a coxa 0,19) e a cabeça ia parar dentro das coxas.
+    O tronco gira em volta do quadril até o pescoço chegar à altura certa (a conta, `giroAteAAltura`, com o corpo de
+    agora). Os braços pendem pro chão antes da IK (o tronco passa de 90° e, do clipe, o braço ficaria quase do lado
+    oposto ao alvo: o giro mais curto desvirava o braço de um quadro pro outro) e a mão não passa de `ALCANCE` do braço
+    esticado (no fim do alcance, a IK jogava o cotovelo longe). O cavalo, sem joelhos de gente, só afunda, e o
+    cavaleiro se deita sobre o pescoço do cavalo (`CAVALEIRO_DEITA`; antes a cabeça dele atravessava o cavalo).
+  - A gravidade aumenta de uma vez (3,4 s): a peça achata na pose em que estava (a pose fica guardada em `esmagada`; antes
+    voltava pra do clipe, de pé, já achatada), o que encostava no chão vai pro fundo da cratera, e a gravidade a engole
+    (o golpe que decide: `impactoDeAnime` no peito de agora, o anel, a onda, as rachaduras, o tremor).
 
   Fica em `combate/presencaDoRei.ts`. Os sons são `presenca:pesa`, `presenca:range` e `presenca:esmaga`. O símbolo é o
   desenho do usuário (1/12): a coroa com a cruz e o losango, sobre os anéis da gravidade, com os riscos caindo, traçado
