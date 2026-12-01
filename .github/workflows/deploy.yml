@@ -9,6 +9,8 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  # pra achar a última publicação que deu certo (o passo "O servidor mudou?")
+  actions: read
 
 concurrency:
   group: pages
@@ -38,16 +40,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # só publica quando o servidor mudou (worker/, os catálogos e o relógio que ele lê); rodado à mão (sem o envio
-      # anterior), publica
+      # só publica quando o servidor mudou (worker/, os catálogos e o relógio que ele lê) desde a última publicação que deu
+      # certo: um envio que mexeu no servidor e falhou nos testes não pode deixá-lo pra trás quando o envio seguinte só
+      # conserta os testes (aconteceu em 1/12). Rodado à mão, publica sempre
       - name: O servidor mudou?
         id: mudou
         working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          antes='${{ github.event.before }}'
-          if [ -z "$antes" ] || ! git cat-file -e "$antes^{commit}" 2>/dev/null; then echo "sim=true" >> "$GITHUB_OUTPUT"
-          elif git diff --quiet "$antes" HEAD -- worker src/catalogos src/jogo; then echo "sim=false" >> "$GITHUB_OUTPUT"
-          else echo "sim=true" >> "$GITHUB_OUTPUT"; fi
+          antes=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?status=success&branch=main&per_page=1" --jq '.workflow_runs[0].head_sha' 2>/dev/null || true)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "$antes" ] || ! git cat-file -e "$antes^{commit}" 2>/dev/null; then sim=true
+          elif git diff --quiet "$antes" HEAD -- worker src/catalogos src/jogo; then sim=false
+          else sim=true; fi
+          echo "comparado com: ${antes:-nenhuma publicação} → servidor mudou: $sim"
+          echo "sim=$sim" >> "$GITHUB_OUTPUT"
       # os segredos sem os espaços e as quebras de linha que vêm ao colar (30/11: o ID da conta chegou com uma quebra de
       # linha no fim e o wrangler recusou); os valores limpos continuam mascarados nos logs
       - name: Limpa os segredos
