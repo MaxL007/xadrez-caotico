@@ -22,7 +22,7 @@ const nome = `Vitrine ${Date.now().toString(36).slice(-5)}`
 const chave = crypto.pbkdf2Sync('senha-da-vitrine', `xadrez-caotico:v1:${nome.toLowerCase()}`, 1000, 32, 'sha256').toString('base64')
 const conta = await (await fetch(`${API}/contas`, { method: 'POST', headers: { Origin: ORIGEM, 'Content-Type': 'application/json' }, body: JSON.stringify({ nome, chave }) })).json()
 const pastaDoServidor = path.join(AQUI, '..', 'worker')
-execFileSync(process.execPath, [path.join(pastaDoServidor, 'node_modules', 'wrangler', 'bin', 'wrangler.js'), 'd1', 'execute', 'xadrez-caotico', '--local', '--command', `UPDATE usuarios SET tudo_liberado = 1 WHERE nome_busca = '${nome.toLowerCase()}'`], { cwd: pastaDoServidor, stdio: 'pipe' })
+execFileSync(process.execPath, [path.join(pastaDoServidor, 'node_modules', 'wrangler', 'bin', 'wrangler.js'), 'd1', 'execute', 'xadrez-caotico', '--local', '--command', `UPDATE usuarios SET tudo_liberado = 1 WHERE nome = '${nome}'`], { cwd: pastaDoServidor, stdio: 'pipe' })
 
 // por peça: o que vestir em cada foto (a peça começa sem arma), parte por parte (o quadrado da parte, depois a opção)
 const CORPO_1 = [['cabeca', 'Elmo'], ['ombros', 'Placas'], ['maos', 'Manoplas'], ['peito', 'Brasão'], ['calca', 'Grevas'], ['botas', 'De ferro']]

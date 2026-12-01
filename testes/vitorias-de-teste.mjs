@@ -10,7 +10,8 @@ export const MATE = { corJogador: 'b', pgn: '1. f3 e5 2. g4 Qh4#', fen: 'rnb1kbn
 /** Blitz em que o tempo da máquina (pretas) acabou na vez dela, logo depois de 1. e4. */
 export const TEMPO_DA_MAQUINA = { corJogador: 'w', pgn: '1. e4', fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1' }
 
-const nomeDeBusca = (nome) => nome.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
+/** O nome como fica guardado (exato, desde 1/12: maiúsculas, espaços e pontuação fazem nomes diferentes). */
+const nomeExato = (nome) => nome.normalize('NFC').trim()
 
 /** Grava bilhetes de `minutos` atrás (10, se não disser) para as partidas da conta de `nome`. */
 export function bilhetesAntigos(nome, partidas) {
@@ -19,7 +20,7 @@ export function bilhetesAntigos(nome, partidas) {
   const sql = partidas
     .map(
       ({ id, dificuldade, ritmo = null, minutos = 10 }) =>
-        `INSERT OR REPLACE INTO bilhetes (usuario_id, partida_id, dificuldade, ritmo, criado_em) SELECT id, '${id}', '${dificuldade}', ${ritmo ? `'${ritmo}'` : 'NULL'}, ${agora - minutos * 60_000} FROM usuarios WHERE nome_busca = '${nomeDeBusca(nome)}'`,
+        `INSERT OR REPLACE INTO bilhetes (usuario_id, partida_id, dificuldade, ritmo, criado_em) SELECT id, '${id}', '${dificuldade}', ${ritmo ? `'${ritmo}'` : 'NULL'}, ${agora - minutos * 60_000} FROM usuarios WHERE nome_busca = '${nomeExato(nome)}'`,
     )
     .join('; ')
   execFileSync(process.execPath, [path.join(pasta, 'node_modules', 'wrangler', 'bin', 'wrangler.js'), 'd1', 'execute', 'xadrez-caotico', '--local', '--command', sql], { cwd: pasta, stdio: 'pipe' })

@@ -46,7 +46,7 @@ const botao = (page, nome) => page.locator('main').getByRole('button', { name: n
 /** Liga "tudo liberado" na conta direto no banco do simulador, do mesmo jeito que se faz na conta do dono do jogo. */
 function liberarTudo(nome) {
   const pastaDoServidor = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'worker')
-  const comando = `UPDATE usuarios SET tudo_liberado = 1 WHERE nome_busca = '${nome.toLowerCase()}'`
+  const comando = `UPDATE usuarios SET tudo_liberado = 1 WHERE nome = '${nome}'`
   execFileSync(process.execPath, [path.join(pastaDoServidor, 'node_modules', 'wrangler', 'bin', 'wrangler.js'), 'd1', 'execute', 'xadrez-caotico', '--local', '--command', comando], { cwd: pastaDoServidor, stdio: 'pipe' })
 }
 // o botão ganha um número quando há novidade
