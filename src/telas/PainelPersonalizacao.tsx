@@ -8,7 +8,7 @@ import { CONQUISTAS } from '../conta/conquistas'
 import { acessoDaOpcao, blocoLiberado, escolhaDaParte, escolherOpcao, opcaoLiberada, partesDaPeca, PECAS, usePersonalizacao, type ParteDaPeca, type Peca } from '../conta/personalizacao'
 import { nomeDaConquista } from './PainelConquistas'
 import { BLOCOS_DE_HABILIDADE, HABILIDADES, habilidadesDaPeca, numeroDoBloco, PRECO_DO_BLOCO, textoDoQueFaz } from '../conta/habilidades'
-import { criarExpositor, desenharNoExpositor, noSuporte } from '../tabuleiro/pecas/expositor'
+import { criarExpositor, desenharNoExpositor, giroDaCaixa, noSuporte } from '../tabuleiro/pecas/expositor'
 import { useCorDaVitrine, type CorDaVitrine } from './corDaVitrine'
 import { SeletorDeCor } from './SeletorDeCor'
 
@@ -118,11 +118,15 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
       if (!vitrine) return
       const caixaDaPeca = new THREE.Box3().setFromObject(vitrine.grupo)
       const tamanho = caixaDaPeca.getSize(new THREE.Vector3())
-      caixaDaPeca.getCenter(centro)
+      // a peça gira em volta do próprio eixo (a origem dela): a câmera mira o eixo, não o meio da caixa, que a arma na
+      // mão, o livro do lado do bispo ou o corpo comprido do cavalo puxam pro lado (bug visto pelo usuário, 1/12: peças
+      // fora do meio); a largura é a do giro inteiro
+      const { raio, eixo } = giroDaCaixa(caixaDaPeca, vitrine.grupo)
+      centro.set(eixo.x, (caixaDaPeca.min.y + caixaDaPeca.max.y) / 2, eixo.z)
       // a peça fica no meio, entre as duas colunas de quadrados
       const largura = caixa!.clientWidth - 2 * (LADO_DO_QUADRADO + 24)
       const proporcao = Math.max(largura, 60) / caixa!.clientHeight
-      const visivel = Math.max(tamanho.y, tamanho.x / proporcao, tamanho.z / proporcao) * 1.15
+      const visivel = Math.max(tamanho.y, (2 * raio) / proporcao) * 1.15
       const distancia = visivel / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
       camera.position.set(centro.x, centro.y + tamanho.y * 0.06, centro.z + distancia)
       camera.lookAt(centro)

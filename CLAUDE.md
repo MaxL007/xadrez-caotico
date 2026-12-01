@@ -602,6 +602,11 @@ As pastas de `src` são por função:
   montado por `montarExpositor` (`tabuleiro/pecas/vitrine.ts`) e `equipamentoSozinho` (equipamentos.ts). O cajado de sempre
   é recortado do modelo; a katana é a feita em código (`katanaSozinha`: em pé, com a saya ao lado). A Loja usa o mesmo expositor: um canvas por cima dela desenha cada cartão no seu retângulo,
   e tocar no cartão abre o equipamento grande, pra girar.
+- A peça vestida (a vitrine da Personalização e o "Ver na peça" da Loja) é enquadrada pelo eixo em que gira, não pelo
+  meio da caixa dela, que a arma, o livro do bispo ou o corpo do cavalo puxam pro lado; a largura é a do giro inteiro
+  (`giroDaCaixa`, `noSuporte(…, noEixo)`; bug visto pelo usuário, 1/12). Na Loja, o equipamento girado com o dedo volta
+  a girar sozinho 3 s depois de solto, de onde ficou e começando devagar (pedido do usuário, 1/12), e o "Voltar para a
+  Loja" é um botão dourado cheio, com a seta.
 - A prévia da Loja ("Ver em ação", pedido do usuário pra dar vontade de comprar): cada arma e habilidade tem o botão, no
   cartão e no item aberto. O menu some (fica montado, escondido, pra Loja voltar no item), o tabuleiro da tela inicial
   carrega uma posição pronta pra peça do item (`tabuleiro/fluxo/previaDaLoja.ts`, `CENAS`), veste a peça de quem joga com

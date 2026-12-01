@@ -23,6 +23,10 @@ import { HABILIDADES, textoDoQueFaz } from '../conta/habilidades'
 // joga. Aberto grande, o item diz o que faz, como sair (o preço e, na arma, a conquista que também libera, com o
 // progresso) e, pra quem ainda não tem as óticoins, as conquistas mais perto de sair: a vontade de jogar mais.
 
+/** O giro sozinho dos equipamentos (radianos por segundo) e quanto tempo depois de soltar o dedo ele volta. */
+const GIRO_POR_SEGUNDO = 1000 / 1400
+const VOLTA_A_GIRAR_MS = 3000
+
 type MontarExpositor = (tipo: string, parte: string, opcao: string, cor?: CorDaVitrine) => THREE.Object3D | null
 type MontarVitrine = (tipo: string, escolhas: Record<string, string>, cor?: CorDaVitrine) => VitrineDaPeca | null
 /** O item vestido na peça (pedido do usuário, 29/11: ver na Loja o equipamento na peça, mais chamativo): o mesmo item
@@ -90,7 +94,10 @@ function usePalco(
   const corRef = useRef(cor)
   corRef.current = cor
   const vistasRef = useRef(new Map<string, HTMLElement>())
+  /** O giro posto com o dedo (null: gira sozinho), o giro que aparece agora e o toque: se ainda arrasta e quando soltou. */
   const giroManualRef = useRef<number | null>(null)
+  const giroAtualRef = useRef(performance.now() / 1400)
+  const toqueRef = useRef({ arrastando: false, soltoEm: 0 })
   const cenaRef = useRef<{ montar: (itens: string[]) => void } | null>(null)
 
   useEffect(() => {
@@ -113,6 +120,8 @@ function usePalco(
     /** As peças vestidas no palco (o item na peça): a cada quadro, a animação de descanso anda. */
     const vitrines = new Map<string, VitrineDaPeca>()
     const relogio = new THREE.Clock()
+    /** De 0 a 1: o giro sozinho volta devagar depois do toque. */
+    let embalo = 1
 
     cenaRef.current = {
       montar(lista) {
@@ -126,7 +135,7 @@ function usePalco(
             const vitrine = montarVitrine?.(peca, { ...(escolhasRef.current[peca] ?? {}), [parte]: opcao }, corRef.current)
             if (!vitrine) continue
             vitrine.atualizar(0)
-            const suporte = noSuporte(vitrine.grupo)
+            const suporte = noSuporte(vitrine.grupo, true)
             equipamentos.set(item, suporte)
             vitrines.set(item, vitrine)
             expositor.cena.add(suporte)
@@ -171,8 +180,19 @@ function usePalco(
       renderer.setScissorTest(false)
       renderer.clear()
       renderer.setScissorTest(true)
-      const giro = giroManualRef.current ?? performance.now() / 1400
       const delta = Math.min(relogio.getDelta(), 0.1)
+      if (giroManualRef.current !== null) {
+        giroAtualRef.current = giroManualRef.current
+        // solto há uns segundos, volta a girar sozinho, de onde o dedo deixou e começando devagar (pedido do usuário, 1/12)
+        if (!toqueRef.current.arrastando && performance.now() - toqueRef.current.soltoEm > VOLTA_A_GIRAR_MS) {
+          giroManualRef.current = null
+          embalo = 0
+        }
+      } else {
+        embalo = Math.min(1, embalo + delta / 0.8)
+        giroAtualRef.current += delta * GIRO_POR_SEGUNDO * embalo
+      }
+      const giro = giroAtualRef.current
       for (const [item, vista] of vistasRef.current) {
         const equipamento = equipamentos.get(item)
         if (!equipamento || !vista.isConnected) continue
@@ -204,7 +224,7 @@ function usePalco(
     cenaRef.current?.montar(assinatura.split('|'))
   }, [assinatura, montarExpositor, cor])
 
-  return { vistasRef, giroManualRef }
+  return { vistasRef, giroManualRef, giroAtualRef, toqueRef }
 }
 
 /** As conquistas que ainda não saíram, das mais perto do fim pras mais longe (as que já começaram primeiro). */
@@ -284,7 +304,7 @@ export function PainelLoja({
   /** No fim das armaduras, os atalhos pras armas e as habilidades daquela peça. */
   const atalhos = (['armas', 'habilidades'] as AbaPorPeca[]).filter((a) => POR_PECA[a].some((daPeca) => daPeca.peca === peca))
   const listaDoPalco = aba === 'armaduras' ? armaduras.map(([item]) => item) : TODOS_POR_PECA[aba]
-  const { vistasRef, giroManualRef } = usePalco(raizRef, montarExpositor, vistaDoAberto?.endsWith(NA_PECA) ? [...listaDoPalco, vistaDoAberto] : listaDoPalco, montarVitrine, personalizacao.escolhas, corDaVitrine)
+  const { vistasRef, giroManualRef, giroAtualRef, toqueRef } = usePalco(raizRef, montarExpositor, vistaDoAberto?.endsWith(NA_PECA) ? [...listaDoPalco, vistaDoAberto] : listaDoPalco, montarVitrine, personalizacao.escolhas, corDaVitrine)
 
   useEffect(() => {
     if (!rolarAte) return
@@ -313,6 +333,12 @@ export function PainelLoja({
   const nomeDoItem = (item: string) => {
     const { parte, opcao } = partesDoItem(item)
     return parte === 'bloco' ? t('loja.bloco', { n: opcao }) : t(`personalizacao.opcao.${opcao}` as ChaveTexto)
+  }
+
+  /** O dedo saiu: daqui a uns segundos o equipamento volta a girar sozinho. */
+  function soltar() {
+    arrasteRef.current = null
+    toqueRef.current = { arrastando: false, soltoEm: performance.now() }
   }
 
   function abrir(item: string) {
@@ -527,29 +553,34 @@ export function PainelLoja({
       {aberto && precoAberto !== undefined ? (
         // o equipamento grande, pra ver de perto e girar com o dedo
         <div className="space-y-3" data-item-aberto={aberto}>
+          {/* um botão de verdade, dourado e cheio (pedido do usuário, 1/12: o link pequeno se perdia na tela) */}
           <button
             type="button"
-            className="text-xs font-semibold text-[#c9b48a] underline-offset-2 hover:underline"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#e6c675] bg-[#c9a24a] px-4 py-2 text-sm font-bold text-[#1c120a] shadow-[0_2px_10px_rgba(0,0,0,0.45)] transition hover:bg-[#e6c675] active:scale-[0.97]"
             onClick={() => {
               setAberto(null)
               setRolarAte(`[data-item="${aberto}"]`)
             }}
           >
+            <span aria-hidden="true" className="text-base leading-none">
+              ←
+            </span>
             {t('loja.voltar')}
           </button>
           <div
             ref={vista(vistaDoAberto ?? aberto)}
             className="mx-auto aspect-square w-full max-w-[18rem] cursor-grab touch-none rounded-xl bg-[radial-gradient(ellipse_at_center,#3a2614_0%,#1c120a_75%)] active:cursor-grabbing"
             onPointerDown={(e: PointerEvent<HTMLDivElement>) => {
-              arrasteRef.current = { x: e.clientX, giro: giroManualRef.current ?? performance.now() / 1400 }
+              arrasteRef.current = { x: e.clientX, giro: giroAtualRef.current }
               giroManualRef.current = arrasteRef.current.giro
+              toqueRef.current.arrastando = true
               e.currentTarget.setPointerCapture(e.pointerId)
             }}
             onPointerMove={(e) => {
               if (arrasteRef.current) giroManualRef.current = arrasteRef.current.giro + (e.clientX - arrasteRef.current.x) * 0.012
             }}
-            onPointerUp={() => (arrasteRef.current = null)}
-            onPointerCancel={() => (arrasteRef.current = null)}
+            onPointerUp={soltar}
+            onPointerCancel={soltar}
           />
           <p className="text-center text-[0.65rem] text-[#c9b48a]">{t('personalizacao.girar')}</p>
           {podeVerNaPeca(aberto) && (

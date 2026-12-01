@@ -34,14 +34,30 @@ export function criarExpositor(reflexo: THREE.Texture): Expositor {
 }
 
 /** Centraliza o equipamento e deixa ele do mesmo tamanho em todo expositor, num suporte que gira. */
-export function noSuporte(equipamento: THREE.Object3D): THREE.Group {
+export function noSuporte(equipamento: THREE.Object3D, noEixo = false): THREE.Group {
   const suporte = new THREE.Group()
   suporte.add(equipamento)
   const caixa = new THREE.Box3().setFromObject(equipamento)
   const tamanho = caixa.getSize(new THREE.Vector3())
+  if (noEixo) {
+    // a peça vestida gira em volta do próprio eixo, que fica no meio: só a altura é centrada, e o tamanho conta o giro
+    // inteiro (a arma ou o livro de lado não tiram a peça do meio; bug visto pelo usuário, 1/12)
+    const { raio } = giroDaCaixa(caixa, equipamento)
+    equipamento.position.y -= (caixa.min.y + caixa.max.y) / 2
+    suporte.scale.setScalar(1 / Math.max(tamanho.y, 2 * raio, 0.001))
+    return suporte
+  }
   equipamento.position.sub(caixa.getCenter(new THREE.Vector3()))
   suporte.scale.setScalar(1 / Math.max(tamanho.x, tamanho.y, tamanho.z, 0.001))
   return suporte
+}
+
+/** O eixo vertical em que o objeto gira (a origem dele, no mundo) e o raio que a caixa dele varre ao girar em volta. */
+export function giroDaCaixa(caixa: THREE.Box3, objeto: THREE.Object3D): { eixo: THREE.Vector3; raio: number } {
+  const eixo = objeto.getWorldPosition(new THREE.Vector3())
+  let raio = 0
+  for (const x of [caixa.min.x, caixa.max.x]) for (const z of [caixa.min.z, caixa.max.z]) raio = Math.max(raio, Math.hypot(x - eixo.x, z - eixo.z))
+  return { eixo, raio }
 }
 
 /** Desenha só esse equipamento do expositor no retângulo dado (em pixels de tela, a partir de baixo). */
