@@ -39,6 +39,9 @@ export const HABILIDADES: Record<string, DadosDaHabilidade> = {
   // o cavalo e o cavaleiro sobem aos céus num relâmpago, uma nuvem escura se forma em cima da peça e eles descem num
   // relâmpago no peito dela, esmagando no chão; de longe (ele não galopa até ela), com ou sem a arma (ideia do usuário, 30/11)
   trovao: { peca: 'n', alcance: 'aDistancia' },
+  // o rei aumenta a gravidade no lugar da peça aos poucos: ela se curva pra ele, tenta reagir, se ajoelha até a cabeça
+  // encostar no chão, e a gravidade aumenta de uma vez e a esmaga; de longe, com ou sem o cetro (ideia do usuário, 1/12)
+  presenca: { peca: 'k', alcance: 'aDistancia' },
 }
 
 /**

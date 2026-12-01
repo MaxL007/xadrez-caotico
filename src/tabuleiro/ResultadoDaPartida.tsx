@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { reflexoDoAmbiente } from './cena/reflexoDoAmbiente'
 import type { Traduzir } from '../textos/idiomas'
 import { desenhoDosPaineis } from '../jogo/configXadrez'
 import { Oticoin } from '../telas/ElementosDoJogador'
@@ -83,10 +83,8 @@ function Taca3D({ tamanho }: { tamanho: number }) {
     caixa.append(renderer.domElement)
 
     const cena = new THREE.Scene()
-    const gerador = new THREE.PMREMGenerator(renderer)
-    const reflexo = gerador.fromScene(new RoomEnvironment(), 0.04)
-    gerador.dispose()
-    cena.environment = reflexo.texture
+    // o reflexo é refeito quando o celular devolve o contexto gráfico (reflexoDoAmbiente.ts)
+    const reflexo = reflexoDoAmbiente(renderer, cena)
     cena.environmentIntensity = 0.9
     cena.add(new THREE.HemisphereLight(0xfff6e6, 0x3a2a1a, 0.8))
     const luz = new THREE.DirectionalLight(0xfff1dc, 2.6)
@@ -120,7 +118,7 @@ function Taca3D({ tamanho }: { tamanho: number }) {
       cancelAnimationFrame(quadro)
       geometrias.forEach((g) => g.dispose())
       materiais.forEach((m) => m.dispose())
-      reflexo.dispose()
+      reflexo.desligar()
       renderer.dispose()
       renderer.forceContextLoss()
       renderer.domElement.remove()

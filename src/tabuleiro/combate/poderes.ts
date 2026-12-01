@@ -149,9 +149,10 @@ export function explodirPoder(cena: THREE.Object3D, ponto: THREE.Vector3, cor: T
   requestAnimationFrame(passo)
 }
 
-/** O bispo lança a bola de energia das mãos até `alvo`; `aoAcertar` roda quando ela chega. */
-export function lancarPoderDoBispo(cena: THREE.Object3D, bispo: THREE.Object3D, alvo: THREE.Vector3, cor: THREE.ColorRepresentation, aoAcertar: () => void) {
-  const origem = pontoDasMaos(bispo)
+/** A bola de energia que sai das mãos (ou de `saida`) até `alvo`; `aoAcertar` roda quando ela chega. É a bola de fogo
+ * do cetro do rei (pedido do usuário, 1/12), na cor do fogo, saindo da mão do cetro. */
+export function lancarPoderDoBispo(cena: THREE.Object3D, bispo: THREE.Object3D, alvo: THREE.Vector3, cor: THREE.ColorRepresentation, aoAcertar: () => void, saida?: THREE.Vector3) {
+  const origem = saida ?? pontoDasMaos(bispo)
   const orbe = new THREE.Group()
   const nucleo = new THREE.Mesh(geoNucleoPoder, new THREE.MeshBasicMaterial({ color: 0xffffff }))
   orbe.add(nucleo, spriteDeBrilho(cor, 0.5), spriteDeBrilho(0xffffff, 0.2))

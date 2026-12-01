@@ -56,6 +56,20 @@ As pastas de `src` são por função:
   utilidades).
 - `worker/src/index.ts` (rotas), `conta.ts` (senhas e limites), `sala.ts` (Durable Object, o árbitro).
 
+## Nomes das contas
+
+- O nome vale exatamente como foi escrito (pedido do usuário, 1/12): "Ana", "ana", "ana silva" e "ana.silva" são contas
+  diferentes; só o nome idêntico é recusado (`nome-em-uso`). O ID de jogador é que é único pra achar alguém. A coluna
+  única `nome_busca` guarda o nome exato (sem os espaços das pontas, em NFC; `nomeExato`), e `nome_parecido` (sem acento,
+  em minúsculas; `nomeParecido`, migração 0019, sem ser única) acha a conta ao entrar, recuperar a senha e convidar pelo
+  nome quando só uma conta tem aquele nome parecido; com duas ou mais, só o nome exato acha (`contaPeloNome`). As
+  tentativas de senha contam pelo nome parecido.
+- Nome novo só com letras do alfabeto latino (com ou sem acento), algarismos de 0 a 9, espaço, ponto, hífen e sublinhado,
+  de 3 a 20 (`nomeNovoValido`; os outros alfabetos ficam bloqueados por ora, pra ninguém imitar um nome com uma letra
+  igual de outro alfabeto). Entrar aceita a regra antiga (`nomeValido`).
+- O sal da chave da senha (no aparelho, `src/conta/senha.ts`) continua sendo o nome parecido: mudar invalidaria as
+  senhas de todo mundo, e cada conta tem o sal próprio no servidor.
+
 ## Amigos
 
 - Cada conta tem um `id_jogador` público de 8 caracteres. É o único identificador que o cliente vê: o `id` interno
@@ -98,7 +112,7 @@ As pastas de `src` são por função:
   câmera, o `onResize` refaz o destino, senão o tabuleiro fica pequeno no celular.
 - Molduras estão trancadas: só a conta com `usuarios.tudo_liberado = 1` coloca uma, e o servidor confere
   (`moldura-bloqueada`). Liga-se direto no banco, nunca pelo site:
-  `npx wrangler d1 execute xadrez-caotico --remote --command "UPDATE usuarios SET tudo_liberado = 1 WHERE nome_busca = '<nome>'"`.
+  `npx wrangler d1 execute xadrez-caotico --remote --command "UPDATE usuarios SET tudo_liberado = 1 WHERE nome_busca = '<nome exato>'"`.
   Quem liga qual conta fica fora do repositório, que é público. Pelo ID de jogador (o de 8 letras do perfil):
   `... SET tudo_liberado = 1 WHERE id_jogador = '<ID>'`. A marca libera tudo: molduras, armaduras, montarias, armas e
   habilidades (serve pra quem ajuda a testar o jogo).
@@ -371,6 +385,23 @@ As pastas de `src` são por função:
   desenho do usuário (30/11): o relâmpago em zigue-zague, com o vão branco correndo por dentro do tronco e os galhos finos
   pros lados, traçado da imagem pixel a pixel (`pecas/desenhos/trovao.json`, bisel fino como o da Dempsey). A câmera inclui a nuvem
   (`trovao` em `areaDaLuta`); a subida sai da tela, como no anime. Fotos: `SO=trovao node testes/fotos-armas.mjs`.
+- O rei tem a Presença do Rei (`k:golpe:presenca`, 200 óticoins; a ideia, a descrição e o preço são do usuário, 1/12).
+  De longe (`aDistancia`), com ou sem o cetro: o rei não sai do lugar.
+  - O rei estende a mão direita pra peça, de palma pra baixo, e ela acende ("tiin"); a mão vai descendo, tremendo, como
+    se apertasse, e no esmagamento desce num tranco.
+  - A gravidade cresce aos poucos no lugar da peça (`forcaDaGravidade`): o chão escurece, quatro anéis se fecham pro meio
+    cada vez mais depressa, riscos caem do alto cada vez mais numerosos e o ar gira pra baixo (`redemoinhoDeAr`).
+  - A peça vira pro rei e se curva pra ele; tenta reagir três vezes (`REAGE`: se ergue um pouco, tremendo, com o
+    rangido e o gemido), mas não aguenta. Os joelhos cedem: as canelas deitam pra trás e o corpo desce o comprimento da
+    canela (ajoelhada), as mãos vão dos joelhos pro chão, e o tronco gira em volta do quadril até a cabeça encostar no
+    chão (o ângulo sai da conta, com o corpo de agora, pra qualquer peça). O cavalo, sem joelhos de gente, só se curva
+    e afunda.
+  - A gravidade aumenta de uma vez (3,4 s): a peça achata, o chão cede numa cratera e a gravidade a engole (o golpe que
+    decide: `impactoDeAnime`, o anel, a onda, as rachaduras, o tremor).
+
+  Fica em `combate/presencaDoRei.ts`. Os sons são `presenca:pesa`, `presenca:range` e `presenca:esmaga`. O símbolo é o
+  desenho do usuário (1/12): a coroa com a cruz e o losango, sobre os anéis da gravidade, com os riscos caindo, traçado
+  da imagem pixel a pixel (`pecas/desenhos/presenca.json`, bisel fino como o da Dempsey). Fotos: `SO=presenca node testes/fotos-armas.mjs`.
 - Nas outras habilidades a vítima também reage: no Puxão, vê a rainha carregando, vira pra ela e se inclina pra trás com
   os braços na frente; puxada, resiste inclinada pra trás e arrastando os pés, se debatendo, até ser arrancada do chão
   (`ARRASTA_ATE`, `ARRANCA_ATE`). No Retalhamento, recua e cambaleia a cada corte, um pra cada lado (`sacudir`).
@@ -590,9 +621,10 @@ As pastas de `src` são por função:
   dentro dele; presa, vai junto com a maça, `poseDaMaca`, mole, com braços e pernas caindo pro chão e a cabeça tombada,
   `pendurar`, e cai ao sacudir; num cavalo, a maça pega
   o cavaleiro e o cavalo foge a galope e pula pra fora do tabuleiro, `soltarOCavalo`: a malha é dividida pelo osso que
-  mais puxa cada vértice, os do Mixamo são do cavaleiro e os outros, do animal), cajado (o raio), cristal (convocado a 75° do tabuleiro, dentro da casa), cetro (a peça afunda no
-  tabuleiro, recortada no tampo) e lua (tornado que a arremessa pra fora do tabuleiro). O recorte pede
-  `renderer.localClippingEnabled`.
+  mais puxa cada vértice, os do Mixamo são do cavaleiro e os outros, do animal), cajado (o raio), cristal (convocado a 75° do tabuleiro, dentro da casa), cetro (a bola de fogo
+  que sai da mão do cetro e explode na peça, `lancarPoderDoBispo` com a saída e a cor do fogo; pedido do usuário, 1/12: a
+  gravidade que afundava a peça virou a Presença do Rei, e `afundarPelaGravidade` ficou sem uso) e lua (tornado que a
+  arremessa pra fora do tabuleiro). O recorte pede `renderer.localClippingEnabled`.
 - A compra na Loja grava o item e tira as óticoins no mesmo lote: o item só entra se havia saldo (`INSERT ... SELECT ...
   WHERE oticoins >= preço`), e a moeda só sai se o item entrou (`changes()`). O preço pago fica na compra
   (`itens.preco`, migração 0018), e `/perfil` e a compra devolvem `pagos` (item → preço). Depois de comprado, o cartão
@@ -774,8 +806,11 @@ Ver README. Armadilhas:
   do QR Code que o jogo desenhou. Dependência nova pede reiniciar o Vite antes dos testes, senão ele recarrega a página
   no meio ao descobrir a dependência.
 - O celular perde o contexto gráfico com a aba em segundo plano. Tudo que é desenhado na placa (o reflexo do ambiente)
-  precisa ser refeito em `webglcontextrestored`, e os canvas das texturas usam `willReadFrequently` pra ficar na memória
-  comum. `testes/testar-volta-da-aba.mjs` simula a perda; a queda do processo gráfico inteiro não dá pra simular aqui.
+  precisa ser refeito em `webglcontextrestored`, e os canvas das texturas usam `willReadFrequently` (`DESENHO_NA_MEMORIA`)
+  pra ficar na memória comum. Os renderizadores à parte (a Loja, a Personalização e a taça do resultado) usam
+  `reflexoDoAmbiente` (`tabuleiro/cena/reflexoDoAmbiente.ts`), que refaz o reflexo e entrega às cenas registradas: sem isso
+  eles voltavam com as cores erradas (bug visto pelo usuário, 1/12; também a estrela dos efeitos de anime e o fundo da
+  cratera não estavam na memória comum). `testes/testar-volta-da-aba.mjs` simula a perda; a queda do processo gráfico inteiro não dá pra simular aqui.
 
 ## Peças
 
@@ -901,6 +936,11 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
   `SO=ascensao node testes/fotos-armas.mjs`.
 
 ## Câmera
+
+- A luta é vista sempre de uma altura boa (pedido do usuário, 1/12: de certos ângulos as habilidades ficavam
+  deformadas): a câmera escolhe entre 20° e 46° acima do tabuleiro (`ALTURAS_DA_LUTA`, preferindo 30°), e a altura
+  em que estava, quando quem ataca ainda vai andar até a vítima, é trazida pra essa faixa (`phiDaLuta`). As peças no
+  caminho pesam menos na escolha (esmaecem de todo jeito); antes elas empurravam a câmera pro alto, olhando de cima.
 
 - O enquadramento da luta (pedido do usuário: o golpe inteiro tem de aparecer sem a pessoa mexer na câmera). Antes a
   câmera só chegava um pouco mais perto do mesmo lado, e a habilidade ficava atrás de outras peças ou fora da tela.

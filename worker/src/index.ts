@@ -9,7 +9,9 @@ import {
   deBase64,
   encerrarSessao,
   limpezaDiaria,
-  nomeDeBusca,
+  nomeExato,
+  nomeNovoValido,
+  nomeParecido,
   nomeValido,
   novoCodigoDeRecuperacao,
   protegerSegredo,
@@ -135,7 +137,7 @@ const conviteValido = (codigo: unknown): codigo is string => typeof codigo === '
 // --- contas ------------------------------------------------------------------------------
 async function criarConta(pedido: Request, env: Ambiente) {
   const { nome, chave } = await lerCorpo<{ nome?: unknown; chave?: unknown }>(pedido)
-  if (!nomeValido(nome)) throw new Falha(422, 'nome-invalido')
+  if (!nomeNovoValido(nome)) throw new Falha(422, 'nome-invalido')
   if (!chaveValida(chave)) throw new Falha(422, 'chave-invalida')
   const limiteDeContas = Number(env.LIMITE_CONTAS ?? CONTAS_POR_ENDERECO)
   if ((await somarTentativa(env, `conta:${enderecoDe(pedido)}`, UMA_HORA)) > limiteDeContas) throw new Falha(429, 'muitas-tentativas')
@@ -145,14 +147,28 @@ async function criarConta(pedido: Request, env: Ambiente) {
   const codigoRecuperacao = novoCodigoDeRecuperacao()
   const recuperacao = await protegerSegredo(env, codigoNormalizado(codigoRecuperacao))
   try {
-    await env.DB.prepare('INSERT INTO usuarios (id, id_jogador, nome, nome_busca, sal, hash, sal_recuperacao, hash_recuperacao, criado_em) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
-      .bind(id, novoCodigo(), nome.trim(), nomeDeBusca(nome), senha.sal, senha.hash, recuperacao.sal, recuperacao.hash, Date.now())
+    // o nome exato é que é único (nome_busca); o parecido fica ao lado, pra achar a conta
+    await env.DB.prepare(
+      'INSERT INTO usuarios (id, id_jogador, nome, nome_busca, nome_parecido, sal, hash, sal_recuperacao, hash_recuperacao, criado_em) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)',
+    )
+      .bind(id, novoCodigo(), nomeExato(nome), nomeExato(nome), nomeParecido(nome), senha.sal, senha.hash, recuperacao.sal, recuperacao.hash, Date.now())
       .run()
   } catch (erro) {
     if (String(erro).includes('UNIQUE')) throw new Falha(409, 'nome-em-uso')
     throw erro
   }
-  return responder({ token: await criarSessao(env, id), usuario: { id, nome: nome.trim() }, codigoRecuperacao }, 201)
+  return responder({ token: await criarSessao(env, id), usuario: { id, nome: nomeExato(nome) }, codigoRecuperacao }, 201)
+}
+
+/**
+ * A conta de um nome: a do nome exato; sem ela, a do nome parecido, se só uma conta tiver esse nome parecido (quem
+ * escreve "ana" entra na "Ana" enquanto não houver outra "ana"). Com duas ou mais parecidas, só o nome exato acha.
+ */
+async function contaPeloNome<T>(env: Ambiente, nome: string, colunas: string): Promise<T | null> {
+  const exata = await env.DB.prepare(`SELECT ${colunas} FROM usuarios WHERE nome_busca = ?1`).bind(nomeExato(nome)).first<T>()
+  if (exata) return exata
+  const { results } = await env.DB.prepare(`SELECT ${colunas} FROM usuarios WHERE nome_parecido = ?1 LIMIT 2`).bind(nomeParecido(nome)).all<T>()
+  return results.length === 1 ? results[0] : null
 }
 
 async function entrarNaConta(pedido: Request, env: Ambiente) {
@@ -160,14 +176,13 @@ async function entrarNaConta(pedido: Request, env: Ambiente) {
   if (!nomeValido(nome) || !chaveValida(chave)) throw new Falha(401, 'credenciais')
 
   const porEndereco = `erro:${enderecoDe(pedido)}`
-  const porConta = `erro-conta:${nomeDeBusca(nome)}`
+  // as tentativas contam pelo nome parecido: mudar maiúsculas ou acentos não abre mais chances
+  const porConta = `erro-conta:${nomeParecido(nome)}`
   if ((await tentativasFeitas(env, porEndereco)) >= ERROS_POR_ENDERECO || (await tentativasFeitas(env, porConta)) >= ERROS_POR_CONTA) {
     throw new Falha(429, 'muitas-tentativas')
   }
 
-  const conta = await env.DB.prepare('SELECT id, nome, sal, hash FROM usuarios WHERE nome_busca = ?1')
-    .bind(nomeDeBusca(nome))
-    .first<{ id: string; nome: string; sal: string; hash: string }>()
+  const conta = await contaPeloNome<{ id: string; nome: string; sal: string; hash: string }>(env, nome, 'id, nome, sal, hash')
   if (!conta) await conferirSemConta(env, chave)
   if (!conta || !(await segredoConfere(env, chave, conta.sal, conta.hash))) {
     await somarTentativa(env, porEndereco, QUINZE_MINUTOS)
@@ -183,9 +198,7 @@ async function recuperarConta(pedido: Request, env: Ambiente) {
   if (!nomeValido(nome) || typeof codigo !== 'string' || !chaveValida(chaveNova)) throw new Falha(401, 'credenciais')
   if ((await somarTentativa(env, `recuperar:${enderecoDe(pedido)}`, UMA_HORA)) > RECUPERACOES_POR_ENDERECO) throw new Falha(429, 'muitas-tentativas')
 
-  const conta = await env.DB.prepare('SELECT id, nome, sal_recuperacao, hash_recuperacao FROM usuarios WHERE nome_busca = ?1')
-    .bind(nomeDeBusca(nome))
-    .first<{ id: string; nome: string; sal_recuperacao: string; hash_recuperacao: string }>()
+  const conta = await contaPeloNome<{ id: string; nome: string; sal_recuperacao: string; hash_recuperacao: string }>(env, nome, 'id, nome, sal_recuperacao, hash_recuperacao')
   const normalizado = codigoNormalizado(codigo)
   if (!conta) await conferirSemConta(env, normalizado)
   if (!conta || !(await segredoConfere(env, normalizado, conta.sal_recuperacao, conta.hash_recuperacao))) throw new Falha(401, 'credenciais')
@@ -282,7 +295,7 @@ async function listarAmigos(pedido: Request, env: Ambiente) {
     env.DB.prepare(
       `SELECT u.id, u.id_jogador, u.nome, u.avatar, u.moldura, u.visto_em, a.solicitante_id, a.status FROM amizades a
        JOIN usuarios u ON u.id = CASE a.solicitante_id WHEN ?1 THEN a.destinatario_id ELSE a.solicitante_id END
-       WHERE a.solicitante_id = ?1 OR a.destinatario_id = ?1 ORDER BY a.status = 'aceita' DESC, u.nome_busca LIMIT ?2`,
+       WHERE a.solicitante_id = ?1 OR a.destinatario_id = ?1 ORDER BY a.status = 'aceita' DESC, u.nome_parecido, u.nome LIMIT ?2`,
     )
       .bind(usuario.id, LIGACOES_NA_LISTA)
       .all<LinhaDeJogador & { id: string; visto_em: number | null; solicitante_id: string; status: string }>(),
@@ -324,10 +337,12 @@ async function convidarAmigo(pedido: Request, env: Ambiente) {
   if (typeof busca !== 'string' || busca.length > 40) throw new Falha(422, 'busca-invalida')
   if ((await somarTentativa(env, `amigo:${usuario.id}`, UMA_HORA)) > CONVITES_DE_AMIZADE_POR_HORA) throw new Falha(429, 'muitas-tentativas')
 
-  // o nome precisa ser exato, pra busca não servir de lista de jogadores; um nome igual ao ID de alguém perde pro ID
-  const alvo = await env.DB.prepare('SELECT id, id_jogador, nome, avatar, moldura FROM usuarios WHERE id_jogador = ?1 OR nome_busca = ?2 ORDER BY id_jogador = ?1 DESC LIMIT 1')
-    .bind(codigoNormalizado(busca), nomeDeBusca(busca))
-    .first<LinhaDeJogador & { id: string }>()
+  // pelo ID ou pelo nome, que precisa ser inteiro, pra busca não servir de lista de jogadores; um nome igual ao ID de
+  // alguém perde pro ID. O nome vale exato ou, se só uma conta tiver aquele nome parecido, parecido (contaPeloNome)
+  const colunas = 'id, id_jogador, nome, avatar, moldura'
+  const alvo =
+    (await env.DB.prepare(`SELECT ${colunas} FROM usuarios WHERE id_jogador = ?1`).bind(codigoNormalizado(busca)).first<LinhaDeJogador & { id: string }>()) ??
+    (busca.trim() ? await contaPeloNome<LinhaDeJogador & { id: string }>(env, busca, colunas) : null)
   if (!alvo) throw new Falha(404, 'jogador-nao-encontrado')
   if (alvo.id === usuario.id) throw new Falha(422, 'voce-mesmo')
   // bloqueado (de qualquer lado): responde como se a pessoa não existisse, pra ninguém saber que foi bloqueado

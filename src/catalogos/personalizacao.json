@@ -104,6 +104,10 @@
     "n": [
       "nenhuma",
       "trovao"
+    ],
+    "k": [
+      "nenhuma",
+      "presenca"
     ]
   },
   "itens": {},
@@ -188,7 +192,8 @@
       "peito:brasao": 70,
       "calca:grevas": 60,
       "botas:ferro": 50,
-      "arma:cetro": 50
+      "arma:cetro": 50,
+      "golpe:presenca": 200
     }
   }
 }

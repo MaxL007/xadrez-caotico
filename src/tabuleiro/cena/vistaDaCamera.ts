@@ -18,6 +18,12 @@ const INCLINACAO_CAMERA_MENU = 1.12
  * em volta, pra ver de onde a peça veio e pra onde a vítima vai. */
 const DISTANCIA_MINIMA_DA_LUTA = 5.2
 const FOLGA_DA_LUTA = { lados: 0.66, cima: 0.55, baixo: 0.6 }
+/** As alturas (graus acima do tabuleiro) em que a câmera olha uma luta, e a preferida. Olhando muito de cima, as
+ * habilidades que sobem (o Trovão, o Espiral, o Caixão, a Presença) ficavam achatadas e deformadas (bug visto pelo
+ * usuário, 1/12); rente demais, as peças da frente tampam tudo. */
+const ALTURAS_DA_LUTA = [20, 28, 36, 46]
+const ALTURA_PREFERIDA = 30
+const ALTURA_DA_LUTA = { menor: 20, maior: 46 }
 
 export interface PoseCamera {
   raio: number
@@ -313,17 +319,24 @@ export function criarVistaDaCamera(
     for (const lado of [0, Math.PI]) {
       for (const giro of [0, -0.35, 0.35, -0.7, 0.7]) {
         const theta = deLado + lado + giro
-        for (const elevacao of [30, 42, 54, 66]) {
+        for (const elevacao of ALTURAS_DA_LUTA) {
           const phi = THREE.MathUtils.degToRad(90 - elevacao)
           const raio = raioQueCabe(phi, theta)
           posicao.setFromSphericalCoords(raio, phi, theta).add(alvo)
-          // olhando ao longo da linha da luta, uma peça tampa a outra: o de lado vale mais que tudo. Depois, as peças
-          // no caminho (esmaecem, mas é melhor nem precisar), girar a câmera pra longe de onde ela estava, subir demais
-          // e ficar longe
+          // olhando ao longo da linha da luta, uma peça tampa a outra: o de lado vale mais que tudo. Depois, a altura
+          // boa (nem de cima, que deforma a habilidade, nem rente), as peças no caminho (que de todo jeito esmaecem, então
+          // pesam pouco: antes elas empurravam a câmera pro alto), girar a câmera pra longe de onde ela estava e ficar
+          // longe
           const olhar = new THREE.Vector3(alvo.x - posicao.x, 0, alvo.z - posicao.z).normalize()
           const aoLongo = temLinha ? Math.abs(olhar.dot(linha)) : 0
           const noCaminho = tampam(posicao)
-          const nota = 6 * aoLongo + 2.5 * noCaminho.linhas + 0.8 * noCaminho.pecas.length + 0.9 * Math.abs(diferencaAngular(antes.pose.theta, theta)) + 0.025 * (elevacao - 30) + 0.08 * raio
+          const nota =
+            6 * aoLongo +
+            0.06 * Math.abs(elevacao - ALTURA_PREFERIDA) +
+            1.2 * noCaminho.linhas +
+            0.4 * noCaminho.pecas.length +
+            0.9 * Math.abs(diferencaAngular(antes.pose.theta, theta)) +
+            0.08 * raio
           if (!melhor || nota < melhor.nota) melhor = { pose: { raio: Math.max(controls.minDistance, raio), phi, theta }, nota, tampam: noCaminho.pecas }
         }
       }
@@ -339,7 +352,10 @@ export function criarVistaDaCamera(
     if (comeco) melhor.pose.raio = Math.max(melhor.pose.raio, poseAtualDaCamera().raio, camera.position.distanceTo(alvo))
     // e na altura de agora: descer pra altura da luta já fazia a peça parecer maior (a de baixo vê o corpo inteiro). A
     // altura também muda só com o andar de quem ataca
-    const longe: PontoDeVista = { alvo: alvo.clone(), pose: comeco ? { ...melhor.pose, phi: poseAtualDaCamera().phi } : melhor.pose }
+    // (mas dentro das alturas boas: de muito de cima ou rente demais, já desce ou sobe pra elas, pra luta nunca sair
+    // deformada; 1/12)
+    const phiDaLuta = (phi: number) => THREE.MathUtils.clamp(phi, THREE.MathUtils.degToRad(90 - ALTURA_DA_LUTA.maior), THREE.MathUtils.degToRad(90 - ALTURA_DA_LUTA.menor))
+    const longe: PontoDeVista = { alvo: alvo.clone(), pose: comeco ? { ...melhor.pose, phi: phiDaLuta(poseAtualDaCamera().phi) } : melhor.pose }
     irAte(longe, CHEGA_MS + 260 * giroDaCamera, false)
     if (comeco && aproximacao) {
       // o golpe sozinho, do mesmo lado e na mesma altura: é onde a câmera chega quando quem ataca chega

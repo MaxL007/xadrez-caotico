@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { Chess, type Square } from 'chess.js'
 import { RelogioDeXadrez } from '../../jogo/relogio'
-import { afundarPelaGravidade, convocarCristal, cortarAoMeio, rachadurasNoTabuleiro, soltarOCavalo, tornadoDaLua, tremerTabuleiro } from '../combate/efeitosDasArmas'
+import { convocarCristal, cortarAoMeio, rachadurasNoTabuleiro, soltarOCavalo, tornadoDaLua, tremerTabuleiro } from '../combate/efeitosDasArmas'
 import { distanciaDaLuta, type GolpeSemArma, lutarSemArma, sortearGolpeSemArma } from '../combate/lutaSemArma'
 import { tocarSom } from '../../som/sons'
 import { type PartidaXadrez } from '../../dados/xadrezRepo'
@@ -54,6 +54,9 @@ export interface DependenciasDoLance {
 /** A habilidade especial com que a peça captura, ou null: equipada pelo dono dela (quem joga ou, na partida contra
  * outra pessoa, o adversário), desta peça, e com a arma que ela pede na mão (o servidor só deixa equipar quem comprou).
  * A escolhida vem do clique de quem joga ou, no lance do adversário, do servidor. */
+/** A bola de fogo do cetro do rei. */
+const COR_DO_FOGO = 0xff6a1a
+
 function habilidadeDaCaptura(atacante: THREE.Object3D, tipo: string, cor: 'w' | 'b', ehRPG: boolean, arma: string, escolhida?: string): string | null {
   if (!ehRPG) return null
   const naMao = tipo === 'p' ? (armaDoPeaoNoTabuleiro(atacante) ?? 'nenhuma') : arma
@@ -396,7 +399,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       const comLanca = tipoAtacante === 'n' && ehRPG && armaDoAtacante === 'lanca' && !habilidade
       const paradaDoCavalo = comLanca ? paradaDaLanca(atacante, vitima) : undefined
       const comEfeitoProprio =
-        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaDoAtacante) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || comLanca
+        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaDoAtacante) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || comLanca
       sensacao.comecarLuta(
         areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao', parada: paradaDoCavalo, praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao' }),
         peso,
@@ -814,9 +817,13 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
               acerto()
             })
           } else if (armaAtacante === 'cetro') {
-            tocarSom('gravidade')
-            afundarPelaGravidade(scene, vitima, corPoder, fimDoPoder)
-            comemorarAliadas()
+            // o cetro do rei lança a bola de fogo da ponta (pedido do usuário, 1/12: a gravidade virou a Presença do Rei)
+            tocarSom('magia:b')
+            const mao = atacante.getObjectByName('mixamorigRightHand') ?? atacante.getObjectByName('mixamorig:RightHand')
+            lancarPoderDoBispo(scene, atacante, alvo, COR_DO_FOGO, () => {
+              tocarSom('explosao:b')
+              acerto()
+            }, mao?.getWorldPosition(new THREE.Vector3()))
           } else if (armaAtacante === 'lua') {
             tocarSom('tornado')
             tornadoDaLua(scene, vitima, direcaoGolpe, corPoder, fimDoPoder)

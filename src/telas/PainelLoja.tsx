@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { reflexoDoAmbiente } from '../tabuleiro/cena/reflexoDoAmbiente'
 import type { ChaveTexto, Traduzir } from '../textos/idiomas'
 import { desenhoDosPaineis, ritmoDoPainel } from '../jogo/configXadrez'
 import { urlDoAvatar } from '../conta/aparencia'
@@ -112,10 +112,10 @@ function usePalco(
     Object.assign(renderer.domElement.style, { position: 'absolute', left: '0', top: '0', margin: '0', pointerEvents: 'none', zIndex: '10' })
     caixa.append(renderer.domElement)
     const rolagem = quemRola(caixa)
-    const gerador = new THREE.PMREMGenerator(renderer)
-    const reflexo = gerador.fromScene(new RoomEnvironment(), 0.04)
-    gerador.dispose()
-    const expositor = criarExpositor(reflexo.texture)
+    // o reflexo é refeito quando o celular devolve o contexto gráfico (reflexoDoAmbiente.ts)
+    const reflexo = reflexoDoAmbiente(renderer)
+    const expositor = criarExpositor(reflexo.textura)
+    reflexo.cenas.add(expositor.cena)
     const equipamentos = new Map<string, THREE.Group>()
     /** As peças vestidas no palco (o item na peça): a cada quadro, a animação de descanso anda. */
     const vitrines = new Map<string, VitrineDaPeca>()
@@ -210,7 +210,7 @@ function usePalco(
     return () => {
       cancelAnimationFrame(quadro)
       cenaRef.current = null
-      reflexo.dispose()
+      reflexo.desligar()
       renderer.dispose()
       renderer.forceContextLoss()
       renderer.domElement.remove()

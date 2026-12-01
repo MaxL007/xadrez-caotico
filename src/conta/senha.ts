@@ -4,7 +4,9 @@
 
 const RODADAS = 600000
 
-/** Igual a `nomeDeBusca` do servidor: "Ána" e "ana" são o mesmo nome. */
+/** Igual a `nomeParecido` do servidor: sem acento e em minúsculas. É o sal da chave e fica assim mesmo com os nomes
+ * exatos (1/12: "Ana" e "ana" são contas diferentes): mudar o sal invalidaria as senhas de todo mundo, e cada conta já
+ * tem o sal próprio no servidor. */
 export function nomeDeBusca(nome: string): string {
   return nome
     .normalize('NFD')

@@ -17,6 +17,7 @@ import { empurraoUniversal } from './empurraoUniversal'
 import { espiralAbsoluto } from './espiralAbsoluto'
 import { caixaoDeAreia } from './caixaoDeAreia'
 import { eletrizar, trovaoDivino } from './trovaoDivino'
+import { presencaDoRei } from './presencaDoRei'
 import { nocautear, sacudir } from './nocaute'
 import { congelar } from '../sensacao/relogioDoJogo'
 import { animarImpacto } from './golpes'
@@ -495,8 +496,55 @@ function trovao(c: CapturaComHabilidade) {
   })
 }
 
+/** A Presença do Rei (rei, com ou sem o cetro; a ideia e a descrição são do usuário, 1/12): a mão estendida, a gravidade
+ * crescendo no lugar da peça, que se curva pro rei, tenta reagir e não aguenta, se ajoelha até a cabeça no chão; e a
+ * gravidade aumenta de uma vez e a esmaga (ver presencaDoRei.ts). */
+function presenca(c: CapturaComHabilidade) {
+  novaSequenciaRPG(c.vitima)
+  mostrarEspadaRPG(c.vitima, false)
+  const cor = corDoBrilho(c)
+  const tamanho = c.vitima.scale.x
+  const tipoVitima = String(c.vitima.userData.tipo ?? 'p')
+  const massa = massaDaPeca(tipoVitima)
+  presencaDoRei(c.atacante, c.vitima, c.cena, cor, c.vigente, {
+    aoBrilhar: (mao) => brilhoDeAnime(c, mao, 0.32),
+    aoPesar: (centro) => {
+      tocarSom('presenca:pesa')
+      impulsoDeAnime(c, centro, 0.8)
+    },
+    aoReagir: (numero) => {
+      tocarSom('presenca:range', 0, 1 - 0.06 * numero)
+      tocarSom(`dor:${tipoVitima}`, 0.05)
+    },
+    aoAjoelhar: (onde) => {
+      tocarSom(`queda:${tipoVitima}`)
+      poeiraDaPancada(c.cena, onde.x, onde.z)
+      rachadurasNoTabuleiro(c.cena, onde.x, onde.z, 0.6, 1800, 0.001)
+      tremerTabuleiro(c.cena, 0.04, 220)
+    },
+    aoVento: (centro, raio, giro, forca) => redemoinhoDeAr(c.cena, centro, raio, giro, -1, forca, cor, 420),
+    // a gravidade aumenta de uma vez: o golpe que decide
+    aoEsmagar: (peito, chao) => {
+      tocarSom('presenca:esmaga')
+      impactoDeAnime(c, peito)
+      anelDeImpacto(c.cena, chao.clone().setY(0.05), new THREE.Vector3(0, 1, 0), cor, 0.8 * tamanho, 380)
+      estouroDeRiscos(c.cena, peito, 14, 0.26 * tamanho, cor, 240)
+      animarImpacto(c.cena, chao.x, chao.z)
+      ondaDaMarretada(c.cena, chao.x, chao.z, cor)
+      rachadurasNoTabuleiro(c.cena, chao.x, chao.z, 1.4 + 0.09 * massa, 2600, 0.001)
+      poeiraDaPancada(c.cena, chao.x, chao.z)
+      tremerTabuleiro(c.cena, 0.12 + 0.012 * massa)
+      c.sentirImpacto(1.4, false)
+      c.comemorarAliadas()
+    },
+    aoTerminar: () => {
+      if (c.vigente()) c.fim()
+    },
+  })
+}
+
 /** A captura de cada habilidade, pelo nome dela no catálogo. */
-export const CAPTURAS: Record<string, (c: CapturaComHabilidade) => void> = { retalhamento: retalhar, puxao: puxar, dempsey, empurrao: empurrar, espiral, caixao, trovao }
+export const CAPTURAS: Record<string, (c: CapturaComHabilidade) => void> = { retalhamento: retalhar, puxao: puxar, dempsey, empurrao: empurrar, espiral, caixao, trovao, presenca }
 
 /** O que falta em cada habilidade do catálogo: o cadastro, a peça certa, a animação, o símbolo, o preço na Loja e os
  * textos nos três idiomas. Vazio quando está tudo certo (o teste das armas confere). */

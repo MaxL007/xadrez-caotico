@@ -412,11 +412,9 @@ function posarVitima(d: Dempsey, t: number, dt: number, agora: number) {
     const treme = praTras > 0.6 ? (acaso(Math.floor(agora / QUADRO_EM_DOIS) + 7) - 0.5) * 0.08 : 0
     if (peito) girarOssoNoMundo(peito, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, -0.2 * praTras))
     if (pescoco) girarOssoNoMundo(pescoco, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, -0.7 * praTras + treme))
-    if (cabeca) {
-      girarOssoNoMundo(cabeca, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, -0.5 * praTras))
-      // a sacudida: a cabeça vira pros dois lados em volta do pescoço, pouco, de quem ainda está de pé
-      girarOssoNoMundo(cabeca, new THREE.Quaternion().setFromAxisAngle(CIMA.clone().applyQuaternion(cabeca.getWorldQuaternion(new THREE.Quaternion())), 0.28 * sacode))
-    }
+    // a cabeça só vai pra frente e pra trás (pedido do usuário, 1/12): o estalo pra trás e a sacudida virando um aceno
+    // curto, sem virar pros lados
+    if (cabeca) girarOssoNoMundo(cabeca, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, -0.5 * praTras + 0.16 * sacode))
   }
   if (d.empurrao.lengthSq() > 0) {
     // girar em volta de (cima × empurrão) leva o alto da peça pro lado do empurrão
@@ -517,7 +515,9 @@ export function atualizarDempseys(agora: number) {
     const dt = Math.max(0, agora - d.ultimoQuadro) / 1000
     d.ultimoQuadro = agora
     d.ossos = salvarOssos(d.peca, OSSOS)
-    d.ossosDaVitima = d.vitimaSolta || !d.vitima.parent ? [] : salvarOssos(d.vitima, OSSOS_DO_CORPO_LARGADO)
+    // a cabeça também: a reação aos socos gira ela, e sem desfazer o giro somava de quadro em quadro até ela dar a volta
+    // inteira (bug visto pelo usuário, 1/12)
+    d.ossosDaVitima = d.vitimaSolta || !d.vitima.parent ? [] : salvarOssos(d.vitima, [...OSSOS_DO_CORPO_LARGADO, 'Head'])
     avisar(d, t)
     posar(d, t)
     // o rastro de luz do oito, com a cabeça já no lugar deste quadro (no aquecimento e nos ganchos)

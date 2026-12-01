@@ -125,8 +125,17 @@ try {
   const caio = await novaConta(`Caio ${sufixo}`)
   conferir('conta nova recebe sessão e código de recuperação', !!ana.token && /^[A-Z0-9-]{19}$/.test(ana.codigoRecuperacao), ana.codigoRecuperacao)
 
-  const repetido = await api('POST', '/contas', { corpo: { nome: `ANÁ ${sufixo}`, chave: derivar('x', 'y') }, endereco: novoEndereco() })
-  conferir('nome igual, com outra caixa ou acento, é recusado', repetido.status === 409 && repetido.json?.erro === 'nome-em-uso', String(repetido.status))
+  // os nomes valem exatos (1/12): o mesmo nome é recusado; com outra caixa, acento, espaço ou pontuação, é outro nome
+  const repetido = await api('POST', '/contas', { corpo: { nome: `Ana ${sufixo}`, chave: derivar('x', 'y') }, endereco: novoEndereco() })
+  conferir('o mesmo nome, exatamente igual, é recusado', repetido.status === 409 && repetido.json?.erro === 'nome-em-uso', String(repetido.status))
+  const outraCaixa = await api('POST', '/contas', { corpo: { nome: `ANÁ ${sufixo}`, chave: derivar(`ANÁ ${sufixo}`, 'outra-senha') }, endereco: novoEndereco() })
+  conferir('com outra caixa e acento, é outro nome', outraCaixa.status === 201, String(outraCaixa.status))
+  const comPonto = await api('POST', '/contas', { corpo: { nome: `Ana.${sufixo}`, chave: derivar('x', 'y') }, endereco: novoEndereco() })
+  conferir('com pontuação no lugar do espaço, também', comPonto.status === 201, String(comPonto.status))
+  for (const nome of [`Аna ${sufixo}`, `Ἀνα ${sufixo}`, `アナ${sufixo}`]) {
+    const r = await api('POST', '/contas', { corpo: { nome, chave: derivar('x', 'y') }, endereco: novoEndereco() })
+    conferir(`nome com letras de outro alfabeto recusado: ${nome}`, r.status === 422 && r.json?.erro === 'nome-invalido', String(r.status))
+  }
   for (const nome of ['a', '<script>', 'x'.repeat(25), '  ', 'ad\nmin', 'ad\u0000min']) {
     const r = await api('POST', '/contas', { corpo: { nome, chave: derivar('x', 'y') }, endereco: novoEndereco() })
     conferir(`nome inválido recusado: ${JSON.stringify(nome.slice(0, 12))}`, r.status === 422, String(r.status))
@@ -137,6 +146,12 @@ try {
   const nomeAna = `Ana ${sufixo}`
   const certo = await api('POST', '/sessoes', { corpo: { nome: nomeAna, chave: derivar(nomeAna, 'senha-de-teste') }, endereco: novoEndereco() })
   conferir('entra com a senha certa', certo.status === 200 && !!certo.json?.token)
+  const nomeDoCaioDiferente = `cAIO ${sufixo}`
+  const caixaDiferente = await api('POST', '/sessoes', { corpo: { nome: nomeDoCaioDiferente, chave: derivar(nomeDoCaioDiferente, 'senha-de-teste') }, endereco: novoEndereco() })
+  conferir('com uma conta só com aquele nome parecido, entra escrevendo com outra caixa', caixaDiferente.status === 200 && caixaDiferente.json?.usuario?.nome === `Caio ${sufixo}`, String(caixaDiferente.status))
+  const nomeAmbiguo = `ana ${sufixo}`
+  const ambiguo = await api('POST', '/sessoes', { corpo: { nome: nomeAmbiguo, chave: derivar(nomeAmbiguo, 'senha-de-teste') }, endereco: novoEndereco() })
+  conferir('com duas contas parecidas (Ana e ANÁ), só o nome exato entra', ambiguo.status === 401, String(ambiguo.status))
   const errada = await api('POST', '/sessoes', { corpo: { nome: nomeAna, chave: derivar(nomeAna, 'outra') }, endereco: novoEndereco() })
   const ninguem = await api('POST', '/sessoes', { corpo: { nome: 'Ninguem Mesmo', chave: derivar('x', 'y') }, endereco: novoEndereco() })
   conferir('senha errada e conta inexistente dão a mesma resposta', errada.status === 401 && ninguem.status === 401 && errada.json.erro === ninguem.json.erro, errada.json?.erro)
@@ -642,6 +657,8 @@ try {
   conferir('o Espiral Absoluto é só do peão', (await personalizar({ peca: 'r', parte: 'golpe', opcao: 'espiral' })).status === 422)
   conferir('o cavalo equipa o Trovão Divino', (await personalizar({ peca: 'n', parte: 'golpe', opcao: 'trovao' })).json?.personalizacao?.n?.golpe === 'trovao')
   conferir('o Trovão Divino é só do cavalo', (await personalizar({ peca: 'b', parte: 'golpe', opcao: 'trovao' })).status === 422)
+  conferir('o rei equipa a Presença do Rei', (await personalizar({ peca: 'k', parte: 'golpe', opcao: 'presenca' })).json?.personalizacao?.k?.golpe === 'presenca')
+  conferir('a Presença do Rei é só do rei', (await personalizar({ peca: 'q', parte: 'golpe', opcao: 'presenca' })).status === 422)
   conferir('com três habilidades, o peão usa o 3º bloco', (await personalizar({ peca: 'p', parte: 'golpe3', opcao: 'retalhamento' })).json?.personalizacao?.p?.golpe3 === 'retalhamento')
   conferir('habilidade inventada não entra', (await personalizar({ peca: 'p', parte: 'golpe', opcao: 'voo' })).status === 422)
   // os blocos de habilidade: com tudo liberado, o peão leva as duas; a mesma não fica em dois blocos
@@ -944,6 +961,7 @@ try {
   conferir('o 2º bloco da rainha é vendido', (await comprar('q:bloco:2')).status === 402)
   conferir('com uma habilidade só, o bispo também tem o 2º bloco à venda', (await comprar('b:bloco:2')).status === 402)
   conferir('com o Trovão Divino, o cavalo também tem o 2º bloco à venda', (await comprar('n:bloco:2')).status === 402)
+  conferir('com a Presença do Rei, o rei também tem o 2º bloco à venda', (await comprar('k:bloco:2')).status === 402)
   conferir('sem nenhuma habilidade, a torre não tem bloco à venda', (await comprar('r:bloco:2')).status === 422)
   conferir('o 2º bloco só se usa comprado', (await personalizar({ peca: 'p', parte: 'golpe2', opcao: 'dempsey' }, bia.token)).status === 403)
   const doPerfil = (await api('GET', '/perfil', { token: bia.token })).json

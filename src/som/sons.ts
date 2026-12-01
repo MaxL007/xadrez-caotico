@@ -733,6 +733,27 @@ export const SONS: Record<string, (s: Saida) => number> = {
   // o Trovão Divino (cavalo): o zumbido elétrico subindo no braço erguido; o estalo do raio do céu, o trovão rolando e o
   // relincho do cavalo disparando pra cima; o ronco da nuvem se formando; o estalo da descida; o trovão do esmagamento
   // (o estrondo, a madeira rachando e o ronco que fica); e o estalinho da eletricidade que sobra
+  // a Presença do Rei: a gravidade crescendo (um ronco que sobe e aperta, com o ar sendo puxado), a peça tentando
+  // reagir (o rangido do corpo fazendo força) e a gravidade aumentando de uma vez (o estrondo, o chão quebrando)
+  'presenca:pesa': (s) => {
+    tom(s, { freq: 38, ate: 70, ataque: 0.4, dur: 2.9, vol: 0.12 })
+    tom(s, { freq: 76, ate: 140, ataque: 0.6, dur: 2.7, vol: 0.05, tipo: 'sawtooth', corte: 420 })
+    sopro(s, { ataque: 0.8, dur: 2.6, vol: 0.2, filtro: 'lowpass', freq: 180, ate: 420, q: 0.8, sustenta: 0.9 })
+    sopro(s, { inicio: 0.4, ataque: 0.9, dur: 2.2, vol: 0.08, freq: 900, ate: 300, q: 1.5, sustenta: 0.8 })
+    return 3
+  },
+  'presenca:range': (s) => {
+    for (let i = 0; i < 6; i++) sopro(s, { inicio: i * 0.035 + Math.random() * 0.02, dur: 0.03, vol: 0.07, freq: 700 + Math.random() * 900, q: 6 })
+    tom(s, { freq: 95, ate: 80, ataque: 0.03, dur: 0.3, vol: 0.05, tipo: 'sawtooth', corte: 600 })
+    return 0.35
+  },
+  'presenca:esmaga': (s) => {
+    pancada(s, 60, 22, 1, 0.75)
+    sopro(s, { dur: 0.1, vol: 0.5, freq: 1800, q: 0.5 })
+    for (let i = 0; i < 9; i++) sopro(s, { inicio: 0.02 + i * 0.04 + Math.random() * 0.02, dur: 0.025, vol: 0.15 - i * 0.014, freq: 900 + Math.random() * 2200, q: 5 })
+    sopro(s, { inicio: 0.05, ataque: 0.15, dur: 1.6, vol: 0.3, filtro: 'lowpass', freq: 200, ate: 70, q: 0.7, sustenta: 0.5 })
+    return 1.8
+  },
   'trovao:invoca': (s) => {
     tom(s, { freq: 110, ate: 330, ataque: 0.05, dur: 0.5, vol: 0.07, tipo: 'sawtooth', corte: 1400 })
     sopro(s, { ataque: 0.2, dur: 0.4, vol: 0.08, freq: 5000, ate: 8000, q: 2 })

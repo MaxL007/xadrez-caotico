@@ -3,6 +3,7 @@ import desenhoDaDempsey from './desenhos/dempsey.json'
 import desenhoDoEspiral from './desenhos/espiral.json'
 import desenhoDoCaixao from './desenhos/caixao.json'
 import desenhoDoTrovao from './desenhos/trovao.json'
+import desenhoDaPresenca from './desenhos/presenca.json'
 
 // O símbolo de cada habilidade especial, pro expositor da Personalização e da Loja (no lugar da arma, que não é o que
 // se compra). Todos vêm de desenhos do usuário: o do Puxão Universal (dois elos cercados de arcos), o do Espiral Absoluto
@@ -371,7 +372,26 @@ function trovao(): THREE.Group {
   return emblema
 }
 
-const EMBLEMAS: Record<string, () => THREE.Group> = { retalhamento, puxao, dempsey, empurrao, espiral, caixao, trovao }
+// --- a Presença do Rei (rei), do desenho do usuário (1/12): a coroa de cinco pontas com a cruz no meio e o losango na
+// faixa, pousada sobre os anéis da gravidade, com os riscos caindo acima e abaixo. Cada parte preta sai da imagem como
+// ela é: o contorno, seguido pixel a pixel e simplificado, e os vãos de dentro. Os pontos (1254 px de lado) ficam em
+// desenhos/presenca.json, com o bisel fino da Dempsey (os anéis e os riscos são finos).
+const QUADRO_DA_PRESENCA: Quadro = { centro: new THREE.Vector2(desenhoDaPresenca.centro[0], desenhoDaPresenca.centro[1]), escala: 1 / 820 }
+
+function presenca(): THREE.Group {
+  const emblema = new THREE.Group()
+  const ponto = doDesenho(QUADRO_DA_PRESENCA)
+  for (const { contorno, buracos } of desenhoDaPresenca.formas as { contorno: [number, number][]; buracos: [number, number][][] }[]) {
+    const forma = new THREE.Shape(contorno.map(ponto))
+    for (const buraco of buracos) forma.holes.push(new THREE.Path(buraco.map(ponto)))
+    const parte = new THREE.Mesh(extrudarFino(forma), acoEscuro)
+    parte.castShadow = true
+    emblema.add(parte)
+  }
+  return emblema
+}
+
+const EMBLEMAS: Record<string, () => THREE.Group> = { retalhamento, puxao, dempsey, empurrao, espiral, caixao, trovao, presenca }
 
 /** O bloco de habilidade na Loja: `numero` placas lado a lado, a última dourada (a que o bloco libera). */
 export function emblemaDoBloco(numero: number): THREE.Group {

@@ -19,6 +19,7 @@ import { atualizarDempseys, desfazerPosesDasDempseys } from './combate/dempseyRo
 import { atualizarEspirais, desfazerPosesDosEspirais } from './combate/espiralAbsoluto'
 import { atualizarCaixoes, desfazerPosesDosCaixoes } from './combate/caixaoDeAreia'
 import { atualizarTrovoes, desfazerPosesDosTrovoes } from './combate/trovaoDivino'
+import { atualizarPresencas, desfazerPosesDasPresencas } from './combate/presencaDoRei'
 import { atualizarEmpurroes, desfazerPosesDosEmpurroes } from './combate/empurraoUniversal'
 import { atualizarLancas, desfazerPosesDasLancas } from './combate/lancaDoCavalo'
 import { desesmaecer, esmaecer } from './cena/esmaecer'
@@ -64,7 +65,7 @@ import { criarPartidaContraMaquina, PAUSA_MAQUINA_MS } from './fluxo/partidaCont
 
 
 /** Na escolha da habilidade da captura, um sinal pra cada uma (a do catálogo sem sinal fica com o brilho). */
-const ICONE_DA_HABILIDADE: Record<string, string> = { retalhamento: '⚔️', puxao: '🌀', dempsey: '🥊', empurrao: '💨', espiral: '🌪️', trovao: '⚡' }
+const ICONE_DA_HABILIDADE: Record<string, string> = { retalhamento: '⚔️', puxao: '🌀', dempsey: '🥊', empurrao: '💨', espiral: '🌪️', trovao: '⚡', presenca: '👑' }
 
 const PECAS_PROMOCAO: { peca: PecaPromocao; nome: ChaveTexto; branca: string; preta: string }[] = [
   { peca: 'q', nome: 'promocao.rainha', branca: '♕', preta: '♛' },
@@ -1271,6 +1272,7 @@ export function ChessBoard3D() {
       desfazerInercia()
       desfazerPosturas()
       desfazerPosesDosNocautes()
+      desfazerPosesDasPresencas()
       desfazerPosesDosTrovoes()
       desfazerPosesDosCaixoes()
       desfazerPosesDosEspirais()
@@ -1295,6 +1297,7 @@ export function ChessBoard3D() {
       atualizarEspirais(agoraDoCorpo)
       atualizarCaixoes(agoraDoCorpo)
       atualizarTrovoes(agoraDoCorpo)
+      atualizarPresencas(agoraDoCorpo)
       atualizarNocautes(agoraDoCorpo)
       atualizarPosturas(agora)
       // a inércia é a última pose: o tronco inclinando ao andar e balançando ao parar

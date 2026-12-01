@@ -146,6 +146,7 @@ const PESO_DA_ARMA: Record<string, number> = {
   puxao: 1.25,
   empurrao: 1.25,
   trovao: 1.35,
+  presenca: 1.35,
 }
 
 /** De 0 a 1: o peso do golpe pela importância da peça capturada (peão leve, dama forte) e pela arma de quem golpeia. */

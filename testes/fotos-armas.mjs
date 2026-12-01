@@ -116,7 +116,21 @@ try {
   })
   // o cristal ficou só da rainha (30/11)
   await fotografar('cristal', { pgn: '1. e4 e5 2. Qh5 Nc6', de: 'h5', para: 'f7', camera: [4.4, -45, 62], vestir: { q: { arma: 'cristal' } }, momentos: [['cristal:convoca', 300, 'cristal-convocado.png'], ['cristal:convoca', 600, 'cristal-descendo.png'], ['cristal:quebra', 60, 'cristal-quebra.png']] })
-  await fotografar('cetro', { pgn: '1. e4 d5 2. Ke2 dxe4 3. Ke3 a6', de: 'e3', para: 'e4', camera: [4.6, 30, 55], vestir: { k: { arma: 'cetro' } }, momentos: [['gravidade', 500, 'cetro.png'], ['gravidade', 1500, 'cetro-afundando.png']] })
+  await fotografar('cetro', { pgn: '1. e4 d5 2. Ke2 dxe4 3. Ke3 a6', de: 'e3', para: 'e4', camera: [4.6, 30, 55], vestir: { k: { arma: 'cetro' } }, momentos: [['magia:b', 150, 'cetro-bola-de-fogo.png'], ['explosao:b', 60, 'cetro-explosao.png']] })
+  // a Presença do Rei: a gravidade crescendo, a peça curvada, ajoelhada, com a cabeça no chão e esmagada
+  await fotografar('presenca', {
+    pgn: '1. e4 d5 2. Ke2 dxe4 3. Ke3 a6',
+    de: 'e3',
+    para: 'e4',
+    camera: null,
+    vestir: { k: { golpe: 'presenca' } },
+    momentos: [
+      ['presenca:pesa', 700, 'presenca-curvando.png'],
+      ['presenca:pesa', 1700, 'presenca-ajoelhada.png'],
+      ['presenca:pesa', 2900, 'presenca-cabeca-no-chao.png'],
+      ['presenca:esmaga', 60, 'presenca-esmaga.png'],
+    ],
+  })
   // os golpes simples, fortes de verdade, e a vítima jogada pela força (nocaute.ts): o jab que sacode, o direto que
   // arremessa, o voo e a peça estirada; o chute na barriga; e peão contra peão, que joga bem mais perto
   await fotografar('golpe', { pgn: '1. e4 e5 2. Qh5 a6', de: 'h5', para: 'e5', alvo: 'd5', golpe: 'socos', camera: [4, -30, 72], vestir: {}, momentos: [['soco:jab', 40, 'golpe-jab.png'], ['soco', 0, 'golpe-direto.png'], ['soco', 220, 'golpe-voando.png'], ['soco', 650, 'golpe-no-chao.png']] })

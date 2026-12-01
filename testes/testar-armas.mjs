@@ -281,7 +281,16 @@ try {
   const lua = await capturar('lua', { ...COM_RAINHA, vestir: { q: { arma: 'lua' } } })
   conferir('lua: o tornado que arremessa a peça longe', lua.tocados.includes('tornado') && lua.problemas.length === 0, `${lua.tocados.join(' ')} | ${lua.problemas.join('; ')}`)
   const cetro = await capturar('cetro', { ...COM_REI, vestir: { k: { arma: 'cetro' } } })
-  conferir('cetro: a gravidade que afunda a peça no chão', cetro.tocados.includes('gravidade') && cetro.problemas.length === 0, `${cetro.tocados.join(' ')} | ${cetro.problemas.join('; ')}`)
+  // o cetro lança a bola de fogo (1/12; a gravidade virou a Presença do Rei)
+  conferir('cetro: a bola de fogo que explode na peça', naOrdem(cetro.tocados, ['magia:b', 'explosao:b']) && !cetro.tocados.includes('gravidade') && cetro.problemas.length === 0, `${cetro.tocados.join(' ')} | ${cetro.problemas.join('; ')}`)
+  // a Presença do Rei (ideia do usuário, 1/12): a gravidade crescendo, a peça tentando reagir, ajoelhando e esmagada no
+  // chão; de longe, com ou sem o cetro (sem a bola de fogo)
+  const PRESENCA = ['anime:brilho', 'presenca:pesa', 'presenca:range', 'presenca:esmaga']
+  const presenca = await capturar('presença do rei', { ...COM_REI, vestir: { k: { golpe: 'presenca' } }, vigiar: true })
+  conferir('presença do rei: o brilho, a gravidade crescendo, a peça tentando reagir e esmagada', naOrdem(presenca.tocados, PRESENCA) && presenca.problemas.length === 0, `${presenca.tocados.join(' ')} | ${presenca.problemas.join('; ')}`)
+  conferir('na presença do rei, a peça é esmagada pra dentro do chão, na casa dela', presenca.caminho.andou < 0.3 && presenca.caminho.baixo < -0.05, JSON.stringify(presenca.caminho))
+  const presencaComCetro = await capturar('presença com o cetro', { ...COM_REI, vestir: { k: { arma: 'cetro', golpe: 'presenca' } } })
+  conferir('com o cetro, a presença do rei continua valendo (sem a bola de fogo)', naOrdem(presencaComCetro.tocados, PRESENCA) && !presencaComCetro.tocados.includes('magia:b') && presencaComCetro.problemas.length === 0, presencaComCetro.tocados.join(' '))
 
   // =================== cavalo ===================
   // com a lança: vem a galope (sem o salto), espeta o peito, puxa a lança e a vítima desaba ali mesmo

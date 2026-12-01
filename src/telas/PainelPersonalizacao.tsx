@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { reflexoDoAmbiente } from '../tabuleiro/cena/reflexoDoAmbiente'
 import type { ChaveTexto, Traduzir } from '../textos/idiomas'
 import { desenhoDosPaineis, ritmoDoPainel } from '../jogo/configXadrez'
 import type { VitrineDaPeca } from '../tabuleiro/pecas/equipamentos'
@@ -44,7 +44,8 @@ function ossoDaParte(peca: Peca, parte: string): string {
 type MontarExpositor = (tipo: string, parte: string, opcao: string, cor?: CorDaVitrine) => THREE.Object3D | null
 type MontarVitrine = (tipo: string, escolhas: Record<string, string>, cor?: CorDaVitrine) => VitrineDaPeca | null
 
-const rotuloDaParte = (t: Traduzir, peca: Peca, parte: string) => t((parte === 'arma' ? `personalizacao.arma.${peca}` : `personalizacao.parte.${parte}`) as ChaveTexto)
+// a arma de cada peça se chama só "Arma" (pedido do usuário, 1/12: com o livro no bispo, "Cajado" não batia)
+const rotuloDaParte = (t: Traduzir, _peca: Peca, parte: string) => t(`personalizacao.parte.${parte}` as ChaveTexto)
 /** Embaixo do quadrado cabe pouco: a habilidade especial vira só "Habilidade". */
 const rotuloDoQuadrado = (t: Traduzir, peca: Peca, parte: string) => (parte === 'golpe' ? t('personalizacao.parte.golpeCurto') : rotuloDaParte(t, peca, parte))
 
@@ -93,11 +94,9 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
     Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', touchAction: 'none' })
     caixa.prepend(renderer.domElement)
     const cena = new THREE.Scene()
-    const gerador = new THREE.PMREMGenerator(renderer)
-    const reflexo = gerador.fromScene(new RoomEnvironment(), 0.04)
-    cena.environment = reflexo.texture
+    // o reflexo é refeito quando o celular devolve o contexto gráfico (reflexoDoAmbiente.ts)
+    const reflexo = reflexoDoAmbiente(renderer, cena)
     cena.environmentIntensity = 0.55
-    gerador.dispose()
     cena.add(new THREE.HemisphereLight(0xfff6e6, 0x3a2a1a, 0.6))
     const luz = new THREE.DirectionalLight(0xfff1dc, 2.6)
     luz.position.set(2, 4, 5)
@@ -111,7 +110,8 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
     let ossos: (THREE.Object3D | undefined)[] = []
 
     // o expositor: uma cena à parte, com o pedestal, onde só o equipamento do quadrado aparece
-    const expositor = criarExpositor(reflexo.texture)
+    const expositor = criarExpositor(reflexo.textura)
+    reflexo.cenas.add(expositor.cena)
     let expositores: (THREE.Group | null)[] = []
 
     function enquadrar() {
@@ -208,7 +208,7 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
       cancelAnimationFrame(quadro)
       observador.disconnect()
       cenaRef.current = null
-      reflexo.dispose()
+      reflexo.desligar()
       renderer.dispose()
       renderer.forceContextLoss()
       renderer.domElement.remove()

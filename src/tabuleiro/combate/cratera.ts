@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { DESENHO_NA_MEMORIA } from '../casas'
 import { desenharRachaduras } from './efeitosDasArmas'
 
 // A cratera da pancada (pedido do usuário para o Puxão Universal: "o chão também deve sofrer rachaduras e afundar
@@ -42,7 +43,8 @@ function texturaDoFundo(): THREE.CanvasTexture {
   const tamanho = 256
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = tamanho
-  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
+  // na memória comum, como as outras texturas desenhadas: o celular descarta a placa de vídeo em segundo plano
+  const ctx = canvas.getContext('2d', DESENHO_NA_MEMORIA) as CanvasRenderingContext2D
   const fundo = ctx.createRadialGradient(tamanho / 2, tamanho / 2, 6, tamanho / 2, tamanho / 2, tamanho / 2)
   fundo.addColorStop(0, '#1c1009')
   fundo.addColorStop(0.6, '#3e2615')

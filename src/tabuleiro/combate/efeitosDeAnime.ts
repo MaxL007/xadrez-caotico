@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { DESENHO_NA_MEMORIA } from '../casas'
 import { spriteDeBrilho } from './poderes'
 
 // Os efeitos de anime (pedido do usuário: seguir a mecânica de movimento das animações de anime). No anime o movimento é
@@ -77,7 +78,8 @@ function estrela(): THREE.CanvasTexture {
   const tamanho = 128
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = tamanho
-  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
+  // na memória comum, como as outras texturas desenhadas: o celular descarta a placa de vídeo em segundo plano
+  const ctx = canvas.getContext('2d', DESENHO_NA_MEMORIA) as CanvasRenderingContext2D
   const meio = tamanho / 2
   const miolo = ctx.createRadialGradient(meio, meio, 0, meio, meio, 26)
   miolo.addColorStop(0, 'rgba(255,255,255,1)')

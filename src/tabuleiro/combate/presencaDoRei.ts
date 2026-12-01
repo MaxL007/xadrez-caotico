@@ -1,0 +1,430 @@
+import * as THREE from 'three'
+import { voltarAoDescanso } from '../animacoes/gestos'
+import { novaSequenciaRPG } from '../pecas/modelosRPG'
+import { girarOssoNoMundo, levarBracoAte, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
+import { agoraDoJogo } from '../sensacao/relogioDoJogo'
+import { abrirCratera, type Cratera } from './cratera'
+import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
+
+// A Presença do Rei, habilidade do rei (ideia e descrição do usuário, 1/12). Vale com ou sem o cetro: o rei não sai do
+// lugar, estende a mão pra peça e a gravidade daquele lugar vai aumentando aos poucos.
+//
+//  1. O rei estende a mão, de palma pra baixo, e ela acende (o "tiin").
+//  2. A gravidade cresce no lugar da peça: o chão escurece, anéis se fecham pro meio e riscos caem do alto, cada vez mais.
+//     A peça vira pro rei e vai se curvando pra ele; tenta reagir (se ergue um pouco, tremendo), mas não aguenta.
+//  3. Os joelhos cedem: ela se ajoelha, as mãos vão ao chão, e ela se curva até a cabeça encostar no chão (a mão do rei
+//     vai descendo junto, como se apertasse).
+//  4. A gravidade aumenta de uma vez: a mão do rei desce num tranco, a peça é esmagada contra o chão, que cede numa
+//     cratera, e a gravidade a engole (o golpe que decide).
+//
+// As poses vão por cima do clipe, desfeitas antes dos clipes e refeitas depois, no relógio do jogo (no congelamento do
+// impacto, tudo para). O cavalo, que não tem joelhos de gente, só se curva e afunda.
+
+const BRILHO = 260
+const PESA_DE = 380
+/** Curvada pro rei, de pé. */
+const CURVA_ATE = 1500
+/** Os joelhos cedendo, até ajoelhada. */
+const AJOELHA_DE = 1400
+const AJOELHA_ATE = 2300
+/** Curvando até a cabeça no chão. */
+const ENCOSTA_ATE = 3150
+/** A gravidade aumenta de uma vez: o esmagamento. */
+const ESMAGA = 3400
+/** As tentativas de reagir: quando começam (ms) e quanto duram. */
+const REAGE = [1050, 1950, 2780]
+const REAGE_MS = 340
+/** Depois do esmagamento: o tempo achatada no buraco e a gravidade que a puxa pra dentro do chão (casas/s²). */
+const ACHATADA_MS = 520
+const GRAVIDADE = 3
+
+const CIMA = new THREE.Vector3(0, 1, 0)
+const LADO = new THREE.Vector3(1, 0, 0)
+const OSSOS_DA_VITIMA = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot']
+const OSSOS_DO_REI = ['RightArm', 'RightForeArm', 'RightHand']
+
+const suave = (t: number) => t * t * (3 - 2 * t)
+const fracao = (t: number, de: number, ate: number) => Math.min(1, Math.max(0, (t - de) / (ate - de)))
+const sobe = (t: number, de: number, ate: number) => suave(fracao(t, de, ate))
+
+interface AvisosDaPresenca {
+  aoBrilhar: (mao: THREE.Vector3) => void
+  /** A gravidade começa a crescer (o impulso de anime). */
+  aoPesar: (centro: THREE.Vector3) => void
+  /** Cada tentativa de reagir que não aguenta. */
+  aoReagir: (numero: number) => void
+  /** Os joelhos batem no chão. */
+  aoAjoelhar: (onde: THREE.Vector3) => void
+  /** O ar sendo puxado pra baixo, girando (`forca` de 0 a 1). */
+  aoVento: (centro: THREE.Vector3, raio: number, giro: number, forca: number) => void
+  /** A gravidade aumenta de uma vez: a peça esmagada (o golpe que decide). */
+  aoEsmagar: (peito: THREE.Vector3, chao: THREE.Vector3) => void
+  /** A peça já sumiu no chão e a cratera fechou. */
+  aoTerminar: () => void
+}
+
+interface Presenca {
+  rei: THREE.Object3D
+  vitima: THREE.Object3D
+  cena: THREE.Object3D
+  cor: THREE.ColorRepresentation
+  inicio: number
+  ossosDoRei: OssoSalvo[]
+  ossosDaVitima: OssoSalvo[]
+  base: THREE.Vector3
+  /** Da vítima pro rei, no chão. */
+  praORei: THREE.Vector3
+  giroDaVitima: { de: number; ate: number }
+  alturaDaVitima: number
+  /** O comprimento da canela (do joelho ao pé), no mundo: o quanto o corpo desce ao ajoelhar. */
+  canela: number
+  cavalo: boolean
+  campo: CampoDeGravidade
+  marcos: Set<string>
+  ventos: number
+  cratera: Cratera | null
+  esmagada: { desde: number; escala: THREE.Vector3 } | null
+  sumiu: boolean
+  continua: () => boolean
+  avisos: AvisosDaPresenca
+}
+
+const presencas = new Set<Presenca>()
+
+// --- o campo de gravidade: o chão escurecendo, os anéis se fechando e os riscos caindo ---------------------------------
+
+interface CampoDeGravidade {
+  grupo: THREE.Group
+  sombra: THREE.Mesh
+  aneis: { malha: THREE.Mesh; fase: number }[]
+  riscos: THREE.InstancedMesh
+  dadosDosRiscos: { x: number; z: number; fase: number; velocidade: number }[]
+  materialDosAneis: THREE.MeshBasicMaterial
+  materialDosRiscos: THREE.MeshBasicMaterial
+}
+
+const RAIO_DO_CAMPO = 0.52
+const RISCOS = 46
+
+function criarCampo(cena: THREE.Object3D, base: THREE.Vector3, cor: THREE.ColorRepresentation): CampoDeGravidade {
+  const grupo = new THREE.Group()
+  grupo.position.copy(base)
+  const sombra = new THREE.Mesh(new THREE.CircleGeometry(RAIO_DO_CAMPO * 1.15, 40), new THREE.MeshBasicMaterial({ color: 0x0b0614, transparent: true, opacity: 0, depthWrite: false }))
+  sombra.rotation.x = -Math.PI / 2
+  sombra.position.y = 0.007
+  sombra.renderOrder = 1
+  grupo.add(sombra)
+  const materialDosAneis = new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).lerp(new THREE.Color(0x7a3cff), 0.4), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+  const aneis = Array.from({ length: 4 }, (_, i) => {
+    const malha = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 48), materialDosAneis)
+    malha.rotation.x = -Math.PI / 2
+    malha.position.y = 0.012
+    grupo.add(malha)
+    return { malha, fase: i / 4 }
+  })
+  const materialDosRiscos = new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).lerp(new THREE.Color(0xd8c8ff), 0.5), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
+  const riscos = new THREE.InstancedMesh(new THREE.BoxGeometry(0.006, 0.16, 0.006), materialDosRiscos, RISCOS)
+  riscos.frustumCulled = false
+  grupo.add(riscos)
+  const dadosDosRiscos = Array.from({ length: RISCOS }, (_, i) => {
+    const angulo = acaso(i + 3) * Math.PI * 2
+    const r = Math.sqrt(acaso(i + 7)) * RAIO_DO_CAMPO
+    return { x: Math.cos(angulo) * r, z: Math.sin(angulo) * r, fase: acaso(i + 11), velocidade: 0.8 + acaso(i + 13) * 0.6 }
+  })
+  cena.add(grupo)
+  return { grupo, sombra, aneis, riscos, dadosDosRiscos, materialDosAneis, materialDosRiscos }
+}
+
+const matriz = new THREE.Matrix4()
+const semGiro = new THREE.Quaternion()
+const escalaDoRisco = new THREE.Vector3()
+const lugarDoRisco = new THREE.Vector3()
+
+/** O campo na força de agora (0 a 1, e acima de 1 no esmagamento). */
+function moverCampo(c: CampoDeGravidade, forca: number, agora: number, alturaDaVitima: number) {
+  ;(c.sombra.material as THREE.MeshBasicMaterial).opacity = 0.45 * Math.min(1, forca)
+  c.materialDosAneis.opacity = 0.75 * Math.min(1, forca)
+  for (const anel of c.aneis) {
+    // cada anel nasce na borda e se fecha pro meio, mais depressa quanto mais forte
+    const u = (agora / (1400 - 700 * Math.min(1, forca)) + anel.fase) % 1
+    anel.malha.scale.setScalar(Math.max(0.02, RAIO_DO_CAMPO * (1 - u)))
+    anel.malha.visible = forca > 0.02
+  }
+  c.materialDosRiscos.opacity = 0.8 * Math.min(1, forca)
+  const quantos = Math.round(RISCOS * Math.min(1, forca))
+  const alto = alturaDaVitima * 2.2
+  for (let i = 0; i < RISCOS; i++) {
+    const d = c.dadosDosRiscos[i]
+    const u = (agora / (700 / d.velocidade / (0.6 + Math.min(1.4, forca))) + d.fase) % 1
+    lugarDoRisco.set(d.x, alto * (1 - u), d.z)
+    escalaDoRisco.setScalar(i < quantos ? 1 : 0)
+    escalaDoRisco.y = i < quantos ? 1 + Math.min(1.5, forca) : 0
+    matriz.compose(lugarDoRisco, semGiro, escalaDoRisco)
+    c.riscos.setMatrixAt(i, matriz)
+  }
+  c.riscos.instanceMatrix.needsUpdate = true
+}
+
+function descartarCampo(c: CampoDeGravidade) {
+  c.grupo.removeFromParent()
+  c.sombra.geometry.dispose()
+  ;(c.sombra.material as THREE.Material).dispose()
+  for (const anel of c.aneis) anel.malha.geometry.dispose()
+  c.materialDosAneis.dispose()
+  c.riscos.geometry.dispose()
+  c.materialDosRiscos.dispose()
+  c.riscos.dispose()
+}
+
+// --- a habilidade --------------------------------------------------------------------------------------------------
+
+export function presencaDoRei(rei: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDaPresenca) {
+  voltarAoDescanso(vitima)
+  novaSequenciaRPG(vitima)
+  const base = vitima.position.clone()
+  const praORei = new THREE.Vector3(rei.position.x - base.x, 0, rei.position.z - base.z)
+  if (praORei.lengthSq() < 1e-6) praORei.set(0, 0, 1)
+  praORei.normalize()
+  // a vítima vira pro rei
+  const de = vitima.rotation.y
+  const alvo = Math.atan2(praORei.x, praORei.z)
+  const ate = de + Math.atan2(Math.sin(alvo - de), Math.cos(alvo - de))
+  const alturaDaVitima = Math.max(0.5, new THREE.Box3().setFromObject(vitima).max.y - base.y)
+  vitima.updateWorldMatrix(true, true)
+  const joelho = ossoRPG(vitima, 'LeftLeg')
+  const pe = ossoRPG(vitima, 'LeftFoot')
+  const canela = joelho && pe ? joelho.getWorldPosition(new THREE.Vector3()).distanceTo(pe.getWorldPosition(new THREE.Vector3())) : alturaDaVitima * 0.2
+  rei.userData.poseDeHabilidade = true
+  vitima.userData.poseDeHabilidade = true
+  presencas.add({
+    rei,
+    vitima,
+    cena,
+    cor,
+    inicio: agoraDoJogo(),
+    ossosDoRei: [],
+    ossosDaVitima: [],
+    base,
+    praORei,
+    giroDaVitima: { de, ate },
+    alturaDaVitima,
+    canela,
+    cavalo: vitima.userData.tipo === 'n',
+    campo: criarCampo(cena, base, cor),
+    marcos: new Set(),
+    ventos: 0,
+    cratera: null,
+    esmagada: null,
+    sumiu: false,
+    continua,
+    avisos,
+  })
+}
+
+function primeiraVez(p: Presenca, marco: string, t: number, quando: number): boolean {
+  if (t < quando || p.marcos.has(marco)) return false
+  p.marcos.add(marco)
+  return true
+}
+
+/** A força da gravidade agora: cresce aos poucos até o esmagamento, quando salta. */
+function forcaDaGravidade(t: number): number {
+  if (t < PESA_DE) return 0
+  if (t < ESMAGA) return 0.15 + 0.85 * fracao(t, PESA_DE, ESMAGA) ** 1.3
+  return 1.8 * (1 - 0.5 * fracao(t, ESMAGA, ESMAGA + 900))
+}
+
+/** O quanto a peça se ergue numa tentativa de reagir (0 a 1): sobe depressa e cai de novo, mais fundo. */
+function reacao(t: number): number {
+  let maior = 0
+  for (const de of REAGE) {
+    const u = (t - de) / REAGE_MS
+    if (u > 0 && u < 1) maior = Math.max(maior, Math.sin(Math.PI * u) ** 0.7)
+  }
+  return maior
+}
+
+function posarRei(p: Presenca, t: number, agora: number) {
+  const { rei } = p
+  const ergue = sobe(t, 0, BRILHO)
+  const solta = 1 - sobe(t, ESMAGA + 400, ESMAGA + 1000)
+  const peso = ergue * solta
+  if (peso <= 0.001) return
+  const ombro = ossoRPG(rei, 'RightArm')
+  if (!ombro) return
+  const praVitima = p.praORei.clone().negate()
+  // a mão estendida pra peça, de palma pra baixo, descendo com a gravidade; no esmagamento, num tranco
+  const desce = t < ESMAGA ? 0.12 * fracao(t, PESA_DE, ESMAGA) : 0.12 + 0.14 * (1 - (1 - fracao(t, ESMAGA, ESMAGA + 90)) ** 3)
+  const mao = ombro
+    .getWorldPosition(new THREE.Vector3())
+    .addScaledVector(praVitima, 0.26 * rei.scale.x)
+    .add(new THREE.Vector3(0, -desce * rei.scale.y, 0))
+  if (t > PESA_DE && t < ESMAGA) {
+    // a mão treme, segurando a força
+    const desenho = Math.floor(agora / QUADRO_EM_DOIS)
+    mao.add(new THREE.Vector3(acaso(desenho) - 0.5, acaso(desenho + 2) - 0.5, acaso(desenho + 5) - 0.5).multiplyScalar(0.01 * rei.scale.x))
+  }
+  levarBracoAte(rei, 'Right', mao, peso)
+}
+
+function posarVitima(p: Presenca, t: number, agora: number) {
+  const { vitima } = p
+  if (!vitima.visible || p.esmagada) return
+  vitima.rotation.y = p.giroDaVitima.de + (p.giroDaVitima.ate - p.giroDaVitima.de) * sobe(t, 0, 450)
+  const reage = reacao(t)
+  // de pé, curvando pro rei; ajoelhando; e curvando até a cabeça no chão. Cada tentativa de reagir desfaz um pouco
+  const curva = sobe(t, PESA_DE, CURVA_ATE) * (1 - 0.45 * reage)
+  const ajoelha = p.cavalo ? 0 : sobe(t, AJOELHA_DE, AJOELHA_ATE) * (1 - 0.3 * reage)
+  const encosta = sobe(t, AJOELHA_ATE - 150, ENCOSTA_ATE) * (1 - 0.35 * reage)
+  const desenho = Math.floor(agora / QUADRO_EM_DOIS)
+  const treme = (acaso(desenho + 31) - 0.5) * (0.04 + 0.08 * reage) * Math.min(1, forcaDaGravidade(t))
+
+  // o corpo desce o comprimento da canela ao ajoelhar (a canela deita pra trás); o cavalo só afunda um pouco
+  const desce = p.cavalo ? 0.12 * p.alturaDaVitima * sobe(t, PESA_DE, ENCOSTA_ATE) : p.canela * ajoelha
+  vitima.position.copy(p.base).add(new THREE.Vector3(0, -desce, 0))
+  vitima.updateWorldMatrix(true, true)
+  const lado = LADO.clone().transformDirection(vitima.matrixWorld)
+  const girar = (nome: string, eixo: THREE.Vector3, angulo: number) => {
+    const osso = ossoRPG(vitima, nome)
+    if (osso && Math.abs(angulo) > 1e-4) girarOssoNoMundo(osso, new THREE.Quaternion().setFromAxisAngle(eixo, angulo))
+  }
+  // os joelhos dobram pra trás até a canela deitar no chão (e os pés acompanham, deitados)
+  for (const ladoDoCorpo of ['Left', 'Right']) {
+    girar(`${ladoDoCorpo}Leg`, lado, (Math.PI / 2) * ajoelha)
+    girar(`${ladoDoCorpo}Foot`, lado, 0.6 * ajoelha)
+  }
+  // a curva de pé (o tronco pra frente, a cabeça baixa) e a que vem depois, até a cabeça no chão
+  girar('Spine1', lado, 0.22 * curva + treme)
+  girar('Spine2', lado, 0.2 * curva)
+  girar('Neck', lado, 0.25 * curva + 0.15 * encosta)
+  if (encosta > 0.001) {
+    // o tronco gira em volta do quadril até a cabeça chegar no chão: o ângulo sai da conta, com o corpo de agora
+    const tronco = ossoRPG(vitima, 'Spine')
+    const cabeca = ossoRPG(vitima, 'Head')
+    if (tronco && cabeca) {
+      const quadril = tronco.getWorldPosition(new THREE.Vector3())
+      const v = cabeca.getWorldPosition(new THREE.Vector3()).sub(quadril)
+      const frente = new THREE.Vector3().crossVectors(lado, CIMA).normalize()
+      // a frente da peça é pro rei; a cabeça desce girando em volta do lado
+      const vy = v.y
+      const vf = v.dot(frente.dot(p.praORei) >= 0 ? frente : frente.negate())
+      const alvoY = p.base.y + 0.045 * vitima.scale.y - quadril.y
+      const raio = Math.hypot(vy, vf)
+      // vy·cos(a) − vf·sin(a) = alvoY  →  a = acos(alvoY / raio) − atan2(vf, vy)
+      const angulo = Math.acos(THREE.MathUtils.clamp(alvoY / raio, -1, 1)) - Math.atan2(vf, vy)
+      girar('Spine', lado, Math.max(0, angulo) * encosta)
+    }
+  } else girar('Spine', lado, 0.12 * curva)
+  // as mãos: de pé, nos joelhos, fazendo força; ajoelhada, no chão ao lado da cabeça, tentando empurrar
+  const maosNoChao = sobe(t, AJOELHA_DE, AJOELHA_ATE)
+  const maosNosJoelhos = sobe(t, PESA_DE + 200, CURVA_ATE) * (1 - maosNoChao)
+  for (const [ladoDoCorpo, sinal] of [
+    ['Left', 1],
+    ['Right', -1],
+  ] as const) {
+    const peso = Math.max(maosNoChao, maosNosJoelhos)
+    if (peso <= 0.01 || p.cavalo) continue
+    const deLado = lado.clone().multiplyScalar(sinal * 0.11 * vitima.scale.x)
+    const noJoelho = (ossoRPG(vitima, `${ladoDoCorpo}Leg`)?.getWorldPosition(new THREE.Vector3()) ?? p.base.clone()).add(p.praORei.clone().multiplyScalar(0.05 * vitima.scale.x))
+    const noChao = p.base
+      .clone()
+      .addScaledVector(p.praORei, 0.32 * vitima.scale.x)
+      .add(deLado)
+      .setY(p.base.y + 0.03 * vitima.scale.y + 0.04 * reage)
+    levarBracoAte(vitima, ladoDoCorpo, noJoelho.lerp(noChao, maosNoChao), peso)
+  }
+}
+
+/** A peça esmagada: achata de uma vez, fica no buraco um instante e a gravidade a puxa pra dentro do chão. */
+function esmagar(p: Presenca, t: number) {
+  const { vitima } = p
+  if (!p.esmagada || p.sumiu) return
+  const decorrido = t - p.esmagada.desde
+  const a = Math.min(1, decorrido / 80)
+  const e = p.esmagada.escala
+  vitima.scale.set(e.x * (1 + 0.5 * a), e.y * (1 - 0.8 * a), e.z * (1 + 0.5 * a))
+  const fundo = p.cratera ? p.cratera.fundoEm(p.base.x, p.base.z) : p.base.y
+  let altura = vitima.position.y + (fundo - vitima.position.y) * a
+  const engolindo = (decorrido - ACHATADA_MS) / 1000
+  if (engolindo > 0) altura = fundo - 0.5 * GRAVIDADE * engolindo * engolindo
+  vitima.position.y = altura
+  if (altura < fundo - p.alturaDaVitima * 0.25 - 0.03) {
+    p.sumiu = true
+    vitima.visible = false
+  }
+}
+
+function avisar(p: Presenca, t: number) {
+  if (primeiraVez(p, 'brilho', t, BRILHO * 0.6)) {
+    const mao = ossoRPG(p.rei, 'RightHand')?.getWorldPosition(new THREE.Vector3()) ?? p.rei.position.clone().setY(0.6 * p.rei.scale.y)
+    p.avisos.aoBrilhar(mao)
+  }
+  if (primeiraVez(p, 'pesa', t, PESA_DE)) p.avisos.aoPesar(p.base.clone().setY(p.base.y + p.alturaDaVitima * 0.5))
+  REAGE.forEach((de, i) => {
+    if (primeiraVez(p, `reage${i}`, t, de)) p.avisos.aoReagir(i)
+  })
+  if (!p.cavalo && primeiraVez(p, 'ajoelha', t, AJOELHA_ATE - 120)) p.avisos.aoAjoelhar(p.base.clone())
+  // o ar puxado pra baixo, girando em volta da peça, cada vez mais forte
+  if (t >= PESA_DE && t < ESMAGA) {
+    const vez = Math.floor((t - PESA_DE) / 300)
+    if (vez >= p.ventos) {
+      p.ventos = vez + 1
+      const forca = forcaDaGravidade(t)
+      p.avisos.aoVento(p.base.clone().setY(p.base.y + p.alturaDaVitima * (0.9 - 0.6 * forca)), RAIO_DO_CAMPO * (1.1 - 0.4 * forca), vez * 1.3, Math.min(1, 0.3 + 0.6 * forca))
+    }
+  }
+  if (primeiraVez(p, 'esmaga', t, ESMAGA)) {
+    const peito = p.vitima.position.clone().setY(p.base.y + p.alturaDaVitima * 0.25)
+    p.esmagada = { desde: t, escala: p.vitima.scale.clone() }
+    p.cratera = abrirCratera(p.cena, p.vitima, p.base, p.praORei, p.alturaDaVitima * 0.8, 6)
+    p.avisos.aoEsmagar(peito, p.base.clone())
+  }
+}
+
+function encerrar(p: Presenca) {
+  presencas.delete(p)
+  delete p.rei.userData.poseDeHabilidade
+  delete p.vitima.userData.poseDeHabilidade
+  descartarCampo(p.campo)
+}
+
+/** A peça no meio de uma Presença do Rei: nessa hora não começa um gesto. */
+export function estaNaPresenca(peca: THREE.Object3D): boolean {
+  for (const p of presencas) if (p.rei === peca || p.vitima === peca) return true
+  return false
+}
+
+/** Antes dos clipes, a cada quadro. */
+export function desfazerPosesDasPresencas() {
+  for (const p of presencas) {
+    restaurarOssos(p.ossosDaVitima)
+    restaurarOssos(p.ossosDoRei)
+  }
+}
+
+/** Depois dos clipes, a cada quadro. */
+export function atualizarPresencas(agora: number) {
+  for (const p of [...presencas]) {
+    if (!p.continua() || !p.rei.parent) {
+      p.cratera?.fechar(() => undefined)
+      encerrar(p)
+      continue
+    }
+    const t = agora - p.inicio
+    p.ossosDoRei = salvarOssos(p.rei, OSSOS_DO_REI)
+    p.ossosDaVitima = p.vitima.visible && !p.esmagada ? salvarOssos(p.vitima, OSSOS_DA_VITIMA) : []
+    p.rei.updateWorldMatrix(true, true)
+    posarRei(p, t, agora)
+    posarVitima(p, t, agora)
+    const forca = forcaDaGravidade(t) * (1 - sobe(t, ESMAGA + 300, ESMAGA + 1100))
+    moverCampo(p.campo, forca, agora, p.alturaDaVitima)
+    avisar(p, t)
+    esmagar(p, t)
+    if (p.sumiu && t >= ESMAGA + 1100) {
+      encerrar(p)
+      const cratera = p.cratera
+      if (cratera) window.setTimeout(() => cratera.fechar(() => p.continua() && p.avisos.aoTerminar()), 200)
+      else p.avisos.aoTerminar()
+    }
+  }
+}

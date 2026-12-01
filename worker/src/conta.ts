@@ -31,7 +31,13 @@ function aleatorio(tamanho: number): Uint8Array {
   return crypto.getRandomValues(new Uint8Array(tamanho))
 }
 
-export function nomeDeBusca(nome: string): string {
+/** O nome como fica guardado, e único (pedido do usuário, 1/12): exatamente o que a pessoa escreveu, sem os espaços das
+ * pontas e na forma NFC. "Ana", "ana", "ana silva" e "ana.silva" são nomes diferentes. Vai em `nome` e em `nome_busca`. */
+export const nomeExato = (nome: string) => nome.normalize('NFC').trim()
+
+/** O nome parecido: sem acento e em minúsculas ("Ána" e "ana" ficam iguais). Não é único (`nome_parecido`): acha a conta
+ * quando só uma tem esse nome parecido. É também o que o aparelho usa no sal da chave da senha (src/conta/senha.ts). */
+export function nomeParecido(nome: string): string {
   return nome
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -39,7 +45,15 @@ export function nomeDeBusca(nome: string): string {
     .toLowerCase()
 }
 
+/** Um nome que já pode existir: 3 a 20 letras, números, espaço, ponto, hífen ou sublinhado, começando e acabando em letra
+ * ou número. Vale pra entrar e recuperar a senha. */
 export const nomeValido = (nome: unknown): nome is string => typeof nome === 'string' && /^[\p{L}\p{N}][\p{L}\p{N} ._-]{1,18}[\p{L}\p{N}]$/u.test(nome.trim())
+
+/** Um nome novo: como `nomeValido`, mas só com as letras do alfabeto latino, com ou sem acento, e os algarismos de 0 a 9
+ * (pedido do usuário, 1/12: os outros alfabetos ficam bloqueados por ora, pra ninguém imitar um nome com uma letra
+ * igual de outro alfabeto). */
+export const nomeNovoValido = (nome: unknown): nome is string =>
+  typeof nome === 'string' && /^[\p{Script=Latin}0-9][\p{Script=Latin}0-9 ._-]{1,18}[\p{Script=Latin}0-9]$/u.test(nomeExato(nome))
 
 /** 32 bytes em base64: o que sai da derivação no site. */
 export const chaveValida = (chave: unknown): chave is string => typeof chave === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(chave)
