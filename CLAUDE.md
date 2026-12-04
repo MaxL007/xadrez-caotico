@@ -418,6 +418,35 @@ As pastas de `src` são por função:
 - Nas outras habilidades a vítima também reage: no Puxão, vê a rainha carregando, vira pra ela e se inclina pra trás com
   os braços na frente; puxada, resiste inclinada pra trás e arrastando os pés, se debatendo, até ser arrancada do chão
   (`ARRASTA_ATE`, `ARRANCA_ATE`). No Retalhamento, recua e cambaleia a cada corte, um pra cada lado (`sacudir`).
+- Toda habilidade vira a vítima de frente pra quem ataca antes da pose dela (a Dempsey, o Espiral, o Puxão, o Trovão e a
+  Presença já viravam; o Empurrão e o Caixão passaram a virar, 4/12). As poses da vítima (inclinada contra o vento,
+  encolhida de medo, os braços pra trás) são no corpo dela: de lado ou de costas pra quem ataca, saíam tortas, e a
+  habilidade "se distorcia vindo de certos ângulos" (visto pelo usuário). Conferido fora do navegador: cada habilidade
+  rodada vindo de frente e na diagonal de trás (0° e 135°) dá as mesmas posições dos ossos no rumo do ataque (até o
+  voo, que depende de onde fica a borda do tabuleiro).
+- A peça derrotada fica imóvel (`imobilizar`, em modelosRPG.ts; bug visto pelo usuário, 4/12: a esmagada continuava se
+  mexendo): no golpe que decide (`impactoDeAnime`), no nocaute (`nocautear`) e na marretada (`esmagarPeca`), o clipe
+  dela para onde está, sem gestos nem inércia; só a pose da habilidade (ou do voo) mexe nela até sumir. O tabuleiro tira
+  a marca da peça que continua na casa (`sincronizarPecas`), pra uma captura cortada no meio não deixá-la parada.
+- O cavalo como vítima (pedido do usuário, 4/12: "algumas habilidades não ocorrem de maneira padronizada no cavalo"). O
+  cavalo é um cavaleiro com o esqueleto do Mixamo (`Hips` em diante) montado num esqueleto de cavalo (`Cavalo`, o corpo;
+  `Pescoco`; `Cauda`; `Pata_DD`/`Canela_DD`… dianteira/traseira e direita/esquerda), cujos ossos vêm sem o prefixo
+  `mixamorig` (`ossoRPG` também acha esses, só se forem ossos). Antes, toda reação ia no cavaleiro, como se fosse gente:
+  - o corpo largado (`corpoLargado`, realismo.ts) deixa o cavaleiro de pernas na sela (soltas, atravessavam o cavalo) e
+    joga as patas do cavalo pra trás e abertas, as canelas dobrando, o pescoço arqueado e o rabo arrastado
+    (`cavaloLargado`); os ossos do cavalo entram em `OSSOS_DO_CORPO_LARGADO`, então todas as habilidades que largam o
+    corpo (Puxão, Empurrão, Espiral, Dempsey, Caixão, lança, nocaute) já salvam e desfazem eles;
+  - de frente, o golpe pega na cabeça do cavalo (`cabecaDoCavalo`, um ponto medido no espaço do osso do pescoço: segue o
+    pescoço quando ele mexe), não na do cavaleiro, que fica lá atrás. Quem bate de perto para diante dela
+    (`bordaDaVitima`, em lutaSemArma.ts: o cavalo visto de cima, 0,45 na frente, 0,32 atrás e 0,2 de lado; antes, 0,2 de
+    qualquer lado, e o peão socava de dentro da cabeça do cavalo), e a câmera espera quem bate nessa parada;
+  - na Dempsey, os ganchos acertam a cabeça do cavalo: o pescoço dele estala pra trás, sacode e roda tonto, o cavaleiro
+    só balança, e o corpo não cede (os cascos afundariam); no cambaleio (`sacudir`), o pescoço do cavalo vai pra trás
+    junto; no Empurrão, a parede da bolha encosta na borda do corpo do lado da rainha (na cabeça do cavalo de frente; antes
+    a bolha a atravessava);
+  - o Espiral, o Puxão, o Caixão, o Retalhamento e a Presença já pegavam o cavalo inteiro (conferido em quadros
+    desenhados fora do navegador). No Trovão de cavalo contra cavalo, o casco mira o peito do cavaleiro, e o cavalo que
+    desce passa rente à cabeça do de baixo.
 - Toda habilidade segue o padrão de anime (`brilhoDeAnime`, `impulsoDeAnime` e `impactoDeAnime`, em
   `combate/habilidades.ts`): o brilho com o "tiin" no começo (os olhos, a palma, a lâmina), o impulso quando o golpe sai
   (estalo, linhas de foco, a câmera fechando) e, no golpe que decide, o quadro de impacto, as linhas de foco, a faísca e
@@ -491,11 +520,9 @@ As pastas de `src` são por função:
 - A bainha da katana fica mais inclinada (pedido do usuário, 30/11: "normalmente ambas ficam em um ângulo maior"): no
   modelo ela vinha 16° pra baixo e aberta 45° pra fora, e o braço esquerdo pendurado passava por dentro dela e da
   espada guardada. Ao carregar o modelo do peão, a saya e o cabo giram em volta da boca até 38° pra baixo e 32° pra fora
-  (`pecas/bainha.ts`, uma vez: as peças clonadas usam a mesma geometria); a espada segue a mesma linha. O braço do
-  peão encosta no tronco, então não há como a bainha passar sem cruzá-lo: a mão esquerda descansa nela, logo depois da
-  guarda (na espada, depois da cruzeta), com o antebraço na horizontal e o cotovelo pra trás (`animacoes/maoNaBainha.ts`,
-  IK de dois ossos por cima do clipe). Vale no descanso e na reverência, no peso desses clipes na mistura: andando,
-  golpeando e nos gestos a mão solta aos poucos. É a primeira pose depois dos clipes, no tabuleiro e na vitrine.
+  (`pecas/bainha.ts`, uma vez: as peças clonadas usam a mesma geometria); a espada segue a mesma linha. A "postura de
+  samurai" (a mão esquerda descansando na bainha, uma IK por cima do clipe) saiu a pedido do usuário (4/12): causava
+  bugs na execução das habilidades. Sem ela, o braço pendurado pode voltar a cruzar a bainha.
 - A katana fica na bainha quando a peça não vai usá-la (bug visto pelo usuário). Um gesto com a katana cortado no meio
   por um lance perdia a guarda: a nova sequência invalidava o "guardar" do fim do gesto, e a katana ficava na mão. Com
   ela na mão saíam a Dempsey Roll e os socos. Agora `embainharAntes` (lanceAnimado)
@@ -914,7 +941,7 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
   - a câmera chega perto da luta e volta (`vistaDaCamera.aproximarDaLuta`/`voltarDaLuta`); se a pessoa mexer, ela
     manda;
   - a borda escurece (`Vinheta.tsx`);
-  - o vento e a música abaixam (`abafarAmbiente`);
+  - o mar e a música abaixam (`abafarAmbiente`);
   - nas trocas seguidas, cada captura soa um semitom acima (`andamento.capturasSeguidas`, `definirTomDosGolpes`).
 - **Xeque no rei de quem joga:** a borda pulsa em vermelho, o ambiente abaixa e a câmera encosta no rei
   (`encostarNoRei`).
@@ -1005,6 +1032,11 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
 - O fim da partida aparece no centro (`ResultadoDaPartida.tsx`): na vitória, uma taça 3D com renderizador próprio, na
   resolução da tela e transparente, pra não depender da qualidade do tabuleiro.
 - A aba de lances (`PainelDeLances.tsx`) é uma lingueta na borda direita, com uma coluna pra cada lado.
+  Cada lance aparece como a pessoa lê (`lanceSimples`; pedido do usuário, 4/12: "sinais e letras a mais"): a figura
+  da peça (o peão não tem) e a casa aonde ela foi. Saem os sinais da notação (x, +, #, =) e as letras que só desempatam
+  (a coluna do peão que captura, a coluna ou a fila de onde a peça sai): `Nxf3+` vira ♘f3, `exd5` vira d5, `Nbd2` vira
+  ♘d2. O roque é o rei indo pra casa dele (♔g1, ♔c8); a promoção, a casa e a figura nova (e8♕). A captura fica
+  sublinhada, e o lance completo do chess.js fica na dica (`title`).
 
 ## Qualidade
 
@@ -1042,3 +1074,31 @@ pico oscila, então deixe folga abaixo de 1,0.
   (ataque de 1 ms, senão o raio passava) → ×1,12. Ficou uns 11 dB acima do de antes, a pedido do usuário.
   `node testes/medir-som.mjs` renderiza cada som fora da tela por essa mesma cadeia, no volume máximo, sozinho e em
   grupo, e falha se algum pico passar de 0,98. Som novo ou reforço novo: rodar ele.
+- **O tema (leitmotif)** é do usuário (4/12, feito por ele num aplicativo de música; o áudio dele não entra no
+  projeto): três notas longas e ligadas, a tônica, a quarta acima e um tom abaixo dela, sem resolver. No áudio era
+  Dó#–Fá#–Mi; no jogo vai meio tom acima, em Ré, o tom do resto (o grave do ambiente, o koto, a vitória): Ré–Sol–Fá,
+  nas durações dele (`FRASE_DO_TEMA`). A voz (`vozDoTema`) é a do áudio, medida: o volume de cada harmônico
+  (`HARMONICOS_DO_TEMA`, igual nas três notas: é o timbre, não um filtro), o vibrato de ±5 cents e o pulsar de volume a
+  ~4,3 Hz, a primeira nota entrando em meio segundo e a frase diminuindo. O tema não leva a variação sorteada de altura
+  (`s.v`): tem de casar com o Ré do ambiente. Onde ele aparece:
+  - `inicio`: inteiro (`temaInteiro`), entrando por baixo das duas batidas;
+  - `vitoria`: rápido e resolvido no agudo (Ré–Sol–Fá#), por cima dos acordes de Ré, Sol e Ré (afinados, sem `s.v`);
+  - `derrota`: lento, e depois do Fá cai pra tônica;
+  - o koto do ambiente toca o tema numa frase de cada `TEMA_NO_KOTO` (~uma vez por minuto), no ritmo dele encurtado;
+  - só o salto de quarta, como assinatura: no `xeque` (Lá, depois Ré, por cima das batidas) e no `anime:brilho` (o
+    "ti-tiin" do começo de toda habilidade).
+
+- **O ambiente** (`iniciarAmbiente`, enquanto o tabuleiro está na tela): o mar calmo, o grave de fundo (Ré e Lá) e o koto.
+  Nas Configurações, o volume dele se chama só "Música de fundo" (pedido do usuário, 4/12).
+  O mar entrou no lugar do vento a pedido do usuário (4/12). É ruído filtrado: um murmúrio constante ao longe
+  (`fundoDoMar`) e uma onda a cada 7 a 11 s (`INTERVALO_DAS_ONDAS`, cada uma com força sorteada, `ondaDoMar`): o
+  corpo (o rumor da água vindo, com o filtro abrindo) cresce uns 3 s até a quebra, a espuma (o chiado agudo) espalha e
+  some em uns 4 s com o filtro descendo, e o resto passa por baixo da onda seguinte (`RESTO_DA_ONDA`). A onda entra já
+  audível: com a rampa exponencial desde o zero, só o último segundo se ouvia e o mar virava estouros com silêncio no
+  meio. As ondas são marcadas `ONDAS_ADIANTE` segundos à frente no relógio do áudio (com a aba escondida ele para; com a
+  página travada mais que isso, a onda atrasada não toca, pra não juntar ondas). Medido: uns 1,6 dB abaixo do vento de
+  antes, oscilando uns 9 dB a cada onda, com 80% da energia entre 250 Hz e 4 kHz (o que o celular toca).
+
+  Medido fora do navegador (o motor de Web Audio em JS `web-audio-engine`, com a normalização da onda corrigida: ele
+  multiplicava pelo pico em vez de dividir, e o compressor dele não comprime): os picos antes do limitador ficaram iguais
+  aos de antes (o mais alto do jogo, a marretada, está 7 dB acima), e as notas saem onde devem.

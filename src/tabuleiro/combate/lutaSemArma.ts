@@ -23,12 +23,28 @@ export const sortearGolpeSemArma = (): GolpeSemArma => golpeForcado ?? (Math.ran
 
 /** Até onde o golpe chega, do centro de quem bate (no tamanho do modelo): o braço é curto, a perna vai mais longe. */
 const ALCANCE: Record<GolpeSemArma, number> = { socos: 0.27, chute: 0.4 }
-/** Do centro da vítima até a frente do corpo dela (no tamanho do modelo); o cavalo é comprido, a cabeça vem antes. */
-const frenteDaVitima = (vitima: THREE.Object3D) => (vitima.userData.tipo === 'n' ? 0.2 : 0.1)
+/** O cavalo visto de cima (no tamanho do modelo): a cabeça vai até 0,45 na frente, o rabo até 0,32 atrás, e de lado ele
+ * tem 0,2. */
+const CAVALO_FRENTE = 0.45
+const CAVALO_TRAS = 0.32
+const CAVALO_LADO = 0.2
+
+/** Do centro da vítima até a borda do corpo dela, no rumo de quem vem (no tamanho do modelo). O cavalo é comprido e
+ * estreito: de frente, quem bate para diante da cabeça dele, não dentro dela (antes era 0,2 de qualquer lado, e o peão
+ * socava de dentro da cabeça do cavalo); de lado, perto do flanco. */
+export function bordaDaVitima(vitima: THREE.Object3D, atacante: THREE.Object3D): number {
+  if (vitima.userData.tipo !== 'n') return 0.1
+  vitima.updateWorldMatrix(true, false)
+  const rumo = vitima.worldToLocal(atacante.getWorldPosition(new THREE.Vector3())).setY(0)
+  if (rumo.lengthSq() < 1e-8) return CAVALO_FRENTE
+  rumo.normalize()
+  const comprido = rumo.z >= 0 ? CAVALO_FRENTE : CAVALO_TRAS
+  return 1 / Math.hypot(rumo.z / comprido, rumo.x / CAVALO_LADO)
+}
 
 /** A que distância do centro da vítima quem bate para, pro golpe chegar nela esticado. */
 export function distanciaDaLuta(golpe: GolpeSemArma, atacante: THREE.Object3D, vitima: THREE.Object3D): number {
-  return ALCANCE[golpe] * atacante.scale.x + frenteDaVitima(vitima) * vitima.scale.x
+  return ALCANCE[golpe] * atacante.scale.x + bordaDaVitima(vitima, atacante) * vitima.scale.x
 }
 
 /** Os instantes de cada golpe, em ms desde o começo: o jab (ou a perna começando a esticar), o acerto e o fim. */

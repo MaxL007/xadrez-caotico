@@ -4,7 +4,7 @@ import { NA_LOJA } from '../../conta/personalizacao'
 import { tocarSom } from '../../som/sons'
 import { existeTexto } from '../../textos/idiomas'
 import { materiaisPorFaccao } from '../pecas/materiais'
-import { clipesRPGComPrefixo, guardarEspadaRPG, mostrarEspadaRPG, novaSequenciaRPG, sequenciaRPGValida, tocarClipeRPGUmaVez } from '../pecas/modelosRPG'
+import { clipesRPGComPrefixo, guardarEspadaRPG, imobilizar, mostrarEspadaRPG, novaSequenciaRPG, sequenciaRPGValida, tocarClipeRPGUmaVez } from '../pecas/modelosRPG'
 import { emblemaDaHabilidade } from '../pecas/emblemas'
 import { laminaDeEnergia } from '../pecas/equipamentos'
 import { depoisDoCongelamento, type SensacaoDaPartida } from '../sensacao/golpeQuePesa'
@@ -74,6 +74,8 @@ function impulsoDeAnime(c: CapturaComHabilidade, ponto: THREE.Vector3, tom = 1) 
 
 /** 3. O golpe que decide. */
 function impactoDeAnime(c: CapturaComHabilidade, ponto: THREE.Vector3) {
+  // a vítima foi derrotada: daqui em diante só a habilidade mexe nela (o clipe de respirar para)
+  imobilizar(c.vitima)
   c.sensacao.quadroDeImpacto(90)
   c.sensacao.linhasDeFoco(ponto, 320)
   c.sensacao.socoNaCamera(5, 420)

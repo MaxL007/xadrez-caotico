@@ -4,7 +4,7 @@ import * as THREE from 'three'
 // quase deitada, 16° pra baixo e aberta 45° pra fora, e o braço esquerdo pendurado passava por dentro dela. Ao carregar
 // o modelo, a saya e o cabo que sai dela giram em volta da boca (onde a guarda encosta) até 38° pra baixo e 32° pra
 // fora: a ponta desce atrás da coxa, mais rente ao corpo. A espada é guardada na mesma linha (`linhaDaBainha`, em
-// equipamentos.ts, lê a geometria já girada). A mão esquerda descansa nela (`animacoes/maoNaBainha.ts`).
+// equipamentos.ts, lê a geometria já girada).
 
 /** Graus pra baixo da horizontal. */
 const PRA_BAIXO = 38

@@ -252,6 +252,15 @@ export function tocarClipeRPGUmaVez(
   return true
 }
 
+/**
+ * A peça derrotada (esmagada, nocauteada, no golpe que decide): o clipe dela para onde está e ela não começa mais gesto
+ * nenhum, só as poses da habilidade (ou do voo) mexem nela até sumir. Antes ela continuava respirando, esmagada no
+ * chão (bug visto pelo usuário, 4/12). O tabuleiro tira a marca se a peça continuar na casa (`sincronizarPecas`).
+ */
+export function imobilizar(mesh: THREE.Object3D) {
+  mesh.userData.imovel = true
+}
+
 /** Começa uma sequência de clipes na peça (sacar → golpe/gesto → guardar) e devolve a "senha" dela:
  * os passos seguintes só acontecem se a senha ainda for a atual — começar outra sequência (ou um
  * lance, ver animarPosicao) cancela a anterior sem precisar desmarcar timers. */

@@ -23,7 +23,11 @@ export function massaDaPeca(tipo: unknown): number {
   return MASSA[String(tipo)] ?? 3
 }
 
-/** Os ossos que o corpo largado mexe: quem usa salva estes antes e desfaz depois, a cada quadro. */
+/** As patas do cavalo (a coxa e a canela de cada uma): dianteira e traseira, direita e esquerda. */
+export const PATAS_DO_CAVALO = ['DD', 'DE', 'TD', 'TE'] as const
+
+/** Os ossos que o corpo largado mexe: quem usa salva estes antes e desfaz depois, a cada quadro. No cavalo, também o
+ * pescoço, o rabo e as patas dele (nas outras peças esses ossos não existem e ficam de fora). */
 export const OSSOS_DO_CORPO_LARGADO = [
   'Spine',
   'Spine1',
@@ -37,7 +41,25 @@ export const OSSOS_DO_CORPO_LARGADO = [
   'LeftLeg',
   'RightUpLeg',
   'RightLeg',
+  'Pescoco',
+  'Cauda',
+  ...PATAS_DO_CAVALO.flatMap((pata) => [`Pata_${pata}`, `Canela_${pata}`]),
 ]
+
+/** A peça é o cavalo montado: o corpo que reage é o do cavalo, e o cavaleiro vai com ele, de pernas na sela. */
+export const ehCavalo = (peca: THREE.Object3D) => peca.userData.tipo === 'n'
+
+/** O meio da cabeça do cavalo no espaço do osso do pescoço dele (medido no modelo): segue o pescoço quando ele mexe. */
+const CABECA_NO_PESCOCO = new THREE.Vector3(0, 0.246, -0.121)
+
+/** Onde está a cabeça do cavalo agora, no mundo (null nas outras peças). Na frente da peça e mais baixa que a do
+ * cavaleiro: é nela que pega o golpe de quem vem de frente. */
+export function cabecaDoCavalo(peca: THREE.Object3D): THREE.Vector3 | null {
+  const pescoco = ehCavalo(peca) ? ossoRPG(peca, 'Pescoco') : undefined
+  if (!pescoco) return null
+  pescoco.updateWorldMatrix(true, false)
+  return pescoco.localToWorld(CABECA_NO_PESCOCO.clone())
+}
 
 export interface PoseLargada {
   /** O quanto os membros ficam pra trás, arrancados (1), soltos (0) ou jogados pra frente pelo embalo (negativo). */
@@ -79,15 +101,34 @@ export function corpoLargado(peca: THREE.Object3D, pose: PoseLargada, agora: num
   const arco = pose.arco * r
   for (const nome of ['Spine', 'Spine1', 'Spine2']) girar(peca, nome, lado, -0.17 * arco)
   girar(peca, 'Neck', lado, 0.3 * arco)
+  const cavalo = ehCavalo(peca)
   for (const [i, ladoDoCorpo] of (['Left', 'Right'] as const).entries()) {
     const pra = ladoDoCorpo === 'Left' ? 1 : -1
     // girar em volta do lado leva o membro pendurado pra trás (positivo) ou pra frente (negativo)
     girar(peca, `${ladoDoCorpo}Arm`, lado, 1.35 * pratras + vento(i))
     girar(peca, `${ladoDoCorpo}Arm`, frente, pra * (0.25 * Math.abs(pratras) + 0.9 * abertura) + 0.8 * deLado)
     girar(peca, `${ladoDoCorpo}ForeArm`, lado, 0.45 * pratras + vento(i + 2))
+    // o cavaleiro fica de pernas na sela: soltas, elas atravessariam o cavalo
+    if (cavalo) continue
     girar(peca, `${ladoDoCorpo}UpLeg`, lado, 0.7 * pratras + vento(i + 4) * 0.7)
     girar(peca, `${ladoDoCorpo}UpLeg`, frente, pra * (0.1 * Math.abs(pratras) + 0.35 * abertura) + 0.45 * deLado)
     // o joelho só dobra pra trás
     girar(peca, `${ladoDoCorpo}Leg`, lado, Math.max(0, 0.95 * pratras) + Math.abs(vento(i + 6)) * 0.6)
   }
+  if (cavalo) cavaloLargado(peca, lado, frente, pratras, abertura, arco, deLado, vento)
+}
+
+/** O corpo largado do cavalo: as quatro patas pra trás e abertas (as canelas dobrando), o pescoço arqueado pra trás
+ * com o peito na frente e o rabo arrastado pelo vento, como os membros de quem voa. */
+function cavaloLargado(peca: THREE.Object3D, lado: THREE.Vector3, frente: THREE.Vector3, pratras: number, abertura: number, arco: number, deLado: number, vento: (i: number) => number) {
+  for (const [i, pata] of PATAS_DO_CAVALO.entries()) {
+    const pra = pata.endsWith('E') ? 1 : -1
+    const dianteira = pata.startsWith('D')
+    girar(peca, `Pata_${pata}`, lado, (dianteira ? 0.9 : 0.6) * pratras + vento(i + 8) * 0.8)
+    girar(peca, `Pata_${pata}`, frente, pra * (0.1 * Math.abs(pratras) + 0.4 * abertura) + 0.4 * deLado)
+    girar(peca, `Canela_${pata}`, lado, Math.max(0, 0.8 * pratras) + Math.abs(vento(i + 12)) * 0.5)
+  }
+  // girar em volta do lado leva o pescoço (que sobe pra frente) a baixar: arqueado e arrastado pelo vento, ele vai pra trás
+  girar(peca, 'Pescoco', lado, -0.35 * arco - 0.2 * pratras + vento(15) * 0.4)
+  girar(peca, 'Cauda', lado, 0.6 * pratras + vento(16))
 }

@@ -6,8 +6,30 @@ import type { Traduzir } from '../textos/idiomas'
 
 const FIGURAS: Record<string, string> = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' }
 
-/** O lance com a figura da peça no lugar da letra, que não depende do idioma: Nf3 vira ♘f3, e8=Q vira e8=♕. */
-const comFigura = (san: string) => san.replace(/^[KQRBN]/, (letra) => FIGURAS[letra]).replace(/=([QRBN])/, (_, letra: string) => `=${FIGURAS[letra]}`)
+/**
+ * O lance como a pessoa lê: a figura da peça (o peão não tem) e a casa aonde ela foi, que não dependem do idioma. Sem os
+ * sinais da notação (o x da captura, o + do xeque, o # do mate, o = da promoção) e sem as letras que só desempatam (a
+ * coluna do peão que captura, a coluna ou a fila de onde a peça sai), que pareciam a mais no registro (pedido do
+ * usuário, 4/12). O roque é o rei indo pra casa dele; a promoção, a casa e a figura da peça nova. A captura fica
+ * marcada sublinhando o lance, e o lance completo (como o chess.js escreve) fica na dica.
+ */
+export function lanceSimples(san: string, dasBrancas: boolean): { texto: string; captura: boolean } {
+  const roque = /^O-O(-O)?/.exec(san)
+  if (roque) return { texto: `${FIGURAS.K}${roque[1] ? 'c' : 'g'}${dasBrancas ? 1 : 8}`, captura: false }
+  const lance = /^([KQRBN])?[a-h]?[1-8]?(x)?([a-h][1-8])(?:=([QRBN]))?/.exec(san)
+  if (!lance) return { texto: san.replace(/[+#!?]/g, ''), captura: san.includes('x') }
+  const [, peca, captura, casa, promocao] = lance
+  return { texto: `${peca ? FIGURAS[peca] : ''}${casa}${promocao ? FIGURAS[promocao] : ''}`, captura: Boolean(captura) }
+}
+
+function Lance({ san, dasBrancas, ultimo }: { san: string; dasBrancas: boolean; ultimo: boolean }) {
+  const { texto, captura } = lanceSimples(san, dasBrancas)
+  return (
+    <span title={san} className={`rounded px-1 ${ultimo ? 'bg-[#c9a24a] font-semibold text-[#1c120a]' : ''}`}>
+      <span className={captura ? 'underline decoration-[#e0664a] decoration-2 underline-offset-[3px]' : ''}>{texto}</span>
+    </span>
+  )
+}
 
 export function PainelDeLances({ t, lances, brancas, pretas }: { t: Traduzir; lances: string[]; brancas: string; pretas: string }) {
   const [aberto, setAberto] = useState(false)
@@ -50,8 +72,8 @@ export function PainelDeLances({ t, lances, brancas, pretas }: { t: Traduzir; la
               pares.map(({ numero, branco, preto }) => (
                 <div key={numero} className="grid grid-cols-[1.75rem_1fr_1fr] gap-1 py-0.5 tabular-nums">
                   <span className="text-xs leading-5 text-[#c9b48a]">{numero}.</span>
-                  <span className={`rounded px-1 ${(numero - 1) * 2 === ultimo ? 'bg-[#c9a24a] font-semibold text-[#1c120a]' : ''}`}>{comFigura(branco)}</span>
-                  <span className={`rounded px-1 ${(numero - 1) * 2 + 1 === ultimo ? 'bg-[#c9a24a] font-semibold text-[#1c120a]' : ''}`}>{preto ? comFigura(preto) : ''}</span>
+                  <Lance san={branco} dasBrancas ultimo={(numero - 1) * 2 === ultimo} />
+                  {preto ? <Lance san={preto} dasBrancas={false} ultimo={(numero - 1) * 2 + 1 === ultimo} /> : <span />}
                 </div>
               ))
             )}

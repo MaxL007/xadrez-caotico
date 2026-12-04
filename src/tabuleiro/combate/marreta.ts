@@ -5,7 +5,7 @@ import { tocarSom } from '../../som/sons'
 import { prepararParaSumir } from '../animacoes/queda'
 import { animarParticulas, geoOndaPoder, type Particula, texturaBrilho } from './poderes'
 import { materiaisPorFaccao, materialCoroa, materialLaminaEspada } from '../pecas/materiais'
-import { mostrarEspadaRPG, novaSequenciaRPG } from '../pecas/modelosRPG'
+import { imobilizar, mostrarEspadaRPG, novaSequenciaRPG } from '../pecas/modelosRPG'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 
 // As armas da torre feitas em código: marreta, machado e maça, com a pose do corpo seguindo o cabo, a peça presa na maça e os efeitos da pancada.
@@ -490,6 +490,7 @@ export function esmagarPeca(mesh: THREE.Object3D, aoTerminar: () => void) {
   const definirOpacidade = prepararParaSumir(mesh)
   novaSequenciaRPG(mesh)
   mostrarEspadaRPG(mesh, false)
+  imobilizar(mesh)
   const base = mesh.scale.clone()
   const inicio = performance.now()
   function passo(agora: number) {

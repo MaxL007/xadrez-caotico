@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
 import { voltarAoDescanso } from '../animacoes/gestos'
 import { novaSequenciaRPG } from '../pecas/modelosRPG'
-import { corpoLargado, OSSOS_DO_CORPO_LARGADO, realismo } from '../sensacao/realismo'
+import { cabecaDoCavalo, corpoLargado, ehCavalo, OSSOS_DO_CORPO_LARGADO, realismo } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
 
@@ -197,8 +197,9 @@ export function dempseyRoll(peca: THREE.Object3D, vitima: THREE.Object3D, contin
   const rumo = new THREE.Vector3(vitima.position.x - peca.position.x, 0, vitima.position.z - peca.position.z).normalize()
   vitima.rotation.y = Math.atan2(-rumo.x, -rumo.z)
   vitima.updateWorldMatrix(true, true)
+  // no cavalo, os ganchos pegam na cabeça dele, que vem na frente (a do cavaleiro fica lá atrás, fora do alcance)
   const cabeca = ossoRPG(vitima, 'Head')
-  const noMundo = cabeca ? cabeca.getWorldPosition(new THREE.Vector3()) : vitima.localToWorld(new THREE.Vector3(0, 0.7, 0))
+  const noMundo = cabecaDoCavalo(vitima) ?? (cabeca ? cabeca.getWorldPosition(new THREE.Vector3()) : vitima.localToWorld(new THREE.Vector3(0, 0.7, 0)))
   const local = peca.worldToLocal(noMundo.clone())
   const parado = new THREE.Vector3()
   peca.userData.poseDeHabilidade = true
@@ -368,8 +369,12 @@ function posarVitima(d: Dempsey, t: number, dt: number, agora: number) {
   // tonta: depois do terceiro gancho, o tronco roda devagar
   const tonta = Math.min(1, Math.max(0, d.ganchosDados - 2) / 3)
   const roda = (agora / 260) % (Math.PI * 2)
+  // no cavalo, quem apanha é a cabeça dele: o pescoço do cavalo estala, sacode e roda tonto; o cavaleiro só balança, de
+  // pernas na sela, e as patas não dobram como joelhos de gente (o corpo não cede, senão os cascos afundariam no chão)
+  const cavalo = ehCavalo(vitima)
+  const pescocoDoCavalo = cavalo ? ossoRPG(vitima, 'Pescoco') : undefined
   // os joelhos cedem um pouco a cada gancho
-  const cede = Math.min(0.07, 0.012 * d.ganchosDados) * sobe(t, ROLA_DE, ROLA_DE + 300)
+  const cede = cavalo ? 0 : Math.min(0.07, 0.012 * d.ganchosDados) * sobe(t, ROLA_DE, ROLA_DE + 300)
   // no aquecimento, recua uns passos curtos de medo
   const recuoDoMedo = 0.05 * medo * fracao(t, AQUECE_DE, ROLA_DE)
   vitima.position
@@ -392,8 +397,12 @@ function posarVitima(d: Dempsey, t: number, dt: number, agora: number) {
     const desenho = Math.floor(agora / QUADRO_EM_DOIS)
     const treme = (acaso(desenho) - 0.5) * 0.06 * guarda
     if (tronco) girarOssoNoMundo(tronco, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, -0.16 * guarda + treme))
-    // a cabeça acompanha o balanço de quem vai bater
+    // a cabeça acompanha o balanço de quem vai bater (no cavalo, a dele, que empina um pouco de medo)
     if (pescoco) girarOssoNoMundo(pescoco, new THREE.Quaternion().setFromAxisAngle(CIMA, 0.35 * ladoDoOito(t) * guarda))
+    if (pescocoDoCavalo) {
+      girarOssoNoMundo(pescocoDoCavalo, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, -0.18 * guarda + treme))
+      girarOssoNoMundo(pescocoDoCavalo, new THREE.Quaternion().setFromAxisAngle(CIMA, 0.3 * ladoDoOito(t) * guarda))
+    }
   }
   // cada soco na cabeça: estala pra trás, segura tremendo, volta com um aceno e sacode (`reacaoAoSoco`); os socos
   // seguidos somam, e cada um vem mais forte que o anterior (a peça sentindo o dano)
@@ -410,11 +419,17 @@ function posarVitima(d: Dempsey, t: number, dt: number, agora: number) {
     const cabeca = ossoRPG(vitima, 'Head')
     // no estalo a cabeça treme em dois (o tranco do soco)
     const treme = praTras > 0.6 ? (acaso(Math.floor(agora / QUADRO_EM_DOIS) + 7) - 0.5) * 0.08 : 0
+    if (pescocoDoCavalo) {
+      // o gancho pega na cabeça do cavalo: o pescoço dele vai pra trás (a cabeça sobe) e acena; o cavaleiro balança
+      girarOssoNoMundo(pescocoDoCavalo, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, -0.6 * praTras + 0.18 * sacode + treme))
+      if (peito) girarOssoNoMundo(peito, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, -0.12 * praTras))
+    } else {
     if (peito) girarOssoNoMundo(peito, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, -0.2 * praTras))
     if (pescoco) girarOssoNoMundo(pescoco, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, -0.7 * praTras + treme))
     // a cabeça só vai pra frente e pra trás (pedido do usuário, 1/12): o estalo pra trás e a sacudida virando um aceno
     // curto, sem virar pros lados
     if (cabeca) girarOssoNoMundo(cabeca, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, -0.5 * praTras + 0.16 * sacode))
+    }
   }
   if (d.empurrao.lengthSq() > 0) {
     // girar em volta de (cima × empurrão) leva o alto da peça pro lado do empurrão
@@ -422,12 +437,17 @@ function posarVitima(d: Dempsey, t: number, dt: number, agora: number) {
     if (tronco) girarOssoNoMundo(tronco, new THREE.Quaternion().setFromAxisAngle(eixo, 0.15 * forca))
     if (peito) girarOssoNoMundo(peito, new THREE.Quaternion().setFromAxisAngle(eixo, 0.3 * forca))
     if (pescoco) girarOssoNoMundo(pescoco, new THREE.Quaternion().setFromAxisAngle(eixo, 0.45 * forca))
+    if (pescocoDoCavalo) girarOssoNoMundo(pescocoDoCavalo, new THREE.Quaternion().setFromAxisAngle(eixo, 0.5 * forca))
   }
   if (tonta > 0) {
     // tonta: o tronco descreve um círculo pequeno, a cabeça caindo
     const rodaDoTronco = new THREE.Vector3().addScaledVector(ladoDaVitima, Math.cos(roda)).addScaledVector(frenteDaVitima, Math.sin(roda))
     if (peito) girarOssoNoMundo(peito, new THREE.Quaternion().setFromAxisAngle(rodaDoTronco, 0.12 * tonta))
     if (pescoco) girarOssoNoMundo(pescoco, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, 0.25 * tonta))
+    if (pescocoDoCavalo) {
+      girarOssoNoMundo(pescocoDoCavalo, new THREE.Quaternion().setFromAxisAngle(rodaDoTronco, 0.15 * tonta))
+      girarOssoNoMundo(pescocoDoCavalo, new THREE.Quaternion().setFromAxisAngle(ladoDaVitima, 0.2 * tonta))
+    }
   }
   // a guarda de medo: os braços cobrindo o rosto
   if (guarda > 0.01) {
@@ -436,7 +456,7 @@ function posarVitima(d: Dempsey, t: number, dt: number, agora: number) {
   }
   // os pés ficam no chão onde estavam (andando junto com o recuo): os joelhos dobram quando o corpo cede
   const andou = vitima.position.clone().sub(d.vitimaBase).setY(0)
-  for (const pe of d.pesDaVitima) levarPernaAte(vitima, pe.lado, pe.base.clone().add(andou), Math.min(1, cede * 20 + medo * 0.5))
+  if (!cavalo) for (const pe of d.pesDaVitima) levarPernaAte(vitima, pe.lado, pe.base.clone().add(andou), Math.min(1, cede * 20 + medo * 0.5))
 }
 
 function avisar(d: Dempsey, t: number) {

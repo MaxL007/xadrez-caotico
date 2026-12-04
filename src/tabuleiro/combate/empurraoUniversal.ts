@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { bordaDaVitima } from './lutaSemArma'
 import { girarOssoNoMundo, levarBracoAte, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
 import { corpoLargado, OSSOS_DO_CORPO_LARGADO, realismo } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
@@ -23,6 +24,8 @@ import { acaso, emDois, QUADRO_EM_DOIS } from './efeitosDeAnime'
 const RECOLHE_ATE = 220
 const FORMA_ATE = 820
 const CARGA_ATE = 1250
+/** A vítima termina de virar pra rainha (ms). */
+const VIRA_ATE = 320
 const EMPURRA_ATE = 1330
 const ESTOURA_EM = CARGA_ATE + 30
 const EXPANDE_MS = 340
@@ -81,6 +84,10 @@ interface Empurrao {
   raioCheio: number
   /** A altura do peito da vítima, no mundo: é onde a parede da bolha encosta nela. */
   peitoDaVitima: number
+  /** Do centro da vítima até a borda do corpo dela do lado da rainha (no mundo): no cavalo de frente, a cabeça dele. */
+  bordaDaVitima: number
+  /** A vítima vira de frente pra rainha no começo. */
+  giroDaVitima: { de: number; ate: number }
   /** A distância do centro da rainha ao da vítima no começo (no chão). */
   distanciaInicial: number
   bolha: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
@@ -144,6 +151,18 @@ function alturaDe(peca: THREE.Object3D): number {
 export function empurraoUniversal(rainha: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDoEmpurrao) {
   rainha.updateWorldMatrix(true, true)
   const frente = new THREE.Vector3(vitima.position.x - rainha.position.x, 0, vitima.position.z - rainha.position.z).normalize()
+  // a vítima vira de frente pra rainha enquanto ela carrega: a inclinação contra o vento e os braços pra trás são no
+  // corpo dela, e de lado ou de costas pro empurrão ela se inclinava pro lado errado (a habilidade saía torta vindo de
+  // certos ângulos, visto pelo usuário, 4/12)
+  const giroDe = vitima.rotation.y
+  const giroPraRainha = Math.atan2(-frente.x, -frente.z)
+  const giroAte = giroDe + Math.atan2(Math.sin(giroPraRainha - giroDe), Math.cos(giroPraRainha - giroDe))
+  // a borda do corpo que a parede vai empurrar, já virada pra rainha
+  vitima.rotation.y = giroAte
+  vitima.updateWorldMatrix(true, true)
+  const borda = bordaDaVitima(vitima, rainha) * vitima.scale.x
+  vitima.rotation.y = giroDe
+  vitima.updateWorldMatrix(true, true)
   const claro = new THREE.Color(cor).lerp(new THREE.Color(0xffffff), 0.55)
   const material = (opacidade: number) => new THREE.MeshBasicMaterial({ color: claro, transparent: true, opacity: opacidade, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
   const bolha = new THREE.Mesh(
@@ -188,6 +207,8 @@ export function empurraoUniversal(rainha: THREE.Object3D, vitima: THREE.Object3D
     corpo,
     raioCheio: RAIO_DA_BARREIRA * altura,
     peitoDaVitima: vitima.position.y + 0.5 * alturaDe(vitima),
+    bordaDaVitima: borda,
+    giroDaVitima: { de: giroDe, ate: giroAte },
     distanciaInicial: new THREE.Vector3(vitima.position.x - rainha.position.x, 0, vitima.position.z - rainha.position.z).length(),
     bolha,
     nucleo,
@@ -321,11 +342,13 @@ function posarVitima(e: Empurrao, t: number, agora: number) {
   // onde a parede da bolha está na altura do peito dela (a esfera cortada nessa altura), mais a metade do corpo dela
   const alturaNaBolha = e.peitoDaVitima - e.centroAgora.y
   const paredeNoPeito = e.raioAgora > Math.abs(alturaNaBolha) ? Math.sqrt(e.raioAgora ** 2 - alturaNaBolha ** 2) : 0
-  const longe = Math.max(e.distanciaInicial, paredeNoPeito + 0.1 * vitima.scale.x)
+  // a parede encosta na borda do corpo, não no meio dele: no cavalo de frente, na cabeça (antes a bolha a atravessava)
+  const longe = Math.max(e.distanciaInicial, paredeNoPeito + e.bordaDaVitima)
   const vento = sobe(t, RECOLHE_ATE + 100, FORMA_ATE) * realismo()
   const desenho = Math.floor(agora / QUADRO_EM_DOIS)
   const treme = (acaso(desenho) - 0.5) * 0.012 * vento
   vitima.position.copy(e.base).setY(e.vitimaBase.y).addScaledVector(e.frente, longe + treme * vitima.scale.x)
+  vitima.rotation.y = e.giroDaVitima.de + (e.giroDaVitima.ate - e.giroDaVitima.de) * sobe(t, 0, VIRA_ATE)
   vitima.updateWorldMatrix(true, true)
   const lado = LADO.clone().transformDirection(vitima.matrixWorld)
   const tronco = ossoRPG(vitima, 'Spine')
@@ -374,7 +397,7 @@ export function atualizarEmpurroes(agora: number) {
       e.vitimaSolta = true
       delete e.vitima.userData.poseDeHabilidade
       // onde a parede bate: no peito da vítima, do lado da rainha
-      const ponto = e.vitima.position.clone().setY(e.peitoDaVitima).addScaledVector(e.frente, -0.08 * e.vitima.scale.x)
+      const ponto = e.vitima.position.clone().setY(e.peitoDaVitima).addScaledVector(e.frente, -0.8 * e.bordaDaVitima)
       e.avisos.aoEstourar(ponto)
     }
   }

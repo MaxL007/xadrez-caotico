@@ -38,7 +38,6 @@ import { type EstadoDaSala, type LanceDaSala, type ResultadoDaSala } from '../da
 import { registrarAprendizadoDaPartida, type ResultadoPartida as ResultadoPartidaXadrez } from '../dados/xadrezAprendizadoRepo'
 import { carregarPersonalizacao, ouvirPersonalizacao, personalizacaoAtual } from '../conta/personalizacao'
 import { atualizarPosturas, desfazerPosturas } from './animacoes/posturas'
-import { desfazerMaosNasBainhas, posarMaosNasBainhas } from './animacoes/maoNaBainha'
 import { moverLivros } from './pecas/livroFlutuante'
 import { animarComemoracao, animarGestoAmigavel, animarRecusa, atualizarGestoRPG, POOL_GESTOS } from './animacoes/gestos'
 import { COR_DESTINO, COR_SELECIONADA, squareToPos, squareToPosPeca } from './casas'
@@ -537,6 +536,8 @@ export function ChessBoard3D() {
             Boolean(existente.userData.acoesRPG) === Boolean(modelosRPG[casa.type]) &&
             (!modelosRPG[casa.type] || existente.userData.vestimenta === assinaturaDaVestimenta(casa.type, casa.color))
           ) {
+            // a peça continua na casa: viva (uma captura cortada no meio não a deixa parada)
+            delete existente.userData.imovel
             pieceMeshBySquare.set(casa.square, existente)
             meshesAntigos.delete(casa.square)
             continue
@@ -1281,13 +1282,12 @@ export function ChessBoard3D() {
       desfazerPosesDosPuxoes()
       desfazerPosesDasDempseys()
       desfazerPosesDasLutas()
-      desfazerMaosNasBainhas()
       for (const peca of piecesGroup.children) {
+        // a peça derrotada não respira nem gesticula: só a pose da habilidade (ou do voo) mexe nela (imobilizar)
+        if (peca.userData.imovel) continue
         if (!congelado) (peca.userData.mixer as THREE.AnimationMixer | undefined)?.update(delta)
         atualizarGestoRPG(peca, agora)
       }
-      // a mão do peão na bainha é a primeira pose por cima do clipe: as outras partem dela
-      posarMaosNasBainhas(piecesGroup.children)
       atualizarMarretadas(agoraDoCorpo)
       atualizarLutas(agoraDoCorpo)
       atualizarDempseys(agoraDoCorpo)

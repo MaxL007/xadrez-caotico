@@ -88,6 +88,9 @@ interface Caixao {
   inicio: number
   ossos: OssoSalvo[]
   ossosDaVitima: OssoSalvo[]
+  /** A vítima vira de frente pro bispo no começo (o medo, encolhida pra trás, é no corpo dela: de lado pro bispo, ela se
+   * encolhia pro lado errado, 4/12). */
+  giroDaVitima: { de: number; ate: number }
   /** Onde a vítima estava (os pés) e a altura dela. */
   base: THREE.Vector3
   altura: number
@@ -223,6 +226,9 @@ export function caixaoDeAreia(bispo: THREE.Object3D, vitima: THREE.Object3D, cen
   const base = vitima.position.clone()
   const { altura, raio } = tamanhoDoCristal(vitima, base)
   const rumo = new THREE.Vector3(vitima.position.x - bispo.position.x, 0, vitima.position.z - bispo.position.z).normalize()
+  const giroDe = vitima.rotation.y
+  const praOBispo = Math.atan2(-rumo.x, -rumo.z)
+  const giroAte = giroDe + Math.atan2(Math.sin(praOBispo - giroDe), Math.cos(praOBispo - giroDe))
 
   const corte = new THREE.Plane(new THREE.Vector3(0, -1, 0), base.y)
   const cristal = new THREE.Mesh(
@@ -284,6 +290,7 @@ export function caixaoDeAreia(bispo: THREE.Object3D, vitima: THREE.Object3D, cen
     inicio: agoraDoJogo(),
     ossos: [],
     ossosDaVitima: [],
+    giroDaVitima: { de: giroDe, ate: giroAte },
     base,
     altura,
     raio,
@@ -352,6 +359,8 @@ function posarVitima(c: Caixao, t: number, agora: number) {
   if (!vitima.visible) return
   // dentro do cristal: sobe com ele, encolhida e tremendo, os braços presos no corpo
   vitima.position.copy(c.base).add(new THREE.Vector3(0, subida(c, t), 0))
+  vitima.rotation.y = c.giroDaVitima.de + (c.giroDaVitima.ate - c.giroDaVitima.de) * sobe(t, 0, JUNTA_DE)
+  vitima.updateWorldMatrix(true, true)
   const medo = sobe(t, JUNTA_DE, JUNTA_DE + 500)
   const presa = sobe(t, JUNTA_DE + 400, FORMA_ATE)
   const desenho = Math.floor(agora / QUADRO_EM_DOIS)

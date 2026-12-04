@@ -306,26 +306,134 @@ const REALCE_NO_CELULAR = 9
 const GRAVE_A_MENOS = 6
 const ondasDoPuxao = new WeakMap<Contexto, PeriodicWave>()
 
+/** Uma onda com estes harmônicos (amplitude de cada um, do 1º em diante). As fases de Schroeder espalham o pico de cada
+ * harmônico pelo período: a onda fica uns 5 dB menos pontuda que a dente de serra filtrada, e o limitador deixa o som
+ * mais alto com o mesmo espectro. */
+function ondaDeHarmonicos(ctx: Contexto, amplitudes: number[]): PeriodicWave {
+  const total = amplitudes.reduce((soma, a) => soma + a * a, 0)
+  const real = new Float32Array(amplitudes.length + 1)
+  const imag = new Float32Array(amplitudes.length + 1)
+  for (let n = 1; n <= amplitudes.length; n++) {
+    let fase = 0
+    for (let k = 1; k < n; k++) fase -= (2 * Math.PI * (n - k) * amplitudes[k - 1] ** 2) / total
+    real[n] = amplitudes[n - 1] * Math.cos(fase)
+    imag[n] = amplitudes[n - 1] * Math.sin(fase)
+  }
+  return ctx.createPeriodicWave(real, imag)
+}
+
 function ondaDoPuxao(ctx: Contexto): PeriodicWave {
   let onda = ondasDoPuxao.get(ctx)
   if (!onda) {
     const ajuste = (i: number) => (i >= 6 ? REALCE_NO_CELULAR : i < 3 ? -GRAVE_A_MENOS : 0)
-    const amplitudes = HARMONICOS_DO_PUXAO.map((db, i) => 10 ** ((db + ajuste(i)) / 20))
-    const total = amplitudes.reduce((soma, a) => soma + a * a, 0)
-    const real = new Float32Array(amplitudes.length + 1)
-    const imag = new Float32Array(amplitudes.length + 1)
-    // as fases de Schroeder espalham o pico de cada harmônico pelo período: a onda fica uns 5 dB menos pontuda que a
-    // dente de serra filtrada, e o limitador deixa o zumbido mais alto com o mesmo espectro
-    for (let n = 1; n <= amplitudes.length; n++) {
-      let fase = 0
-      for (let k = 1; k < n; k++) fase -= (2 * Math.PI * (n - k) * amplitudes[k - 1] ** 2) / total
-      real[n] = amplitudes[n - 1] * Math.cos(fase)
-      imag[n] = amplitudes[n - 1] * Math.sin(fase)
-    }
-    onda = ctx.createPeriodicWave(real, imag)
+    onda = ondaDeHarmonicos(
+      ctx,
+      HARMONICOS_DO_PUXAO.map((db, i) => 10 ** ((db + ajuste(i)) / 20)),
+    )
     ondasDoPuxao.set(ctx, onda)
   }
   return onda
+}
+
+// --- o tema do jogo ------------------------------------------------------------------------------------------------
+// O leitmotif é do usuário (4/12, feito por ele num aplicativo de música): três notas longas e ligadas, a tônica, a
+// quarta acima e um tom abaixo dela, sem resolver. No áudio dele é Dó#–Fá#–Mi; aqui vai meio tom acima, em Ré, o tom do
+// resto do jogo (o grave do ambiente, o koto, a vitória): Ré–Sol–Fá. A voz é a do áudio, medida: o volume de cada
+// harmônico (HARMONICOS_DO_TEMA), o vibrato e o pulsar de volume junto com ele, a entrada lenta da primeira nota e a
+// frase que vai diminuindo. Ele volta, variado, nos momentos do jogo: inteiro no começo da partida; rápido e resolvido
+// (terminando em Fá#, com os acordes) na vitória; lento e caindo pra tônica na derrota; de vez em quando no koto do
+// ambiente; e só o salto de quarta, como assinatura, no xeque e no brilho do começo de toda habilidade.
+//
+// O tema não leva a variação sorteada de altura (`s.v`) dos outros sons: tem de casar com o Ré do ambiente, e as notas
+// de uma frase, entre si.
+
+/** O volume (dB) de cada harmônico da voz do tema, do 1º ao 18º: a média das três notas do áudio do usuário (as três
+ * tinham o mesmo perfil por harmônico, então é o timbre do instrumento, não um filtro). */
+const HARMONICOS_DO_TEMA = [0, -8, -9, -11, -13, -17, -26, -33, -35, -33, -42, -39, -41, -44, -47, -63, -53, -55]
+const ondasDoTema = new WeakMap<Contexto, PeriodicWave>()
+
+function ondaDoTema(ctx: Contexto): PeriodicWave {
+  let onda = ondasDoTema.get(ctx)
+  if (!onda) {
+    onda = ondaDeHarmonicos(
+      ctx,
+      HARMONICOS_DO_TEMA.map((db) => 10 ** (db / 20)),
+    )
+    ondasDoTema.set(ctx, onda)
+  }
+  return onda
+}
+
+/** As notas do tema (Hz), em Ré. */
+const RE4 = 293.66
+const FA4 = 349.23
+const FA_SUSTENIDO4 = 369.99
+const SOL4 = 392
+const LA3 = 220
+/** As durações da frase no áudio do usuário (s): cada nota até a seguinte entrar, e a última até apagar. */
+const FRASE_DO_TEMA = [1.8, 1.37, 2.3]
+
+interface NotaDoTema {
+  freq: number
+  inicio: number
+  /** Até a nota seguinte entrar (ou até começar a apagar, na última). */
+  dur: number
+  vol: number
+  /** Quanto leva pra crescer (a primeira do áudio entra devagar, em meio segundo). */
+  ataque?: number
+  /** O quanto ela cai, do pico até o fim da duração (1 = se segura). */
+  queda?: number
+  /** Quanto leva pra apagar depois da duração: ligada, ela some enquanto a seguinte já soa. */
+  solta?: number
+}
+
+/** Uma frase na voz do tema: as notas ligadas (cada uma apaga enquanto a seguinte entra, como no áudio), com o vibrato
+ * (±5 cents) e o pulsar de volume (±1 dB) que, no áudio, andam juntos a uns 4,3 Hz. */
+function vozDoTema(s: Saida, notas: NotaDoTema[], vibrato = 4.3) {
+  const { ctx } = s
+  const fim = Math.max(...notas.map((n) => n.inicio + n.dur + (n.solta ?? 0.2)))
+  // o pulsar: um ganho em série, 1 ± 0,12, pra ele sumir junto com as notas
+  const pulso = ctx.createGain()
+  pulso.gain.value = 1
+  pulso.connect(s.destino)
+  const lfo = ctx.createOscillator()
+  lfo.frequency.value = vibrato
+  const noVolume = ctx.createGain()
+  noVolume.gain.value = 0.12
+  lfo.connect(noVolume).connect(pulso.gain)
+  const naAltura = ctx.createGain()
+  naAltura.gain.value = 5
+  lfo.connect(naAltura)
+  lfo.start(s.t)
+  lfo.stop(s.t + fim + 0.05)
+  for (const nota of notas) {
+    const t = s.t + nota.inicio
+    const ataque = Math.max(0.005, nota.ataque ?? 0.08)
+    const solta = nota.solta ?? 0.2
+    const osc = ctx.createOscillator()
+    osc.setPeriodicWave(ondaDoTema(ctx))
+    osc.frequency.value = nota.freq
+    naAltura.connect(osc.detune)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(nota.vol, t + ataque)
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0001, nota.vol * (nota.queda ?? 0.75)), t + Math.max(ataque + 0.01, nota.dur))
+    g.gain.exponentialRampToValueAtTime(0.0001, t + nota.dur + solta)
+    osc.connect(g).connect(pulso)
+    osc.start(t)
+    osc.stop(t + nota.dur + solta + 0.02)
+  }
+}
+
+/** O tema inteiro, como o usuário o fez: Ré (entrando devagar), Sol e Fá, cada uma mais baixa, a última apagando. */
+function temaInteiro(s: Saida, vol: number, inicio = 0) {
+  const [primeira, segunda, terceira] = FRASE_DO_TEMA
+  vozDoTema(s, [
+    { freq: RE4, inicio, dur: primeira, vol, ataque: 0.55, queda: 0.5, solta: 0.15 },
+    { freq: SOL4, inicio: inicio + primeira, dur: segunda, vol: vol * 0.6, ataque: 0.06, queda: 0.6, solta: 0.15 },
+    { freq: FA4, inicio: inicio + primeira + segunda, dur: terceira - 0.8, vol: vol * 0.55, ataque: 0.1, queda: 0.8, solta: 0.8 },
+  ])
+  return inicio + primeira + segunda + terceira
 }
 
 /** Cada som do jogo. Devolve quanto tempo dura, em segundos. */
@@ -631,12 +739,14 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sopro(s, { ataque: 0.04, dur: 0.4, vol: 0.06, freq: 4000, ate: 8000, q: 2 })
     return 1.1
   },
-  // o brilho de anime na palma: um "tiin" agudo e limpo
+  // o brilho de anime na palma: um "ti-tiin" agudo e limpo, que sobe uma quarta, como o começo do tema (a assinatura
+  // dele no começo de toda habilidade)
   'anime:brilho': (s) => {
-    sino(s, 2960, 0.55, 0.05)
-    sino(s, 4440, 0.4, 0.025, 0.01)
-    tom(s, { tipo: 'triangle', freq: 1480, ate: 2960, ataque: 0.005, dur: 0.12, vol: 0.02 })
-    return 0.6
+    sino(s, RE4 * 8, 0.3, 0.035)
+    sino(s, SOL4 * 8, 0.55, 0.05, 0.075)
+    sino(s, SOL4 * 12, 0.4, 0.022, 0.085)
+    tom(s, { tipo: 'triangle', freq: SOL4 * 4, ate: SOL4 * 8, ataque: 0.005, inicio: 0.075, dur: 0.12, vol: 0.02 })
+    return 0.65
   },
   // o impulso (e a pancada, mais grave): o ar estalando com a mão saindo de uma vez
   'anime:estala': (s) => {
@@ -956,6 +1066,7 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sopro(s, { inicio: 0.7, dur: 0.1, vol: 0.1, filtro: 'lowpass', freq: 900 })
     return 1
   },
+  // o alarme das trompas, com o salto de quarta do tema por cima de cada batida (Lá, depois Ré)
   xeque: (s) => {
     trompa(s, 110, 0.32, 0.19)
     trompa(s, 116.5, 0.32, 0.19)
@@ -963,24 +1074,46 @@ export const SONS: Record<string, (s: Saida) => number> = {
     trompa(s, 110, 0.5, 0.19, 0.36)
     trompa(s, 123.5, 0.5, 0.19, 0.36)
     taiko(s, 0.5, 0.36)
-    return 0.95
+    vozDoTema(s, [
+      { freq: LA3 * 2, inicio: 0, dur: 0.3, vol: 0.1, ataque: 0.02, queda: 0.7, solta: 0.08 },
+      { freq: RE4 * 2, inicio: 0.36, dur: 0.42, vol: 0.12, ataque: 0.02, queda: 0.6, solta: 0.25 },
+    ])
+    return 1.05
   },
+  // a vitória: o tema rápido e resolvido, no agudo (Ré, Sol e Fá# em vez de Fá), por cima dos acordes de Ré, Sol e Ré
   vitoria: (s) => {
     ;[0, 0.17, 0.34, 0.51].forEach((inicio, i) => taiko(s, 0.3 + i * 0.09, inicio))
+    // as notas casam com a melodia: sem a variação de altura dos outros sons
+    const afinado = { ...s, v: 1 }
     const acordes: [number, number[]][] = [
       [0.68, [294, 370, 440]],
       [1.04, [392, 494, 587]],
-      [1.4, [440, 587, 740, 880]],
+      [1.4, [294, 440, 587]],
     ]
-    for (const [inicio, notas] of acordes) for (const nota of notas) trompa(s, nota, inicio > 1.3 ? 1.35 : 0.34, 0.075, inicio)
-    sino(s, 880, 1.8, 0.07, 1.4)
-    return 3
+    for (const [inicio, notas] of acordes) for (const nota of notas) trompa(afinado, nota, inicio > 1.3 ? 1.35 : 0.34, 0.075, inicio)
+    vozDoTema(s, [
+      { freq: RE4 * 2, inicio: 0.68, dur: 0.36, vol: 0.11, ataque: 0.03, queda: 0.8, solta: 0.06 },
+      { freq: SOL4 * 2, inicio: 1.04, dur: 0.36, vol: 0.11, ataque: 0.03, queda: 0.8, solta: 0.06 },
+      { freq: FA_SUSTENIDO4 * 2, inicio: 1.4, dur: 1.2, vol: 0.12, ataque: 0.03, queda: 0.7, solta: 0.6 },
+    ])
+    sino(afinado, RE4 * 4, 1.8, 0.06, 1.4)
+    return 3.2
   },
+  // a derrota: o tema lento, e depois do Fá ele cai pra tônica, em vez de ficar suspenso
   derrota: (s) => {
     taiko(s, 0.45)
-    ;[294, 262, 233, 220].forEach((nota, i) => tom(s, { tipo: 'triangle', freq: nota, inicio: 0.25 + i * 0.55, ataque: 0.05, dur: i === 3 ? 1.5 : 0.6, vol: 0.13 }))
-    tom(s, { freq: 73, inicio: 0.25, ataque: 0.5, dur: 2.5, vol: 0.14 })
-    return 3.3
+    vozDoTema(
+      s,
+      [
+        { freq: RE4, inicio: 0.25, dur: 0.75, vol: 0.12, ataque: 0.12, queda: 0.7, solta: 0.15 },
+        { freq: SOL4, inicio: 1, dur: 0.65, vol: 0.1, ataque: 0.08, queda: 0.7, solta: 0.15 },
+        { freq: FA4, inicio: 1.65, dur: 0.65, vol: 0.09, ataque: 0.08, queda: 0.7, solta: 0.15 },
+        { freq: RE4, inicio: 2.3, dur: 0.6, vol: 0.09, ataque: 0.1, queda: 0.6, solta: 1 },
+      ],
+      3.4,
+    )
+    tom({ ...s, v: 1 }, { freq: 73.4, inicio: 0.25, ataque: 0.5, dur: 3, vol: 0.14 })
+    return 3.9
   },
   empate: (s) => {
     sino(s, 440, 1.4, 0.09)
@@ -992,12 +1125,14 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sopro(s, { ataque: 0.55, dur: 0.7, vol: 0.06, freq: 1100, ate: 700, q: 1.2 })
     return 1.4
   },
+  // o começo da partida: as duas batidas e o tema inteiro, como o usuário o fez, entrando por baixo delas
   inicio: (s) => {
     taiko(s, 0.45)
     taiko(s, 0.34, 0.24)
-    trompa(s, 147, 0.75, 0.12, 0.42)
-    trompa(s, 220, 0.75, 0.09, 0.42)
-    return 1.3
+    const afinado = { ...s, v: 1 }
+    trompa(afinado, RE4 / 2, 0.75, 0.09, 0.42)
+    trompa(afinado, LA3, 0.75, 0.07, 0.42)
+    return temaInteiro(s, 0.14, 0.2)
   },
 }
 
@@ -1033,7 +1168,7 @@ export interface VolumesPorCategoria {
   efeitos: number
   /** Os passos das peças andando. */
   passos: number
-  /** O vento e as notas de fundo. */
+  /** O mar e as notas de fundo. */
   ambiente: number
 }
 
@@ -1118,7 +1253,7 @@ function ganhoDoAmbienteAgora(): number {
   return ganhoDaCategoria.ambiente(volumes.ambiente) * (abafamentos.size > 0 ? AMBIENTE_ABAFADO : 1)
 }
 
-/** Abaixa (ou devolve) o vento e a música por um motivo ('luta', 'xeque'); com qualquer motivo de pé, fica abafado. */
+/** Abaixa (ou devolve) o mar e a música por um motivo ('luta', 'xeque'); com qualquer motivo de pé, fica abafado. */
 export function abafarAmbiente(motivo: string, abafar: boolean) {
   const antes = abafamentos.size > 0
   if (abafar) abafamentos.add(motivo)
@@ -1176,9 +1311,85 @@ export function passoDe(tipo: string, s: Saida) {
   PASSOS[tipo](s, 0)
 }
 
-// --- som ambiente: vento nos campos, um grave de fundo bem baixo e, de vez em quando, notas soltas de
-// koto na escala japonesa "in", como o cenário do samurai ------------------------------------------
+// --- som ambiente: o mar calmo, um grave de fundo bem baixo e, de vez em quando, notas soltas de koto na escala
+// japonesa "in", como o cenário do samurai (o mar entrou no lugar do vento a pedido do usuário, 4/12) -----------------
+
+/** O mar calmo: uma onda a cada `INTERVALO_DAS_ONDAS` segundos (sorteado), cada uma com a sua força. */
+const INTERVALO_DAS_ONDAS: [number, number] = [7, 11]
+/** Quanto o resto de uma onda leva pra sumir, por baixo da seguinte (s). */
+const RESTO_DA_ONDA = 1.5
+/** Quanto adiante as ondas são marcadas no relógio do áudio (s): com a aba escondida o relógio para, e não junta onda. */
+const ONDAS_ADIANTE = 12
+
+/**
+ * Uma onda chegando na praia, a partir de `t`: o corpo dela (o rumor grave) cresce enquanto ela vem, abrindo o
+ * filtro; ela quebra, e a espuma (o chiado agudo) espalha e vai sumindo enquanto a água volta, com o filtro descendo.
+ * `forca` (0 a 1) muda o volume e o quanto o rumor abre. As fontes ficam em `fontes` pra parar tudo de uma vez.
+ */
+function ondaDoMar(ctx: Contexto, destino: AudioNode, t: number, forca: number, fontes: Set<AudioScheduledSourceNode>) {
+  const vem = 2.6 + Math.random() * 1.2
+  const quebra = t + vem
+  const fim = quebra + 3.2 + Math.random() * 1.6
+  const ruido = (de: number, ate: number) => {
+    const fonte = ctx.createBufferSource()
+    fonte.buffer = ruidoBranco(ctx)
+    fonte.loop = true
+    fonte.start(de, Math.random() * 1.5)
+    fonte.stop(ate)
+    fontes.add(fonte)
+    fonte.onended = () => fontes.delete(fonte)
+    return fonte
+  }
+  // o volume de cada parte: entra já audível (a onda se ouve vindo, não só no fim), cresce até a quebra, cai até um
+  // resto e esse resto some por baixo da onda seguinte
+  const subirEDescer = (g: GainNode, de: number, pico: number, ateOPico: number) => {
+    g.gain.setValueAtTime(0.0001, de)
+    g.gain.linearRampToValueAtTime(pico * 0.22, de + 0.7)
+    g.gain.exponentialRampToValueAtTime(pico, ateOPico)
+    g.gain.exponentialRampToValueAtTime(pico * 0.12, fim)
+    g.gain.exponentialRampToValueAtTime(0.0001, fim + RESTO_DA_ONDA)
+  }
+  // o corpo: o rumor da água vindo, abrindo o filtro (na faixa que o alto-falante do celular toca)
+  const corpo = ctx.createBiquadFilter()
+  corpo.type = 'lowpass'
+  corpo.Q.value = 0.7
+  corpo.frequency.setValueAtTime(420, t)
+  corpo.frequency.exponentialRampToValueAtTime(900 + 500 * forca, quebra)
+  corpo.frequency.exponentialRampToValueAtTime(380, fim)
+  const volumeDoCorpo = ctx.createGain()
+  subirEDescer(volumeDoCorpo, t, 0.13 * forca, quebra)
+  ruido(t, fim + RESTO_DA_ONDA + 0.05).connect(corpo).connect(volumeDoCorpo).connect(destino)
+  // a espuma: o chiado da quebra, espalhando na areia e sumindo com a água que volta
+  const espuma = ctx.createBiquadFilter()
+  espuma.type = 'bandpass'
+  espuma.Q.value = 0.6
+  espuma.frequency.setValueAtTime(3600, quebra - 1)
+  espuma.frequency.exponentialRampToValueAtTime(1300, fim)
+  const volumeDaEspuma = ctx.createGain()
+  subirEDescer(volumeDaEspuma, quebra - 1, 0.075 * forca, quebra + 0.3)
+  ruido(quebra - 1, fim + RESTO_DA_ONDA + 0.05).connect(espuma).connect(volumeDaEspuma).connect(destino)
+}
+
+/** O mar ao longe, entre as ondas: um murmúrio baixo e constante. */
+function fundoDoMar(ctx: Contexto, destino: AudioNode): AudioBufferSourceNode {
+  const fonte = ctx.createBufferSource()
+  fonte.buffer = ruidoBranco(ctx)
+  fonte.loop = true
+  const filtro = ctx.createBiquadFilter()
+  filtro.type = 'bandpass'
+  filtro.frequency.value = 520
+  filtro.Q.value = 0.5
+  const volume = ctx.createGain()
+  volume.gain.value = 0.05
+  fonte.connect(filtro).connect(volume).connect(destino)
+  return fonte
+}
+
 const ESCALA_IN = [294, 311, 392, 440, 466, 587, 622, 784]
+/** A chance de uma frase do koto ser o tema (as frases vêm a cada 3,5 a 10 s: o tema, mais ou menos uma vez por minuto). */
+const TEMA_NO_KOTO = 0.15
+/** O koto toca a frase do tema nesta fração das durações do áudio. */
+const RITMO_DO_TEMA_NO_KOTO = 0.34
 
 function iniciarAmbiente(ctx: AudioContext, destino: GainNode): () => void {
   const volume = ctx.createGain()
@@ -1194,27 +1405,21 @@ function iniciarAmbiente(ctx: AudioContext, destino: GainNode): () => void {
   eco.connect(retorno).connect(eco)
   eco.connect(volume)
 
-  const vento = ctx.createBufferSource()
-  vento.buffer = ruidoBranco(ctx)
-  vento.loop = true
-  const filtroVento = ctx.createBiquadFilter()
-  filtroVento.type = 'bandpass'
-  filtroVento.frequency.value = 420
-  filtroVento.Q.value = 0.6
-  const volumeVento = ctx.createGain()
-  volumeVento.gain.value = 0.1
-  // rajadas: o filtro e o volume oscilam bem devagar, em ritmos diferentes, pra nunca repetir igual
-  const rajada = ctx.createOscillator()
-  rajada.frequency.value = 0.07
-  const forcaRajada = ctx.createGain()
-  forcaRajada.gain.value = 180
-  rajada.connect(forcaRajada).connect(filtroVento.frequency)
-  const sopros = ctx.createOscillator()
-  sopros.frequency.value = 0.113
-  const forcaSopros = ctx.createGain()
-  forcaSopros.gain.value = 0.05
-  sopros.connect(forcaSopros).connect(volumeVento.gain)
-  vento.connect(filtroVento).connect(volumeVento).connect(volume)
+  // o mar: o murmúrio de fundo e as ondas, marcadas no relógio do áudio um pouco adiante
+  const fundo = fundoDoMar(ctx, volume)
+  const ondas = new Set<AudioScheduledSourceNode>()
+  let proximaOnda = ctx.currentTime + 0.5
+  let temporizadorDoMar: number | undefined
+  function marcarOndas() {
+    // a página travada por mais tempo que o adiantado: a onda que passou não toca atrasada (juntaria ondas)
+    if (proximaOnda < ctx.currentTime) proximaOnda = ctx.currentTime + 0.1
+    while (proximaOnda < ctx.currentTime + ONDAS_ADIANTE) {
+      ondaDoMar(ctx, volume, proximaOnda, 0.6 + Math.random() * 0.4, ondas)
+      proximaOnda += INTERVALO_DAS_ONDAS[0] + Math.random() * (INTERVALO_DAS_ONDAS[1] - INTERVALO_DAS_ONDAS[0])
+    }
+    temporizadorDoMar = window.setTimeout(marcarOndas, 4000)
+  }
+  marcarOndas()
 
   const graves = [73.4, 110].map((freq) => {
     const osc = ctx.createOscillator()
@@ -1225,20 +1430,29 @@ function iniciarAmbiente(ctx: AudioContext, destino: GainNode): () => void {
     osc.start()
     return osc
   })
-  vento.start()
-  rajada.start()
-  sopros.start()
+  fundo.start()
 
   let temporizador: number | undefined
   function proximaFrase() {
     temporizador = window.setTimeout(() => {
       const s: Saida = { ctx, destino: eco, t: ctx.currentTime + 0.05, v: 1 }
-      const inicio = Math.floor(Math.random() * ESCALA_IN.length)
-      const notas = 1 + Math.floor(Math.random() * 3)
-      for (let i = 0; i < notas; i++) {
-        const nota = ESCALA_IN[Math.min(ESCALA_IN.length - 1, Math.max(0, inicio + (i === 0 ? 0 : Math.floor(Math.random() * 5) - 2)))]
-        corda({ ...s, destino: volume }, nota, 1.6, 0.11, i * 0.42)
-        corda(s, nota, 1.6, 0.07, i * 0.42)
+      if (Math.random() < TEMA_NO_KOTO) {
+        // o tema, dedilhado: as três notas no ritmo da frase do usuário, encurtada, e a última soando mais
+        let inicioDaNota = 0
+        ;[RE4, SOL4, FA4].forEach((nota, i) => {
+          const dur = i === 2 ? 2.4 : 1.6
+          corda({ ...s, destino: volume }, nota, dur, 0.11, inicioDaNota)
+          corda(s, nota, dur, 0.07, inicioDaNota)
+          inicioDaNota += FRASE_DO_TEMA[i] * RITMO_DO_TEMA_NO_KOTO
+        })
+      } else {
+        const inicio = Math.floor(Math.random() * ESCALA_IN.length)
+        const notas = 1 + Math.floor(Math.random() * 3)
+        for (let i = 0; i < notas; i++) {
+          const nota = ESCALA_IN[Math.min(ESCALA_IN.length - 1, Math.max(0, inicio + (i === 0 ? 0 : Math.floor(Math.random() * 5) - 2)))]
+          corda({ ...s, destino: volume }, nota, 1.6, 0.11, i * 0.42)
+          corda(s, nota, 1.6, 0.07, i * 0.42)
+        }
       }
       // de vez em quando, um sino distante
       if (Math.random() < 0.14) sino({ ...s, destino: eco }, 147, 3.5, 0.05, 1)
@@ -1249,12 +1463,13 @@ function iniciarAmbiente(ctx: AudioContext, destino: GainNode): () => void {
 
   return () => {
     window.clearTimeout(temporizador)
+    window.clearTimeout(temporizadorDoMar)
     const agora = ctx.currentTime
     volume.gain.cancelScheduledValues(agora)
     volume.gain.setValueAtTime(Math.max(0.0001, volume.gain.value), agora)
     volume.gain.exponentialRampToValueAtTime(0.0001, agora + 0.7)
     window.setTimeout(() => {
-      for (const fonte of [vento, rajada, sopros, ...graves]) fonte.stop()
+      for (const fonte of [fundo, ...ondas, ...graves]) fonte.stop()
       volume.disconnect()
       eco.disconnect()
       retorno.disconnect()

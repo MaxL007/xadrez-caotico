@@ -4,7 +4,14 @@ import * as THREE from 'three'
 // pé até um ponto, por cima do clipe que está tocando. Servem à marreta da torre e à luta sem arma.
 
 export function ossoRPG(mesh: THREE.Object3D, nome: string): THREE.Object3D | undefined {
-  return mesh.getObjectByName(`mixamorig${nome}`) ?? mesh.getObjectByName(`mixamorig:${nome}`)
+  return mesh.getObjectByName(`mixamorig${nome}`) ?? mesh.getObjectByName(`mixamorig:${nome}`) ?? ossoSemPrefixo(mesh, nome)
+}
+
+/** Os ossos do cavalo (o corpo, o pescoço, as patas, o rabo) vêm sem o prefixo do Mixamo, que é só dos do cavaleiro. Só
+ * ossos: um objeto qualquer com o mesmo nome não serve. */
+function ossoSemPrefixo(mesh: THREE.Object3D, nome: string): THREE.Object3D | undefined {
+  const osso = mesh.getObjectByName(nome)
+  return osso instanceof THREE.Bone ? osso : undefined
 }
 
 /** Gira um osso por um giro dado no mundo, levando junto o que vem depois dele. */
