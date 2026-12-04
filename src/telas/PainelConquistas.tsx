@@ -19,7 +19,8 @@ export function nomeDaConquista(t: Traduzir, conquista: Conquista): string {
 }
 
 /** O que o painel mostra: as conquistas de quem joga ou, no perfil de um amigo, as dele. */
-type Situacao = Pick<SituacaoDasConquistas, 'contagem' | 'oticoins' | 'recebidas'>
+/** A de um amigo só tem a contagem e as recebidas; a de quem joga, também o que espera a internet e se está sem ela. */
+type Situacao = Pick<SituacaoDasConquistas, 'contagem' | 'oticoins' | 'recebidas'> & Partial<Pick<SituacaoDasConquistas, 'aReceber' | 'semConexao'>>
 
 /** Uma conquista com patamares: a medalha, o patamar de agora, a barra até o próximo e o título no fim. */
 function ConquistaComPatamares({ t, titulo, situacao, recebida }: { t: Traduzir; titulo: Titulo; situacao: Situacao | null; recebida: (c: Conquista) => boolean }) {
@@ -104,9 +105,19 @@ export function PainelConquistas({ t, situacao, doAmigo = false }: { t: Traduzir
           <p className="flex items-center gap-1.5 text-sm font-semibold" data-saldo>
             <Oticoin tamanho={28} girando />
             {t('perfil.oticoins', { n: situacao.oticoins })}
+            {!!situacao.aReceber && (
+              <span className="text-xs font-medium text-[#c9b48a]" data-a-receber>
+                {t('saldo.aReceber', { n: situacao.aReceber })}
+              </span>
+            )}
           </p>
         )}
       </div>
+      {!doAmigo && situacao?.semConexao && (
+        <p className="rounded-lg border border-[#c9a24a]/40 bg-[#2a1c10]/60 px-3 py-2 text-xs text-[#e6c675]" data-sem-conexao>
+          {t('conquistas.semConexao')}
+        </p>
+      )}
       {!doAmigo && <p className="text-xs text-[#c9b48a]">{t('conquistas.regra')}</p>}
       {!doAmigo && situacao?.oticoins == null && <p className="text-xs text-[#c9b48a]">{t('conquistas.entrar')}</p>}
 

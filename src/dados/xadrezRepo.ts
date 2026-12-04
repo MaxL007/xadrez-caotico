@@ -31,6 +31,8 @@ export interface PartidaXadrez {
   fen?: string
   /** O servidor anotou o começo desta partida contra a máquina: sem bilhete, a vitória não paga óticoins. */
   bilhete?: boolean
+  /** A partida começou sem internet e usou um bilhete de reserva (`conta/bilhete.ts`): a vitória paga quando chegar. */
+  bilheteReserva?: string
   /** O que as peças da máquina vestem nesta partida (o sorteio do começo: ver conta/vestimentaDaMaquina.ts). */
   vestimentaDaMaquina?: Record<string, Record<string, string>>
 }

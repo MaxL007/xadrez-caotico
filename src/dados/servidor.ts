@@ -240,6 +240,10 @@ export const lerRecompensas = () => pedir<RecompensasDaHora>('GET', '/vitorias/r
 /** Avisa o servidor que uma partida contra a máquina começou: sem esse bilhete, a vitória dela não paga óticoins. */
 export const pedirBilhete = (partida: string, dificuldade: string, ritmo: Ritmo | null, lances: number) =>
   pedir('POST', '/partidas/bilhete', { partida, dificuldade, ritmo, lances })
+/** Os bilhetes de reserva (pras partidas que começam sem internet): descarta os que o aparelho usou em partidas que não
+ * venceu e devolve os livres, completados até 6, com a hora em que cada um nasceu e a de agora (no relógio do servidor). */
+export const pedirReservas = (descartar: string[]) =>
+  pedir<{ reservas: { id: string; criadoEm: number }[]; agora: number }>('POST', '/bilhetes/reserva', { descartar })
 /** O progresso contado neste aparelho, pros amigos verem no perfil. */
 export const guardarProgresso = (contagem: Record<string, number>) => pedir('POST', '/conquistas/progresso', { contagem })
 /** O jogo está aberto e à vista: os amigos veem a bolinha verde. */

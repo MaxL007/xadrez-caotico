@@ -144,6 +144,7 @@ export function ResultadoDaPartida({
   fim,
   detalhe,
   premio = 0,
+  aReceber = false,
   semPremio = null,
   onNovoJogo,
   onFechar,
@@ -153,6 +154,8 @@ export function ResultadoDaPartida({
   detalhe: string
   /** Óticoins da vitória contra a máquina (pela dificuldade); 0 nas outras. */
   premio?: number
+  /** Sem internet agora: o prêmio entra quando ela voltar. */
+  aReceber?: boolean
   /** A vitória não paga: as recompensas da hora já foram usadas, e voltam a pagar em `liberaEm` (hora deste aparelho);
    * ou a partida começou sem o servidor saber (`semBilhete`). */
   semPremio?: { limite: number; liberaEm: number } | { semBilhete: true } | null
@@ -194,7 +197,7 @@ export function ResultadoDaPartida({
         {premio > 0 && (
           <p className="mt-1 flex items-center gap-1.5 rounded-full bg-[#1c120a]/80 px-3 py-1 text-sm font-bold text-[#f2c94c] shadow" data-premio>
             <Oticoin tamanho={22} girando />
-            {t('resultado.premio', { n: premio })}
+            {t(aReceber ? 'resultado.premioAReceber' : 'resultado.premio', { n: premio })}
           </p>
         )}
         {semPremio && (

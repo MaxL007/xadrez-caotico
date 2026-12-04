@@ -13,9 +13,29 @@ export const TEMPO_DA_MAQUINA = { corJogador: 'w', pgn: '1. e4', fen: 'rnbqkbnr/
 /** O nome como fica guardado (exato, desde 1/12: maiúsculas, espaços e pontuação fazem nomes diferentes). */
 const nomeExato = (nome) => nome.normalize('NFC').trim()
 
+/** Roda SQL direto no banco do simulador. */
+function noBanco(sql) {
+  const pasta = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'worker')
+  execFileSync(process.execPath, [path.join(pasta, 'node_modules', 'wrangler', 'bin', 'wrangler.js'), 'd1', 'execute', 'xadrez-caotico', '--local', '--command', sql], { cwd: pasta, stdio: 'pipe' })
+}
+
+/**
+ * Os bilhetes de reserva da conta de `nome` (migração 0020). Na vida real o bilhete nasce antes da partida jogada sem
+ * internet: `envelhecer` passa os livres emitidos no último minuto pra `dias` atrás; `inventados` grava outros, com o id e
+ * os dias de cada um.
+ */
+export function reservasAntigas(nome, { envelhecer, inventados = [] }) {
+  const agora = Date.now()
+  const conta = `(SELECT id FROM usuarios WHERE nome_busca = '${nomeExato(nome)}')`
+  const sql = [
+    ...(envelhecer ? [`UPDATE bilhetes_reserva SET criado_em = ${agora - envelhecer * 86_400_000} WHERE usuario_id = ${conta} AND criado_em > ${agora - 120_000}`] : []),
+    ...inventados.map(({ id, dias }) => `INSERT OR REPLACE INTO bilhetes_reserva (id, usuario_id, criado_em) SELECT '${id}', id, ${agora - dias * 86_400_000} FROM usuarios WHERE nome_busca = '${nomeExato(nome)}'`),
+  ]
+  noBanco(sql.join('; '))
+}
+
 /** Grava bilhetes de `minutos` atrás (10, se não disser) para as partidas da conta de `nome`. */
 export function bilhetesAntigos(nome, partidas) {
-  const pasta = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'worker')
   const agora = Date.now()
   const sql = partidas
     .map(
@@ -23,5 +43,5 @@ export function bilhetesAntigos(nome, partidas) {
         `INSERT OR REPLACE INTO bilhetes (usuario_id, partida_id, dificuldade, ritmo, criado_em) SELECT id, '${id}', '${dificuldade}', ${ritmo ? `'${ritmo}'` : 'NULL'}, ${agora - minutos * 60_000} FROM usuarios WHERE nome_busca = '${nomeExato(nome)}'`,
     )
     .join('; ')
-  execFileSync(process.execPath, [path.join(pasta, 'node_modules', 'wrangler', 'bin', 'wrangler.js'), 'd1', 'execute', 'xadrez-caotico', '--local', '--command', sql], { cwd: pasta, stdio: 'pipe' })
+  noBanco(sql)
 }

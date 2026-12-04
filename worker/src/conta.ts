@@ -153,6 +153,8 @@ export async function limpezaDiaria(env: Ambiente) {
     env.DB.prepare('DELETE FROM erros WHERE visto_em < ?1').bind(agora - 30 * 24 * 60 * 60 * 1000),
     // bilhetes de partidas contra a máquina valem 30 dias; quem largou a fila do adversário automático sai dela
     env.DB.prepare('DELETE FROM bilhetes WHERE criado_em < ?1').bind(agora - 30 * 24 * 60 * 60 * 1000),
+    // os de reserva também: depois de 30 dias a vitória que usou um não paga mais
+    env.DB.prepare('DELETE FROM bilhetes_reserva WHERE criado_em < ?1').bind(agora - 30 * 24 * 60 * 60 * 1000),
     env.DB.prepare('DELETE FROM fila WHERE visto_em < ?1').bind(agora - 60 * 60 * 1000),
   ])
 }

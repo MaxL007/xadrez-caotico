@@ -498,6 +498,12 @@ export function PainelLoja({
         <p className="flex items-center justify-center gap-2 text-sm font-semibold" data-saldo-loja>
           <Oticoin tamanho={28} girando />
           {t('loja.saldo', { n: saldo })}
+          {/* o que entra quando a internet voltar: comprar continua precisando dela (o saldo é do servidor) */}
+          {!!situacao?.aReceber && (
+            <span className="text-xs font-medium text-[#c9b48a]" data-a-receber>
+              {t('saldo.aReceber', { n: situacao.aReceber })}
+            </span>
+          )}
         </p>
       ) : (
         <p className="text-xs text-[#c9b48a]">{t('loja.entrar')}</p>

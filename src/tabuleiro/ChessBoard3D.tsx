@@ -7,7 +7,7 @@ import { Button } from '../telas/ui/Basics'
 import { useFecharComEsc } from '../app/teclaEsc'
 import { carregarLivroDeAberturas, type LivroDeAberturas } from '../jogo/pgnBook'
 import { maquinaAceitaEmpate } from '../jogo/engine'
-import { PREMIO_DA_VITORIA, recompensaDaVitoria, RECOMPENSAS_POR_HORA, type RecompensaDaVitoria } from '../conta/conquistas'
+import { PREMIO_DA_VITORIA, recompensaDaVitoria, RECOMPENSAS_POR_HORA, type RecompensaDaVitoria, verificarConquistas } from '../conta/conquistas'
 import { type FimDaPartida, ResultadoDaPartida } from './ResultadoDaPartida'
 import { type MostradorDoRelogio, RelogioDaPartida } from './RelogioDaPartida'
 import { RelogioDeXadrez, type Ritmo } from '../jogo/relogio'
@@ -32,7 +32,7 @@ import { painelDesenhando, type QualidadeXadrez, useConfigXadrez } from '../jogo
 import { type ChaveTexto, tradutor, type Traduzir } from '../textos/idiomas'
 import { MenuXadrez } from '../telas/MenuXadrez'
 import { listPartidas, novaPartida, type PartidaXadrez, resultadoDaPartida, salvarPartida } from '../dados/xadrezRepo'
-import { ouvirDados } from '../dados/db'
+import { ouvirDados, useResumoDaNuvem } from '../dados/db'
 import { CONFERIR_COM_CONVITE_MS, pedirRevanche, recusarSala, useSessao } from '../dados/servidor'
 import { type EstadoDaSala, type LanceDaSala, type ResultadoDaSala } from '../dados/salaAoVivo'
 import { registrarAprendizadoDaPartida, type ResultadoPartida as ResultadoPartidaXadrez } from '../dados/xadrezAprendizadoRepo'
@@ -295,6 +295,32 @@ export function ChessBoard3D() {
   const partidasContraMaquina = useMemo(() => [...partidasEmAndamento, ...partidasFinalizadas], [partidasEmAndamento, partidasFinalizadas])
   const partidasContraMaquinaRef = useRef(partidasContraMaquina)
   partidasContraMaquinaRef.current = partidasContraMaquina
+  // a internet voltou no meio da partida (pedido do usuário, 4/12): com as partidas já na nuvem, recebe sozinho as
+  // vitórias e as conquistas de quando estava sem conexão e avisa. No menu, quem recebe é ele (e avisa do jeito dele)
+  const nuvem = useResumoDaNuvem()
+  const sincronizado = nuvem.estado === 'conectado' && nuvem.pendentes === 0
+  const esteveSemConexao = useRef(false)
+  const [avisoDoRecebimento, setAvisoDoRecebimento] = useState<string | null>(null)
+  useEffect(() => {
+    if (nuvem.estado === 'sem-conexao') esteveSemConexao.current = true
+    if (!sincronizado || !esteveSemConexao.current || tela === 'menu' || !sessao) return
+    esteveSemConexao.current = false
+    let cancelado = false
+    void verificarConquistas(partidasContraMaquinaRef.current)
+      .then((situacao) => {
+        const total = situacao.premioDasVitorias + situacao.novas.reduce((soma, c) => soma + c.oticoins, 0)
+        if (!cancelado && total > 0) setAvisoDoRecebimento(t('recebimento.aoReconectar', { n: total }))
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelado = true
+    }
+  }, [nuvem.estado, sincronizado, tela, sessao, t])
+  useEffect(() => {
+    if (!avisoDoRecebimento) return
+    const prazo = window.setTimeout(() => setAvisoDoRecebimento(null), 7000)
+    return () => window.clearTimeout(prazo)
+  }, [avisoDoRecebimento])
   // a vitória contra a máquina, com conta, paga pela dificuldade, mas só 3 por hora: a taça confere antes de prometer
   useEffect(() => {
     setRecompensa(null)
@@ -1613,6 +1639,11 @@ export function ChessBoard3D() {
         {tela === 'jogo' && (
           // embaixo: o convite esperando o amigo, o pedido de empate, a revanche e a situação da partida
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 p-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+            {avisoDoRecebimento && (
+              <div className="pointer-events-auto max-w-md rounded-xl border border-[#c9a24a]/60 bg-[#1c120a]/90 px-4 py-2 text-center text-sm font-semibold text-[#f2c94c] shadow-lg" role="status" data-aviso-reconexao>
+                {avisoDoRecebimento}
+              </div>
+            )}
             {sala?.status === 'aguardando' && (
               <div className="pointer-events-auto flex w-full max-w-md flex-wrap items-center justify-between gap-2 rounded-xl bg-white/95 p-3 shadow-lg" role="status" data-convite>
                 <p className="text-xs text-[#5a4630]">{t('online.esperaDica')}</p>
@@ -1692,6 +1723,8 @@ export function ChessBoard3D() {
             // contra a máquina, com conta, a vitória paga óticoins pela dificuldade (o servidor paga ao voltar ao menu), no
             // máximo 3 por hora: sem vaga, a taça diz a que horas volta a pagar
             premio={recompensa?.paga && partidaAtualRef.current?.dificuldade ? PREMIO_DA_VITORIA[partidaAtualRef.current.dificuldade] : 0}
+            // sem internet, o prêmio fica "a receber" (com o bilhete de reserva, entra quando ela voltar)
+            aReceber={recompensa?.paga === true && !!recompensa.aReceber}
             semPremio={recompensa && !recompensa.paga ? ('semBilhete' in recompensa ? { semBilhete: true } : { limite: RECOMPENSAS_POR_HORA, liberaEm: recompensa.liberaEm }) : null}
             onNovoJogo={handleNovoJogo}
             onFechar={() => setResultadoOverlay(null)}

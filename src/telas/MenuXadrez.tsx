@@ -389,7 +389,10 @@ export function MenuXadrez({
   const [premioDasVitorias, setPremioDasVitorias] = useState(0)
   const [vitoriasSemPremio, setVitoriasSemPremio] = useState(0)
 
-  // ao abrir o menu, confere as conquistas e recebe as óticoins do que foi alcançado desde a última vez
+  // ao abrir o menu, confere as conquistas e recebe as óticoins do que foi alcançado desde a última vez; e de novo quando
+  // a internet volta e as partidas jogadas sem ela terminam de subir pra nuvem (pedido do usuário, 4/12)
+  const nuvem = useResumoDaNuvem()
+  const sincronizado = nuvem.estado === 'conectado' && nuvem.pendentes === 0
   useEffect(() => {
     let cancelado = false
     verificarConquistas(partidasContraMaquina)
@@ -410,7 +413,7 @@ export function MenuXadrez({
     return () => {
       cancelado = true
     }
-  }, [partidasContraMaquina, sessao?.token])
+  }, [partidasContraMaquina, sessao?.token, sincronizado])
 
   useEffect(() => {
     if (conquistasNovas.length === 0) return

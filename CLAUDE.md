@@ -762,6 +762,27 @@ As pastas de `src` são por função:
   pelo menos o tempo base e quem joga tinha peças para dar mate (`vitoriaConfere`). A que não confere fica com recibo
   sem prêmio (`invalidas`) e não volta. Só a posição final é conferida: refazer a partida passaria dos 10 ms. Sem
   bilhete, a taça diz que a partida começou sem conexão. Nos testes, `testes/vitorias-de-teste.mjs` grava bilhetes antigos.
+- Sem internet (pedido do usuário, 4/12: a vitória jogada sem conexão não pagava e as conquistas não apareciam):
+  - Bilhetes de reserva (`POST /bilhetes/reserva`, tabela `bilhetes_reserva`, migração 0020, `conta/bilhete.ts`): com
+    internet, o aparelho guarda os bilhetes livres que o servidor emite (6 por conta; ele usa os de até 7 dias). A
+    partida que passa do 2º lance sem o bilhete de sempre fica com o mais velho (`bilheteReserva`, que sobe pra nuvem com
+    ela). Na vitória, o servidor confere o bilhete (desta conta, de até 30 dias, que nenhuma outra partida usou: fica
+    marcado com ela) e o resto como sempre, com a duração tirada das horas da própria partida (`conferirReserva`). O
+    aparelho devolve (`descartar`) os que ficaram com partidas perdidas ou que acabaram tendo o bilhete de sempre, e o
+    servidor emite outros no lugar. Sem nenhum guardado (o jogo nunca abriu com internet), a vitória não paga.
+  - O teto de 3 por hora conta a hora da vitória (`paga_em`): a de agora, e na que veio sem internet, a hora em que
+    terminou (entre a hora do bilhete e agora). A vaga é conferida na hora antes e na hora depois dela: as vitórias
+    jogadas sem conexão em horas diferentes, que chegam juntas, pagam como pagariam online.
+  - Recebimento ao reconectar: o menu confere de novo quando a nuvem termina de subir as partidas
+    (`useResumoDaNuvem`: conectado e sem pendentes); na partida, o tabuleiro recebe sozinho e avisa embaixo
+    (`data-aviso-reconexao`).
+  - "A receber": sem conexão, `verificarConquistas` não falha: devolve o progresso contado no aparelho, o saldo e as
+    conquistas recebidas da última vez (`xadrezCaotico:contaConhecida:<conta>`) e o que vai entrar (`aReceber`: as
+    vitórias com bilhete ainda não pagas e as conquistas alcançadas). O saldo mostra "+N a receber" (Conquistas, Perfil
+    e Loja), as Conquistas avisam que estão sem conexão, e a taça diz "+N quando a internet voltar". Comprar continua
+    precisando de internet: o saldo e os itens são do servidor.
+  - Conferido fora do navegador: o servidor com o D1 emulado no SQLite do node (todas as migrações) e a lógica do
+    aparelho contra ele, com a internet caindo e voltando. Os testes do servidor (`testar-servidor`) cobrem as reservas.
 - O servidor não refaz as partidas (não cabe nos 10 ms): confia na contagem do aparelho, mas cada conquista paga uma vez
   só (tabela `conquistas`), então o máximo de uma conta é a soma do catálogo. O recibo e a moeda entram juntos no mesmo
   lote, com `changes()`.

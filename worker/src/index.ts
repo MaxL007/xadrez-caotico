@@ -793,7 +793,10 @@ async function recompensasNaHora(env: Ambiente, usuarioId: string, agora: number
  * salvou (refazer a partida não cabe nos 10 ms).
  *
  * No máximo 3 recompensas por hora, em qualquer modo: a vitória que chega com as 3 vagas da hora já usadas fica
- * registrada sem prêmio (valor 0) e não paga depois. Cada vitória vai num lote só, que é uma transação: o recibo pago
+ * registrada sem prêmio (valor 0) e não paga depois. A hora que conta é a da vitória (`paga_em`): a de agora, e na que
+ * começou sem internet (com bilhete de reserva, `conferirReserva`), a hora em que ela terminou. Assim as vitórias
+ * jogadas sem conexão em horas diferentes, que chegam juntas quando a internet volta, pagam como pagariam online; a vaga
+ * é conferida na hora anterior e na seguinte à dela. Cada vitória vai num lote só, que é uma transação: o recibo pago
  * só entra se a conta ainda tem vaga (contada dentro do próprio lote, então dois pedidos juntos não passam do teto), a
  * moeda só entra se o recibo entrou, e o recibo sem prêmio só entra se o pago não entrou.
  */
@@ -813,7 +816,8 @@ async function receberVitorias(pedido: Request, env: Ambiente) {
     .bind(usuario.id, ...ids)
     .all<{ id: string; dados: string; criado_em: number | null; bilhete_dificuldade: string | null; bilhete_ritmo: string | null }>()
   const agora = Date.now()
-  const candidatas: { id: string; dificuldade: string; valor: number }[] = []
+  /** `quando`: a hora em que a vitória conta no teto da hora. */
+  const candidatas: { id: string; dificuldade: string; valor: number; quando: number }[] = []
   // ganhas, mas que não conferem com o bilhete e a posição final: ficam com recibo sem prêmio e não voltam
   const invalidas: { id: string; dificuldade: string }[] = []
   for (const salva of salvas.results) {
@@ -827,7 +831,9 @@ async function receberVitorias(pedido: Request, env: Ambiente) {
     const dificuldade = typeof partida.dificuldade === 'string' && Object.hasOwn(PREMIO_DA_VITORIA, partida.dificuldade) ? partida.dificuldade : null
     if (!venceu || !dificuldade) continue
     const bilhete = salva.criado_em !== null && salva.bilhete_dificuldade ? { criado_em: salva.criado_em, dificuldade: salva.bilhete_dificuldade, ritmo: salva.bilhete_ritmo } : null
-    if (vitoriaConfere(partida, bilhete, agora)) candidatas.push({ id: salva.id, dificuldade, valor: PREMIO_DA_VITORIA[dificuldade] })
+    // sem o bilhete do começo: a partida começou sem internet e pode ter usado um bilhete de reserva
+    const quando = bilhete ? (vitoriaConfere(partida, bilhete, agora) ? agora : null) : await conferirReserva(env, usuario.id, salva.id, partida, agora)
+    if (quando !== null) candidatas.push({ id: salva.id, dificuldade, valor: PREMIO_DA_VITORIA[dificuldade], quando })
     else invalidas.push({ id: salva.id, dificuldade })
   }
   if (invalidas.length) {
@@ -843,17 +849,20 @@ async function receberVitorias(pedido: Request, env: Ambiente) {
   const semPremio: string[] = []
   if (candidatas.length) {
     const resultados = await env.DB.batch(
-      candidatas.flatMap(({ id, dificuldade, valor }) => [
+      candidatas.flatMap(({ id, dificuldade, valor, quando }) => [
+        // a vaga: menos de 3 recompensas na hora antes da vitória e na hora depois dela (as que vieram sem internet
+        // entram no passado, no meio das outras)
         env.DB.prepare(
           `INSERT INTO vitorias_pagas (usuario_id, partida_id, dificuldade, oticoins, paga_em)
            SELECT ?1, ?2, ?3, ?4, ?5
-           WHERE (SELECT COUNT(*) FROM vitorias_pagas WHERE usuario_id = ?1 AND paga_em > ?6 AND oticoins > 0) < ?7
+           WHERE (SELECT COUNT(*) FROM vitorias_pagas WHERE usuario_id = ?1 AND paga_em > ?5 - ?6 AND paga_em <= ?5 AND oticoins > 0) < ?7
+             AND (SELECT COUNT(*) FROM vitorias_pagas WHERE usuario_id = ?1 AND paga_em >= ?5 AND paga_em < ?5 + ?6 AND oticoins > 0) < ?7
            ON CONFLICT DO NOTHING`,
-        ).bind(usuario.id, id, dificuldade, valor, agora, agora - UMA_HORA, RECOMPENSAS_POR_HORA),
+        ).bind(usuario.id, id, dificuldade, valor, quando, UMA_HORA, RECOMPENSAS_POR_HORA),
         // a moeda só entra se o recibo entrou
         env.DB.prepare('UPDATE usuarios SET oticoins = oticoins + ?1 * changes() WHERE id = ?2').bind(valor, usuario.id),
         // sem vaga na hora: fica o recibo sem prêmio (se a vitória já tinha recibo, pago ou não, nada muda)
-        env.DB.prepare('INSERT INTO vitorias_pagas (usuario_id, partida_id, dificuldade, oticoins, paga_em) VALUES (?1, ?2, ?3, 0, ?4) ON CONFLICT DO NOTHING').bind(usuario.id, id, dificuldade, agora),
+        env.DB.prepare('INSERT INTO vitorias_pagas (usuario_id, partida_id, dificuldade, oticoins, paga_em) VALUES (?1, ?2, ?3, 0, ?4) ON CONFLICT DO NOTHING').bind(usuario.id, id, dificuldade, quando),
       ]),
     )
     candidatas.forEach(({ id, valor }, i) => {
@@ -874,6 +883,29 @@ async function receberVitorias(pedido: Request, env: Ambiente) {
     jaPagas: jaPagas.results.map((p) => p.partida_id),
     recompensas: { limite: RECOMPENSAS_POR_HORA, recebidas, agora },
   })
+}
+
+/**
+ * A vitória que começou sem internet (sem o bilhete do começo): vale se usou um bilhete de reserva desta conta, de no
+ * máximo 30 dias, que nenhuma outra partida usou; se durou o bastante pelas horas dela (as duas do relógio do aparelho,
+ * então a diferença entre os relógios some) e se a posição final é de verdade, como as outras. A reserva fica marcada
+ * com a partida numa vez só: outra partida com o mesmo bilhete não paga. Devolve a hora em que a vitória conta no teto
+ * da hora (quando terminou, entre a hora do bilhete e agora), ou null se não vale.
+ */
+async function conferirReserva(env: Ambiente, usuarioId: string, partidaId: string, partida: PartidaGravada, agora: number): Promise<number | null> {
+  const { bilheteReserva: reserva, criadaEm, atualizadaEm } = partida
+  if (typeof reserva !== 'string' || !reserva || reserva.length > 64) return null
+  if (typeof criadaEm !== 'number' || typeof atualizadaEm !== 'number' || !Number.isFinite(criadaEm) || !Number.isFinite(atualizadaEm)) return null
+  const dificuldade = typeof partida.dificuldade === 'string' ? partida.dificuldade : ''
+  const ritmo = typeof partida.relogio?.ritmo === 'string' ? partida.relogio.ritmo : null
+  if (!vitoriaConfere(partida, { criado_em: criadaEm, dificuldade, ritmo }, atualizadaEm)) return null
+  const marcada = await env.DB.prepare(
+    'UPDATE bilhetes_reserva SET partida_id = ?1 WHERE id = ?2 AND usuario_id = ?3 AND (partida_id IS NULL OR partida_id = ?1) AND criado_em > ?4 RETURNING criado_em',
+  )
+    .bind(partidaId, reserva, usuarioId, agora - RESERVA_VALE_MS)
+    .first<{ criado_em: number }>()
+  if (!marcada) return null
+  return Math.min(agora, Math.max(marcada.criado_em, atualizadaEm))
 }
 
 /** Quantas recompensas a conta já recebeu na última hora: o aparelho mostra na tela de vitória se a próxima paga. */
@@ -1076,6 +1108,13 @@ const DURACAO_MINIMA_MS = 10_000
 const DURACAO_POR_LANCE_MS = 1000
 /** O bilhete é do começo da partida: até o 2º lance (quem começou sem internet pede de novo no lance seguinte). */
 const LANCES_ATE_O_BILHETE = 2
+/** Os bilhetes de reserva (ver a migração 0020): quantos a conta tem livres de uma vez, até quando o aparelho usa um
+ * (os mais velhos não contam como livres, e o servidor emite outros) e até quando a vitória que usou um ainda é aceita
+ * (a folga pra quem ficou dias sem internet). */
+const RESERVAS_LIVRES = 6
+const RESERVA_USO_MS = 7 * 24 * 60 * 60 * 1000
+const RESERVA_VALE_MS = 30 * 24 * 60 * 60 * 1000
+const RESERVA_PEDIDOS_POR_HORA = 30
 
 /** O aparelho avisa que uma partida contra a máquina começou. O primeiro bilhete vale: pedir de novo não muda a hora. */
 async function pedirBilhete(pedido: Request, env: Ambiente) {
@@ -1090,6 +1129,44 @@ async function pedirBilhete(pedido: Request, env: Ambiente) {
     .bind(usuario.id, partida, dificuldade, ritmo ?? null, Date.now())
     .run()
   return responder({ ok: true })
+}
+
+/**
+ * Os bilhetes de reserva do aparelho (pedido do usuário, 4/12): descarta os que ele usou em partidas que não venceu e
+ * completa os livres até `RESERVAS_LIVRES`. Devolve os livres, com a hora (no relógio do servidor) em que cada um
+ * nasceu, e a hora de agora, pro aparelho acertar o relógio dele. A partida que começa sem internet usa um deles; a
+ * vitória dela paga quando chega (`receberVitorias`).
+ */
+async function pedirReservas(pedido: Request, env: Ambiente) {
+  const usuario = await exigirUsuario(pedido, env)
+  const { descartar } = await lerCorpo<{ descartar?: unknown }>(pedido)
+  if (descartar !== undefined && (!Array.isArray(descartar) || descartar.length > 50 || !descartar.every((id) => typeof id === 'string' && id.length > 0 && id.length <= 64))) {
+    throw new Falha(422, 'reservas-invalidas')
+  }
+  if ((await somarTentativa(env, `reserva:${usuario.id}`, UMA_HORA)) > RESERVA_PEDIDOS_POR_HORA) throw new Falha(429, 'muitas-tentativas')
+  const agora = Date.now()
+  // o descartado fica marcado com a partida vazia: não volta a ser livre nem paga
+  if (Array.isArray(descartar) && descartar.length) {
+    await env.DB.batch(
+      (descartar as string[]).map((id) => env.DB.prepare("UPDATE bilhetes_reserva SET partida_id = '' WHERE id = ?1 AND usuario_id = ?2 AND partida_id IS NULL").bind(id, usuario.id)),
+    )
+  }
+  const livres = async () =>
+    (
+      await env.DB.prepare('SELECT id, criado_em FROM bilhetes_reserva WHERE usuario_id = ?1 AND partida_id IS NULL AND criado_em > ?2 ORDER BY criado_em')
+        .bind(usuario.id, agora - RESERVA_USO_MS)
+        .all<{ id: string; criado_em: number }>()
+    ).results
+  let lista = await livres()
+  if (lista.length < RESERVAS_LIVRES) {
+    await env.DB.batch(
+      Array.from({ length: RESERVAS_LIVRES - lista.length }, () =>
+        env.DB.prepare('INSERT INTO bilhetes_reserva (id, usuario_id, criado_em) VALUES (?1, ?2, ?3)').bind(crypto.randomUUID(), usuario.id, agora),
+      ),
+    )
+    lista = await livres()
+  }
+  return responder({ reservas: lista.map((r) => ({ id: r.id, criadoEm: r.criado_em })), agora })
 }
 
 /** Quantos lances tem o PGN, sem os cabeçalhos, os comentários, os números dos lances e o resultado. */
@@ -1111,6 +1188,11 @@ interface PartidaGravada {
   fen?: unknown
   corJogador?: unknown
   relogio?: { ritmo?: unknown; w?: unknown; b?: unknown }
+  /** As horas do começo e do último lance, no relógio do aparelho. */
+  criadaEm?: unknown
+  atualizadaEm?: unknown
+  /** A partida começou sem internet e usou um bilhete de reserva (`pedirReservas`). */
+  bilheteReserva?: unknown
 }
 
 interface Bilhete {
@@ -1444,6 +1526,7 @@ async function rotear(pedido: Request, env: Ambiente, url: URL): Promise<Respons
   if (metodo === 'POST' && caminho === '/conquistas/receber') return receberConquistas(pedido, env)
   if (metodo === 'POST' && caminho === '/conquistas/progresso') return guardarProgresso(pedido, env)
   if (metodo === 'POST' && caminho === '/partidas/bilhete') return pedirBilhete(pedido, env)
+  if (metodo === 'POST' && caminho === '/bilhetes/reserva') return pedirReservas(pedido, env)
   if (metodo === 'POST' && caminho === '/vitorias/receber') return receberVitorias(pedido, env)
   if (metodo === 'GET' && caminho === '/vitorias/recompensas') return lerRecompensas(pedido, env)
   if (metodo === 'POST' && caminho === '/presenca') return marcarPresenca(pedido, env)

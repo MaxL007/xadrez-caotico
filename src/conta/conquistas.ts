@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import { guardarProgresso, lerConquistas, lerRecompensas, receberConquistas, receberVitorias, sessaoAtual } from '../dados/servidor'
+import { renovarReservas } from './bilhete'
 import type { Dificuldade } from '../jogo/engine'
 import { resultadoDaPartida, type PartidaXadrez } from '../dados/xadrezRepo'
 import catalogo from '../catalogos/conquistas.json'
@@ -86,9 +87,9 @@ export const RECOMPENSAS_POR_HORA = 3
 const UMA_HORA = 60 * 60 * 1000
 
 /** Vitória contra a máquina que paga óticoins, ganha e ainda não registrada no servidor. Sem o bilhete do começo da
- * partida, o servidor não paga: nem manda. */
+ * partida (nem um de reserva, de quem começou sem internet), o servidor não paga: nem manda. */
 const vitoriaAReceber = (p: PartidaXadrez, registradas: Set<string>) =>
-  !!p.dificuldade && !!p.bilhete && !p.demonstracao && p.status === 'FINALIZADA' && resultadoDaPartida(p) === 'venceu' && !registradas.has(p.id)
+  !!p.dificuldade && (!!p.bilhete || !!p.bilheteReserva) && !p.demonstracao && p.status === 'FINALIZADA' && resultadoDaPartida(p) === 'venceu' && !registradas.has(p.id)
 
 /**
  * Manda as vitórias contra a máquina que ainda não foram pagas (só as jogadas com dificuldade escolhida). A que ainda
@@ -115,8 +116,9 @@ async function receberAsVitorias(partidas: PartidaXadrez[]): Promise<{ premio: n
   return { premio: resposta.pagas.reduce((soma, p) => soma + p.oticoins, 0), semPremio: resposta.semPremio?.length ?? 0, oticoins: resposta.oticoins }
 }
 
-/** A vitória que acabou de sair paga? Sem vaga na hora, diz a partir de quando (no relógio deste aparelho) volta a pagar. */
-export type RecompensaDaVitoria = { paga: true } | { paga: false; liberaEm: number } | { paga: false; semBilhete: true }
+/** A vitória que acabou de sair paga? Sem vaga na hora, diz a partir de quando (no relógio deste aparelho) volta a pagar.
+ * `aReceber`: sem internet agora, paga quando ela voltar. */
+export type RecompensaDaVitoria = { paga: true; aReceber?: boolean } | { paga: false; liberaEm: number } | { paga: false; semBilhete: true }
 
 /**
  * Confere, na tela de vitória, se ela vai pagar: as recompensas que o servidor já pagou na última hora mais as vitórias
@@ -125,14 +127,15 @@ export type RecompensaDaVitoria = { paga: true } | { paga: false; liberaEm: numb
 export async function recompensaDaVitoria(partidas: PartidaXadrez[], idDaVitoria: string): Promise<RecompensaDaVitoria> {
   const usuario = sessaoAtual()?.usuario.id
   if (!usuario) return { paga: true }
-  // a partida começou sem o servidor saber (sem conexão no começo): não paga
+  // a partida começou sem o servidor saber (sem conexão no começo) e sem bilhete de reserva no aparelho: não paga
   const vitoria = partidas.find((p) => p.id === idDaVitoria)
-  if (vitoria && !vitoria.bilhete) return { paga: false, semBilhete: true }
+  if (vitoria && !vitoria.bilhete && !vitoria.bilheteReserva) return { paga: false, semBilhete: true }
   let recompensas: Awaited<ReturnType<typeof lerRecompensas>>
   try {
     recompensas = await lerRecompensas()
   } catch {
-    return { paga: true }
+    // sem internet: paga quando ela voltar (quem decide é o servidor)
+    return { paga: true, aReceber: true }
   }
   const registradas = new Set(vitoriasPagasNoAparelho(usuario))
   // tudo no relógio do servidor; `diferenca` leva pro deste aparelho
@@ -161,6 +164,11 @@ export interface SituacaoDasConquistas {
   premioDasVitorias: number
   /** Vitórias que chegaram agora com as recompensas da hora já usadas: ficam sem prêmio. */
   vitoriasSemPremio: number
+  /** Óticoins esperando o servidor: as vitórias com bilhete que ainda não chegaram lá (sujeitas ao limite da hora) e as
+   * conquistas alcançadas ainda não pagas. Sem internet, é o que entra quando ela voltar. */
+  aReceber: number
+  /** Sem internet agora: o progresso é o contado neste aparelho, e o saldo e as conquistas recebidas, os da última vez. */
+  semConexao: boolean
 }
 
 // o último progresso que o servidor guardou, por conta: só manda de novo quando muda
@@ -177,20 +185,69 @@ function enviarProgresso(contagem: Contagem) {
   void guardarProgresso(doAparelho).catch(() => progressoEnviado.delete(usuario))
 }
 
-/** Confere o que foi alcançado e recebe as óticoins do que ainda não foi pago. */
+/** O que este aparelho sabe da conta desde a última vez que falou com o servidor: o saldo, as conquistas recebidas e os
+ * convites aceitos. Sem internet, o painel mostra isto (pedido do usuário, 4/12). */
+interface ContaConhecida {
+  oticoins: number
+  recebidas: string[]
+  convites: number
+}
+
+const chaveDaConta = (usuario: string) => `xadrezCaotico:contaConhecida:${usuario}`
+
+function contaConhecida(usuario: string): ContaConhecida | null {
+  try {
+    const lida = JSON.parse(localStorage.getItem(chaveDaConta(usuario)) ?? 'null') as ContaConhecida | null
+    return lida && typeof lida.oticoins === 'number' && Array.isArray(lida.recebidas) ? lida : null
+  } catch {
+    return null
+  }
+}
+
+function guardarConta(usuario: string, conta: ContaConhecida) {
+  try {
+    localStorage.setItem(chaveDaConta(usuario), JSON.stringify(conta))
+  } catch {
+    // sem localStorage: sem conexão, o painel não mostra o saldo
+  }
+}
+
+/** As óticoins que esperam o servidor: as vitórias com bilhete ainda não registradas e as conquistas alcançadas e não pagas. */
+function aReceberDe(usuario: string, partidas: PartidaXadrez[], contagem: Contagem, recebidas: string[]): number {
+  const registradas = new Set(vitoriasPagasNoAparelho(usuario))
+  const vitorias = partidas.filter((p) => vitoriaAReceber(p, registradas)).reduce((soma, p) => soma + (p.dificuldade ? PREMIO_DA_VITORIA[p.dificuldade] : 0), 0)
+  const conquistas = CONQUISTAS.filter((c) => contagem[c.medida] >= c.meta && !recebidas.includes(c.id)).reduce((soma, c) => soma + c.oticoins, 0)
+  return vitorias + conquistas
+}
+
+/**
+ * Confere o que foi alcançado e recebe as óticoins do que ainda não foi pago. Sem internet, não falha: devolve o
+ * progresso contado neste aparelho, o saldo da última vez e o que vai entrar quando ela voltar (`semConexao`).
+ */
 export async function verificarConquistas(partidas: PartidaXadrez[]): Promise<SituacaoDasConquistas> {
   const contagem = await contarPartidas(partidas)
-  if (!sessaoAtual()) return { contagem, oticoins: null, recebidas: [], novas: [], premioDasVitorias: 0, vitoriasSemPremio: 0 }
+  const usuario = sessaoAtual()?.usuario.id
+  if (!usuario) return { contagem, oticoins: null, recebidas: [], novas: [], premioDasVitorias: 0, vitoriasSemPremio: 0, aReceber: 0, semConexao: false }
   enviarProgresso(contagem)
   // as vitórias pagam antes: sem conexão, as conquistas seguem do mesmo jeito
   const vitorias = await receberAsVitorias(partidas).catch(() => null)
   const premioDasVitorias = vitorias?.premio ?? 0
   const vitoriasSemPremio = vitorias?.semPremio ?? 0
-  const conta = await lerConquistas()
+  // depois de receber as vitórias (que gastam os bilhetes de reserva delas), os do aparelho se renovam
+  await renovarReservas(partidas).catch(() => undefined)
+  let conta: Awaited<ReturnType<typeof lerConquistas>>
+  try {
+    conta = await lerConquistas()
+  } catch {
+    const conhecida = contaConhecida(usuario)
+    contagem.convites = conhecida?.convites ?? 0
+    const recebidas = conhecida?.recebidas ?? []
+    return { contagem, oticoins: conhecida?.oticoins ?? 0, recebidas, novas: [], premioDasVitorias: 0, vitoriasSemPremio: 0, aReceber: aReceberDe(usuario, partidas, contagem, recebidas), semConexao: true }
+  }
   contagem.convites = conta.convites
   const alcancadas = CONQUISTAS.filter((c) => contagem[c.medida] >= c.meta && !conta.recebidas.includes(c.id))
-  if (alcancadas.length === 0) return { contagem, oticoins: conta.oticoins, recebidas: conta.recebidas, novas: [], premioDasVitorias, vitoriasSemPremio }
-  const pagas = await receberConquistas(alcancadas.map((c) => c.id))
+  const pagas = alcancadas.length ? await receberConquistas(alcancadas.map((c) => c.id)) : { oticoins: conta.oticoins, recebidas: conta.recebidas, novas: [] as string[] }
+  guardarConta(usuario, { oticoins: pagas.oticoins, recebidas: pagas.recebidas, convites: conta.convites })
   return {
     contagem,
     oticoins: pagas.oticoins,
@@ -198,5 +255,7 @@ export async function verificarConquistas(partidas: PartidaXadrez[]): Promise<Si
     novas: CONQUISTAS.filter((c) => pagas.novas.includes(c.id)),
     premioDasVitorias,
     vitoriasSemPremio,
+    aReceber: aReceberDe(usuario, partidas, contagem, pagas.recebidas),
+    semConexao: false,
   }
 }

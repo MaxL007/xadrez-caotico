@@ -493,6 +493,11 @@ export function PainelPerfil({
         <p className="flex items-center gap-2 text-sm font-semibold" data-saldo-perfil>
           <Oticoin tamanho={28} girando />
           {t('perfil.oticoins', { n: conquistas.oticoins })}
+          {conquistas.aReceber > 0 && (
+            <span className="text-xs font-medium text-[#c9b48a]" data-a-receber>
+              {t('saldo.aReceber', { n: conquistas.aReceber })}
+            </span>
+          )}
         </p>
       )}
 

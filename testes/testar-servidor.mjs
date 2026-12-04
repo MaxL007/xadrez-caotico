@@ -5,7 +5,7 @@ import crypto from 'crypto'
 import { execFileSync } from 'child_process'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { bilhetesAntigos, MATE, TEMPO_DA_MAQUINA } from './vitorias-de-teste.mjs'
+import { bilhetesAntigos, MATE, reservasAntigas, TEMPO_DA_MAQUINA } from './vitorias-de-teste.mjs'
 
 const API = process.env.API ?? 'http://127.0.0.1:8787'
 const WS = API.replace(/^http/, 'ws')
@@ -896,6 +896,63 @@ try {
   await bilhete({ partida: 'vitoria-da-cleo-2', dificuldade: 'facil', lances: 0 })
   await salvarDaCleo([partidaSalva('vitoria-da-cleo-2', { ...MATE, resultado: 'Você venceu (xeque-mate)', dificuldade: 'facil' })])
   conferir('pedir o bilhete de novo não reinicia a hora da partida', (await receberVitorias(['vitoria-da-cleo-2'], cleo.token)).json?.pagas?.length === 1)
+
+  // =================== bilhetes de reserva: a vitória jogada sem internet (4/12) ===================
+  // numa conta só destes testes. Os bilhetes nascem antes das partidas: os do teste são envelhecidos 2 dias
+  const nomeDuda = `Duda ${sufixo}`
+  const duda = await novaConta(nomeDuda)
+  const reservas = (corpo = {}, token = duda.token) => api('POST', '/bilhetes/reserva', { token, corpo })
+  const salvarDaDuda = (partidas) => api('POST', '/registros', { token: duda.token, corpo: { registros: partidas.map((dados) => ({ store: 'xadrezPartidas', dados: { jogador: nomeDuda, ...dados } })) } })
+  const HORA = 3_600_000
+  const semInternet = (id, reserva, inicio, dura = 60_000) => ({ id, ...MATE, status: 'FINALIZADA', resultado: 'Você venceu (xeque-mate)', dificuldade: 'facil', bilheteReserva: reserva, criadaEm: inicio, atualizadaEm: inicio + dura })
+  conferir('sem sessão não pede bilhetes de reserva', (await api('POST', '/bilhetes/reserva', { corpo: {} })).status === 401)
+  conferir('descartar com a lista estragada é recusado', (await reservas({ descartar: 'x' })).status === 422)
+  const primeiras = (await reservas()).json
+  conferir('a conta recebe 6 bilhetes de reserva, com a hora do servidor', primeiras?.reservas?.length === 6 && typeof primeiras.agora === 'number', JSON.stringify(primeiras))
+  conferir('pedir de novo devolve os mesmos 6', (await reservas()).json?.reservas?.map((r) => r.id).join() === primeiras.reservas.map((r) => r.id).join())
+  const [ra, rb, rc, rd, re, rf] = primeiras.reservas.map((r) => r.id)
+  const daCleo = (await reservas({}, cleo.token)).json.reservas[0].id
+  reservasAntigas(nomeDuda, { envelhecer: 2 })
+  const agoraReserva = Date.now()
+  const antesDaDuda = (await api('GET', '/conquistas', { token: duda.token })).json.oticoins
+  await salvarDaDuda([
+    semInternet('off-1', ra, agoraReserva - 5 * HORA),
+    semInternet('off-2', rb, agoraReserva - 3 * HORA),
+    semInternet('off-curta', rc, agoraReserva - 2 * HORA, 5000),
+    semInternet('off-reuso', ra, agoraReserva - 4 * HORA),
+    semInternet('off-inventada', 'nao-existe', agoraReserva - 4 * HORA),
+    semInternet('off-da-cleo', daCleo, agoraReserva - 4 * HORA),
+    semInternet('off-sem-reserva', undefined, agoraReserva - 4 * HORA),
+  ])
+  const offline = (await receberVitorias(['off-1', 'off-2', 'off-curta', 'off-reuso', 'off-inventada', 'off-da-cleo', 'off-sem-reserva'], duda.token)).json
+  conferir('as vitórias jogadas sem internet, com bilhete de reserva, pagam quando ela volta', offline?.pagas?.map((p) => p.id).join() === 'off-1,off-2' && offline.oticoins === antesDaDuda + 2, JSON.stringify(offline))
+  for (const id of ['off-curta', 'off-reuso', 'off-inventada', 'off-da-cleo', 'off-sem-reserva']) {
+    conferir(`vitória sem internet que não confere não paga: ${id}`, offline?.invalidas?.includes(id), JSON.stringify(offline?.invalidas))
+  }
+  conferir('elas contam no teto pela hora em que terminaram, não na de agora', (await api('GET', '/vitorias/recompensas', { token: duda.token })).json?.recebidas?.length === 0)
+  const completadas = (await reservas()).json.reservas
+  conferir('os usados saem dos livres e o servidor completa os 6', completadas.length === 6 && !completadas.some((r) => r.id === ra || r.id === rb), JSON.stringify(completadas))
+  // quatro jogadas sem internet na mesma hora, 10 horas atrás: 3 pagam
+  await salvarDaDuda([0, 1, 2, 3].map((i) => semInternet(`hora-${i}`, [rc, rd, re, rf][i], agoraReserva - 10 * HORA + i * 600_000)))
+  const naHora = (await receberVitorias(['hora-0', 'hora-1', 'hora-2', 'hora-3'], duda.token)).json
+  conferir('quatro vitórias sem internet na mesma hora: 3 pagam, a quarta fica sem prêmio', naHora?.pagas?.length === 3 && naHora.semPremio?.join() === 'hora-3', JSON.stringify(naHora))
+  // o mesmo bilhete em duas partidas, e o descarte de quem perdeu
+  const [livre, descartado] = (await reservas()).json.reservas.map((r) => r.id)
+  reservasAntigas(nomeDuda, { envelhecer: 2 })
+  await salvarDaDuda([semInternet('dupla-1', livre, agoraReserva - 20 * HORA), semInternet('dupla-2', livre, agoraReserva - 19 * HORA)])
+  const dupla = (await receberVitorias(['dupla-1', 'dupla-2'], duda.token)).json
+  conferir('o mesmo bilhete em duas partidas: só a primeira paga', dupla?.pagas?.map((p) => p.id).join() === 'dupla-1' && dupla.invalidas?.includes('dupla-2'), JSON.stringify(dupla))
+  const depoisDoDescarte = (await reservas({ descartar: [descartado, daCleo] })).json.reservas
+  conferir('o bilhete descartado sai dos livres e entra outro no lugar', depoisDoDescarte.length === 6 && !depoisDoDescarte.some((r) => r.id === descartado))
+  conferir('descartar o bilhete de outra conta não mexe nele', (await reservas({}, cleo.token)).json.reservas.some((r) => r.id === daCleo))
+  await salvarDaDuda([semInternet('com-descartado', descartado, agoraReserva - 30 * HORA)])
+  conferir('e o descartado não paga', (await receberVitorias(['com-descartado'], duda.token)).json?.invalidas?.includes('com-descartado'))
+  // o de 8 dias não aparece como livre, mas a vitória jogada com ele antes ainda paga; o de 31 dias, não
+  reservasAntigas(nomeDuda, { inventados: [{ id: `velho-8-${sufixo}`, dias: 8 }, { id: `velho-31-${sufixo}`, dias: 31 }] })
+  conferir('o bilhete de mais de 7 dias não aparece entre os livres', !(await reservas()).json.reservas.some((r) => r.id === `velho-8-${sufixo}`))
+  await salvarDaDuda([semInternet('com-8-dias', `velho-8-${sufixo}`, agoraReserva - 7.5 * 24 * HORA), semInternet('com-31-dias', `velho-31-${sufixo}`, agoraReserva - 30.5 * 24 * HORA)])
+  const velhos = (await receberVitorias(['com-8-dias', 'com-31-dias'], duda.token)).json
+  conferir('a vitória com o bilhete de 8 dias paga; com o de 31, não', velhos?.pagas?.map((p) => p.id).join() === 'com-8-dias' && velhos.invalidas?.includes('com-31-dias'), JSON.stringify(velhos))
 
   // =================== loja e equipamentos liberados ===================
   const comprar = (item, token = bia.token) => api('POST', '/loja/comprar', { token, corpo: { item } })
