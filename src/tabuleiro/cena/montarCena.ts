@@ -2,6 +2,7 @@
 // de madeira, as coordenadas e os grupos onde entram as peças e os destaques. Só monta: quem mexe em tudo isso é o
 // ChessBoard3D (e os módulos de câmera, lances e partida).
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -214,26 +215,50 @@ export function montarCena(container: HTMLDivElement, qualidade: QualidadeXadrez
   // casas: madeira de verdade com verniz e quinas levemente arredondadas — entre uma casa e outra
   // fica um friso fino, como num tabuleiro de marchetaria. Cada casa usa um pedaço diferente da
   // textura (e metade delas com o veio girado), pra não parecerem carimbadas.
+  //
+  // As 64 casas são desenhadas em duas malhas, a das claras e a das escuras (pedido do usuário, 4/12: menos desenhos por
+  // quadro no celular fraco). O pedaço da textura de cada casa (o deslocamento e o giro do veio, que antes iam num
+  // material por casa) fica gravado nas coordenadas de textura dela: a imagem é a mesma, com 2 desenhos em vez de 64. As
+  // casas continuam no tabuleiro, invisíveis, pro clique (o raio acerta o que não aparece).
   const boardGroup = new THREE.Group()
   const squareMeshes: THREE.Mesh[] = []
   const squareGeo = new RoundedBoxGeometry(0.985, 0.1, 0.985, 3, 0.012)
+  const daCasa = new THREE.MeshBasicMaterial()
+  const pedacos: Record<'clara' | 'escura', THREE.BufferGeometry[]> = { clara: [], escura: [] }
+  const transformacao = new THREE.Matrix3()
+  const naTextura = new THREE.Vector3()
   for (let f = 0; f < 8; f++) {
     for (let r = 0; r < 8; r++) {
       const square = `${String.fromCharCode(97 + f)}${r + 1}`
       const clara = (f + r) % 2 === 1
-      const mat = materialMadeira(clara ? madeiraClara : madeiraEscura, anisotropia, {
-        x: Math.random(),
-        y: Math.random(),
-        giro: (f + r) % 4 < 2 ? 0 : Math.PI / 2,
-      })
-      const mesh = new THREE.Mesh(squareGeo, mat)
       const { x, z } = squareToPos(square)
+      // o mesmo que o deslocamento da textura fazia no desenho (Texture.updateMatrix), feito uma vez na geometria
+      const pedaco = squareGeo.clone()
+      transformacao.setUvTransform(Math.random(), Math.random(), 1, 1, (f + r) % 4 < 2 ? 0 : Math.PI / 2, 0.5, 0.5)
+      const uv = pedaco.getAttribute('uv') as THREE.BufferAttribute
+      for (let i = 0; i < uv.count; i++) {
+        naTextura.set(uv.getX(i), uv.getY(i), 1).applyMatrix3(transformacao)
+        uv.setXY(i, naTextura.x, naTextura.y)
+      }
+      pedaco.translate(x, -0.05, z)
+      pedacos[clara ? 'clara' : 'escura'].push(pedaco)
+      const mesh = new THREE.Mesh(squareGeo, daCasa)
       mesh.position.set(x, -0.05, z)
-      mesh.receiveShadow = true
+      mesh.visible = false
       mesh.userData.square = square
       boardGroup.add(mesh)
       squareMeshes.push(mesh)
     }
+  }
+  for (const [cor, base] of [
+    ['clara', madeiraClara],
+    ['escura', madeiraEscura],
+  ] as const) {
+    const casas = new THREE.Mesh(mergeGeometries(pedacos[cor]), materialMadeira(base, anisotropia))
+    casas.receiveShadow = true
+    casas.name = `casas:${cor}`
+    boardGroup.add(casas)
+    for (const pedaco of pedacos[cor]) pedaco.dispose()
   }
   scene.add(boardGroup)
 

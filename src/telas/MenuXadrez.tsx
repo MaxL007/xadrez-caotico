@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import type { ConfigXadrez, QualidadeXadrez } from '../jogo/configXadrez'
+import { leveAutomaticamente, type ConfigXadrez, type QualidadeXadrez } from '../jogo/configXadrez'
 import { IDIOMAS, type ChaveTexto, type Idioma, type Traduzir } from '../textos/idiomas'
 import { useResumoDaNuvem } from '../dados/db'
 import { useAmigos, useSessao } from '../dados/servidor'
@@ -249,7 +249,7 @@ function Configuracoes({
   ]
   return (
     <>
-      <Linha titulo={t('config.qualidade')} dica={t(`config.qualidadeDica.${config.qualidade}`)}>
+      <Linha titulo={t('config.qualidade')} dica={!config.qualidadeEscolhida && leveAutomaticamente() ? t('config.qualidadeAutomatica') : t(`config.qualidadeDica.${config.qualidade}`)}>
         <Opcoes rotulo={t('config.qualidade')} valor={config.qualidade} opcoes={qualidades} onMudar={(qualidade) => onConfig({ qualidade })} />
       </Linha>
       <Linha titulo={t('config.som')}>

@@ -5,6 +5,7 @@ import { apontarOsso, girarOssoNoMundo, levarBracoAte, ossoRPG, restaurarOssos, 
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { abrirCratera, type Cratera } from './cratera'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
+import { naDensidade } from '../sensacao/densidade'
 
 // A Presença do Rei, habilidade do rei (ideia e descrição do usuário, 1/12). Vale com ou sem o cetro: o rei não sai do
 // lugar, estende a mão pra peça e a gravidade daquele lugar vai aumentando aos poucos.
@@ -154,10 +155,11 @@ function criarCampo(cena: THREE.Object3D, base: THREE.Vector3, cor: THREE.ColorR
     return { malha, fase: i / 4 }
   })
   const materialDosRiscos = new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).lerp(new THREE.Color(0xd8c8ff), 0.5), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
-  const riscos = new THREE.InstancedMesh(new THREE.BoxGeometry(0.006, 0.16, 0.006), materialDosRiscos, RISCOS)
+  const quantosRiscos = naDensidade(RISCOS, 20)
+  const riscos = new THREE.InstancedMesh(new THREE.BoxGeometry(0.006, 0.16, 0.006), materialDosRiscos, quantosRiscos)
   riscos.frustumCulled = false
   grupo.add(riscos)
-  const dadosDosRiscos = Array.from({ length: RISCOS }, (_, i) => {
+  const dadosDosRiscos = Array.from({ length: quantosRiscos }, (_, i) => {
     const angulo = acaso(i + 3) * Math.PI * 2
     const r = Math.sqrt(acaso(i + 7)) * RAIO_DO_CAMPO
     return { x: Math.cos(angulo) * r, z: Math.sin(angulo) * r, fase: acaso(i + 11), velocidade: 0.8 + acaso(i + 13) * 0.6 }
@@ -182,9 +184,10 @@ function moverCampo(c: CampoDeGravidade, forca: number, agora: number, alturaDaV
     anel.malha.visible = forca > 0.02
   }
   c.materialDosRiscos.opacity = 0.8 * Math.min(1, forca)
-  const quantos = Math.round(RISCOS * Math.min(1, forca))
+  const total = c.dadosDosRiscos.length
+  const quantos = Math.round(total * Math.min(1, forca))
   const alto = alturaDaVitima * 2.2
-  for (let i = 0; i < RISCOS; i++) {
+  for (let i = 0; i < total; i++) {
     const d = c.dadosDosRiscos[i]
     const u = (agora / (700 / d.velocidade / (0.6 + Math.min(1.4, forca))) + d.fase) % 1
     lugarDoRisco.set(d.x, alto * (1 - u), d.z)

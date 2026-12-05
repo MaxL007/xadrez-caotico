@@ -20,6 +20,7 @@ import type { VistaDaCamera } from './cena/vistaDaCamera'
 import { habilidadesIncompletas } from './combate/habilidades'
 import { quantosCongelamentos } from './sensacao/relogioDoJogo'
 import { estadoDoClimaDoSom } from '../som/sons'
+import { efeitosAquecidos } from './cena/aquecerEfeitos'
 
 /** Só nos testes: veste as peças de quem joga sem passar pela conta (as habilidades também). */
 export let vestimentaDeTeste: Record<string, Record<string, string>> | null = null
@@ -64,7 +65,8 @@ export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
     vestimentaDaCasa: (casa: string) => {
       const nomes: string[] = []
       pieceMeshBySquare.get(casa)?.traverse((filho) => {
-        if (filho.name.startsWith('vestimenta:')) nomes.push(filho.name)
+        // as juntadas por material (pecas/juntarMalhas.ts) levam o nome de cada uma: "juntas:Cone+vestimenta:fixa:armadura"
+        for (const nome of filho.name.replace(/^juntas:/, '').split('+')) if (nome.startsWith('vestimenta:')) nomes.push(nome)
       })
       return nomes
     },
@@ -105,6 +107,8 @@ export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
     estadoDoSom: () => ({ destravado: somDestravado(), ambiente: ambienteTocando() }),
     /** Câmera na vista da tela inicial, resolução do desenho e sombras: o que a configuração muda. */
     cena: () => ({ menu: vista.emMenu(), resolucao: renderer.getPixelRatio(), sombras: dirLight.castShadow, arrastavel: controls.enabled, theta: vista.poseAtualDaCamera().theta }),
+    /** Os programas da placa de vídeo (o nome e o começo da chave de cada um), e se a preparação dos efeitos já terminou. */
+    programasDaPlaca: () => ({ aquecidos: efeitosAquecidos(), programas: (renderer.info.programs ?? []).map((p) => `${p.name}:${p.cacheKey.length}:${p.cacheKey.slice(0, 60)}`) }),
     /** Golpes de marreta em andamento. */
     marretadas: () => marretadas.size,
     /** A vez já é da máquina: da peça da pessoa parar até o fim do lance dela. */

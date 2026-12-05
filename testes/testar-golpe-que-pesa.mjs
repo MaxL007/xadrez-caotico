@@ -22,14 +22,15 @@ const conferir = (nome, cond, extra = '') => {
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] })
 const erros = []
 
-async function abrir(config = {}) {
+/** `desenhar`: com o desenho 3D ligado (a placa de vídeo de mentira do navegador), pra conferir os programas dela. */
+async function abrir(config = {}, { desenhar = false } = {}) {
   const page = await (await browser.newContext({ viewport: { width: 1100, height: 800 } })).newPage()
   page.setDefaultTimeout(120000)
   page.on('pageerror', (e) => erros.push(e.message.slice(0, 300)))
-  await page.addInitScript((extra) => {
-    window.__semDesenho = true
+  await page.addInitScript(({ extra, desenhar }) => {
+    window.__semDesenho = !desenhar
     localStorage.setItem('xadrez:config', JSON.stringify({ qualidade: 'baixa', qualidadeEscolhida: true, som: true, ambiente: true, ...extra }))
-  }, config)
+  }, { extra: config, desenhar })
   await page.goto(SITE, { waitUntil: 'load' })
   await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { polling: 300 })
   // o primeiro clique libera o som, como faria quem joga
@@ -180,6 +181,25 @@ try {
   conferir('com menos movimento, a câmera fica onde está', semMovimento.visto.menorDistancia >= semMovimento.antes.camera * 0.995, `${semMovimento.antes.camera.toFixed(2)} → ${semMovimento.visto.menorDistancia.toFixed(2)}`)
   conferir('mas o golpe ainda congela no impacto', semMovimento.depois.golpe.congelamentos > semMovimento.antes.golpe.congelamentos)
   await calma.context().close()
+
+  // =================== os efeitos prontos antes da primeira luta (4/12) ===================
+  // com o desenho ligado: depois da preparação (cena/aquecerEfeitos.ts), a primeira luta com habilidade não monta programa
+  // novo na placa de vídeo (no celular fraco, montar travava a tela na primeira vez de cada efeito). O Empurrão da rainha
+  // no mate do pastor: a partida acaba ali, sem a resposta da máquina no meio
+  const desenhando = await abrir({}, { desenhar: true })
+  await desenhando.waitForFunction(() => window.__xadrez.programasDaPlaca().aquecidos, null, { timeout: 120000, polling: 500 })
+  await h(desenhando, 'vestirParaTeste', { q: { golpe: 'empurrao' } })
+  await h(desenhando, 'carregarTeste', '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6', 'w', 'facil')
+  await esperarParar(desenhando)
+  await desenhando.waitForTimeout(1500)
+  const antesDaLuta = (await h(desenhando, 'programasDaPlaca')).programas
+  await h(desenhando, 'jogar', 'h5', 'f7')
+  await esperarParar(desenhando)
+  await desenhando.waitForTimeout(1500)
+  const depoisDaLuta = (await h(desenhando, 'programasDaPlaca')).programas
+  const novos = depoisDaLuta.filter((p) => !antesDaLuta.includes(p))
+  conferir('a primeira luta com habilidade não monta programa novo na placa de vídeo (os efeitos já estavam prontos)', antesDaLuta.length > 5 && novos.length === 0, `${antesDaLuta.length} antes; novos: ${novos.join(' | ')}`)
+  await desenhando.context().close()
 
   conferir('nenhum erro na página', erros.length === 0, erros.join(' | '))
 } catch (e) {

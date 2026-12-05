@@ -28,7 +28,8 @@ import { passarQuadro } from './sensacao/relogioDoJogo'
 import { aplicarInercia, desfazerInercia } from './sensacao/inercia'
 import { Vinheta } from './Vinheta'
 import { abafarAmbiente, ambienteDoTabuleiro, configurarSom, definirTomDosGolpes, destravarSom, tocarSom } from '../som/sons'
-import { painelDesenhando, type QualidadeXadrez, useConfigXadrez } from '../jogo/configXadrez'
+import { leveAutomaticamente, painelDesenhando, passarParaLeveAutomaticamente, type QualidadeXadrez, useConfigXadrez } from '../jogo/configXadrez'
+import { definirDensidadeDosEfeitos } from './sensacao/densidade'
 import { type ChaveTexto, tradutor, type Traduzir } from '../textos/idiomas'
 import { MenuXadrez } from '../telas/MenuXadrez'
 import { listPartidas, novaPartida, type PartidaXadrez, resultadoDaPartida, salvarPartida } from '../dados/xadrezRepo'
@@ -48,6 +49,8 @@ import { assinaturaDaVestimenta, definirVestimenta, vestimenta } from './pecas/v
 import { habilidadesQuePodem, textoDoNome } from '../conta/habilidades'
 import { montarExpositor, montarVitrine } from './pecas/vitrine'
 import { montarCena, QUALIDADES } from './cena/montarCena'
+import { aquecerEfeitos } from './cena/aquecerEfeitos'
+import { criarSombrasDeContato } from './cena/sombraDeContato'
 import { criarVistaDaCamera } from './cena/vistaDaCamera'
 import { andamentoNovo, type PecaPromocao } from './fluxo/andamento'
 import { garantirBilhete } from '../conta/bilhete'
@@ -382,6 +385,7 @@ export function ChessBoard3D() {
     const QUADRO_LENTO_MS = 1000 / 24
     const QUADRO_FOLGADO_MS = 1000 / 29
     let fatorDinamico = 1
+    definirDensidadeDosEfeitos(configRef.current.qualidade === 'baixa' ? 0.5 : 1)
     let janela = { quadros: 0, tempo: 0 }
     let janelasFolgadas = 0
     function novoTabuleiro() {
@@ -1220,8 +1224,16 @@ export function ChessBoard3D() {
     // os modelos RPG das peças carregam em segundo plano — quando (e se) chegarem, re-sincroniza
     // pra trocar as peças já desenhadas (geométricas) pelos modelos novos, sem recarregar a página
     let montado = true
+    // os programas dos efeitos prontos antes da primeira luta (no celular fraco, a primeira vez de cada efeito travava a
+    // tela): depois que as peças de verdade chegam, e de novo se a placa de vídeo for perdida e devolvida
+    let aquecimento = window.setTimeout(() => void aquecerEfeitos(renderer, scene, camera), 4000)
+    const aquecerDeNovo = () => void aquecerEfeitos(renderer, scene, camera)
+    renderer.domElement.addEventListener('webglcontextrestored', aquecerDeNovo)
     garantirModelosRPG(() => {
-      if (montado) sincronizarPecas()
+      if (!montado) return
+      sincronizarPecas()
+      window.clearTimeout(aquecimento)
+      aquecimento = window.setTimeout(() => void aquecerEfeitos(renderer, scene, camera), 600)
     })
 
     // a resolução dinâmica (qualidade baixa): a cada janela de quadros, se o aparelho não segura ~24 por segundo a
@@ -1229,7 +1241,10 @@ export function ChessBoard3D() {
     // fica nítido quando dá e fluido quando aperta (uma luta com muitos efeitos), sem a pessoa mexer em nada
     // (o fator e as janelas ficam no começo do efeito: a vista pode pedir a resolução a qualquer momento)
     function medirQuadro(intervalo: number) {
-      if (!QUALIDADES[configRef.current.qualidade].resolucaoDinamica) return
+      if (!QUALIDADES[configRef.current.qualidade].resolucaoDinamica) {
+        vigiarQualidadeAutomatica(intervalo)
+        return
+      }
       // a aba em segundo plano (ou a página travada um instante) não conta
       if (intervalo <= 0 || intervalo > 250) return
       janela.quadros++
@@ -1254,6 +1269,25 @@ export function ChessBoard3D() {
       renderer.setSize(el.clientWidth, el.clientHeight, false)
     }
 
+    // a qualidade automática (pedido do usuário, 4/12): com o padrão (quem nunca escolheu a qualidade), se a média ou a
+    // alta não segura ~24 quadros por segundo por 3 janelas seguidas (uns 6 a 8 s), o jogo passa sozinho pra leve, que
+    // desliga as sombras (fica a sombra de contato), segura 30 por segundo, ajusta a resolução e alivia os efeitos; o
+    // aparelho lembra disso (configXadrez.ts). O começo, com os modelos chegando e os programas sendo montados, não conta
+    const comecouEm = performance.now()
+    let janelaDaAutomatica = { quadros: 0, tempo: 0 }
+    let janelasLentas = 0
+    function vigiarQualidadeAutomatica(intervalo: number) {
+      if (configRef.current.qualidadeEscolhida || leveAutomaticamente()) return
+      if (intervalo <= 0 || intervalo > 250 || performance.now() - comecouEm < 12000) return
+      janelaDaAutomatica.quadros++
+      janelaDaAutomatica.tempo += intervalo
+      if (janelaDaAutomatica.quadros < 45) return
+      const media = janelaDaAutomatica.tempo / janelaDaAutomatica.quadros
+      janelaDaAutomatica = { quadros: 0, tempo: 0 }
+      janelasLentas = media > QUADRO_LENTO_MS ? janelasLentas + 1 : 0
+      if (janelasLentas >= 3) passarParaLeveAutomaticamente()
+    }
+
     /** Resolução que vale agora, pela qualidade escolhida (e, na baixa, o ajuste dinâmico ao aparelho). */
     function resolucaoDoJogo(largura: number, altura: number): number {
       const qualidade = QUALIDADES[configRef.current.qualidade]
@@ -1261,6 +1295,8 @@ export function ChessBoard3D() {
     }
 
     function aplicarQualidade(qualidade: QualidadeXadrez) {
+      // na leve, os efeitos de muitas partículas saem com cerca de metade delas (sensacao/densidade.ts)
+      definirDensidadeDosEfeitos(qualidade === 'baixa' ? 0.5 : 1)
       fatorDinamico = 1
       janela = { quadros: 0, tempo: 0 }
       janelasFolgadas = 0
@@ -1273,6 +1309,12 @@ export function ChessBoard3D() {
       }
       vista.onResize()
     }
+
+    // sem a sombra de verdade (a qualidade leve), uma mancha suave sob cada peça, num desenho só; com ela, a sombra é
+    // refeita a cada dois quadros quando sobra tempo (pedido do usuário, 4/12: o celular fraco sem perder o visual)
+    const sombrasDeContato = criarSombrasDeContato(scene)
+    renderer.shadowMap.autoUpdate = false
+    let quadroDaSombra = false
 
     const relogio = new THREE.Clock()
     let frameId = 0
@@ -1288,8 +1330,15 @@ export function ChessBoard3D() {
       const agoraDoQuadro = performance.now()
       if (teto && agoraDoQuadro - ultimoQuadro < 1000 / teto - 2) return
       // o ritmo reduzido de propósito não conta como aparelho lento
-      if (!atrasDoPainel) medirQuadro(agoraDoQuadro - ultimoQuadro)
+      const intervalo = agoraDoQuadro - ultimoQuadro
+      if (!atrasDoPainel) medirQuadro(intervalo)
       ultimoQuadro = agoraDoQuadro
+      // a sombra de verdade: a cada quadro quando o jogo está apertado (abaixo de ~40 por segundo, senão ela ficaria
+      // atrasada atrás da peça que anda); com folga, a cada dois, sem diferença à vista
+      if (dirLight.castShadow) {
+        quadroDaSombra = !quadroDaSombra
+        if (quadroDaSombra || intervalo > 25) renderer.shadowMap.needsUpdate = true
+      }
       const delta = relogio.getDelta()
       const agora = performance.now()
       // o relógio do corpo das peças para no congelamento do impacto ("o golpe que pesa"): os clipes não andam, e a
@@ -1330,6 +1379,7 @@ export function ChessBoard3D() {
       aplicarInercia(piecesGroup.children, congelado ? 0 : delta)
       // o livro de magia dos bispos que o têm, flutuando ao lado deles
       moverLivros(piecesGroup.children, agora)
+      sombrasDeContato.atualizar(piecesGroup.children, !dirLight.castShadow)
       vista.atualizarGiroCamera(agora)
       vista.atualizarAproximacao(agora)
       desenharFoco(agora)
@@ -1421,8 +1471,11 @@ export function ChessBoard3D() {
       observador.disconnect()
       renderer.domElement.removeEventListener('click', onClick)
       renderer.domElement.removeEventListener('webglcontextrestored', gerarReflexoDoAmbiente)
+      renderer.domElement.removeEventListener('webglcontextrestored', aquecerDeNovo)
+      window.clearTimeout(aquecimento)
       cancelAnimationFrame(frameId)
       controls.dispose()
+      sombrasDeContato.descartar()
       cena.descartarReflexo()
       renderer.dispose()
       container.removeChild(renderer.domElement)

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { vestirPeca } from './equipamentos'
+import { juntarMalhasPorMaterial } from './juntarMalhas'
 import { criarContorno } from '../casas'
 import { CONFIG_BRACO_DIR, CONFIG_BRACO_ESQ, CONFIG_PERNA_DIR, CONFIG_PERNA_ESQ, criarMembro, ESCALA_MODELO_RPG, ESCALA_POR_TIPO, geometriasDoTipo, type MembrosPersonagem, POSE_BASE_NEUTRA, type PoseBaseMembros } from './geometricas'
 import { geoCaboEspada, materiaisDaPeca, materialCaboEspada, materialDaParte } from './materiais'
@@ -20,6 +21,8 @@ export function buildPieceMesh(tipo: string, cor: 'w' | 'b', { porParte = false 
     // toda peça passa por aqui: sem escolha (a máquina), fica sem arma
     const escolhas = escolhasDaCor(cor)[tipo]
     vestirPeca(grupo, tipo, escolhas ?? {}, materiaisDaPeca(cor), { porParte })
+    // menos desenhos por quadro: as malhas do mesmo material viram uma (a da promoção fica parte por parte)
+    if (!porParte) juntarMalhasPorMaterial(grupo)
     grupo.userData.vestimenta = assinaturaDaVestimenta(tipo, cor)
     grupo.userData.tipo = tipo
     grupo.userData.cor = cor

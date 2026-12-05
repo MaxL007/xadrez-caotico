@@ -7,6 +7,7 @@ import { animarParticulas, geoOndaPoder, type Particula, texturaBrilho } from '.
 import { materiaisPorFaccao, materialCoroa, materialLaminaEspada } from '../pecas/materiais'
 import { imobilizar, mostrarEspadaRPG, novaSequenciaRPG } from '../pecas/modelosRPG'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
+import { naDensidade } from '../sensacao/densidade'
 
 // As armas da torre feitas em código: marreta, machado e maça, com a pose do corpo seguindo o cabo, a peça presa na maça e os efeitos da pancada.
 
@@ -452,8 +453,8 @@ export function poeiraDaPancada(cena: THREE.Object3D, x: number, z: number) {
     particulas.push({ objeto: sprite, nasceu: agora, vida, velocidade, tamanho })
   }
   // poeira baixa, que corre pelo chão, e lascas de madeira que saltam
-  for (let i = 0; i < 20; i++) soltar(0xc9b79c, 0.34 + Math.random() * 0.3, 650 + Math.random() * 450, 0.25 + Math.random() * 0.5, 0.9 + Math.random() * 1.3)
-  for (let i = 0; i < 14; i++) soltar(0x6b4423, 0.05 + Math.random() * 0.05, 550 + Math.random() * 300, 1.6 + Math.random() * 1.8, 0.5 + Math.random() * 1.2)
+  for (let i = 0, n = naDensidade(20, 8); i < n; i++) soltar(0xc9b79c, 0.34 + Math.random() * 0.3, 650 + Math.random() * 450, 0.25 + Math.random() * 0.5, 0.9 + Math.random() * 1.3)
+  for (let i = 0, n = naDensidade(14, 6); i < n; i++) soltar(0x6b4423, 0.05 + Math.random() * 0.05, 550 + Math.random() * 300, 1.6 + Math.random() * 1.8, 0.5 + Math.random() * 1.2)
   animarParticulas(cena, particulas)
 }
 

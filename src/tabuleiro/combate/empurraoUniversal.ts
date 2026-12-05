@@ -4,6 +4,7 @@ import { girarOssoNoMundo, levarBracoAte, ossoRPG, restaurarOssos, salvarOssos, 
 import { corpoLargado, OSSOS_DO_CORPO_LARGADO, realismo } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, emDois, QUADRO_EM_DOIS } from './efeitosDeAnime'
+import { naDensidade } from '../sensacao/densidade'
 
 // O Empurrão Universal, habilidade da rainha (bilhete e símbolo do usuário): ela vai até a casa da outra peça e, as duas
 // no mesmo lugar, carrega a habilidade como uma bolha de vento e repele a peça pra fora do tabuleiro. A bolha é uma
@@ -139,6 +140,18 @@ void main() {
   gl_FragColor = vec4(cor, opacidade * (0.06 + 0.85 * borda + vento));
 }`
 
+/** O material da bolha: a borda acesa e as faixas de vento girando (`cena/aquecerEfeitos.ts` prepara o programa dele). */
+export function materialDaBolha(cor: THREE.Color): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { cor: { value: cor.clone() }, opacidade: { value: 0 }, tempo: { value: 0 } },
+    vertexShader: SOMBREADOR_DE_VERTICE,
+    fragmentShader: SOMBREADOR_DE_COR,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+}
+
 /** A altura da peça (dos pés ao alto da cabeça), pelo osso da cabeça no modelo RPG. */
 function alturaDe(peca: THREE.Object3D): number {
   peca.updateWorldMatrix(true, true)
@@ -167,19 +180,12 @@ export function empurraoUniversal(rainha: THREE.Object3D, vitima: THREE.Object3D
   const material = (opacidade: number) => new THREE.MeshBasicMaterial({ color: claro, transparent: true, opacity: opacidade, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
   const bolha = new THREE.Mesh(
     new THREE.SphereGeometry(1, 48, 32),
-    new THREE.ShaderMaterial({
-      uniforms: { cor: { value: claro.clone() }, opacidade: { value: 0 }, tempo: { value: 0 } },
-      vertexShader: SOMBREADOR_DE_VERTICE,
-      fragmentShader: SOMBREADOR_DE_COR,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }),
+    materialDaBolha(claro),
   )
   const nucleo = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), material(0))
   const aneis = [0, 1, 2].map(() => new THREE.Mesh(new THREE.TorusGeometry(1, 0.022, 6, 64), material(0)))
   // as correntes de vento: cada uma num círculo máximo sorteado, umas pra cada lado, pra cobrir a bolha toda
-  const correntes = Array.from({ length: 14 }, (_, i): Corrente => {
+  const correntes = Array.from({ length: naDensidade(14, 8) }, (_, i): Corrente => {
     const eixo = new THREE.Vector3().randomDirection()
     const u = new THREE.Vector3().crossVectors(eixo, Math.abs(eixo.y) < 0.9 ? CIMA : LADO).normalize()
     const v = new THREE.Vector3().crossVectors(eixo, u)

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { DESENHO_NA_MEMORIA } from '../casas'
 import { spriteDeBrilho } from './poderes'
+import { naDensidade } from '../sensacao/densidade'
 
 // Os efeitos de anime (pedido do usuário: seguir a mecânica de movimento das animações de anime). No anime o movimento é
 // desenhado de pose em pose: as poses-chave ficam paradas um instante (às vezes tremendo, "em dois": 12 desenhos por
@@ -266,7 +267,7 @@ export function anelDeImpacto(cena: THREE.Object3D, ponto: THREE.Vector3, direca
 /** O estouro de riscos do anime no ponto do golpe: riscos finos saindo pra todo lado, rápidos, e somem. */
 export function estouroDeRiscos(cena: THREE.Object3D, ponto: THREE.Vector3, quantos: number, comprimento: number, cor: THREE.ColorRepresentation, ms = 180) {
   const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).lerp(new THREE.Color(0xffffff), 0.7), transparent: true, opacity: 0.95, depthWrite: false })
-  const riscos = Array.from({ length: quantos }, () => {
+  const riscos = Array.from({ length: naDensidade(quantos, 4) }, () => {
     const rumo = new THREE.Vector3().randomDirection()
     const risco = new THREE.Mesh(geometriaDaLinha, material)
     risco.lookAt(rumo)

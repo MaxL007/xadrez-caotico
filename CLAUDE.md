@@ -1076,6 +1076,37 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
 - A Loja e a Personalização desenham pelo `ritmoDoPainel`: nada escondidas (a Loja fica montada durante a prévia) e no
   máximo 30 por segundo na baixa. Enquanto um painel desenha (`painelDesenhando`), o tabuleiro de fundo vai a 20 quadros
   por segundo e a resolução dinâmica não mede.
+- O jogo leve sem perder o visual (pedido do usuário, 4/12). Medido fora do navegador: animar as 32 peças custa ~0,6 ms
+  por quadro no celular (não é o gargalo); o que pesa no aparelho fraco é o número de desenhos por quadro.
+  - Menos desenhos: na peça do tabuleiro, as malhas do mesmo material e do mesmo esqueleto viram uma
+    (`pecas/juntarMalhas.ts`, depois de vestir em `montarPeca`): as do modelo (o corpo, os detalhes) e as dos
+    equipamentos, 4 por peça. A cópia do modelo dá a cada malha um esqueleto próprio com os mesmos ossos: compara os
+    ossos e as poses de ligação, não o objeto. Ficam de fora a arma na mão e na bainha (que acendem e apagam), a katana
+    do modelo e a peça da promoção (`porParte`). A junta que tem o corpo guarda a marca `Corpo`. As 32 peças vestidas
+    foram de 240 pra 162 desenhos, com a mesma imagem (2 pixels diferentes em 108 mil). As 64 casas viraram 2 malhas
+    (claras e escuras): o pedaço da textura de cada uma (o deslocamento e o giro do veio, que iam num material por
+    casa) fica gravado nas coordenadas de textura, com a mesma conta da textura (`setUvTransform`). As casas continuam
+    no tabuleiro, invisíveis, pro clique (o raio acerta o que não aparece).
+  - Os efeitos prontos antes da primeira luta (`cena/aquecerEfeitos.ts`): a primeira vez de cada combinação de objeto e
+    material faz a placa de vídeo montar um programa, e no celular fraco a tela travava (a primeira habilidade, o
+    esmaecer da primeira luta). Com o jogo parado, depois de as peças chegarem, monta-se um objeto de cada combinação
+    que os efeitos usam (28, levantadas rodando todas as habilidades e armas fora do navegador) e o `compileAsync` prepara
+    os programas, com as luzes, a névoa e o reflexo da cena; e de novo com uma luz a mais apagada, porque o cristal da
+    rainha e a cerimônia da promoção acendem uma (o número de luzes muda o programa de todo material iluminado). Os
+    materiais da preparação ficam guardados: o three.js apaga o programa que ninguém usa. Efeito novo com material
+    diferente: incluir na lista. O `testar-golpe-que-pesa` (com o desenho ligado) confere que a primeira luta com
+    habilidade não monta programa novo.
+  - Sombra de contato (`cena/sombraDeContato.ts`): sem a sombra de verdade (a leve), uma mancha suave sob cada peça,
+    todas num desenho só, que encolhe com a peça no ar e some com ela afundando; o cavalo tem a mancha comprida. Com a
+    sombra de verdade, ela é refeita a cada dois quadros quando o jogo está folgado (abaixo de ~40 por segundo, a cada
+    quadro, senão ficaria atrás da peça que anda).
+  - Efeitos mais leves (`sensacao/densidade.ts`): na leve, os de muitas partículas soltas (os pedaços do corte, a poeira
+    e as lascas da marretada, as faíscas, o tornado, o vento do Empurrão, os grãos e os fragmentos do Caixão, os riscos
+    da Presença) saem com cerca de metade delas (`naDensidade`, com um mínimo por efeito).
+  - Qualidade automática (`configXadrez.ts`): quem nunca escolheu a qualidade e não segura ~24 quadros por segundo na
+    média por 3 janelas seguidas (depois dos primeiros 12 s) passa sozinho pra leve (`passarParaLeveAutomaticamente`);
+    o aparelho lembra (`xadrez:leveAutomatico`), e as Configurações dizem que o jogo escolheu. Escolher à mão vale mais
+    e a troca automática não conta como escolha.
 - `node testes/simular-celular-fraco.mjs` (com o site no ar) emula o celular de 4 GB (tela 360×800 a 2x, processador
   4 vezes mais lento, `LENTIDAO=` muda): a qualidade de partida, capturas com habilidades, a memória ao longo das
   partidas, a placa de vídeo perdida e devolvida, a aba congelada no meio do Puxão e a Loja por cima.

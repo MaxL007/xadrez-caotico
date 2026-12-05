@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { DESENHO_NA_MEMORIA } from '../casas'
+import { naDensidade } from '../sensacao/densidade'
 
 // Os poderes à distância: o orbe do bispo, o raio da dama, a onda do rei, com as partículas e o brilho.
 
@@ -115,7 +116,7 @@ export function explodirPoder(cena: THREE.Object3D, ponto: THREE.Vector3, cor: T
 
   const faiscas: Particula[] = []
   const agora = performance.now()
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0, n = naDensidade(18, 8); i < n; i++) {
     const faisca = spriteDeBrilho(i % 3 === 0 ? 0xffffff : cor, 0.12)
     faisca.position.copy(ponto)
     cena.add(faisca)

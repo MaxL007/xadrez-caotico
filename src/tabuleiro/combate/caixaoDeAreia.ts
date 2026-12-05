@@ -6,6 +6,7 @@ import { novaSequenciaRPG } from '../pecas/modelosRPG'
 import { corpoLargado, OSSOS_DO_CORPO_LARGADO } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
+import { naDensidade } from '../sensacao/densidade'
 
 // O Caixão de Areia, habilidade do bispo (ideia e descrição do usuário, 29/11, com a do Gaara de Naruto como referência).
 // Vale com ou sem a arma: o bispo não sai do lugar e usa a mão esquerda (a direita fica com a arma).
@@ -245,12 +246,14 @@ export function caixaoDeAreia(bispo: THREE.Object3D, vitima: THREE.Object3D, cen
   cena.add(cristal)
   // os fragmentos em volta: dez losangos de areia, em alturas e distâncias diferentes, cada um girando do seu jeito
   const materialDosFragmentos = new THREE.MeshStandardMaterial({ map: areia(), color: COR_DA_AREIA, roughness: 0.9, flatShading: true, transparent: true, opacity: 0 })
-  const fragmentos = Array.from({ length: 10 }, (_, k) => {
+  // em volta inteira, quantos forem (na qualidade leve, menos)
+  const quantosFragmentos = naDensidade(10, 6)
+  const fragmentos = Array.from({ length: quantosFragmentos }, (_, k) => {
     const malha = new THREE.Mesh(geometriaDoFragmento(0.085 * altura * (0.7 + (k % 3) * 0.35)), materialDosFragmentos)
     cena.add(malha)
     return {
       malha,
-      angulo: (k / 10) * Math.PI * 2 + (k % 2) * 0.3,
+      angulo: (k / quantosFragmentos) * Math.PI * 2 + (k % 2) * 0.3,
       altura: 0.15 + ((k * 7) % 10) / 10 * 1.1,
       distancia: raio * (1.7 + ((k * 3) % 5) * 0.22),
       giro: (k % 2 ? 1 : -1) * (0.8 + (k % 4) * 0.4),
@@ -259,15 +262,16 @@ export function caixaoDeAreia(bispo: THREE.Object3D, vitima: THREE.Object3D, cen
   })
 
   // os grãos: saem do chão em volta, em espiral, e param na casca do cristal (de baixo pra cima, conforme ele cresce)
+  const quantosGraos = naDensidade(GRAOS, 60)
   const graos = new THREE.InstancedMesh(
     new THREE.TetrahedronGeometry(0.018 * vitima.scale.x * 2.2),
     new THREE.MeshStandardMaterial({ color: COR_DA_AREIA, roughness: 1, flatShading: true }),
-    GRAOS,
+    quantosGraos,
   )
   graos.frustumCulled = false
   const dadosDosGraos: Grao[] = []
-  for (let i = 0; i < GRAOS; i++) {
-    const alturaNoCristal = (i + 0.5) / GRAOS
+  for (let i = 0; i < quantosGraos; i++) {
+    const alturaNoCristal = (i + 0.5) / quantosGraos
     dadosDosGraos.push({
       angulo: Math.random() * Math.PI * 2,
       raio: raio * (2.6 + Math.random() * 2.2),

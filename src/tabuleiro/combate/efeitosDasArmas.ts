@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { clone as clonarComEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { naDensidade } from '../sensacao/densidade'
 
 // Os ataques de cada arma na captura, como o usuário descreveu: o retalhamento da katana (a peça em pedaços), o
 // machado que corta a peça ao meio, as rachaduras e o tremor da marreta, o cristal convocado a 75°, a gravidade do
@@ -133,7 +134,7 @@ export function despedacar(cena: THREE.Object3D, peca: THREE.Object3D, aoTermina
   peca.visible = false
 
   const pedacos: { malha: THREE.Mesh; velocidade: THREE.Vector3; giro: THREE.Vector3; chao: number; parado: boolean }[] = []
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0, n = naDensidade(42, 16); i < n; i++) {
     const tamanho = 0.025 + Math.random() * 0.055
     const geo = Math.random() < 0.5 ? new THREE.BoxGeometry(tamanho, tamanho * (0.6 + Math.random()), tamanho * (0.5 + Math.random())) : new THREE.TetrahedronGeometry(tamanho * 0.8)
     const malha = new THREE.Mesh(geo, deles[i % deles.length])
@@ -416,7 +417,7 @@ export function convocarCristal(
 
   // brilhinhos que se juntam onde o cristal nasce
   const faiscas: THREE.Sprite[] = []
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0, n = naDensidade(10, 5); i < n; i++) {
     const f = brilho(corDoCristal, 0.08)
     f.position.copy(inicio).add(new THREE.Vector3((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7))
     cena.add(f)
@@ -463,7 +464,7 @@ export function convocarCristal(
 function estilhacarCristal(cena: THREE.Object3D, onde: THREE.Vector3, cor: THREE.Color) {
   const material = new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: 0.6, roughness: 0.1, flatShading: true, transparent: true })
   const estilhacos: { malha: THREE.Mesh; velocidade: THREE.Vector3 }[] = []
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0, n = naDensidade(20, 8); i < n; i++) {
     const malha = new THREE.Mesh(new THREE.OctahedronGeometry(0.03 + Math.random() * 0.04, 0), material)
     malha.position.copy(onde)
     const angulo = Math.random() * Math.PI * 2
@@ -601,7 +602,7 @@ function obterTexturaDoVento(): THREE.CanvasTexture {
   canvas.height = 256
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D
   // faixas inclinadas de vento, mais claras no meio
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0, n = naDensidade(26, 10); i < n; i++) {
     const y = Math.random() * 256
     const gradiente = ctx.createLinearGradient(0, y, 256, y - 60)
     const forca = 0.15 + Math.random() * 0.45
@@ -644,7 +645,7 @@ export function tornadoDaLua(cena: THREE.Object3D, peca: THREE.Object3D, rumo: {
     return { ...c, malha, textura }
   })
   // poeira girando na base e subindo
-  const poeira = Array.from({ length: 22 }, () => {
+  const poeira = Array.from({ length: naDensidade(22, 8) }, () => {
     const p = brilho(corDoVento, 0.12 + Math.random() * 0.12, 0)
     p.userData.angulo = Math.random() * Math.PI * 2
     p.userData.subida = Math.random()

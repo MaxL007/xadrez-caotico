@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { useEstadoPersistente } from '../app/estadoPersistente'
 import type { Idioma } from '../textos/idiomas'
 import type { Dificuldade } from './engine'
@@ -62,13 +62,53 @@ const PADRAO: ConfigXadrez = {
   ritmo: RITMO_PADRAO,
 }
 
+// --- a qualidade automática (pedido do usuário, 4/12: o jogo leve no celular fraco) -----------------------------------
+// Quem nunca escolheu a qualidade fica com o padrão (a média, ou a leve no aparelho de até 4 GB). Se, ainda assim, o
+// aparelho não segura uns 24 quadros por segundo por alguns segundos seguidos, o tabuleiro passa sozinho pra leve
+// (`passarParaLeveAutomaticamente`) e o aparelho lembra disso nas próximas vezes. Escolher a qualidade à mão sempre vale
+// mais; a troca automática não conta como escolha.
+const CHAVE_DO_LEVE_AUTOMATICO = 'xadrez:leveAutomatico'
+let leveAutomatico = (() => {
+  try {
+    return localStorage.getItem(CHAVE_DO_LEVE_AUTOMATICO) === '1'
+  } catch {
+    return false
+  }
+})()
+const ouvintesDoLeve = new Set<() => void>()
+
+/** O aparelho não aguentou o padrão: dali em diante, o padrão dele é a qualidade leve. */
+export function passarParaLeveAutomaticamente() {
+  if (leveAutomatico) return
+  leveAutomatico = true
+  try {
+    localStorage.setItem(CHAVE_DO_LEVE_AUTOMATICO, '1')
+  } catch {
+    // sem localStorage, vale só até fechar
+  }
+  ouvintesDoLeve.forEach((ouvinte) => ouvinte())
+}
+
+/** O jogo escolheu a qualidade leve sozinho pra este aparelho (as Configurações dizem). */
+export const leveAutomaticamente = () => leveAutomatico
+
+function ouvirLeve(ouvinte: () => void) {
+  ouvintesDoLeve.add(ouvinte)
+  return () => {
+    ouvintesDoLeve.delete(ouvinte)
+  }
+}
+
+/** O padrão deste aparelho agora: o leve, se ele não aguentou o outro. */
+const qualidadePadrao = (): QualidadeXadrez => (leveAutomatico ? 'baixa' : PADRAO.qualidade)
+
 /** A qualidade em uso, pra quem desenha 3D fora do tabuleiro (Loja, vitrine, taça) sem precisar do hook. */
 export function qualidadeEmUso(): QualidadeXadrez {
   try {
     const salva = JSON.parse(localStorage.getItem('xadrez:config') ?? '{}') as Partial<ConfigXadrez>
-    return salva.qualidadeEscolhida && salva.qualidade ? salva.qualidade : PADRAO.qualidade
+    return salva.qualidadeEscolhida && salva.qualidade ? salva.qualidade : qualidadePadrao()
   } catch {
-    return PADRAO.qualidade
+    return qualidadePadrao()
   }
 }
 
@@ -105,7 +145,8 @@ export function useConfigXadrez(): [ConfigXadrez, (mudanca: Partial<ConfigXadrez
   // o que foi salvo antes de uma opção nova existir fica com o padrão dela. A qualidade é diferente: o aparelho grava a
   // configuração inteira na primeira vez, então a alta de antes está gravada até em quem nunca escolheu; só vale a
   // qualidade que a pessoa escolheu
-  const config = useMemo(() => ({ ...PADRAO, ...salva, ...(salva.qualidadeEscolhida ? {} : { qualidade: PADRAO.qualidade }) }), [salva])
+  const leve = useSyncExternalStore(ouvirLeve, leveAutomaticamente)
+  const config = useMemo(() => ({ ...PADRAO, ...salva, ...(salva.qualidadeEscolhida ? {} : { qualidade: leve ? 'baixa' : PADRAO.qualidade }) }), [salva, leve])
   const mudar = useCallback(
     (mudanca: Partial<ConfigXadrez>) => setSalva((atual) => ({ ...atual, ...mudanca, ...(mudanca.qualidade ? { qualidadeEscolhida: true } : {}) })),
     [setSalva],
