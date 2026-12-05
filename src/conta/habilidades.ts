@@ -73,6 +73,20 @@ export function habilidadesQuePodem(escolhasDaPeca: Record<string, string>, peca
   return podem
 }
 
+/** Os golpes de sempre, que quem joga escolhe na captura além das habilidades (pedido do usuário, 5/12): o da arma (o
+ * "normal"), a luta de mãos com socos ou com um chute (a arma vai pras costas ou pra bainha) e, no cavalo, as patas (o
+ * salto). Vão no lance como as habilidades: o adversário vê o mesmo golpe. */
+export const GOLPES_DA_CAPTURA = ['normal', 'socos', 'chute', 'patas'] as const
+export type GolpeDaCaptura = (typeof GOLPES_DA_CAPTURA)[number]
+export const ehGolpeDaCaptura = (id: unknown): id is GolpeDaCaptura => GOLPES_DA_CAPTURA.includes(id as GolpeDaCaptura)
+
+/** Os golpes de sempre da peça: o da arma, só com uma arma na mão; o cavalo luta com as patas, as outras com os socos ou
+ * o chute. */
+export function golpesQuePodem(peca: string, armaNaMao: string): GolpeDaCaptura[] {
+  const daArma: GolpeDaCaptura[] = armaNaMao !== 'nenhuma' ? ['normal'] : []
+  return [...daArma, ...(peca === 'n' ? (['patas'] as const) : (['socos', 'chute'] as const))]
+}
+
 /** Todas as habilidades do catálogo, peça por peça (sem o "nenhuma"). */
 export function habilidadesDoCatalogo(): { peca: Peca; id: string }[] {
   return Object.entries(catalogo.habilidades as Record<string, string[]>).flatMap(([peca, opcoes]) =>

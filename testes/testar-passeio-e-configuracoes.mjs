@@ -83,6 +83,12 @@ try {
     await volumes.nth(1).fill('0.3')
     const config = await page.evaluate(() => JSON.parse(localStorage.getItem('xadrez:config')))
     conferir('o volume dos passos fica guardado', config.volumePassos === 0.3, String(config.volumePassos))
+    // a escolha do golpe na captura (5/12): ligada de começo, e desligar fica guardado
+    const escolherGolpe = page.getByRole('switch', { name: 'Escolher o golpe na captura', exact: true })
+    conferir('a escolha do golpe na captura vem ligada', (await escolherGolpe.getAttribute('aria-checked')) === 'true')
+    await escolherGolpe.click()
+    conferir('desligada, fica guardada', (await page.evaluate(() => JSON.parse(localStorage.getItem('xadrez:config')).escolherGolpe)) === false)
+    await escolherGolpe.click()
     await page.locator('[data-abrir-privacidade]').click()
     await page.locator('[data-privacidade]').waitFor()
     const titulos = await page.locator('[data-privacidade] h4').allTextContents()

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { type OssoSalvo, restaurarOssos } from './ossos'
 import { emblemaDaHabilidade, emblemaDoBloco } from './emblemas'
 import { cajadoDoModelo, equipamentoSozinho, vestirPeca, type VitrineDaPeca } from './equipamentos'
-import { ARMAS_DA_TORRE, criarMarreta, posarComMarreta, POSE_MARRETA_GUARDA, salvarOssosDoGolpe } from '../combate/marreta'
+import { ARMAS_DA_TORRE, criarMarreta, porArmaNaPose, posarComMarreta, POSE_MARRETA_GUARDA, salvarOssosDoGolpe } from '../combate/marreta'
 import { materiaisDaPeca } from './materiais'
 import { buildPecaRPG, modelosRPG, mostrarEspadaRPG } from './modelosRPG'
 import { moverLivro } from './livroFlutuante'
@@ -29,8 +29,7 @@ export function montarVitrine(tipo: string, escolhas: Record<string, string>, co
     }
   }
   const marreta = criarMarreta(cor, grupo.userData.arma as string | undefined)
-  marreta.position.set(0, POSE_MARRETA_GUARDA.y, POSE_MARRETA_GUARDA.z)
-  marreta.rotation.x = POSE_MARRETA_GUARDA.angulo
+  porArmaNaPose(grupo, marreta, POSE_MARRETA_GUARDA)
   grupo.add(marreta)
   let ossos: OssoSalvo[] = []
   return {

@@ -44,7 +44,7 @@ export interface DependenciasDosTestes {
   carregarPgn: (pgn: string, cor: 'w' | 'b') => void
   sincronizarPecas: () => void
   tentarSelecionar: (casa: Square) => void
-  tentarMover: (casa: Square) => void
+  tentarMover: (casa: Square, opcoes?: { semPerguntarGolpe?: boolean }) => void
 }
 
 export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
@@ -143,15 +143,24 @@ export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
       const alvo = squareToPosPeca(casa as Square)
       return { distancia: Math.hypot(mesh.position.x - alvo.x, mesh.position.z - alvo.z), giro: Math.abs(diferencaAngular(mesh.rotation.y, rumoDeDescanso(mesh))) }
     },
-    /** Joga como o jogador (clique na peça e na casa). */
-    jogar: (de: string, para: string) => {
+    /** Joga como o jogador (clique na peça e na casa). Na captura, como com a escolha do golpe desligada (só pergunta
+     * com duas habilidades ou mais), a não ser com `perguntarGolpe`: aí aparece "Como capturar?". */
+    jogar: (de: string, para: string, perguntarGolpe = false) => {
       tentarSelecionar(de as Square)
-      tentarMover(para as Square)
+      tentarMover(para as Square, { semPerguntarGolpe: !perguntarGolpe })
     },
     /** Responde a pergunta da promoção, como quem toca na peça. */
     escolherPromocao: (peca: PecaPromocao) => resolverPromocaoRef.current?.(peca),
     /** Escolhe a habilidade da captura, como quem toca no botão dela. */
     escolherHabilidade: (id: string) => resolverHabilidadeRef.current?.(id),
+    /** Quantas peças estão com a arma pendurada nas costas (a luta de mãos com uma arma na mão, armaNasCostas.ts). */
+    armasNasCostas: () => {
+      let quantas = 0
+      piecesGroup.traverse((o) => {
+        if (o.name === 'armaNasCostas') quantas++
+      })
+      return quantas
+    },
     /** A katana está na mão de alguma peça? (a que ficou fora, de um gesto cortado pelo lance) */
     katanasNaMao: () => piecesGroup.children.filter((peca) => (peca.userData.espadaRPG as { fora?: boolean } | undefined)?.fora).length,
     /** Tira a katana da bainha do peão da casa, como um gesto com ela que o lance cortou no meio. */

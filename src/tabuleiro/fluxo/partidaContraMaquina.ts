@@ -29,7 +29,7 @@ export interface DependenciasDaPartida {
   destinosRef: Ref<Square[]>
   vezDaMaquinaRef: Ref<boolean>
   andamento: Andamento
-  executarLanceComAnimacao: (entrada: string, aoTerminar: () => void) => void
+  executarLanceComAnimacao: (entrada: string, aoTerminar: () => void, opcoes?: { daMaquina?: boolean }) => void
   limparDestaques: () => void
   atualizarStatusTexto: () => void
   tocarEmpateUmaVez: () => void
@@ -159,10 +159,15 @@ export function criarPartidaContraMaquina(dependencias: DependenciasDaPartida) {
         atualizarStatusTexto()
         return
       }
-      executarLanceComAnimacao(lance, () => {
-        vezDaMaquinaRef.current = false
-        atualizarStatusTexto()
-      })
+      // a máquina varia o golpe da captura: a habilidade, o da arma ou as mãos
+      executarLanceComAnimacao(
+        lance,
+        () => {
+          vezDaMaquinaRef.current = false
+          atualizarStatusTexto()
+        },
+        { daMaquina: true },
+      )
     }, pausa)
   }
 

@@ -21,6 +21,11 @@ const COMPRIMENTO_CABO_MARRETA = 0.72
 /** Onde cada mão segura, a partir da ponta do cabo. */
 const PEGADA_MAO_ESQUERDA = 0.03
 const PEGADA_MAO_DIREITA = 0.12
+/** O machado vai numa mão só (pedido do usuário, 5/12): a direita, perto da ponta do cabo, com a arma do lado dela (o
+ * lado direito da peça é o -X do modelo). A marreta e a maça vão nas duas mãos, no meio do corpo. */
+const PEGADA_DO_MACHADO = 0.07
+const LADO_DO_MACHADO = -0.13
+const numaMaoSo = (torre: THREE.Object3D) => torre.userData.arma === 'machado'
 
 const geoCaboMarreta = new THREE.CylinderGeometry(0.017, 0.022, COMPRIMENTO_CABO_MARRETA + 0.05, 16)
 const geoPegadaMarreta = new THREE.CylinderGeometry(0.026, 0.026, 0.22, 16)
@@ -211,7 +216,14 @@ function poseDaMaca(decorrido: number, pancada: PoseMarreta): { pose: PoseMarret
   return { pose: misturarPoses(POSE_MACA_SACODE, POSE_MARRETA_GUARDA, t), peso: 1 - t, escala: 1 - suaveMarreta(Math.max(0, t * 2 - 1)) }
 }
 
-/** O corpo por cima do clipe da peça: inclina o tronco e põe as duas mãos no cabo. */
+/** A arma da torre no lugar da pose (filha da torre): o cabo girado em X e, no machado, do lado da mão direita. */
+export function porArmaNaPose(torre: THREE.Object3D, arma: THREE.Object3D, pose: PoseMarreta) {
+  arma.position.set(numaMaoSo(torre) ? LADO_DO_MACHADO : 0, pose.y, pose.z)
+  arma.rotation.x = pose.angulo
+}
+
+/** O corpo por cima do clipe da peça: inclina o tronco e põe as duas mãos no cabo (no machado, só a direita; a
+ * esquerda fica com o clipe). */
 export function posarComMarreta(torre: THREE.Object3D, pose: PoseMarreta, peso: number) {
   torre.updateWorldMatrix(true, true)
   const eixo = new THREE.Vector3(1, 0, 0).transformDirection(torre.matrixWorld)
@@ -220,8 +232,13 @@ export function posarComMarreta(torre: THREE.Object3D, pose: PoseMarreta, peso: 
     const osso = ossoRPG(torre, nome)
     if (osso) girarOssoNoMundo(osso, inclinacao)
   }
+  const x = numaMaoSo(torre) ? LADO_DO_MACHADO : 0
   const pegada = (s: number) =>
-    torre.localToWorld(new THREE.Vector3(0, pose.y + s * Math.cos(pose.angulo), pose.z + s * Math.sin(pose.angulo)))
+    torre.localToWorld(new THREE.Vector3(x, pose.y + s * Math.cos(pose.angulo), pose.z + s * Math.sin(pose.angulo)))
+  if (numaMaoSo(torre)) {
+    levarBracoAte(torre, 'Right', pegada(PEGADA_DO_MACHADO), peso)
+    return
+  }
   levarBracoAte(torre, 'Left', pegada(PEGADA_MAO_ESQUERDA), peso)
   levarBracoAte(torre, 'Right', pegada(PEGADA_MAO_DIREITA), peso)
 }
@@ -266,8 +283,7 @@ export function atualizarMarretadas(agora: number) {
     const decorrido = agora - m.inicio
     const ehMaca = m.torre.userData.arma === 'maca'
     const { pose, peso, escala } = ehMaca ? poseDaMaca(decorrido, m.pancada) : poseDaMarreta(decorrido)
-    m.marreta.position.set(0, pose.y, pose.z)
-    m.marreta.rotation.x = pose.angulo
+    porArmaNaPose(m.torre, m.marreta, pose)
     m.marreta.scale.setScalar(Math.max(0.001, escala))
     restaurarOssos(m.ossos)
     posarComMarreta(m.torre, pose, peso)

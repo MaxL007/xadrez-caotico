@@ -176,6 +176,64 @@ try {
   await esperarParar()
   conferir('andando, a katana que estava na mão também volta pra bainha', (await h('katanasNaMao')) === 0)
 
+  // =================== a escolha do golpe (5/12) ===================
+  // em toda captura, "Como capturar?": as habilidades, o golpe da arma, os socos e o chute (o cavalo, as patas), com o
+  // último daquela peça marcado. Com a escolha desligada (o `jogar` de sempre dos testes), só as habilidades
+  /** Joga perguntando o golpe e devolve as opções e a marcada. */
+  const perguntarGolpe = async (pgn, de, para) => {
+    await h('carregarTeste', pgn, 'w')
+    await esperarParar()
+    await limparSons()
+    await h('jogar', de, para, true)
+    await page.locator('[data-escolha-de-habilidade]').waitFor({ timeout: 10000 })
+    const opcoes = await page.locator('[data-escolher-habilidade]').evaluateAll((botoes) => botoes.map((b) => b.dataset.escolherHabilidade))
+    const marcada = await page.locator('[data-escolher-habilidade][data-marcada]').getAttribute('data-escolher-habilidade')
+    return { opcoes, marcada }
+  }
+  const BISPO_CAPTURA = { pgn: '1. e4 e5 2. Bc4 d6', de: 'c4', para: 'f7' }
+  await page.evaluate(() => localStorage.removeItem('xadrez:ultimoGolpe'))
+  await h('vestirParaTeste', { b: { arma: 'cajado', golpe: 'caixao' } })
+  const primeira = await perguntarGolpe(BISPO_CAPTURA.pgn, BISPO_CAPTURA.de, BISPO_CAPTURA.para)
+  conferir('a captura pergunta como capturar: a habilidade, a arma, os socos e o chute', primeira.opcoes.join(',') === 'caixao,normal,socos,chute', primeira.opcoes.join(','))
+  conferir('da primeira vez, a habilidade vem marcada', primeira.marcada === 'caixao', String(primeira.marcada))
+  await h('escolherHabilidade', 'socos')
+  await page.waitForFunction(() => window.__sonsTocados.includes('soco:jab'), null, { timeout: 30000, polling: 50 })
+  const nasCostas = await h('armasNasCostas')
+  await esperarParar()
+  const deSocos = await sons()
+  conferir('escolhidos os socos, o bispo de cajado soca (sem o raio nem o caixão)', socou({ tocados: deSocos }) && !deSocos.includes('raio:q') && !deSocos.some((s) => s.startsWith('caixao')), deSocos.join(' '))
+  conferir('nos socos, o cajado vai pras costas e volta pra mão na casa', nasCostas === 1 && (await h('armasNasCostas')) === 0, `${nasCostas} → ${await h('armasNasCostas')}`)
+  conferir('o tabuleiro termina em ordem', (await h('problemasDoTabuleiro')).length === 0, (await h('problemasDoTabuleiro')).join('; '))
+  const segunda = await perguntarGolpe(BISPO_CAPTURA.pgn, BISPO_CAPTURA.de, BISPO_CAPTURA.para)
+  conferir('na captura seguinte, o último golpe da peça vem marcado', segunda.marcada === 'socos', String(segunda.marcada))
+  await h('escolherHabilidade', 'normal')
+  await esperarParar()
+  const doCajado = await sons()
+  conferir('escolhido o golpe normal, sai o da arma (o raio), sem a habilidade', doCajado.includes('raio:q') && !doCajado.some((s) => s.startsWith('caixao') || s.startsWith('soco')), doCajado.join(' '))
+  await h('vestirParaTeste', { k: { arma: 'cetro' } })
+  const doRei = await perguntarGolpe('1. e4 d5 2. Ke2 dxe4 3. Ke3 a6', 'e3', 'e4')
+  conferir('o rei de cetro, sem habilidade: o golpe normal, os socos e o chute', doRei.opcoes.join(',') === 'normal,socos,chute', doRei.opcoes.join(','))
+  await h('escolherHabilidade', 'chute')
+  await esperarParar()
+  const chuteDoRei = await sons()
+  conferir('escolhido o chute, o rei chuta (sem a bola de fogo)', chutou({ tocados: chuteDoRei }) && !chuteDoRei.includes('magia:b'), chuteDoRei.join(' '))
+  await h('vestirParaTeste', { n: { arma: 'lanca' } })
+  const doCavalo = await perguntarGolpe('1. Nc3 d5', 'c3', 'd5')
+  conferir('o cavalo de lança: o golpe normal e as patas', doCavalo.opcoes.join(',') === 'normal,patas', doCavalo.opcoes.join(','))
+  await h('escolherHabilidade', 'patas')
+  await esperarParar()
+  const dasPatas = await sons()
+  conferir('escolhidas as patas, o cavalo salta (sem a lança)', dasPatas.includes('golpe:n') && !dasPatas.includes('golpe:lanca'), dasPatas.join(' '))
+  await h('vestirParaTeste', {})
+  await h('carregarTeste', '1. e4 d5', 'w')
+  await esperarParar()
+  await h('jogar', 'e4', 'd5', true)
+  await page.locator('[data-escolha-de-habilidade]').waitFor({ timeout: 10000 })
+  conferir('o peão sem arma e sem habilidade, só com os socos e o chute, também pergunta', (await page.locator('[data-escolher-habilidade]').count()) === 2)
+  await h('escolherHabilidade', 'socos')
+  await esperarParar()
+  await page.evaluate(() => localStorage.removeItem('xadrez:ultimoGolpe'))
+
   // =================== bispo, rainha e rei ===================
   const COM_BISPO = { pgn: '1. e4 e5 2. Bc4 d6', de: 'c4', para: 'f7' }
   // o livro de magia do bispo (30/11): voa pra frente, abre, as folhas viram e o feitiço sai das páginas e derruba a peça

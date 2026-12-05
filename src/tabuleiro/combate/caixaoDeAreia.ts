@@ -38,7 +38,7 @@ const DESFAZ_DE = 3050
 const DESFAZ_ATE = 3700
 const FIM = 3850
 
-/** Até onde o cristal sobe (no tamanho da vítima). */
+/** Até onde o cristal sobe (no tamanho da vítima; no cristal maior que ela, o bastante pra ponta de baixo sair do chão). */
 const ALTURA_DA_SUBIDA = 0.55
 /** O cristal compactado: o quanto fica da largura e da altura. */
 const COMPACTA = { largura: 0.58, altura: 0.82 }
@@ -94,10 +94,17 @@ interface Caixao {
   giroDaVitima: { de: number; ate: number }
   /** Onde a vítima estava (os pés) e a altura dela. */
   base: THREE.Vector3
+  alturaDaPeca: number
+  /** O cristal: a altura dele (no desenho da logo, que pode passar da peça), o raio no lado estreito, o quanto estica em
+   * cada lado (x: de lado pro bispo, z: no rumo dele), o meio dele no chão e o quanto balança no alto. */
   altura: number
   raio: number
-  /** De quem ataca pra vítima, no chão. */
+  esticar: { x: number; z: number }
+  centro: THREE.Vector3
+  balanco: number
+  /** De quem ataca pra vítima, no chão, e de lado (o x do cristal). */
   rumo: THREE.Vector3
+  lado: THREE.Vector3
   cristal: THREE.Mesh
   /** Os fragmentos que flutuam em volta do cristal (como na logo), girando, e estouram junto no aperto. */
   fragmentos: { malha: THREE.Mesh; angulo: number; altura: number; distancia: number; giro: number; rumo: THREE.Vector3 }[]
@@ -141,50 +148,109 @@ function areia(): THREE.CanvasTexture {
   return texturaDaAreia
 }
 
-/** O cristal, como o da logo (o desenho do usuário): um losango alto, a ponta de cima mais longa que a de baixo e mais
- * largo perto de 40% da altura (a ponta de baixo desce abaixo dos pés: no chão ela fica escondida no tabuleiro, e no alto
- * aparece, sem a base da peça escapar por ela), quebrado em facetas de tamanhos diferentes (cada face com a largura dela) e com um anel
- * de quebra no meio. A vítima cabe dentro com folga. */
-function geometriaDoCristal(altura: number, raio: number): THREE.BufferGeometry {
-  const perfil = [
-    new THREE.Vector2(0.001, -0.32 * altura),
-    new THREE.Vector2(raio * 0.74, 0.04 * altura),
-    new THREE.Vector2(raio * 1.0, 0.42 * altura),
-    new THREE.Vector2(raio * 0.86, 0.6 * altura),
-    new THREE.Vector2(raio * 0.92, 0.74 * altura),
-    new THREE.Vector2(raio * 0.48, 1.12 * altura),
-    new THREE.Vector2(0.001, 1.52 * altura),
-  ]
-  const lados = 7
-  const geo = new THREE.LatheGeometry(perfil, lados)
-  // as facetas quebradas: cada coluna de vértices (um ângulo da volta) com o raio dela, e as alturas um pouco desencontradas
-  // (de 0,9 a 1,1: uma faceta mais funda que isso deixaria a peça escapar por ela)
-  const larguras = Array.from({ length: lados + 1 }, (_, k) => [1, 0.92, 1.06, 0.95, 1.1, 0.9, 1, 1][k % (lados + 1)])
-  larguras[lados] = larguras[0]
+/** O perfil do cristal, como o da logo (o desenho do usuário), de baixo pra cima: [altura, raio], nas medidas dele. Um
+ * losango alto, a ponta de cima mais longa que a de baixo e mais largo perto de 40% da altura (a ponta de baixo desce
+ * abaixo dos pés: no chão ela fica escondida no tabuleiro, e no alto aparece, sem a base da peça escapar por ela), com um
+ * anel de quebra no meio. */
+const PERFIL: [number, number][] = [
+  [-0.32, 0.001],
+  [0.04, 0.74],
+  [0.42, 1.0],
+  [0.6, 0.86],
+  [0.74, 0.92],
+  [1.12, 0.48],
+  [1.52, 0.001],
+]
+const LADOS_DO_CRISTAL = 7
+/** As facetas quebradas: cada coluna de vértices (um ângulo da volta) com o raio dela (de 0,9 a 1,1: uma faceta mais funda
+ * que isso deixaria a peça escapar por ela). */
+const LARGURAS = [1, 0.92, 1.06, 0.95, 1.1, 0.9, 1]
+/** O cristal balança um pouco no alto (em radianos; o comprido balança menos, pra ponta dele não varrer pro lado). */
+const BALANCO = 0.15
+/** As proporções da logo (bug visto pelo usuário, 5/12: com o cavalo de lança, o cristal saía largo e baixo, achatado). O
+ * raio nunca passa disso da altura: quando a peça pede mais, o cristal cresce pra cima também. */
+const PROPORCAO = { minima: 0.39, media: 0.42, comprida: 0.56 }
+/** Até onde o cristal pode esticar, oval, no rumo da parte comprida da peça (a lança do cavalo, a espada do peão). */
+const ESTICADAS = [1, 1.12, 1.25, 1.38, 1.5]
+/** A folga: os braços que se abrem de medo, o tronco que vai pra trás e as facetas desencontradas na altura. */
+const FOLGA = 1.18
+
+/** O cristal quebrado em facetas de tamanhos diferentes, \`raio\` no lado estreito e esticado em \`esticar\` (x: de lado pro
+ * bispo, z: no rumo dele). A vítima cabe dentro com folga. */
+function geometriaDoCristal(altura: number, raio: number, esticar: { x: number; z: number }): THREE.BufferGeometry {
+  const perfil = PERFIL.map(([h, r]) => new THREE.Vector2(r * raio, h * altura))
+  const geo = new THREE.LatheGeometry(perfil, LADOS_DO_CRISTAL)
+  // as facetas: cada coluna com o raio dela, e as alturas um pouco desencontradas
   const pos = geo.attributes.position
   for (let v = 0; v < pos.count; v++) {
     const coluna = Math.floor(v / perfil.length)
     const linha = v % perfil.length
-    const largura = larguras[coluna] ?? 1
-    pos.setX(v, pos.getX(v) * largura)
-    pos.setZ(v, pos.getZ(v) * largura)
+    const largura = LARGURAS[coluna % LADOS_DO_CRISTAL]
+    pos.setX(v, pos.getX(v) * largura * esticar.x)
+    pos.setZ(v, pos.getZ(v) * largura * esticar.z)
     if (linha > 0 && linha < perfil.length - 1) pos.setY(v, pos.getY(v) + (((coluna * 37 + linha * 11) % 7) - 3) * 0.012 * altura)
   }
   geo.computeVertexNormals()
   return geo
 }
 
+/** O raio do perfil na altura \`h\` (de -0,32 a 1,52 da altura do cristal). */
+function perfilEm(h: number): number {
+  for (let i = 1; i < PERFIL.length; i++) {
+    const [h0, r0] = PERFIL[i - 1]
+    const [h1, r1] = PERFIL[i]
+    if (h <= h1) return h < h0 ? 0 : r0 + ((r1 - r0) * (h - h0)) / (h1 - h0)
+  }
+  return 0
+}
+
+/** Até onde vai a casca do cristal no ângulo \`angulo\` (as facetas são retas entre uma coluna e a outra: no meio delas, a
+ * casca fica mais perto do centro que nas quinas). */
+function cascaEm(angulo: number): number {
+  const passo = (Math.PI * 2) / LADOS_DO_CRISTAL
+  const a = ((angulo % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
+  const i = Math.min(LADOS_DO_CRISTAL - 1, Math.floor(a / passo))
+  const ra = LARGURAS[i]
+  const rb = LARGURAS[(i + 1) % LADOS_DO_CRISTAL]
+  // as quinas: na LatheGeometry, x = r·sen e z = r·cos
+  const ax = ra * Math.sin(i * passo)
+  const az = ra * Math.cos(i * passo)
+  const ex = rb * Math.sin((i + 1) * passo) - ax
+  const ez = rb * Math.cos((i + 1) * passo) - az
+  return (ax * ez - az * ex) / (Math.sin(a) * ez - Math.cos(a) * ex)
+}
+
+interface MedidaDoCristal {
+  /** A altura da peça e a do cristal (no tamanho da logo, que pode passar da peça). */
+  alturaDaPeca: number
+  altura: number
+  /** O raio no lado estreito, e o quanto estica em cada lado (x: de lado pro bispo, z: no rumo dele). */
+  raio: number
+  esticar: { x: number; z: number }
+  /** Onde fica o meio do cristal: no meio da pegada da peça, que nem sempre é onde ela pisa (a lança passa da frente). */
+  centro: THREE.Vector3
+  balanco: number
+}
+
 /**
- * O tamanho do cristal pra peça inteira caber dentro (bug visto pelo usuário, 29/11: partes da peça ficavam pra fora).
- * Mede a peça de verdade, vértice por vértice (com a pose do esqueleto), em três faixas de altura: os pés (a base larga),
- * o corpo e o alto. O raio é o que cobre a faixa mais exigente, contando o quanto o perfil do cristal afina em cada uma
- * e a faceta mais funda, com folga pros braços que se abrem de medo.
+ * O tamanho do cristal pra peça inteira caber dentro (bug visto pelo usuário, 29/11: partes da peça ficavam pra fora), sem
+ * perder o desenho da logo (5/12: o cavalo de lança deixava o cristal achatado). Mede a peça de verdade, vértice por vértice
+ * (com a pose do esqueleto), já virada de frente pro bispo, como ela fica dentro do cristal. O cristal fica no meio da
+ * pegada da peça, pode esticar oval pro lado comprido dela, e cada ponto tem que caber na casca na altura dele. Se o raio
+ * passa da proporção da logo, o cristal cresce pra cima.
  */
-function tamanhoDoCristal(vitima: THREE.Object3D, base: THREE.Vector3): { altura: number; raio: number } {
-  vitima.updateWorldMatrix(true, true)
+function tamanhoDoCristal(vitima: THREE.Object3D, base: THREE.Vector3, rumo: THREE.Vector3, giro: number): MedidaDoCristal {
+  // updateMatrixWorld, e não updateWorldMatrix: só ele refaz a matriz de volta das malhas com esqueleto (bindMatrixInverse),
+  // e a peça pode ter acabado de virar (voltarAoDescanso, no meio de um gesto): com a matriz velha, ela saía medida virada
+  vitima.parent?.updateWorldMatrix(true, false)
+  vitima.updateMatrixWorld(true)
+  const lado = new THREE.Vector3(rumo.z, 0, -rumo.x)
+  const cos = Math.cos(giro)
+  const sen = Math.sin(giro)
   const ponto = new THREE.Vector3()
-  let topo = base.y + 0.5
-  const pontos: THREE.Vector3[] = []
+  // cada ponto: de lado (s) e no rumo (f), já com a peça virada pro bispo, e a altura dele
+  const pontos: { s: number; f: number; y: number }[] = []
+  let topo = 0.5
   vitima.traverse((o) => {
     const malha = o as THREE.Mesh
     if (!malha.isMesh || !malha.visible || !malha.geometry?.attributes.position) return
@@ -195,23 +261,66 @@ function tamanhoDoCristal(vitima: THREE.Object3D, base: THREE.Vector3): { altura
     for (let i = 0; i < posicoes.count; i += passo) {
       if (esqueleto) esqueleto.getVertexPosition(i, ponto)
       else ponto.fromBufferAttribute(posicoes, i)
-      malha.localToWorld(ponto)
-      pontos.push(ponto.clone())
+      malha.localToWorld(ponto).sub(base)
+      const x = ponto.x * cos + ponto.z * sen
+      const z = -ponto.x * sen + ponto.z * cos
+      pontos.push({ s: x * lado.x + z * lado.z, f: x * rumo.x + z * rumo.z, y: ponto.y })
       topo = Math.max(topo, ponto.y)
     }
   })
-  const altura = Math.max(0.5, topo - base.y)
-  const precisa = { pes: 0, meio: 0, alto: 0 }
+  const alturaDaPeca = topo
+  // o meio da pegada, no rumo do bispo (a lança do cavalo passa da frente). De lado, não: a arma troca de lado no meio do
+  // caminho (o peão mede com a espada na mão direita e ela volta pra bainha, na esquerda), então cada ponto conta pros
+  // dois lados.
+  let f0 = 0
+  let f1 = 0
   for (const p of pontos) {
-    const h = (p.y - base.y) / altura
-    const longe = Math.hypot(p.x - base.x, p.z - base.z)
-    if (h < 0.15) precisa.pes = Math.max(precisa.pes, longe)
-    else if (h < 0.75) precisa.meio = Math.max(precisa.meio, longe)
-    else precisa.alto = Math.max(precisa.alto, longe)
+    f0 = Math.min(f0, p.f)
+    f1 = Math.max(f1, p.f)
   }
-  // o perfil do cristal (geometriaDoCristal) em cada faixa, na pior altura dela, e a faceta mais funda (0,9)
-  const raio = 1.15 * Math.max(0.34 * altura, precisa.pes / (0.66 * 0.9), (precisa.meio + 0.04 * altura) / (0.8 * 0.9), precisa.alto / (0.62 * 0.9))
-  return { altura, raio }
+  const meioF = (f0 + f1) / 2
+  for (const p of pontos) {
+    p.s = Math.abs(p.s)
+    p.f -= meioF
+  }
+  const centro = base.clone().addScaledVector(rumo, meioF)
+
+  // o raio que cobre todos os pontos, com o cristal desta altura e esticado assim
+  const precisa = (altura: number, esticar: { x: number; z: number }, balanco: number) => {
+    let raio = 0
+    for (const p of pontos) {
+      const x = p.s / esticar.x
+      const z = p.f / esticar.z
+      const longe = Math.hypot(x, z)
+      if (longe < 1e-4) continue
+      const angulo = Math.atan2(x, z)
+      const casca = Math.min(cascaEm(angulo - balanco), cascaEm(angulo), cascaEm(angulo + balanco), cascaEm(-angulo - balanco), cascaEm(-angulo), cascaEm(-angulo + balanco))
+      raio = Math.max(raio, (FOLGA * longe) / (Math.max(0.3, perfilEm(p.y / altura)) * casca))
+    }
+    return raio
+  }
+  let melhor: MedidaDoCristal | null = null
+  for (const comprido of ['f', 's'] as const) {
+    for (const k of ESTICADAS) {
+      if (k === 1 && comprido === 's') continue
+      const esticar = comprido === 'f' ? { x: 1, z: k } : { x: k, z: 1 }
+      const balanco = BALANCO / (k * k)
+      let altura = alturaDaPeca
+      let raio = precisa(altura, esticar, balanco)
+      // o raio pede altura (a proporção da logo) e a altura muda o raio (a peça fica mais embaixo, onde o cristal é largo)
+      for (let volta = 0; volta < 4; volta++) {
+        altura = Math.max(alturaDaPeca, (raio * Math.sqrt(k)) / PROPORCAO.media, (raio * k) / PROPORCAO.comprida)
+        raio = precisa(altura, esticar, balanco)
+      }
+      // e nunca fino demais: a peça estreita fica no cristal da logo (a média dos dois lados do oval)
+      raio = Math.max(raio, (PROPORCAO.minima * altura) / Math.sqrt(k))
+      // o menor cristal; empatando, o mais redondo
+      if (!melhor || altura < melhor.altura - 1e-3 || (Math.abs(altura - melhor.altura) <= 1e-3 && raio * raio * k < melhor.raio * melhor.raio * Math.max(melhor.esticar.x, melhor.esticar.z) - 1e-6)) {
+        melhor = { alturaDaPeca, altura, raio, esticar, centro, balanco }
+      }
+    }
+  }
+  return melhor!
 }
 
 /** Um fragmento de cristal, como os que voam em volta na logo: um losango estreito, achatado. */
@@ -225,18 +334,20 @@ export function caixaoDeAreia(bispo: THREE.Object3D, vitima: THREE.Object3D, cen
   voltarAoDescanso(vitima)
   novaSequenciaRPG(vitima)
   const base = vitima.position.clone()
-  const { altura, raio } = tamanhoDoCristal(vitima, base)
   const rumo = new THREE.Vector3(vitima.position.x - bispo.position.x, 0, vitima.position.z - bispo.position.z).normalize()
+  const lado = new THREE.Vector3(rumo.z, 0, -rumo.x)
   const giroDe = vitima.rotation.y
   const praOBispo = Math.atan2(-rumo.x, -rumo.z)
   const giroAte = giroDe + Math.atan2(Math.sin(praOBispo - giroDe), Math.cos(praOBispo - giroDe))
+  const { alturaDaPeca, altura, raio, esticar, centro, balanco } = tamanhoDoCristal(vitima, base, rumo, giroAte - giroDe)
 
   const corte = new THREE.Plane(new THREE.Vector3(0, -1, 0), base.y)
   const cristal = new THREE.Mesh(
-    geometriaDoCristal(altura, raio),
+    geometriaDoCristal(altura, raio, esticar),
     new THREE.MeshStandardMaterial({ map: areia(), color: COR_DA_AREIA, roughness: 0.95, metalness: 0, flatShading: true, side: THREE.DoubleSide, clippingPlanes: [corte], transparent: true }),
   )
-  cristal.position.copy(base)
+  cristal.position.copy(centro)
+  cristal.rotation.y = Math.atan2(rumo.x, rumo.z)
   cristal.castShadow = true
   const arestas = new THREE.LineSegments(
     new THREE.EdgesGeometry(cristal.geometry, 15),
@@ -296,9 +407,14 @@ export function caixaoDeAreia(bispo: THREE.Object3D, vitima: THREE.Object3D, cen
     ossosDaVitima: [],
     giroDaVitima: { de: giroDe, ate: giroAte },
     base,
+    alturaDaPeca,
     altura,
     raio,
+    esticar,
+    centro,
+    balanco,
     rumo,
+    lado,
     cristal,
     fragmentos,
     arestas,
@@ -320,8 +436,16 @@ function primeiraVez(c: Caixao, marco: string, t: number, quando: number): boole
   return true
 }
 
+/** Um ponto na volta do cristal (oval: `rx` de lado pro bispo, `rz` no rumo dele), em volta de `meio` (no chão, o meio do
+ * cristal), na altura `y`. */
+function naVolta(c: Caixao, angulo: number, rx: number, rz: number, y: number, alvo: THREE.Vector3, meio: THREE.Vector3 = c.centro) {
+  const x = Math.cos(angulo) * rx
+  const z = Math.sin(angulo) * rz
+  return alvo.set(meio.x + c.lado.x * x + c.rumo.x * z, y, meio.z + c.lado.z * x + c.rumo.z * z)
+}
+
 /** Quanto o cristal subiu do chão agora (em casas). */
-const subida = (c: Caixao, t: number) => ALTURA_DA_SUBIDA * c.altura * sobe(t, FORMA_ATE, SOBE_ATE) * (t < DESFAZ_DE ? 1 : 1 - sobe(t, DESFAZ_DE, DESFAZ_ATE))
+const subida = (c: Caixao, t: number) => ALTURA_DA_SUBIDA * Math.max(c.alturaDaPeca, 0.75 * c.altura) * sobe(t, FORMA_ATE, SOBE_ATE) * (t < DESFAZ_DE ? 1 : 1 - sobe(t, DESFAZ_DE, DESFAZ_ATE))
 
 /** A palma esquerda do bispo, estendida pra vítima (ou fechada, perto do peito, depois do aperto). */
 function ondeFicaAMao(c: Caixao, t: number): THREE.Vector3 {
@@ -385,7 +509,7 @@ function moverFragmentos(c: Caixao, t: number) {
     if (t < APERTA) {
       // em volta do cristal, subindo com ele e girando devagar
       const angulo = f.angulo + t / 900
-      f.malha.position.set(c.cristal.position.x + Math.cos(angulo) * f.distancia, c.cristal.position.y + f.altura * c.altura, c.cristal.position.z + Math.sin(angulo) * f.distancia)
+      naVolta(c, angulo, f.distancia * c.esticar.x, f.distancia * c.esticar.z, c.cristal.position.y + f.altura * c.altura, f.malha.position, c.cristal.position)
     } else {
       // o estouro: voam pra fora com o resto da areia e caem
       const s = Math.min((t - APERTA) / 1000, 0.6)
@@ -399,7 +523,7 @@ function moverFragmentos(c: Caixao, t: number) {
 function moverCristal(c: Caixao, t: number, agora: number) {
   const { cristal } = c
   const alto = subida(c, t)
-  cristal.position.copy(c.base).add(new THREE.Vector3(0, alto, 0))
+  cristal.position.copy(c.centro).add(new THREE.Vector3(0, alto, 0))
   // cresce de baixo pra cima: o corte sobe do pé até a ponta do cristal
   const cresce = sobe(t, JUNTA_DE + 150, FORMA_ATE)
   c.corte.constant = cristal.position.y - 0.08 * c.altura + 1.62 * c.altura * cresce
@@ -408,7 +532,7 @@ function moverCristal(c: Caixao, t: number, agora: number) {
   const desenho = Math.floor(agora / QUADRO_EM_DOIS)
   const tremor = t >= SOBE_ATE && t < DESFAZ_DE ? (acaso(desenho + 2) - 0.5) * (t < APERTA ? 0.015 : 0.03) : 0
   cristal.scale.set(1 + (COMPACTA.largura - 1) * aperta + tremor, 1 + (COMPACTA.altura - 1) * aperta, 1 + (COMPACTA.largura - 1) * aperta - tremor)
-  cristal.rotation.y = 0.15 * Math.sin(agora / 700) * sobe(t, FORMA_ATE, SOBE_ATE)
+  cristal.rotation.y = Math.atan2(c.rumo.x, c.rumo.z) + c.balanco * Math.sin(agora / 700) * sobe(t, FORMA_ATE, SOBE_ATE)
   const some = sobe(t, DESFAZ_DE, DESFAZ_ATE)
   const material = cristal.material as THREE.MeshStandardMaterial
   material.opacity = 1 - some
@@ -432,20 +556,21 @@ function moverGraos(c: Caixao, t: number) {
         // a espiral: do chão em volta até a casca do cristal, dando uma volta e meia e subindo
         const u = suave((t - g.sai) / g.leva)
         const angulo = g.angulo + (g.anguloNoCristal - g.angulo + Math.PI * 3) * u
-        const r = g.raio + (c.raio - g.raio) * u
-        ponto.set(c.base.x + Math.cos(angulo) * r, c.base.y + 0.03 + (g.altura * 1.1 * c.altura) * u + 0.25 * c.altura * Math.sin(Math.PI * u), c.base.z + Math.sin(angulo) * r)
+        const rx = g.raio + (c.raio * c.esticar.x - g.raio) * u
+        const rz = g.raio + (c.raio * c.esticar.z - g.raio) * u
+        naVolta(c, angulo, rx, rz, c.base.y + 0.03 + g.altura * 1.1 * c.altura * u + 0.25 * c.altura * Math.sin(Math.PI * u), ponto)
       } else if (t >= FORMA_ATE && i % 3 === 0) {
         // a coluna de areia por baixo do cristal subindo: um terço dos grãos fica correndo do chão até ele
         const u = ((t - FORMA_ATE) / 520 + i * 0.137) % 1
         const angulo = g.angulo + u * Math.PI * 2
         const r = c.raio * 0.55 * (1 - 0.4 * u)
-        ponto.set(c.base.x + Math.cos(angulo) * r, c.base.y + 0.02 + (centro.y - c.base.y) * u, c.base.z + Math.sin(angulo) * r)
+        naVolta(c, angulo, r, r, c.base.y + 0.02 + (centro.y - c.base.y) * u, ponto)
       } else visivel = false
     } else {
       // o estouro do aperto: a areia voa pra fora e cai no tabuleiro, onde fica até o cristal sumir
       const s = (t - APERTA) / 1000
       const voa = Math.min(s, 0.45)
-      const alturaDoGrao = centro.y + g.altura * c.altura * 0.8
+      const alturaDoGrao = centro.y + g.altura * c.alturaDaPeca * 0.8
       ponto.set(centro.x + g.rumo.x * voa * 2.2 * c.altura, Math.max(c.base.y + 0.01, alturaDoGrao + g.rumo.y * voa * 1.8 * c.altura - 4.9 * voa * voa), centro.z + g.rumo.z * voa * 2.2 * c.altura)
       visivel = t < DESFAZ_ATE
     }
@@ -458,7 +583,7 @@ function moverGraos(c: Caixao, t: number) {
 }
 
 function avisar(c: Caixao, t: number) {
-  const meio = () => c.cristal.position.clone().add(new THREE.Vector3(0, 0.5 * c.altura, 0))
+  const meio = () => c.cristal.position.clone().add(new THREE.Vector3(0, 0.5 * c.alturaDaPeca, 0))
   if (primeiraVez(c, 'brilho', t, BRILHO * 0.7)) c.avisos.aoBrilhar(ondeFicaAMao(c, t))
   if (primeiraVez(c, 'junta', t, JUNTA_DE)) c.avisos.aoJuntar(meio())
   // o vento da areia girando em volta, de baixo pra cima, cada vez mais forte enquanto o cristal se forma
@@ -467,7 +592,7 @@ function avisar(c: Caixao, t: number) {
     if (quantos >= c.redemoinhos) {
       c.redemoinhos = quantos + 1
       const u = fracao(t, JUNTA_DE, FORMA_ATE)
-      c.avisos.aoRedemoinho(c.base.clone().add(new THREE.Vector3(0, (0.1 + 0.9 * u) * c.altura, 0)), c.raio * (1.6 - 0.5 * u), quantos * 1.3, 0.35 + 0.6 * u)
+      c.avisos.aoRedemoinho(c.centro.clone().add(new THREE.Vector3(0, (0.1 + 0.9 * u) * c.alturaDaPeca, 0)), c.raio * Math.max(c.esticar.x, c.esticar.z) * (1.6 - 0.5 * u), quantos * 1.3, 0.35 + 0.6 * u)
     }
   }
   if (primeiraVez(c, 'sobe', t, FORMA_ATE)) c.avisos.aoSubir()
@@ -478,7 +603,7 @@ function avisar(c: Caixao, t: number) {
     c.vitima.visible = false
     c.avisos.aoEsmagar(meio())
   }
-  if (primeiraVez(c, 'desfaz', t, DESFAZ_DE)) c.avisos.aoDesfazer(c.base.clone())
+  if (primeiraVez(c, 'desfaz', t, DESFAZ_DE)) c.avisos.aoDesfazer(c.centro.clone())
 }
 
 function encerrar(c: Caixao) {

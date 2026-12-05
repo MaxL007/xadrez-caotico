@@ -26,7 +26,8 @@ import { ALCANCE_GOLPE, animarAtaqueEspada, animarImpacto, type EstiloAtaque } f
 import { alcanceDaMaca, ARMAS_DA_TORRE, baterComMarreta, cairDaMaca, esmagarPeca, MACA_ERGUIDA_ATE_MS, MARRETA_PANCADA_MS, ondaDaMarretada, pancadaNoPeito, poeiraDaPancada, prenderPeloPeito, soltarDaMaca } from '../combate/marreta'
 import { lancarOndaDoRei, lancarPoderDoBispo, lancarRaioDaDama } from '../combate/poderes'
 import { CAPTURAS, type CapturaComHabilidade } from '../combate/habilidades'
-import { HABILIDADES, habilidadesQuePodem } from '../../conta/habilidades'
+import { ehGolpeDaCaptura, HABILIDADES, habilidadesQuePodem } from '../../conta/habilidades'
+import { pendurarArmaNasCostas } from '../pecas/armaNasCostas'
 import { antecipar, areaDaLuta, continuarDoGolpe, depoisDoCongelamento, pesoDoGolpe, sentirImpacto, type SensacaoDaPartida, tomDaTroca } from '../sensacao/golpeQuePesa'
 import { materiaisDaPeca, materiaisPorFaccao, materialCoroa } from '../pecas/materiais'
 import { type EspadaRPG, guardarEspadaRPG, modelosRPG, mostrarEspadaRPG, novaSequenciaRPG, sacarEspadaRPG, sequenciaRPGValida, tocarClipeRPGUmaVez, tocarGolpeRPG } from '../pecas/modelosRPG'
@@ -51,12 +52,12 @@ export interface DependenciasDoLance {
   sensacao: SensacaoDaPartida
 }
 
-/** A habilidade especial com que a peça captura, ou null: equipada pelo dono dela (quem joga ou, na partida contra
- * outra pessoa, o adversário), desta peça, e com a arma que ela pede na mão (o servidor só deixa equipar quem comprou).
- * A escolhida vem do clique de quem joga ou, no lance do adversário, do servidor. */
 /** A bola de fogo do cetro do rei. */
 const COR_DO_FOGO = 0xff6a1a
 
+/** A habilidade especial com que a peça captura, ou null: equipada pelo dono dela (quem joga ou, na partida contra
+ * outra pessoa, o adversário), desta peça, e com a arma que ela pede na mão (o servidor só deixa equipar quem comprou).
+ * A escolhida vem do clique de quem joga ou, no lance do adversário, do servidor. */
 function habilidadeDaCaptura(atacante: THREE.Object3D, tipo: string, cor: 'w' | 'b', ehRPG: boolean, arma: string, escolhida?: string): string | null {
   if (!ehRPG) return null
   const naMao = tipo === 'p' ? (armaDoPeaoNoTabuleiro(atacante) ?? 'nenhuma') : arma
@@ -64,6 +65,17 @@ function habilidadeDaCaptura(atacante: THREE.Object3D, tipo: string, cor: 'w' | 
   // a escolhida na hora da captura; sem escolha (um bloco só, ou a prévia), a do primeiro bloco que pode
   if (escolhida && podem.includes(escolhida)) return escolhida
   return podem[0] ?? null
+}
+
+/** O golpe da captura da máquina, que varia como varia o de quem escolhe (pedido do usuário, 5/12): a habilidade (6 em
+ * 10, quando tem), o golpe da arma (7 em 10 do resto, quando tem) ou as mãos (o cavalo, as patas). Sem arma e sem
+ * habilidade, nada: o lance sorteia os socos ou o chute como sempre. */
+function golpeDaMaquina(tipo: string, cor: 'w' | 'b', arma: string): string | undefined {
+  const habilidades = habilidadesQuePodem(escolhasDaCor(cor)[tipo] ?? {}, tipo, arma)
+  if (habilidades.length > 0 && Math.random() < 0.6) return habilidades[Math.floor(Math.random() * habilidades.length)]
+  if (arma === 'nenhuma') return undefined
+  if (Math.random() < 0.7) return 'normal'
+  return tipo === 'n' ? 'patas' : sortearGolpeSemArma()
 }
 
 /** A katana que ficou na mão (um gesto com ela cortado no meio por um lance: quem a guardaria perdeu a vez) volta pra
@@ -102,6 +114,8 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
   function executarLanceComAnimacao(
     entrada: string | { from: Square; to: Square; promotion?: string; habilidade?: string },
     aoTerminar: () => void,
+    /** `daMaquina`: o lance é da máquina, que sorteia o golpe da captura (golpeDaMaquina). */
+    { daMaquina = false }: { daMaquina?: boolean } = {},
   ) {
     const chess = chessRef.current
     let origem: Square | undefined
@@ -172,9 +186,14 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
     const casaOrigem = origem
     const casaDestino = destino
 
+    /** A arma de quem capturou foi pras costas na luta de mãos: volta pra mão quando ela chega na casa. */
+    let devolverArma: (() => void) | null = null
+
     /** A peça chegou: o mapa casa → peça passa a apontar pra ela na casa nova — ela é
      * reaproveitada no fim do lance (ver sincronizarPecas), não recriada. */
     function chegou(mesh: THREE.Group, de: Square, para: Square) {
+      devolverArma?.()
+      devolverArma = null
       if (!vigente()) return
       if (pieceMeshBySquare.get(de) === mesh) pieceMeshBySquare.delete(de)
       pieceMeshBySquare.set(para, mesh)
@@ -387,19 +406,25 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // "o golpe que pesa": a câmera chega perto, a borda escurece e o ambiente abaixa enquanto dura a luta, mais quanto
       // mais pesa (a peça capturada e a arma); nas trocas seguidas, os golpes soam mais agudos
       const armaDoAtacante = (atacante.userData.arma as string | undefined) ?? 'nenhuma'
-      const habilidade = habilidadeDaCaptura(atacante, tipoAtacante, corAtacante, ehRPG, armaDoAtacante, typeof entrada === 'string' ? undefined : entrada.habilidade)
+      // o golpe escolhido: no clique de quem joga, no lance do adversário (pelo servidor) ou no sorteio da máquina. Um
+      // golpe de sempre (o da arma, os socos, o chute, as patas) deixa as habilidades de lado; os socos, o chute e as
+      // patas, também a arma: a peça luta como quem não tem nenhuma (a arma vai pras costas ou pra bainha)
+      const pedida = typeof entrada === 'string' ? (daMaquina && ehRPG ? golpeDaMaquina(tipoAtacante, corAtacante, armaDoAtacante) : undefined) : entrada.habilidade
+      const golpePedido = ehRPG && ehGolpeDaCaptura(pedida) ? pedida : null
+      const habilidade = golpePedido ? null : habilidadeDaCaptura(atacante, tipoAtacante, corAtacante, ehRPG, armaDoAtacante, pedida)
+      const armaNoGolpe = golpePedido && golpePedido !== 'normal' ? 'nenhuma' : armaDoAtacante
       const tipoVitima = (vitima.userData.tipo as string | undefined) ?? 'p'
-      const peso = pesoDoGolpe(tipoVitima, habilidade ?? armaDoAtacante)
+      const peso = pesoDoGolpe(tipoVitima, habilidade ?? armaNoGolpe)
       // de longe: a habilidade que não sai do lugar e os poderes (rei, dama e bispo com arma); o resto vai até a vítima.
       // Jogam a vítima pela força os golpes simples e a Dempsey Roll; as armas com efeito próprio, não
       const habilidadeDeLonge = habilidade ? HABILIDADES[habilidade].alcance === 'aDistancia' : false
       // a kunai do peão também é de longe: arremessada (pedido do usuário, 29/11)
-      const deLonge = habilidade ? habilidadeDeLonge : ehRPG && armaDoAtacante !== 'nenhuma' && (['b', 'q', 'k'].includes(tipoAtacante) || (tipoAtacante === 'p' && armaDoAtacante === 'kunai'))
+      const deLonge = habilidade ? habilidadeDeLonge : ehRPG && armaNoGolpe !== 'nenhuma' && (['b', 'q', 'k'].includes(tipoAtacante) || (tipoAtacante === 'p' && armaNoGolpe === 'kunai'))
       // o cavalo de lança vem a galope e para no alcance dela (pedido do usuário): espeta pelo peito, puxa, e a vítima cai
-      const comLanca = tipoAtacante === 'n' && ehRPG && armaDoAtacante === 'lanca' && !habilidade
+      const comLanca = tipoAtacante === 'n' && ehRPG && armaNoGolpe === 'lanca' && !habilidade
       const paradaDoCavalo = comLanca ? paradaDaLanca(atacante, vitima) : undefined
       const comEfeitoProprio =
-        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaDoAtacante) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || comLanca
+        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaNoGolpe) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || comLanca
       sensacao.comecarLuta(
         areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao', parada: paradaDoCavalo ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao' }),
         peso,
@@ -573,11 +598,16 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       const senha = novaSequenciaRPG(atacante)
       // sem arma (toda peça começa assim), luta com o corpo: socos ou chute. O cavalo continua com as patas. Uma
       // habilidade equipada vem antes
-      const semArma = ehRPG && tipoAtacante !== 'n' && armaDoAtacante === 'nenhuma' && !habilidade
+      const semArma = ehRPG && tipoAtacante !== 'n' && armaNoGolpe === 'nenhuma' && !habilidade
       // com arma, rei, dama e bispo atacam à distância (cada arma com o seu poder); peão e torre vão até a
       // vítima e golpeiam com a arma
       // (a habilidade que chega aqui é de perto, o retalhamento: com as kunais, ele vai até a vítima e corta com elas)
-      const aDistancia = ehRPG && !semArma && !habilidade && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k' || (tipoAtacante === 'p' && armaDoAtacante === 'kunai'))
+      const aDistancia = ehRPG && !semArma && !habilidade && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k' || (tipoAtacante === 'p' && armaNoGolpe === 'kunai'))
+      /** A luta de mãos com uma arma na mão: a do bispo, da rainha e do rei vai pras costas até a peça chegar na casa
+       * (as do peão vão pra bainha e pras bolsas, embainharAntes; a da torre só aparece no golpe). */
+      const armaPrasCostas = () => {
+        if (armaDoAtacante !== 'nenhuma') devolverArma = pendurarArmaNasCostas(atacante)
+      }
 
       /** Vira pra vítima e vai até ficar a `alcance` dela; `depois` roda ao chegar. */
       const chegarPerto = (alcance: number, depois: () => void) => {
@@ -656,6 +686,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // a habilidade de mãos livres (a Dempsey Roll, o Espiral Absoluto): vai até a vítima sem sacar a arma, no alcance dos socos
       if (habilidade && HABILIDADES[habilidade].maosLivres) {
         voltarAoDescanso(atacante)
+        armaPrasCostas()
         embainharAntes(atacante, () =>
           vigente() &&
           chegarPerto(distanciaDaLuta('socos', atacante, vitima), () => {
@@ -668,8 +699,9 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       }
 
       if (semArma) {
-        const golpe: GolpeSemArma = sortearGolpeSemArma()
+        const golpe: GolpeSemArma = golpePedido === 'socos' || golpePedido === 'chute' ? golpePedido : sortearGolpeSemArma()
         voltarAoDescanso(atacante)
+        armaPrasCostas()
         // só outro jogo entrando no meio para a luta: um gesto que cai na peça não pode deixar a captura sem fim
         embainharAntes(atacante, () => vigente() && chegarPerto(distanciaDaLuta(golpe, atacante, vitima), () => {
           if (!vigente()) return
@@ -702,10 +734,10 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           return
         }
         // a torre só bate de marreta (ou machado, ou maça) se tiver uma na mão; sem arma, golpeia como as outras
-        if (tipoAtacante === 'r' && ehRPG && ARMAS_DA_TORRE.includes(atacante.userData.arma as string)) {
+        if (tipoAtacante === 'r' && ehRPG && ARMAS_DA_TORRE.includes(armaNoGolpe)) {
           pararRPG(atacante)
           tocarSom('marreta:ergue')
-          const armaDaTorre = atacante.userData.arma as string
+          const armaDaTorre = armaNoGolpe
           const continua = () => vigente() && sequenciaRPGValida(atacante, senha)
           const fim = () => {
             removerVitima()
@@ -877,7 +909,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         }
         // corpo a corpo: vira, vai até a vítima (para no alcance do golpe) e golpeia. A maça alcança mais longe: o cabo
         // e a bola inteiros ficam entre a torre e a vítima
-        const comMaca = tipoAtacante === 'r' && armaDoAtacante === 'maca'
+        const comMaca = tipoAtacante === 'r' && armaNoGolpe === 'maca'
         chegarPerto(comMaca ? alcanceDaMaca(atacante, vitima) : (ALCANCE_GOLPE[tipoAtacante] ?? 0.55) * atacante.scale.x, () =>
           // o corpo recua um palmo antes do golpe
           antecipar(atacante, { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }, golpear),

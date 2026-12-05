@@ -303,6 +303,9 @@ function Configuracoes({
       <Linha titulo={t('config.menosMovimento')} dica={t('config.menosMovimentoDica')}>
         <Alternador rotulo={t('config.menosMovimento')} ligado={config.menosMovimento} onMudar={(menosMovimento) => onConfig({ menosMovimento })} />
       </Linha>
+      <Linha titulo={t('config.escolherGolpe')} dica={t('config.escolherGolpeDica')}>
+        <Alternador rotulo={t('config.escolherGolpe')} ligado={config.escolherGolpe} onMudar={(escolherGolpe) => onConfig({ escolherGolpe })} />
+      </Linha>
       <Linha titulo={t('config.registro')} dica={t('config.registroDica')}>
         <Alternador rotulo={t('config.registro')} ligado={config.registro} onMudar={(registro) => onConfig({ registro })} />
       </Linha>

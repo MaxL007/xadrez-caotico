@@ -375,9 +375,17 @@ As pastas de `src` são por função:
     areia (textura de areia e as arestas na cor da facção) em volta da vítima, que se encolhe com medo, presa e tremendo. O cristal é o da logo
     (pedido do usuário, 29/11): um losango alto de sete faces de larguras diferentes, a ponta de cima mais longa, com
     dez fragmentos de cristal flutuando em volta, que estouram junto no aperto. Cresce por um plano de recorte que sobe
-    (`corte`). O tamanho sai da peça de verdade (`tamanhoDoCristal`: os vértices com a pose do esqueleto, em três faixas
-    de altura, os pés, o corpo e o alto, contando o quanto o perfil afina em cada uma), pra nada dela ficar pra fora
-    (bug visto pelo usuário, 29/11); no aperto ela some logo no começo do encolhimento. O vento da areia gira em volta (`redemoinhoDeAr`, cor de areia).
+    (`corte`). O tamanho sai da peça de verdade, pra nada dela ficar pra fora (bug visto pelo usuário, 29/11, e de novo
+    em 5/12, com um print: a lança do cavalo saía do cristal). `tamanhoDoCristal` pega os vértices com a pose do esqueleto
+    (`updateMatrixWorld` na vítima: o `updateWorldMatrix` não refaz o inverso da ligação da malha, e a medida saía
+    espelhada depois do descanso) no rumo do ataque, com o meio na metade da peça ao longo dele (o cristal fica no
+    `centro`, não na casa) e de lado pelo maior dos dois lados (a espada do peão troca de lado ao ir pra bainha). Cada
+    ponto é conferido contra a casca de verdade do cristal (o perfil das sete faces, `PERFIL`, e a corda entre as
+    pontas de cada face, `cascaEm`, com o balanço do giro), com folga de 18% (`FOLGA`). O cristal estica no rumo mais
+    comprido (até 1,5 vez, `ESTICADAS`) e a altura acompanha a largura (`PROPORCAO`), pra continuar com o feitio da
+    logo; fica o mais baixo, e depois o de menos área. Conferido fora do navegador, peça por peça, contando os pontos da
+    vítima fora do cristal por raios (0 no cavalo de lança, no peão, na torre e no bispo). No aperto ela some logo no
+    começo do encolhimento. O vento da areia gira em volta (`redemoinhoDeAr`, cor de areia).
   - Formado, o cristal sobe um pouco (0,55 do tamanho da vítima: "uma distância não tão longe do chão") com ela dentro,
     e um terço dos grãos corre do chão até ele, como uma coluna de areia.
   - O "ma": parado no alto, tremendo, a mão estendida tremendo em dois.
@@ -546,11 +554,20 @@ As pastas de `src` são por função:
     habilidade escolhida noutro bloco muda de bloco, no servidor e no aparelho.
   - A Personalização mostra os três blocos ao tocar em Habilidade; a Loja vende os blocos na aba Habilidades, depois
     das habilidades da peça, com o símbolo de placas (`emblemaDoBloco`).
-  - Na captura (`tentarMover` no ChessBoard3D), com duas ou mais equipadas que podem sair (`habilidadesQuePodem`: a
-    peça certa e a arma na mão), aparece "Qual habilidade usar?" antes do lance. A escolha vai em
-    `executarLanceComAnimacao({ ..., habilidade })`; sem escolha vale a do primeiro bloco que pode. Na partida contra
+  - Na captura (`tentarMover` no ChessBoard3D), "Como capturar?" antes do lance (pedido do usuário, 5/12: em toda
+    captura, com a opção de desligar): as habilidades que podem sair (`habilidadesQuePodem`: a peça certa e a arma na
+    mão) e os golpes de sempre (`golpesQuePodem`, `GOLPES_DA_CAPTURA` em conta/habilidades.ts): o "Golpe normal" (o
+    da arma, só com uma na mão), os Socos e o Chute; o cavalo tem as Patas (o salto) no lugar das mãos. Pergunta com
+    duas opções ou mais, com o último golpe daquela peça marcado (`jogo/ultimoGolpe.ts`, no aparelho; `data-marcada`).
+    Desligado nas Configurações ("Escolher o golpe na captura", `config.escolherGolpe`), volta ao de antes: só
+    pergunta com duas habilidades ou mais. Os socos, o chute e as patas deixam a habilidade e a arma de lado
+    (`armaNoGolpe`, em lanceAnimado): a peça luta como quem não tem arma. O `jogar` dos testes joga como desligado;
+    `jogar(de, para, true)` pergunta. A escolha vai em
+    `executarLanceComAnimacao({ ..., habilidade })`; sem escolha vale a do primeiro bloco que pode. A máquina varia
+    (`golpeDaMaquina`): a habilidade 6 em 10 vezes, quando tem; do resto, o golpe da arma 7 em 10, e as mãos. Na partida contra
     outra pessoa a habilidade (escolhida ou a única) vai no lance (`enviarLance(..., habilidade)`); o servidor só
-    repassa se a peça a tem equipada num bloco (`habilidadeConferida`; se não confere, relê o banco uma vez, pra quem
+    repassa se a peça a tem equipada num bloco, ou se é um golpe de sempre dela (`GOLPES_DE_SEMPRE`; as patas só no
+    cavalo) (`habilidadeConferida`; se não confere, relê o banco uma vez, pra quem
     equipou depois de entrar) e o adversário vê a mesma (`andamento.habilidadesDaSala`, pelo número do lance). O lance
     sai antes do estado inteiro: ao contrário, o outro aparelho enfileiraria o lance sem a habilidade. Na promoção com
     captura, a peça da promoção vem antes.
@@ -652,6 +669,18 @@ As pastas de `src` são por função:
 - O peão sem arma não faz os movimentos da katana (bug visto pelo usuário, 29/11): a katana do modelo some, mas os dados
   do saque ficavam, e os gestos sacavam e guardavam com a mão vazia. Agora `espadaRPG.semLamina` (em `vestirPeca`) faz o
   sacar e o guardar não acontecerem, e ele só faz os gestos de mão livre (os outros são feitos segurando a espada).
+- As peças têm mãos (pedido do usuário, 5/12; o modelo acabava no punho): `maosDeSempre`, em equipamentos.ts, a palma,
+  os quatro dedos meio dobrados e o polegar, em blocos na cor do corpo, presos ao osso da mão. As manoplas e as garras
+  ficam no lugar delas. A espada e as kunais andaram pra frente pra o cabo ficar dentro da mão.
+- A arma nas costas (pedido do usuário, 5/12): nos socos e no chute escolhidos com uma arma na mão, a do bispo, da
+  rainha e do rei (cajado, cristal, lua, cetro; não têm bainha) vai pras costas, atravessada, com o enfeite pra cima, e
+  volta pra mão quando a peça chega na casa (`chegou` em lanceAnimado). Fica em `pecas/armaNasCostas.ts`: as malhas da
+  arma de mão são a camada `naMao` (`userData.armaNaMao`, fora da junção das malhas); elas somem e uma cópia parada
+  vai pro osso do peito, na conta da pele (inverso da ligação do osso × volta pras costas × matriz de ligação). O cajado
+  de sempre do bispo, que vem no modelo, é recortado pra uma malha própria (`separarDoModelo`); ela divide os vértices
+  com o corpo, então a arma é medida pelos triângulos dela, não pela caixa da geometria. As do peão vão pra bainha e
+  pras bolsas (`embainharAntes`), e a da torre só aparece no golpe. A Empurrão da rainha, que luta com as palmas,
+  também pendura a arma. `testar-armas` confere a cópia nas costas e a volta (`armasNasCostas`).
 - Sem arma (`userData.arma === 'nenhuma'`), toda peça menos o cavalo, que pisoteia com as patas, vai até a vítima e luta
   com o corpo (`src/tabuleiro/combate/lutaSemArma.ts`): um jab e um direto, ou um chute de frente, sorteados, com sons próprios
   (`soco:jab`, `soco`, `chute:ar`, `chute`). A pose vai osso por osso por cima do clipe, com o IK de dois ossos de
@@ -921,7 +950,8 @@ sem interface). Os .fbx e o .blend ficam só nesta máquina e não vão pro git.
 - Clipes: Parado, Gesto1/2, Walk, Attack1..N, Mortal, MortalTombo. Materiais: Corpo/Detalhe/Coroa/Brilho.
 - Sem arma, as peças lutam com socos e chutes feitos em código (ver Personalização). O cavalo é um cavaleiro
   com ossos de cavalo e clipes procedurais. A torre usa a marreta feita em código (`posarComMarreta`, IK de dois
-  ossos depois do mixer).
+  ossos depois do mixer). O machado vai numa mão só (pedido do usuário, 5/12): a direita, perto da ponta do cabo, com a
+  arma do lado dela (`LADO_DO_MACHADO`, `porArmaNaPose`, também na vitrine); a mão esquerda fica com o clipe.
 - As interações amigáveis sorteadas (dois aliados trocando um gesto a cada 6 a 13 s) esperam o lance acabar
   (`lancesEmAndamento`): o gesto começa outra sequência na peça (`novaSequenciaRPG`), e uma captura que esperava a
   senha dela perdia o golpe e travava o jogo. A luta sem arma só para se outro jogo entrar (`vigente`).

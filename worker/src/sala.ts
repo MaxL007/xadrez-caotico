@@ -77,9 +77,15 @@ function lerVestimenta(texto: string | null): Vestimenta {
   }
 }
 
-/** A habilidade que veio com o lance vale se a peça que capturou a tem equipada num dos blocos; senão, nenhuma. */
+/** Os golpes de sempre que quem joga pode escolher na captura, sem comprar nada (`GOLPES_DA_CAPTURA` em
+ * src/conta/habilidades.ts): o da arma na mão, os socos e o chute; o cavalo, as patas no lugar das mãos. */
+const GOLPES_DE_SEMPRE = ['normal', 'socos', 'chute', 'patas']
+
+/** A habilidade que veio com o lance vale se a peça que capturou a tem equipada num dos blocos; um golpe de sempre vale
+ * se é desta peça (a arma na mão o aparelho confere: sem ela, o golpe "normal" vira os socos lá); senão, nenhuma. */
 function habilidadeConferida(vestimenta: Vestimenta | undefined, peca: string, captura: boolean, pedida: unknown): string | null {
   if (!captura || typeof pedida !== 'string' || pedida.length > 40) return null
+  if (GOLPES_DE_SEMPRE.includes(pedida)) return pedida === 'normal' || (pedida === 'patas') === (peca === 'n') ? pedida : null
   const daPeca = vestimenta?.[peca]
   return daPeca && BLOCOS_DE_HABILIDADE.some((bloco) => daPeca[bloco] === pedida) ? pedida : null
 }

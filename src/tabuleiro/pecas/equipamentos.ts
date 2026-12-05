@@ -22,7 +22,8 @@ type Papel = keyof MateriaisDaPeca
 /** Um osso só, ou dois misturados pela altura do vértice (o tronco dobra entre o quadril e o peito). */
 type Osso = string | { baixo: string; alto: string; y0: number; y1: number }
 
-/** `naMao`/`naBainha`: a espada do peão, que aparece e some conforme ele saca e guarda. */
+/** `naMao`/`naBainha`: a espada do peão, que aparece e some conforme ele saca e guarda; `naMao` também é a arma de mão do
+ * bispo, da rainha e do rei, que vai pras costas na luta de mãos (armaNasCostas.ts). */
 type Camada = 'fixa' | 'naMao' | 'naBainha'
 
 interface Parte {
@@ -105,6 +106,30 @@ const MAOS: Record<string, () => Parte[]> = {
       ),
     ),
   ],
+}
+
+/** As mãos de sempre (pedido do usuário, 5/12: o modelo não tinha mão, o braço acabava no punho): a palma, os quatro
+ * dedos meio dobrados (os do meio mais compridos) e o polegar pra frente, em blocos como o resto da peça e na cor do
+ * corpo. Presas no osso da mão: seguem os clipes, os golpes e as pegadas das armas. As manoplas e as garras cobrem a mão
+ * e ficam no lugar delas. Sem `parte`: não são equipamento (a promoção não as esconde, a vitrine não as lista). */
+function maosDeSempre(): Parte[] {
+  // [z, comprimento] de cada dedo, do mínimo (atrás) ao indicador (na frente)
+  const dedos: [number, number][] = [
+    [-0.0225, 0.038],
+    [-0.0075, 0.046],
+    [0.0075, 0.047],
+    [0.0225, 0.042],
+  ]
+  return porLado((s, lado) => {
+    const osso = `${lado}Hand`
+    return [
+      { geo: caixa(0.062, 0.034, 0.064, 0.01), papel: 'armadura', osso, pos: [s * 0.356, 0.565, 0.002] },
+      ...dedos.map(
+        ([z, comprimento]): Parte => ({ geo: caixa(comprimento, 0.021, 0.0142, 0.005), papel: 'armadura', osso, pos: [s * (0.381 + comprimento / 2), 0.558, z], rot: [0, 0, -s * 0.38] }),
+      ),
+      { geo: caixa(0.04, 0.021, 0.017, 0.005), papel: 'armadura', osso, pos: [s * 0.35, 0.56, 0.04], rot: [0, -s * 0.6, 0] },
+    ]
+  })
 }
 
 // --- peito ----------------------------------------------------------------------------------------
@@ -222,12 +247,14 @@ const MAO_DO_CAJADO: Record<string, [1 | -1, Lado]> = { b: [1, 'Left'], q: [-1, 
 function espadaNaMao(): Parte[] {
   const osso = 'RightHand'
   const z = 0.006
+  // com as mãos (5/12), o cabo fica dentro da mão e a guarda logo depois dos dedos
+  const x = (x: number) => x - 0.035
   return [
-    { geo: cilindro(0.0105, 0.0105, 0.085, 8), papel: 'detalhe', osso, pos: [-0.3425, Y_MAO, z], rot: [0, 0, Math.PI / 2], camada: 'naMao' },
-    { geo: esfera(0.017, 8, 6), papel: 'coroa', osso, pos: [-0.296, Y_MAO, z], camada: 'naMao' },
-    { geo: caixa(0.014, 0.02, 0.096, 0.004), papel: 'coroa', osso, pos: [-0.39, Y_MAO, z], camada: 'naMao' },
-    { geo: caixa(0.27, 0.008, 0.036, 0.003), papel: 'lamina', osso, pos: [-0.53, Y_MAO, z], camada: 'naMao' },
-    { geo: new THREE.BoxGeometry(0.025, 0.008, 0.025), papel: 'lamina', osso, pos: [-0.664, Y_MAO, z], rot: [0, Math.PI / 4, 0], camada: 'naMao' },
+    { geo: cilindro(0.0105, 0.0105, 0.085, 8), papel: 'detalhe', osso, pos: [x(-0.3425), Y_MAO, z], rot: [0, 0, Math.PI / 2], camada: 'naMao' },
+    { geo: esfera(0.017, 8, 6), papel: 'coroa', osso, pos: [x(-0.296), Y_MAO, z], camada: 'naMao' },
+    { geo: caixa(0.014, 0.02, 0.096, 0.004), papel: 'coroa', osso, pos: [x(-0.39), Y_MAO, z], camada: 'naMao' },
+    { geo: caixa(0.27, 0.008, 0.036, 0.003), papel: 'lamina', osso, pos: [x(-0.53), Y_MAO, z], camada: 'naMao' },
+    { geo: new THREE.BoxGeometry(0.025, 0.008, 0.025), papel: 'lamina', osso, pos: [x(-0.664), Y_MAO, z], rot: [0, Math.PI / 4, 0], camada: 'naMao' },
   ]
 }
 
@@ -237,13 +264,15 @@ function espadaNaMao(): Parte[] {
 function kunaiNaMao(s: 1 | -1, lado: Lado): Parte[] {
   const osso = `${lado}Hand`
   const z = 0.006
+  // com as mãos (5/12), o cabo fica dentro da mão e a lâmina sai depois dos dedos
+  const x = (x: number) => s * (x + 0.06)
   return [
     // o anel, mais grosso, e o cabo enrolado com três faixas
-    { geo: new THREE.TorusGeometry(0.015, 0.0042, 6, 16), papel: 'coroa', osso, pos: [s * 0.264, Y_MAO, z], camada: 'naMao' },
-    { geo: cilindro(0.0075, 0.0075, 0.058, 8), papel: 'detalhe', osso, pos: [s * 0.309, Y_MAO, z], rot: [0, 0, Math.PI / 2], camada: 'naMao' },
-    ...[0.289, 0.309, 0.329].map((x): Parte => ({ geo: cilindro(0.0088, 0.0088, 0.005, 8), papel: 'coroa', osso, pos: [s * x, Y_MAO, z], rot: [0, 0, Math.PI / 2], camada: 'naMao' })),
+    { geo: new THREE.TorusGeometry(0.015, 0.0042, 6, 16), papel: 'coroa', osso, pos: [x(0.264), Y_MAO, z], camada: 'naMao' },
+    { geo: cilindro(0.0075, 0.0075, 0.058, 8), papel: 'detalhe', osso, pos: [x(0.309), Y_MAO, z], rot: [0, 0, Math.PI / 2], camada: 'naMao' },
+    ...[0.289, 0.309, 0.329].map((v): Parte => ({ geo: cilindro(0.0088, 0.0088, 0.005, 8), papel: 'coroa', osso, pos: [x(v), Y_MAO, z], rot: [0, 0, Math.PI / 2], camada: 'naMao' })),
     // a lâmina em folha, maior
-    { geo: new THREE.OctahedronGeometry(0.02), papel: 'lamina', osso, pos: [s * 0.384, Y_MAO, z], esc: [2.45, 0.36, 1.5], camada: 'naMao' },
+    { geo: new THREE.OctahedronGeometry(0.02), papel: 'lamina', osso, pos: [x(0.384), Y_MAO, z], esc: [2.45, 0.36, 1.5], camada: 'naMao' },
   ]
 }
 const kunaisNasMaos = () => porLado(kunaiNaMao)
@@ -647,6 +676,36 @@ function esconderNaMalha(malha: THREE.SkinnedMesh, regras: Esconder[]) {
   malha.geometry = nova
 }
 
+/** Tira do modelo o que segue a regra e põe numa malha com esqueleto própria (`nome`), no mesmo lugar e com os mesmos
+ * ossos: o cajado de sempre, que precisa sumir sozinho (vai pras costas). A malha nova guarda a marca do material, pra
+ * promoção ainda achar o cajado nela (`cajadoQueVoa`). */
+function separarDoModelo(malhas: THREE.SkinnedMesh[], regra: Esconder, nome: string): THREE.SkinnedMesh[] {
+  const separadas: THREE.SkinnedMesh[] = []
+  for (const malha of malhas) {
+    const { dentro, fora } = separarTriangulos(malha, [regra])
+    if (dentro.length === 0 || !malha.parent) continue
+    const geo = new THREE.BufferGeometry()
+    for (const atributo of Object.keys(malha.geometry.attributes)) geo.setAttribute(atributo, malha.geometry.getAttribute(atributo))
+    geo.setIndex(dentro)
+    const parte = new THREE.SkinnedMesh(geo, malha.material)
+    parte.name = nome
+    parte.userData.material = malha.userData.material
+    parte.castShadow = malha.castShadow
+    parte.receiveShadow = malha.receiveShadow
+    parte.frustumCulled = false
+    parte.position.copy(malha.position)
+    parte.quaternion.copy(malha.quaternion)
+    parte.scale.copy(malha.scale)
+    parte.bind(malha.skeleton, malha.bindMatrix)
+    malha.parent.add(parte)
+    const semEla = malha.geometry.clone()
+    semEla.setIndex(fora)
+    malha.geometry = semEla
+    separadas.push(parte)
+  }
+  return separadas
+}
+
 /** O que do modelo segue a regra, como malha comum e parada: é o que vai pro expositor quando o equipamento é o que já
  * vem no modelo, como a katana e os cajados. */
 function pedacoDoModelo(grupo: THREE.Object3D, regra: Esconder): THREE.Group {
@@ -730,14 +789,19 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     partes.push(...daParte(montar(), parte))
     if (parte === 'ombros') regras.push(ESCONDER.ombros)
   }
+  // as mãos, quando nada as cobre
+  if (!MAOS[escolha('maos') ?? '']) partes.push(...maosDeSempre())
 
   // sem escolha, a peça fica sem arma: as armas saem pela Loja. A katana e o cajado de sempre vêm no modelo
   const arma = escolha('arma') ?? 'nenhuma'
   const maoDoCajado = MAO_DO_CAJADO[tipo]
   if (maoDoCajado && arma !== 'cajado') {
     regras.push(ESCONDER.cajado)
-    if (CAJADOS[arma]) partes.push(...daParte(CAJADOS[arma](...maoDoCajado), 'arma'))
+    // na camada da mão: a arma vai pras costas na luta de mãos (armaNasCostas.ts), e a malha dela fica à parte
+    if (CAJADOS[arma]) partes.push(...daParte(CAJADOS[arma](...maoDoCajado), 'arma').map((p): Parte => ({ ...p, camada: 'naMao' })))
   }
+  // o cajado de sempre, que vem no modelo, sai dele pra uma malha própria na camada da mão, pelo mesmo motivo
+  const cajadoDoModeloNaMao = maoDoCajado && arma === 'cajado' ? separarDoModelo(malhas, ESCONDER.cajado, 'vestimenta:naMao:cajado') : []
   // a arma escolhida fica na peça: o golpe da captura depende dela
   grupo.userData.arma = arma
   // o livro de magia do bispo não vai na mão: flutua ao lado dele (livroFlutuante.ts), um grupo da peça fora do esqueleto
@@ -811,6 +875,9 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     if (camada === 'naMao') naMao.push(malha)
     if (camada === 'naBainha') naBainha.push(malha)
   }
+
+  // a arma de mão do bispo, da rainha e do rei (os cajados): o que vai pras costas na luta de mãos
+  if (maoDoCajado) grupo.userData.armaNaMao = [...naMao, ...cajadoDoModeloNaMao]
 
   // a katana some de vez: a espada nova, se houver, toma o lugar dela no sacar e guardar
   const espada = grupo.userData.espadaRPG as EspadaDoPeao | undefined

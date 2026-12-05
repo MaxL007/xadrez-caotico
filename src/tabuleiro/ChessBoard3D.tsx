@@ -46,7 +46,8 @@ import { atualizarMarretadas } from './combate/marreta'
 import { garantirModelosRPG, modelosRPG } from './pecas/modelosRPG'
 import { buildPieceMesh } from './pecas/montarPeca'
 import { assinaturaDaVestimenta, definirVestimenta, vestimenta } from './pecas/vestimenta'
-import { habilidadesQuePodem, textoDoNome } from '../conta/habilidades'
+import { ehGolpeDaCaptura, golpesQuePodem, habilidadesQuePodem, textoDoNome } from '../conta/habilidades'
+import { guardarUltimoGolpe, ultimoGolpe } from '../jogo/ultimoGolpe'
 import { montarExpositor, montarVitrine } from './pecas/vitrine'
 import { montarCena, QUALIDADES } from './cena/montarCena'
 import { aquecerEfeitos } from './cena/aquecerEfeitos'
@@ -66,8 +67,21 @@ import { criarPartidaContraMaquina, PAUSA_MAQUINA_MS } from './fluxo/partidaCont
 
 
 
-/** Na escolha da habilidade da captura, um sinal pra cada uma (a do catálogo sem sinal fica com o brilho). */
-const ICONE_DA_HABILIDADE: Record<string, string> = { retalhamento: '⚔️', puxao: '🌀', dempsey: '🥊', empurrao: '💨', espiral: '🌪️', trovao: '⚡', presenca: '👑' }
+/** Na escolha da captura, um sinal pra cada habilidade e golpe (a do catálogo sem sinal fica com o brilho). */
+const ICONE_DA_HABILIDADE: Record<string, string> = {
+  retalhamento: '⚔️',
+  puxao: '🌀',
+  dempsey: '🥊',
+  empurrao: '💨',
+  espiral: '🌪️',
+  caixao: '⏳',
+  trovao: '⚡',
+  presenca: '👑',
+  normal: '🗡️',
+  socos: '👊',
+  chute: '🦶',
+  patas: '🐎',
+}
 
 const PECAS_PROMOCAO: { peca: PecaPromocao; nome: ChaveTexto; branca: string; preta: string }[] = [
   { peca: 'q', nome: 'promocao.rainha', branca: '♕', preta: '♛' },
@@ -232,8 +246,9 @@ export function ChessBoard3D() {
   const [promocaoPendente, setPromocaoPendente] = useState<'w' | 'b' | null>(null)
   const resolverPromocaoRef = useRef<((peca: PecaPromocao | null) => void) | null>(null)
   useFecharComEsc(() => resolverPromocaoRef.current?.(null), promocaoPendente !== null)
-  // a captura com duas ou mais habilidades equipadas: quem joga escolhe qual usar (os blocos de habilidade)
-  const [habilidadesNaEscolha, setHabilidadesNaEscolha] = useState<string[] | null>(null)
+  // a captura: quem joga escolhe o golpe (as habilidades equipadas e os golpes de sempre), com o último daquela peça
+  // marcado; com a escolha desligada nas Configurações, só quando há duas habilidades ou mais (os blocos de habilidade)
+  const [habilidadesNaEscolha, setHabilidadesNaEscolha] = useState<{ opcoes: string[]; marcada: string } | null>(null)
   const resolverHabilidadeRef = useRef<((id: string | null) => void) | null>(null)
   useFecharComEsc(() => resolverHabilidadeRef.current?.(null), habilidadesNaEscolha !== null)
   const [resultadoOverlay, setResultadoOverlay] = useState<FimDaPartida | null>(null)
@@ -930,7 +945,8 @@ export function ChessBoard3D() {
       }
     }
 
-    function tentarMover(destino: Square) {
+    /** `semPerguntarGolpe`: os ganchos de teste jogam como com a escolha do golpe desligada, a não ser que peçam. */
+    function tentarMover(destino: Square, { semPerguntarGolpe = false } = {}) {
       const chess = chessRef.current
       const origem = selecionadaRef.current
       if (!origem) return
@@ -953,16 +969,20 @@ export function ChessBoard3D() {
         })
         conexaoDaSala?.enviarLance(numeroDoLance, origem, destino, promotion, habilidade)
       }
-      // a captura de uma peça com duas ou mais habilidades: o lance só sai depois de escolher qual usar. Cancelando,
-      // a peça fica onde está e a vez continua de quem ia jogar. Na partida contra outra pessoa a escolha vai junto
-      // com o lance, e o adversário vê a mesma habilidade (as peças desta conta estão vestidas na tela dele)
+      // a captura: o lance só sai depois de escolher o golpe (pedido do usuário, 5/12: em toda captura, com as
+      // habilidades, o golpe da arma, os socos e o chute; o cavalo, as patas), com o último daquela peça marcado.
+      // Desligado nas Configurações, como antes: só pergunta com duas habilidades ou mais. Cancelando, a peça fica onde
+      // está e a vez continua de quem ia jogar. Na partida contra outra pessoa a escolha vai junto com o lance, e o
+      // adversário vê o mesmo golpe (as peças desta conta estão vestidas na tela dele)
       const escolherHabilidadeEJogar = (promotion?: PecaPromocao) => {
         const lance = chess.moves({ square: origem, verbose: true }).find((m) => m.to === destino)
         const mesh = pieceMeshBySquare.get(origem)
-        const opcoes =
-          lance?.captured && mesh?.userData.acoesRPG && lance.color === vestimenta.cor
-            ? habilidadesQuePodem(vestimenta.escolhas[lance.piece] ?? {}, lance.piece, (mesh.userData.arma as string | undefined) ?? 'nenhuma')
-            : []
+        const minha = Boolean(lance?.captured && mesh?.userData.acoesRPG && lance.color === vestimenta.cor)
+        const peca = lance?.piece ?? 'p'
+        const arma = (mesh?.userData.arma as string | undefined) ?? 'nenhuma'
+        const habilidades = minha ? habilidadesQuePodem(vestimenta.escolhas[peca] ?? {}, peca, arma) : []
+        const perguntar = minha && configRef.current.escolherGolpe && !semPerguntarGolpe
+        const opcoes = perguntar ? [...habilidades, ...golpesQuePodem(peca, arma)] : habilidades
         if (opcoes.length < 2) {
           // com uma só, ela vai no lance do mesmo jeito: o adversário vê a habilidade mesmo que esta conta a tenha
           // equipado depois de entrar na partida
@@ -972,9 +992,12 @@ export function ChessBoard3D() {
         resolverHabilidadeRef.current = (id) => {
           resolverHabilidadeRef.current = null
           setHabilidadesNaEscolha(null)
-          if (id) jogar(promotion, id)
+          if (!id) return
+          if (perguntar) guardarUltimoGolpe(peca, id)
+          jogar(promotion, id)
         }
-        setHabilidadesNaEscolha(opcoes)
+        const ultimo = perguntar ? ultimoGolpe(peca) : undefined
+        setHabilidadesNaEscolha({ opcoes, marcada: ultimo && opcoes.includes(ultimo) ? ultimo : opcoes[0] })
       }
       if (!chess.moves({ square: origem, verbose: true }).some((m) => m.to === destino && m.promotion)) {
         escolherHabilidadeEJogar()
@@ -1826,23 +1849,30 @@ export function ChessBoard3D() {
             <div className="w-full max-w-sm rounded-xl bg-[#1c120a] p-4 text-center text-[#f5e6c8] shadow-xl ring-1 ring-[#c9a24a]/60" data-escolha-de-habilidade>
               <h3 className="mb-1 font-display text-base font-semibold">{t('habilidade.escolher')}</h3>
               <p className="mb-4 text-xs text-[#c9b48a]">{t('habilidade.escolherTexto')}</p>
-              <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${habilidadesNaEscolha.length}, minmax(0, 1fr))` }}>
-                {habilidadesNaEscolha.map((id, i) => (
-                  <button
-                    key={id}
-                    type="button"
-                    autoFocus={i === 0}
-                    onClick={() => resolverHabilidadeRef.current?.(id)}
-                    className="flex flex-col items-center gap-1.5 rounded-xl border border-[#c9a24a]/60 px-2 py-3 transition hover:bg-[#3a2614] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675]"
-                    data-escolher-habilidade={id}
-                  >
-                    <span aria-hidden className="text-2xl leading-none">
-                      {ICONE_DA_HABILIDADE[id] ?? '✨'}
-                    </span>
-                    <span className="text-xs font-semibold">{t(textoDoNome(id))}</span>
-                    <span className="text-[0.6rem] text-[#c9b48a]">{t('habilidade.bloco', { n: i + 1 })}</span>
-                  </button>
-                ))}
+              <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(habilidadesNaEscolha.opcoes.length, 3)}, minmax(0, 1fr))` }}>
+                {habilidadesNaEscolha.opcoes.map((id, i) => {
+                  const golpe = ehGolpeDaCaptura(id)
+                  const marcada = id === habilidadesNaEscolha.marcada
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      autoFocus={marcada}
+                      onClick={() => resolverHabilidadeRef.current?.(id)}
+                      className={`flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 transition hover:bg-[#3a2614] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675] ${marcada ? 'border-[#e6c675] bg-[#3a2614]' : 'border-[#c9a24a]/60'}`}
+                      data-escolher-habilidade={id}
+                      data-marcada={marcada || undefined}
+                    >
+                      <span aria-hidden className="text-2xl leading-none">
+                        {ICONE_DA_HABILIDADE[id] ?? '✨'}
+                      </span>
+                      <span className="text-xs font-semibold">{t(golpe ? `golpe.${id}` : textoDoNome(id))}</span>
+                      <span className="text-[0.6rem] text-[#c9b48a]">
+                        {marcada && habilidadesNaEscolha.opcoes.length > 2 ? t('golpe.ultimo') : golpe ? t(`golpe.${id}Dica`) : t('habilidade.bloco', { n: i + 1 })}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
               <button type="button" onClick={() => resolverHabilidadeRef.current?.(null)} className="mt-4 text-xs text-[#c9b48a] underline hover:text-[#f5e6c8]">
                 {t('promocao.voltar')}

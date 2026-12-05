@@ -24,6 +24,9 @@ export interface ConfigXadrez {
   menosMovimento: boolean
   /** Mostra a lista de lances e as partidas embaixo do tabuleiro. */
   registro: boolean
+  /** A cada captura, pergunta como a peça captura: uma habilidade, a arma, os socos, o chute (pedido do usuário, 5/12).
+   * Desligado, como antes: só pergunta com duas habilidades ou mais, e a peça escolhe o resto sozinha. */
+  escolherGolpe: boolean
   /** Dá pra girar e aproximar o tabuleiro arrastando; desligado, a câmera fica parada. */
   telaMovel: boolean
   idioma: Idioma
@@ -55,6 +58,7 @@ const PADRAO: ConfigXadrez = {
   toque: true,
   menosMovimento: false,
   registro: true,
+  escolherGolpe: true,
   telaMovel: true,
   idioma: 'pt-BR',
   dificuldade: 'intermediario',
