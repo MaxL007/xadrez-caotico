@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ChaveTexto, Idioma, Traduzir } from '../textos/idiomas'
-import { convidarAmigo, criarSala, desbloquear, entrarEmSala, ErroDoServidor, listarSalas, recusarSala, removerAmigo, useSessao, verPerfil, type Amigos, type Jogador, type Perfil, type SalaNaLista } from '../dados/servidor'
+import { convidarAmigo, criarSala, desbloquear, entrarEmSala, ErroDoServidor, listarSalas, recusarSala, removerAmigo, trocarConvite, useSessao, verPerfil, type Amigos, type Jogador, type Perfil, type SalaNaLista } from '../dados/servidor'
 import { Avatar, MeuId, Placar } from './ElementosDoJogador'
 import { PainelConta } from './PainelConta'
 import { LeitorDeQrCode, QrCode } from './QrCode'
@@ -117,14 +117,46 @@ const mensagemDoConvite = (t: Traduzir, resultado: ResultadoDoConvite) => {
   return t('conta.erroConexao')
 }
 
-/** O convite fixo de quem joga: o link pra mandar, o QR Code pra mostrar e a câmera pra ler o de um amigo. */
-function ConvitePorLink({ t, codigo, onLido }: { t: Traduzir; codigo: string; onLido: () => Promise<void> }) {
-  const link = linkDoConvite(codigo)
+const UM_DIA_MS = 24 * 60 * 60 * 1000
+
+/** Até quando o pedido sem resposta vale (some 30 dias depois de feito). */
+function PrazoDoPedido({ t, expiraEm }: { t: Traduzir; expiraEm?: number }) {
+  if (!expiraEm) return null
+  const dias = Math.ceil((expiraEm - Date.now()) / UM_DIA_MS)
+  return (
+    <span className="block text-[0.7rem] font-normal text-[#8f7a58]" data-prazo-do-pedido={dias}>
+      {dias <= 0 ? t('amigos.expiraHoje') : dias === 1 ? t('amigos.expiraUmDia') : t('amigos.expiraEm', { n: dias })}
+    </span>
+  )
+}
+
+/** O convite de quem joga: o link pra mandar, o QR Code pra mostrar e a câmera pra ler o de um amigo. O link fica o
+ * mesmo até a pessoa gerar outro (o antigo deixa de valer). */
+function ConvitePorLink({ t, codigo, onAtualizar }: { t: Traduzir; codigo: string; onAtualizar: () => Promise<void> }) {
+  // o link novo vale na hora, antes de a lista de amigos voltar com ele (e mesmo se ela não voltar)
+  const [trocado, setTrocado] = useState<{ de: string; para: string } | null>(null)
+  const link = linkDoConvite(trocado?.de === codigo ? trocado.para : codigo)
   const [copiado, setCopiado] = useState(false)
   const [mostrandoQr, setMostrandoQr] = useState(false)
   const [lendo, setLendo] = useState(false)
   const [aviso, setAviso] = useState('')
+  const [trocando, setTrocando] = useState<'pergunta' | 'enviando' | null>(null)
   const lidoRef = useRef('')
+
+  async function gerarOutro() {
+    setTrocando('enviando')
+    try {
+      const { meuConvite } = await trocarConvite()
+      setTrocado({ de: codigo, para: meuConvite })
+      setCopiado(false)
+      setAviso(t('amigos.novoLinkPronto'))
+      await onAtualizar()
+    } catch (falha) {
+      setAviso(t(mensagemDeErro(falha)))
+    } finally {
+      setTrocando(null)
+    }
+  }
 
   async function aoLer(texto: string) {
     // a câmera lê o mesmo código várias vezes por segundo: cada leitura vale uma vez
@@ -137,7 +169,7 @@ function ConvitePorLink({ t, codigo, onLido }: { t: Traduzir; codigo: string; on
     }
     setLendo(false)
     setAviso(mensagemDoConvite(t, resultado))
-    await onLido()
+    await onAtualizar()
   }
 
   return (
@@ -164,6 +196,30 @@ function ConvitePorLink({ t, codigo, onLido }: { t: Traduzir; codigo: string; on
         <div className="flex justify-center py-1">
           <QrCode texto={link} tamanho={208} rotulo={t('amigos.mostrarQr')} />
         </div>
+      )}
+      {trocando ? (
+        <div className="space-y-1.5 rounded-lg border border-[#c9a24a]/30 px-2.5 py-2" data-troca-do-link>
+          <p className="text-xs text-[#c9b48a]">{t('amigos.novoLinkPergunta')}</p>
+          <div className="flex gap-1.5">
+            <button type="button" className={botaoPequeno} disabled={trocando === 'enviando'} onClick={() => void gerarOutro()}>
+              {t('amigos.novoLinkConfirmar')}
+            </button>
+            <button type="button" className={botaoPequeno} disabled={trocando === 'enviando'} onClick={() => setTrocando(null)}>
+              {t('amigos.cancelar')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className={botaoLink}
+          onClick={() => {
+            setAviso('')
+            setTrocando('pergunta')
+          }}
+        >
+          {t('amigos.novoLink')}
+        </button>
       )}
       <button
         type="button"
@@ -402,7 +458,10 @@ export function PainelAmigos({
             <div key={j.idJogador} className="space-y-2" data-pedido={j.idJogador}>
               <p className="flex items-center gap-2 text-sm">
                 <Avatar jogador={j} tamanho={32} />
-                <span className="min-w-0">{t('amigos.querSerAmigo', { nome: j.nome })}</span>
+                <span className="min-w-0">
+                  {t('amigos.querSerAmigo', { nome: j.nome })}
+                  <PrazoDoPedido t={t} expiraEm={j.expiraEm} />
+                </span>
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" className={botaoCor} disabled={enviando} onClick={() => void mudar(() => convidarAmigo(j.idJogador))}>
@@ -418,7 +477,7 @@ export function PainelAmigos({
       )}
       {modoAvancado() && <AdversarioAutomatico t={t} onAbrirSala={onAbrirSala} />}
       {amigos && <MeuId t={t} id={amigos.meuId} />}
-      {amigos && <ConvitePorLink t={t} codigo={amigos.meuConvite} onLido={onAtualizar} />}
+      {amigos && <ConvitePorLink t={t} codigo={amigos.meuConvite} onAtualizar={onAtualizar} />}
       <ConvidarAmigos t={t} onConvidou={onAtualizar} />
       {avisoDeErro}
 
@@ -502,8 +561,11 @@ export function PainelAmigos({
         <div className={secao}>
           <p className="mb-1 text-sm font-medium">{t('amigos.convitesEnviados')}</p>
           {amigos.convitesEnviados.map((j) => (
-            <div key={j.idJogador} className="flex items-center justify-between gap-2 py-1">
-              <p className="min-w-0 truncate text-sm">{j.nome}</p>
+            <div key={j.idJogador} className="flex items-center justify-between gap-2 py-1" data-enviado={j.idJogador}>
+              <p className="min-w-0 truncate text-sm">
+                {j.nome}
+                <PrazoDoPedido t={t} expiraEm={j.expiraEm} />
+              </p>
               <button type="button" className={botaoPequeno} disabled={enviando} onClick={() => void mudar(() => removerAmigo(j.idJogador))}>
                 {t('amigos.cancelar')}
               </button>

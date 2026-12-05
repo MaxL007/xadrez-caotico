@@ -18,7 +18,7 @@ import { PainelPrivacidade } from './PainelPrivacidade'
 import { marcarPasseioVisto, PasseioInicial, passeioJaVisto, passeioNaAutomacao } from './PasseioInicial'
 import { instalarAplicativo, useAplicativo } from '../app/aplicativo'
 import { avisosJaPerguntados, avisosSuportados, desligarAvisos, ligarAvisos, manterAvisos, marcarAvisosPerguntados, situacaoDosAvisos, type SituacaoDosAvisos } from '../app/notificacoes'
-import { dispensarAvisoDoConvite, guardarPedidosAvisados, pedidosAvisados, useConviteDeAmizade } from '../conta/conviteDeAmizade'
+import { aceitesAvisados, dispensarAvisoDoConvite, guardarAceitesAvisados, guardarPedidosAvisados, marcaDoAceite, pedidosAvisados, useConviteDeAmizade } from '../conta/conviteDeAmizade'
 import type { VitrineDaPeca } from '../tabuleiro/pecas/equipamentos'
 import type * as THREE from 'three'
 
@@ -442,8 +442,21 @@ export function MenuXadrez({
     guardarPedidosAvisados(sessao.usuario.id, novos)
     setAvisados({ usuario: sessao.usuario.id, ids: novos })
   }
+  // o aceite (pedido do usuário, 5/12): quem convidou fica sabendo quando o amigo confirma, uma vez por aceite
+  const [aceitesVistos, setAceitesVistos] = useState<{ usuario: string; marcas: string[] } | null>(null)
+  const marcasVistas = sessao ? (aceitesVistos?.usuario === sessao.usuario.id ? aceitesVistos.marcas : aceitesAvisados(sessao.usuario.id)) : []
+  const aceiteNovo = sessao && amigos ? amigos.amigos.find((a) => a.aceitouEm && !marcasVistas.includes(marcaDoAceite(a))) : undefined
+  function marcarAceitesVistos(marcas: string[]) {
+    if (!sessao || !amigos) return
+    // fica só o que o servidor ainda manda (os aceites da última semana)
+    const recentes = new Set(amigos.amigos.filter((a) => a.aceitouEm).map(marcaDoAceite))
+    const novas = [...new Set([...marcasVistas, ...marcas])].filter((marca) => recentes.has(marca))
+    guardarAceitesAvisados(sessao.usuario.id, novas)
+    setAceitesVistos({ usuario: sessao.usuario.id, marcas: novas })
+  }
   function abrirAmigos() {
     marcarAvisados(amigos?.convitesRecebidos.map((j) => j.idJogador) ?? [])
+    marcarAceitesVistos(amigos?.amigos.filter((a) => a.aceitouEm).map(marcaDoAceite) ?? [])
     setPainel('amigos')
   }
   // os avisos com o jogo fechado: a inscrição fica em dia a cada abertura (o navegador pode trocá-la, o idioma pode mudar)
@@ -550,7 +563,7 @@ export function MenuXadrez({
         </div>
       )}
 
-      {painel === 'inicio' && (conquistasNovas.length > 0 || premioDasVitorias > 0 || vitoriasSemPremio > 0 || pedidoNovo || textoDoLink) && (
+      {painel === 'inicio' && (conquistasNovas.length > 0 || premioDasVitorias > 0 || vitoriasSemPremio > 0 || pedidoNovo || aceiteNovo || textoDoLink) && (
         <div className="absolute left-1/2 top-14 z-20 flex w-max max-w-[90%] -translate-x-1/2 flex-col items-center gap-2">
           {premioDasVitorias > 0 && (
             <div role="status" className={`${avisoFlutuante} px-4 py-2`} data-aviso-vitoria>
@@ -579,6 +592,17 @@ export function MenuXadrez({
                 <span>{t('convite.pedido', { nome: pedidoNovo.nome })}</span>
               </button>
               <button type="button" aria-label={t('convite.fechar')} onClick={() => marcarAvisados([pedidoNovo.idJogador])} className="self-stretch px-3 text-[#c9b48a] hover:text-[#f5e6c8]">
+                ✕
+              </button>
+            </div>
+          )}
+          {aceiteNovo && (
+            <div role="status" className={avisoFlutuante} data-aviso-aceite={aceiteNovo.idJogador}>
+              <button type="button" onClick={abrirAmigos} className="flex min-w-0 items-center gap-2 py-2 pl-3 text-left">
+                <Avatar jogador={aceiteNovo} tamanho={30} />
+                <span>{t('convite.aceito', { nome: aceiteNovo.nome })}</span>
+              </button>
+              <button type="button" aria-label={t('convite.fechar')} onClick={() => marcarAceitesVistos([marcaDoAceite(aceiteNovo)])} className="self-stretch px-3 text-[#c9b48a] hover:text-[#f5e6c8]">
                 ✕
               </button>
             </div>

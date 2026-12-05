@@ -14,6 +14,7 @@ import {
   nomeParecido,
   nomeValido,
   novoCodigoDeRecuperacao,
+  PEDIDO_DE_AMIZADE_VALE_MS,
   protegerSegredo,
   segredoConfere,
   somarTentativa,
@@ -68,6 +69,10 @@ const TAMANHO_CODIGO = 8
 /** O código do convite por link: secreto, então mais longo que o ID (31^12, uns 59 bits). */
 const TAMANHO_CONVITE = 12
 const CONSULTAS_DE_CONVITE_POR_HORA = 60
+/** Trocar o link de convite (o antigo deixa de valer): de vez em quando, não em laço. */
+const TROCAS_DE_CONVITE_POR_HORA = 5
+/** O aceite novo vira aviso na tela inicial de quem convidou durante uma semana (quem fica dias sem abrir o jogo ainda vê). */
+const ACEITE_AVISADO_POR_MS = 7 * 24 * 60 * 60 * 1000
 /** O aparelho avisa a cada minuto; sem aviso há dois minutos e meio, o amigo está fora. */
 const ONLINE_MS = 150 * 1000
 /** Grava a presença no máximo a cada 45 s, pra cada aviso custar no máximo uma escrita. */
@@ -293,12 +298,13 @@ async function listarAmigos(pedido: Request, env: Ambiente) {
   const [eu, ligacoes, chamadas, bloqueados] = await Promise.all([
     env.DB.prepare('SELECT id_jogador, codigo_convite FROM usuarios WHERE id = ?1').bind(usuario.id).first<{ id_jogador: string; codigo_convite: string | null }>(),
     env.DB.prepare(
-      `SELECT u.id, u.id_jogador, u.nome, u.avatar, u.moldura, u.visto_em, a.solicitante_id, a.status FROM amizades a
-       JOIN usuarios u ON u.id = CASE a.solicitante_id WHEN ?1 THEN a.destinatario_id ELSE a.solicitante_id END
-       WHERE a.solicitante_id = ?1 OR a.destinatario_id = ?1 ORDER BY a.status = 'aceita' DESC, u.nome_parecido, u.nome LIMIT ?2`,
+      `SELECT u.id, u.id_jogador, u.nome, u.avatar, u.moldura, u.visto_em, a.solicitante_id, a.status, a.criada_em, a.aceita_em, a.aceita_por
+       FROM amizades a JOIN usuarios u ON u.id = CASE a.solicitante_id WHEN ?1 THEN a.destinatario_id ELSE a.solicitante_id END
+       WHERE (a.solicitante_id = ?1 OR a.destinatario_id = ?1) AND (a.status = 'aceita' OR a.criada_em >= ?3)
+       ORDER BY a.status = 'aceita' DESC, u.nome_parecido, u.nome LIMIT ?2`,
     )
-      .bind(usuario.id, LIGACOES_NA_LISTA)
-      .all<LinhaDeJogador & { id: string; visto_em: number | null; solicitante_id: string; status: string }>(),
+      .bind(usuario.id, LIGACOES_NA_LISTA, Date.now() - PEDIDO_DE_AMIZADE_VALE_MS)
+      .all<LinhaDeJogador & { id: string; visto_em: number | null; solicitante_id: string; status: string; criada_em: number; aceita_em: number | null; aceita_por: string | null }>(),
     env.DB.prepare(
       `SELECT codigo, criador_id, brancas_id, ritmo FROM salas
        WHERE (brancas_id = ?1 OR pretas_id = ?1) AND status = 'aguardando' AND criador_id <> ?1 ORDER BY criada_em DESC LIMIT ?2`,
@@ -314,13 +320,20 @@ async function listarAmigos(pedido: Request, env: Ambiente) {
   ])
   const amigos = ligacoes.results.filter((l) => l.status === 'aceita')
   const pendentes = ligacoes.results.filter((l) => l.status === 'pendente')
+  // o pedido mostra até quando vale, pros dois lados
+  const pedidoAberto = (l: (typeof pendentes)[number]) => ({ ...jogadorPublico(l), expiraEm: l.criada_em + PEDIDO_DE_AMIZADE_VALE_MS })
   return responder({
     meuId: eu?.id_jogador,
     meuConvite: eu?.codigo_convite ?? (await sortearConvite(env, usuario.id)),
-    // só amigo aceito vê se a pessoa está com o jogo aberto
-    amigos: amigos.map((amigo) => ({ ...jogadorPublico(amigo), online: estaOnline(amigo.visto_em) })),
-    convitesRecebidos: pendentes.filter((l) => l.solicitante_id !== usuario.id).map(jogadorPublico),
-    convitesEnviados: pendentes.filter((l) => l.solicitante_id === usuario.id).map(jogadorPublico),
+    // só amigo aceito vê se a pessoa está com o jogo aberto. `aceitouEm`: a amizade que o outro fez valer na última
+    // semana (confirmou o meu pedido ou abriu o meu link), pra tela inicial avisar
+    amigos: amigos.map((amigo) => ({
+      ...jogadorPublico(amigo),
+      online: estaOnline(amigo.visto_em),
+      ...(amigo.aceita_em && amigo.aceita_em > Date.now() - ACEITE_AVISADO_POR_MS && amigo.aceita_por !== usuario.id ? { aceitouEm: amigo.aceita_em } : {}),
+    })),
+    convitesRecebidos: pendentes.filter((l) => l.solicitante_id !== usuario.id).map(pedidoAberto),
+    convitesEnviados: pendentes.filter((l) => l.solicitante_id === usuario.id).map(pedidoAberto),
     // quem deixou de ser amigo não chama mais: a sala fica lá até expirar
     partidasRecebidas: chamadas.results.flatMap((s) => {
       const amigo = amigos.find((a) => a.id === s.criador_id)
@@ -353,9 +366,10 @@ async function convidarAmigo(pedido: Request, env: Ambiente) {
   if (ligacao?.solicitante_id === usuario.id) return responder({ ...jogadorPublico(alvo), status: 'pendente' })
   await exigirVaga(env, usuario.id)
 
-  // o outro já tinha convidado: os dois querem, então aceitar é convidar de volta
+  // o outro já tinha convidado: os dois querem, então aceitar é convidar de volta; quem convidou fica sabendo
   if (ligacao) {
-    await env.DB.prepare("UPDATE amizades SET status = 'aceita' WHERE solicitante_id = ?1 AND destinatario_id = ?2").bind(alvo.id, usuario.id).run()
+    await aceitar(env, alvo.id, usuario.id, usuario.id)
+    await avisarSemDemora(env, alvo.id, { tipo: 'amizade-aceita', amigo: usuario.nome })
     return responder({ ...jogadorPublico(alvo), status: 'aceita' })
   }
   await env.DB.prepare("INSERT INTO amizades (solicitante_id, destinatario_id, status, criada_em) VALUES (?1, ?2, 'pendente', ?3) ON CONFLICT DO NOTHING").bind(usuario.id, alvo.id, Date.now()).run()
@@ -363,15 +377,33 @@ async function convidarAmigo(pedido: Request, env: Ambiente) {
   return responder({ ...jogadorPublico(alvo), status: 'pendente' }, 201)
 }
 
-function ligacaoEntre(env: Ambiente, um: string, outro: string) {
-  return env.DB.prepare('SELECT solicitante_id, status FROM amizades WHERE (solicitante_id = ?1 AND destinatario_id = ?2) OR (solicitante_id = ?2 AND destinatario_id = ?1)')
+/** A ligação entre os dois. O pedido vencido (30 dias sem resposta) que a limpeza diária ainda não apagou sai aqui, pra
+ * um pedido novo poder entrar no lugar. */
+async function ligacaoEntre(env: Ambiente, um: string, outro: string) {
+  const ligacao = await env.DB.prepare(
+    'SELECT solicitante_id, destinatario_id, status, criada_em FROM amizades WHERE (solicitante_id = ?1 AND destinatario_id = ?2) OR (solicitante_id = ?2 AND destinatario_id = ?1)',
+  )
     .bind(um, outro)
-    .first<{ solicitante_id: string; status: string }>()
+    .first<{ solicitante_id: string; destinatario_id: string; status: string; criada_em: number }>()
+  if (ligacao?.status !== 'pendente' || ligacao.criada_em >= Date.now() - PEDIDO_DE_AMIZADE_VALE_MS) return ligacao
+  await env.DB.prepare("DELETE FROM amizades WHERE status = 'pendente' AND solicitante_id = ?1 AND destinatario_id = ?2").bind(ligacao.solicitante_id, ligacao.destinatario_id).run()
+  return null
 }
 
-/** Convites recebidos não contam: senão daria pra encher a lista de alguém e travar a conta dessa pessoa. */
+/** O pedido de `solicitante` pra `destinatario` vira amizade. `quemAceitou` fez valer: o outro é que recebe o aviso. */
+const aceitar = (env: Ambiente, solicitante: string, destinatario: string, quemAceitou: string) =>
+  env.DB.prepare("UPDATE amizades SET status = 'aceita', aceita_em = ?3, aceita_por = ?4 WHERE solicitante_id = ?1 AND destinatario_id = ?2")
+    .bind(solicitante, destinatario, Date.now(), quemAceitou)
+    .run()
+
+/** Convites recebidos não contam: senão daria pra encher a lista de alguém e travar a conta dessa pessoa. Nem os
+ * enviados vencidos, que a limpeza diária ainda vai apagar. */
 async function exigirVaga(env: Ambiente, usuarioId: string) {
-  const ocupados = await env.DB.prepare("SELECT COUNT(*) AS n FROM amizades WHERE solicitante_id = ?1 OR (destinatario_id = ?1 AND status = 'aceita')").bind(usuarioId).first<{ n: number }>()
+  const ocupados = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM amizades WHERE (solicitante_id = ?1 AND (status = 'aceita' OR criada_em >= ?2)) OR (destinatario_id = ?1 AND status = 'aceita')",
+  )
+    .bind(usuarioId, Date.now() - PEDIDO_DE_AMIZADE_VALE_MS)
+    .first<{ n: number }>()
   if ((ocupados?.n ?? 0) >= MAXIMO_DE_AMIGOS) throw new Falha(409, 'muitos-amigos')
 }
 
@@ -412,8 +444,10 @@ async function receberConvite(pedido: Request, env: Ambiente) {
 
   const ligacao = await ligacaoEntre(env, usuario.id, dono.id)
   if (ligacao?.status === 'aceita') throw new Falha(409, 'ja-amigos')
+  // quem abriu o link já tinha convidado o dono: vira amizade, e o dono fica sabendo
   if (ligacao?.solicitante_id === usuario.id) {
-    await env.DB.prepare("UPDATE amizades SET status = 'aceita' WHERE solicitante_id = ?1 AND destinatario_id = ?2").bind(usuario.id, dono.id).run()
+    await aceitar(env, usuario.id, dono.id, usuario.id)
+    await avisarSemDemora(env, dono.id, { tipo: 'amizade-aceita', amigo: usuario.nome })
     return responder({ ...jogadorPublico(dono), status: 'aceita' })
   }
   if (ligacao) return responder({ ...jogadorPublico(dono), status: 'pendente' })
@@ -421,6 +455,19 @@ async function receberConvite(pedido: Request, env: Ambiente) {
   await exigirVaga(env, dono.id)
   await env.DB.prepare("INSERT INTO amizades (solicitante_id, destinatario_id, status, criada_em) VALUES (?1, ?2, 'pendente', ?3) ON CONFLICT DO NOTHING").bind(dono.id, usuario.id, Date.now()).run()
   return responder({ ...jogadorPublico(dono), status: 'pendente' }, 201)
+}
+
+/**
+ * Um link novo no lugar do de agora (pedido do usuário, 5/12: o link que vaza, num grupo grande, deixa qualquer um virar
+ * amigo só confirmando). O antigo e o QR Code dele deixam de valer na hora; os pedidos que ele já fez continuam, e dá
+ * pra cancelar cada um em Convites enviados.
+ */
+async function trocarConvite(pedido: Request, env: Ambiente) {
+  const usuario = await exigirUsuario(pedido, env)
+  if ((await somarTentativa(env, `troca-convite:${usuario.id}`, UMA_HORA)) > TROCAS_DE_CONVITE_POR_HORA) throw new Falha(429, 'muitas-tentativas')
+  const codigo = novoCodigo(TAMANHO_CONVITE)
+  await env.DB.prepare('UPDATE usuarios SET codigo_convite = ?1 WHERE id = ?2').bind(codigo, usuario.id).run()
+  return responder({ meuConvite: codigo })
 }
 
 /** Remover um amigo, recusar um convite recebido e cancelar um enviado são a mesma coisa: a ligação some. */
@@ -1534,6 +1581,7 @@ async function rotear(pedido: Request, env: Ambiente, url: URL): Promise<Respons
   if (metodo === 'GET' && caminho === '/amigos') return listarAmigos(pedido, env)
   if (metodo === 'POST' && caminho === '/amigos') return convidarAmigo(pedido, env)
   if (metodo === 'POST' && caminho === '/amigos/convite') return receberConvite(pedido, env)
+  if (metodo === 'POST' && caminho === '/amigos/convite/novo') return trocarConvite(pedido, env)
   if (convite && metodo === 'GET') return verConvite(pedido, env, convite[1])
   if (amigo && metodo === 'GET' && !amigo[2]) return verPerfil(pedido, env, amigo[1])
   if (amigo && metodo === 'POST' && amigo[2]) return removerAmigo(pedido, env, amigo[1])

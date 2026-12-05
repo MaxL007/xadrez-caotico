@@ -139,23 +139,34 @@ export function dispensarAvisoDoConvite() {
   mudarEstado({ aviso: null })
 }
 
-// --- pedidos de amizade já avisados na tela inicial ------------------------------------------
-const chaveDosAvisados = (usuarioId: string) => `xadrezCaotico:pedidosAvisados:${usuarioId}`
+// --- pedidos de amizade e aceites já avisados na tela inicial --------------------------------
+// Cada aviso aparece uma vez por aparelho. Os pedidos guardam o ID de quem pediu; os aceites, o ID e a hora do aceite
+// (a mesma pessoa pode deixar de ser amiga e aceitar de novo).
+type Avisados = 'pedidos' | 'aceites'
+const chaveDosAvisados = (tipo: Avisados, usuarioId: string) => `xadrezCaotico:${tipo === 'pedidos' ? 'pedidosAvisados' : 'aceitesAvisados'}:${usuarioId}`
 
-export function pedidosAvisados(usuarioId: string): string[] {
+function lerAvisados(tipo: Avisados, usuarioId: string): string[] {
   try {
-    const lidos = JSON.parse(localStorage.getItem(chaveDosAvisados(usuarioId)) ?? '[]') as unknown
+    const lidos = JSON.parse(localStorage.getItem(chaveDosAvisados(tipo, usuarioId)) ?? '[]') as unknown
     return Array.isArray(lidos) ? lidos.filter((id): id is string => typeof id === 'string') : []
   } catch {
     return []
   }
 }
 
-/** Guarda só os pedidos ainda abertos, pra lista não crescer pra sempre. */
-export function guardarPedidosAvisados(usuarioId: string, ids: string[]) {
+/** Guarda só o que ainda pode aparecer (os pedidos abertos, os aceites da última semana), pra lista não crescer pra sempre. */
+function guardarAvisados(tipo: Avisados, usuarioId: string, ids: string[]) {
   try {
-    localStorage.setItem(chaveDosAvisados(usuarioId), JSON.stringify(ids))
+    localStorage.setItem(chaveDosAvisados(tipo, usuarioId), JSON.stringify(ids))
   } catch {
     // sem localStorage o aviso volta ao recarregar
   }
 }
+
+export const pedidosAvisados = (usuarioId: string) => lerAvisados('pedidos', usuarioId)
+export const guardarPedidosAvisados = (usuarioId: string, ids: string[]) => guardarAvisados('pedidos', usuarioId, ids)
+
+/** A marca de um aceite: quem e quando. */
+export const marcaDoAceite = (amigo: { idJogador: string; aceitouEm?: number }) => `${amigo.idJogador}:${amigo.aceitouEm ?? 0}`
+export const aceitesAvisados = (usuarioId: string) => lerAvisados('aceites', usuarioId)
+export const guardarAceitesAvisados = (usuarioId: string, marcas: string[]) => guardarAvisados('aceites', usuarioId, marcas)

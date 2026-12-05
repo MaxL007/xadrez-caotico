@@ -5,7 +5,7 @@ import crypto from 'crypto'
 import { execFileSync } from 'child_process'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { bilhetesAntigos, MATE, reservasAntigas, TEMPO_DA_MAQUINA } from './vitorias-de-teste.mjs'
+import { bilhetesAntigos, MATE, noBanco, reservasAntigas, TEMPO_DA_MAQUINA } from './vitorias-de-teste.mjs'
 
 const API = process.env.API ?? 'http://127.0.0.1:8787'
 const WS = API.replace(/^http/, 'ws')
@@ -222,6 +222,8 @@ try {
   const recebeu = await meusAmigos(bia.token)
   conferir('o convite aparece pra quem recebeu', recebeu.convitesRecebidos[0]?.idJogador === idAna && recebeu.convitesRecebidos[0]?.nome === nomeAna)
   conferir('e como enviado pra quem convidou', (await meusAmigos(ana.token)).convitesEnviados[0]?.idJogador === idBia)
+  const prazoDoPedido = (await meusAmigos(ana.token)).convitesEnviados[0]?.expiraEm
+  conferir('o pedido diz até quando vale (30 dias), pros dois lados', Math.abs(prazoDoPedido - (Date.now() + 30 * 86_400_000)) < 120_000 && recebeu.convitesRecebidos[0]?.expiraEm === prazoDoPedido, String(prazoDoPedido))
   conferir('convite pendente ainda não é amizade', (await meusAmigos(ana.token)).amigos.length === 0)
   conferir('sem aceitar não vê o perfil', (await api('GET', `/amigos/${idBia}`, { token: ana.token })).status === 403)
   conferir('sem aceitar não chama pra jogar', (await api('POST', '/salas', { token: ana.token, corpo: { cor: 'w', amigo: idBia } })).json?.erro === 'nao-e-amigo')
@@ -238,6 +240,7 @@ try {
   const listaAna = await meusAmigos(ana.token)
   const listaBia = await meusAmigos(bia.token)
   conferir('virou amizade dos dois lados', listaAna.amigos[0]?.nome === nomeBia && listaBia.amigos[0]?.nome === nomeAna && listaAna.convitesEnviados.length === 0 && listaBia.convitesRecebidos.length === 0)
+  conferir('quem convidou fica sabendo do aceite, e quem aceitou não', listaAna.amigos[0]?.aceitouEm > Date.now() - 120_000 && !('aceitouEm' in (listaBia.amigos[0] ?? {})), JSON.stringify(listaAna.amigos[0]))
   conferir('convidar quem já é amigo avisa', (await convidar(ana.token, idBia)).json?.erro === 'ja-amigos')
   conferir('nenhum identificador interno sai na lista de amigos', !JSON.stringify(listaAna).includes(bia.usuario.id) && !JSON.stringify(listaBia).includes(ana.usuario.id))
   conferir('quem não é amigo não vê o perfil', (await api('GET', `/amigos/${idBia}`, { token: tokenCaio })).status === 403)
@@ -277,8 +280,35 @@ try {
   await convidar(tokenCaio, idAna)
   const jaQueria = await abrirConvite(tokenCaio, conviteAna)
   conferir('quem já tinha convidado o dono do link vira amigo na hora', jaQueria.json?.status === 'aceita' && (await meusAmigos(ana.token)).amigos.some((a) => a.idJogador === idCaio), JSON.stringify(jaQueria.json))
+  conferir('e o dono do link fica sabendo', (await meusAmigos(ana.token)).amigos.find((a) => a.idJogador === idCaio)?.aceitouEm > 0 && !('aceitouEm' in ((await meusAmigos(tokenCaio)).amigos.find((a) => a.idJogador === idAna) ?? {})))
   await api('POST', `/amigos/${idCaio}/remover`, { token: ana.token })
   conferir('recusar o pedido do link apaga ele', (await abrirConvite(tokenCaio, conviteAna)).status === 201 && (await api('POST', `/amigos/${idAna}/remover`, { token: tokenCaio })).status === 200 && (await meusAmigos(ana.token)).convitesEnviados.every((j) => j.idJogador !== idCaio))
+
+  // o link novo (5/12): o antigo deixa de valer na hora, e os pedidos que ele já fez continuam
+  conferir('sem sessão não troca o link', (await api('POST', '/amigos/convite/novo')).status === 401)
+  await abrirConvite(tokenCaio, conviteAna)
+  const linkNovo = (await api('POST', '/amigos/convite/novo', { token: ana.token })).json?.meuConvite
+  conferir('gera um link novo', /^[A-Z2-9]{12}$/.test(linkNovo ?? '') && linkNovo !== conviteAna && (await meusAmigos(ana.token)).meuConvite === linkNovo, linkNovo)
+  conferir('o link antigo deixa de valer', (await api('GET', `/convites/${conviteAna}`)).status === 404 && (await abrirConvite(tokenCaio, conviteAna)).status === 404)
+  conferir('os pedidos que ele já fez continuam', (await meusAmigos(tokenCaio)).convitesRecebidos.some((j) => j.idJogador === idAna))
+  conferir('o novo funciona', (await api('GET', `/convites/${linkNovo}`)).json?.nome === nomeAna)
+  await api('POST', `/amigos/${idAna}/remover`, { token: tokenCaio })
+
+  // o prazo (5/12): o pedido sem resposta vence em 30 dias e sai das listas; pedir de novo faz um novo
+  await convidar(tokenCaio, idAna)
+  const contaPeloId = (idJogador) => `(SELECT id FROM usuarios WHERE id_jogador = '${idJogador}')`
+  noBanco(`UPDATE amizades SET criada_em = ${Date.now() - 31 * 86_400_000} WHERE status = 'pendente' AND solicitante_id = ${contaPeloId(idCaio)} AND destinatario_id = ${contaPeloId(idAna)}`)
+  conferir(
+    'o pedido vencido some da lista dos dois',
+    (await meusAmigos(ana.token)).convitesRecebidos.every((j) => j.idJogador !== idCaio) && (await meusAmigos(tokenCaio)).convitesEnviados.every((j) => j.idJogador !== idAna),
+  )
+  const pedidoDeNovo = await convidar(tokenCaio, idAna)
+  conferir(
+    'pedir de novo faz um pedido novo, de 30 dias',
+    pedidoDeNovo.status === 201 && (await meusAmigos(ana.token)).convitesRecebidos.find((j) => j.idJogador === idCaio)?.expiraEm > Date.now() + 29 * 86_400_000,
+    String(pedidoDeNovo.status),
+  )
+  await api('POST', `/amigos/${idCaio}/remover`, { token: ana.token })
 
   // =================== bolinha verde e progresso das conquistas ===================
   const presenca = (token) => api('POST', '/presenca', { token })

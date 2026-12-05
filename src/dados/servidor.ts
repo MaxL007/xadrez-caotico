@@ -173,11 +173,13 @@ export interface Jogador {
 
 export interface Amigos {
   meuId: string
-  /** O código do convite por link e QR Code: fixo, e só quem recebe o link conhece. */
+  /** O código do convite por link e QR Code: só quem recebe o link conhece. Fica o mesmo até a pessoa gerar outro. */
   meuConvite: string
-  amigos: Jogador[]
-  convitesRecebidos: Jogador[]
-  convitesEnviados: Jogador[]
+  /** `aceitouEm`: o amigo fez a amizade valer na última semana (confirmou o meu pedido ou abriu o meu link). */
+  amigos: (Jogador & { aceitouEm?: number })[]
+  /** `expiraEm`: o pedido sem resposta some nessa hora (30 dias depois de feito). */
+  convitesRecebidos: (Jogador & { expiraEm?: number })[]
+  convitesEnviados: (Jogador & { expiraEm?: number })[]
   partidasRecebidas: (Jogador & { codigo: string; minhaCor: 'w' | 'b'; ritmo?: Ritmo | null })[]
   /** Quem a pessoa bloqueou. */
   bloqueados?: Jogador[]
@@ -208,6 +210,8 @@ export const verPerfil = (idJogador: string) => pedir<Perfil>('GET', `/amigos/${
 export const verConvite = (codigo: string) => pedir<Jogador>('GET', `/convites/${codigo}`)
 /** O pedido de amizade do dono do link chega pra conta aberta; 'aceita' quando ela já tinha convidado o dono. */
 export const receberConvite = (codigo: string) => pedir<Jogador & { status: 'pendente' | 'aceita' }>('POST', '/amigos/convite', { codigo })
+/** Um link de convite novo: o de agora e o QR Code dele deixam de valer. */
+export const trocarConvite = () => pedir<{ meuConvite: string }>('POST', '/amigos/convite/novo')
 
 /** O que cada peça veste: `{ p: { cabeca: 'elmo' } }`, só o que foge do padrão. */
 export type EscolhasDasPecas = Record<string, Record<string, string>>

@@ -165,6 +165,7 @@ export type Acontecimento =
   | { tipo: 'fim'; codigo: string; adversario: string; resultado: 'venceu' | 'perdeu' | 'empate'; motivo: string }
   | { tipo: 'convite-partida'; codigo: string; amigo: string }
   | { tipo: 'pedido-amizade'; amigo: string }
+  | { tipo: 'amizade-aceita'; amigo: string }
   | { tipo: 'adversario-achado'; codigo: string; adversario: string }
 
 const MOTIVOS: Record<Idioma, Record<string, string>> = {
@@ -205,6 +206,13 @@ export function avisoDe(acontecimento: Acontecimento, idioma: Idioma): AvisoPush
         texto: pt ? `${acontecimento.amigo} quer ser seu amigo no Xadrez Caótico` : en ? `${acontecimento.amigo} wants to be your friend in Xadrez Caótico` : `${acontecimento.amigo} quiere ser tu amigo en Xadrez Caótico`,
         url: '?amigos=1',
         etiqueta: 'amizade',
+      }
+    case 'amizade-aceita':
+      return {
+        titulo: pt ? 'Pedido aceito' : en ? 'Request accepted' : 'Solicitud aceptada',
+        texto: pt ? `${acontecimento.amigo} aceitou seu convite. Agora vocês são amigos` : en ? `${acontecimento.amigo} accepted your invitation. You are now friends` : `${acontecimento.amigo} aceptó tu invitación. Ahora son amigos`,
+        url: '?amigos=1',
+        etiqueta: 'amizade-aceita',
       }
     case 'adversario-achado':
       return {

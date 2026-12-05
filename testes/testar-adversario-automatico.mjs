@@ -124,11 +124,34 @@ try {
   const idB = (await api('GET', '/amigos', { token: contaB.token })).json.meuId
   await api('POST', '/amigos', { token: contaA.token, corpo: { busca: idB } })
   await api('POST', '/amigos', { token: contaB.token, corpo: { busca: idA } })
+  // um pedido de A ainda sem resposta, pra conferir o prazo dele na tela
+  const contaC = await novaConta(`Auto C ${sufixo}`)
+  const idC = (await api('GET', '/amigos', { token: contaC.token })).json.meuId
+  await api('POST', '/amigos', { token: contaA.token, corpo: { busca: idC } })
   for (const page of [a, b]) {
     await page.goto(SITE, { waitUntil: 'load' })
     await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { polling: 300 })
-    await abrirAmigos(page)
   }
+
+  // =================== o aceite, o prazo e o link novo (pedido do usuário, 5/12) ===================
+  const avisoDoAceite = a.locator(`[data-aviso-aceite="${idB}"]`)
+  await avisoDoAceite.waitFor({ timeout: 30000 })
+  conferir('quem convidou vê o aceite na tela inicial', (await avisoDoAceite.innerText()).includes(nomeB), await avisoDoAceite.innerText())
+  conferir('quem aceitou não vê esse aviso', (await b.locator('[data-aviso-aceite]').count()) === 0)
+  await avisoDoAceite.locator('button').first().click()
+  await a.locator(`[data-amigo="${idB}"]`).waitFor()
+  conferir('tocar no aviso abre os Amigos', true)
+  const prazo = a.locator(`[data-enviado="${idC}"] [data-prazo-do-pedido]`)
+  await prazo.waitFor()
+  conferir('o pedido enviado diz quando expira', (await prazo.getAttribute('data-prazo-do-pedido')) === '30' && (await prazo.innerText()).includes('expira em 30 dias'), await prazo.innerText())
+  const linkAntes = await a.locator('[data-meu-link]').innerText()
+  await a.getByRole('button', { name: 'Gerar novo link' }).click()
+  await a.locator('[data-troca-do-link]').getByRole('button', { name: 'Gerar outro' }).click()
+  await a.waitForFunction((antes) => document.querySelector('[data-meu-link]')?.textContent !== antes, linkAntes, { polling: 300, timeout: 30000 })
+  const linkDepois = await a.locator('[data-meu-link]').innerText()
+  conferir('gerar novo link troca o link na tela', /convite=[A-Z2-9]{12}$/.test(linkDepois), linkDepois)
+  conferir('e o antigo deixa de valer', (await api('GET', `/convites/${linkAntes.split('convite=')[1]}`)).status === 404)
+  await abrirAmigos(b)
   await a.locator(`[data-amigo="${idB}"]`).getByRole('button', { name: 'Partida amistosa' }).click()
   await a.locator('[data-ritmo-amistosa] [data-ritmo="3+2"]').click()
   await a.locator(`[data-amigo="${idB}"]`).getByRole('button', { name: 'Brancas' }).click()
@@ -144,6 +167,8 @@ try {
   conferir('quem aceita entra na partida com o relógio', true)
   await b.getByRole('button', { name: 'Menu', exact: true }).click()
   await a.getByRole('button', { name: 'Menu', exact: true }).click()
+  await a.locator('main').getByRole('button', { name: /^Amigos/ }).waitFor()
+  conferir('o aviso do aceite aparece uma vez só', (await a.locator('[data-aviso-aceite]').count()) === 0)
 
   // =================== o bilhete da partida contra a máquina ===================
   await a.locator('main').getByRole('button', { name: 'Novo jogo', exact: true }).click()

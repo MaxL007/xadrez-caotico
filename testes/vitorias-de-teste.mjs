@@ -14,7 +14,7 @@ export const TEMPO_DA_MAQUINA = { corJogador: 'w', pgn: '1. e4', fen: 'rnbqkbnr/
 const nomeExato = (nome) => nome.normalize('NFC').trim()
 
 /** Roda SQL direto no banco do simulador. */
-function noBanco(sql) {
+export function noBanco(sql) {
   const pasta = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'worker')
   execFileSync(process.execPath, [path.join(pasta, 'node_modules', 'wrangler', 'bin', 'wrangler.js'), 'd1', 'execute', 'xadrez-caotico', '--local', '--command', sql], { cwd: pasta, stdio: 'pipe' })
 }

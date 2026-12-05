@@ -11,6 +11,9 @@ import type { Ambiente } from './index'
 
 const SESSAO_VALE_MS = 90 * 24 * 60 * 60 * 1000
 const UM_DIA_MS = 24 * 60 * 60 * 1000
+/** O pedido de amizade sem resposta some depois disto (pedido do usuário, 5/12): pendente pra sempre, ocupava a vaga de
+ * quem convidou. A limpeza diária apaga; até lá, as rotas de amigos já o tratam como se não existisse. */
+export const PEDIDO_DE_AMIZADE_VALE_MS = 30 * UM_DIA_MS
 const CODIGO_RECUPERACAO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 
 const codificador = new TextEncoder()
@@ -156,5 +159,6 @@ export async function limpezaDiaria(env: Ambiente) {
     // os de reserva também: depois de 30 dias a vitória que usou um não paga mais
     env.DB.prepare('DELETE FROM bilhetes_reserva WHERE criado_em < ?1').bind(agora - 30 * 24 * 60 * 60 * 1000),
     env.DB.prepare('DELETE FROM fila WHERE visto_em < ?1').bind(agora - 60 * 60 * 1000),
+    env.DB.prepare("DELETE FROM amizades WHERE status = 'pendente' AND criada_em < ?1").bind(agora - PEDIDO_DE_AMIZADE_VALE_MS),
   ])
 }

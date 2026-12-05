@@ -78,13 +78,27 @@ As pastas de `src` são por função:
 - Partida só entre amigos aceitos, e os dois lugares têm dono desde a criação (`status: 'aguardando'`). Não existe link
   nem código de partida. Quem chamou pode cancelar, e o amigo pode recusar (`status: 'recusada'`).
 - Convite de amizade por link e QR Code (`src/conta/conviteDeAmizade.ts`): o link é `?convite=<codigo_convite>`, um
-  código fixo e secreto de 12 caracteres, sorteado na primeira vez que a pessoa abre Amigos. Não pode ser o ID público:
+  código secreto de 12 caracteres, sorteado na primeira vez que a pessoa abre Amigos e o mesmo até ela gerar outro
+  ("Gerar novo link", com confirmação: `POST /amigos/convite/novo`, 5 por hora; pedido do usuário, 5/12, pro link que
+  vaza num grupo grande). O antigo e o QR Code dele deixam de valer na hora; os pedidos que ele já fez continuam em
+  Convites enviados. Não pode ser o ID público:
   com ele, qualquer um forjaria o convite de qualquer pessoa. Quem abre o link recebe o pedido do dono do código
   (`POST /amigos/convite`) e confirma ou recusa; sem conta, o código fica no aparelho e vai ao entrar ou criar a conta.
   `GET /convites/<código>` mostra quem convidou, sem sessão. O QR Code é o mesmo link: a câmera do celular abre o site,
   e a do jogo lê em Amigos (`QrCode.tsx`: o leitor do navegador quando há, senão o jsQR, baixado só nessa hora).
 - Todo pedido de amizade novo vira aviso na tela inicial, uma vez por pedido (`pedidosAvisados`, no aparelho); tocar
   abre Amigos, onde os pedidos ficam no topo com Confirmar e Recusar.
+- O aceite também avisa (pedido do usuário, 5/12: quem convidou só descobria abrindo Amigos). `amizades.aceita_em` e
+  `aceita_por` (migração 0021) guardam quem fez a amizade valer: quem confirmou o pedido, ou quem abriu o link de alguém
+  que já tinha convidado. O outro lado recebe o aviso com o jogo fechado (`amizade-aceita`) e, por uma semana, a lista
+  de amigos traz `aceitouEm` nesse amigo: a tela inicial avisa uma vez por aceite (`aceitesAvisados`, a marca é o ID e
+  a hora). As amizades de antes da 0021 não têm a hora e não avisam.
+- O pedido sem resposta vence em 30 dias (pedido do usuário, 5/12; `PEDIDO_DE_AMIZADE_VALE_MS`, em conta.ts): a limpeza
+  diária apaga, e até lá ele já não aparece nas listas, não ocupa a vaga de quem convidou (`exigirVaga`) e sai na hora
+  em que um dos dois convida de novo (`ligacaoEntre`), pra o pedido novo entrar no lugar. As duas listas mostram o
+  prazo de cada pedido (`expiraEm`: "expira em N dias").
+- `testar-servidor` confere as rotas (o aceite, o link novo, o pedido vencido, envelhecido direto no banco) e
+  `testar-adversario-automatico`, a tela: o aviso do aceite só pra quem convidou e uma vez só, o prazo e o link novo.
 - O registro de lances na partida online (bug visto pelo usuário, 28/11): o nosso lance entra no tabuleiro no clique e a
   confirmação do servidor vem depois. Um estado da sala que chegava nesse meio-tempo (o adversário entrando ou saindo)
   ainda sem o lance fazia o tabuleiro ser remontado: o lance sumia do registro e voltava com a confirmação, a peça
@@ -143,7 +157,7 @@ As pastas de `src` são por função:
   - a vez numa partida online, quando o outro joga e a pessoa não está com a partida aberta;
   - o fim da partida (com o motivo);
   - o convite pra uma partida amistosa e o amigo que aceitou o convite;
-  - o pedido de amizade;
+  - o pedido de amizade e o aceite dele;
   - o adversário automático encontrado.
 
   O resto do jogo para fora da tela de propósito: o relógio da blitz contra a máquina é guardado e congela, a máquina
