@@ -9,6 +9,7 @@ import { CONQUISTAS } from '../conta/conquistas'
 import { Avatar, MeuId, Oticoin } from './ElementosDoJogador'
 import { nomeDaConquista, PainelConquistas, romano } from './PainelConquistas'
 import { escolherTitulo, guardarMeuTitulo, tituloLiberado, TITULOS, useMeuTitulo } from '../conta/titulos'
+import { guardarMinhaAparencia } from '../conta/minhaAparencia'
 
 // Perfil de quem está jogando: quem é, a foto e a moldura, os números e o histórico das partidas.
 
@@ -317,6 +318,7 @@ export function PainelPerfil({
         if (cancelado) return
         setPerfil(meu)
         guardarMeuTitulo(meu.titulo)
+        guardarMinhaAparencia(meu)
         setSalas(lista.salas.filter((s) => s.status === 'fim'))
       })
       .catch(() => {
@@ -473,7 +475,19 @@ export function PainelPerfil({
               </button>
             </div>
           </div>
-          {editando && <EscolherAparencia t={t} jogador={perfil} moldurasLiberadas={perfil.tudoLiberado} onMudar={(mudanca) => setPerfil({ ...perfil, ...mudanca })} />}
+          {editando && (
+            <EscolherAparencia
+              t={t}
+              jogador={perfil}
+              moldurasLiberadas={perfil.tudoLiberado}
+              onMudar={(mudanca) => {
+                // o cartão da tela inicial troca junto
+                const novo = { ...perfil, ...mudanca }
+                setPerfil(novo)
+                guardarMinhaAparencia(novo)
+              }}
+            />
+          )}
           <MeuId t={t} id={perfil.idJogador} />
         </>
       ) : (

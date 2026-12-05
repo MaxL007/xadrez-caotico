@@ -13,6 +13,11 @@ const GIRO_CAMERA_MS = 1400
 /** Vista de lado do menu: mais baixa e mais perto que a do jogo, pra ver as peças de frente. */
 const RAIO_CAMERA_MENU = 11.5
 const INCLINACAO_CAMERA_MENU = 1.12
+/** Na tela inicial a câmera dá a volta no tabuleiro bem devagar (pedido do usuário, 5/12: a tela inicial nova), uma
+ * volta a cada tanto. Quem pediu menos movimento vê o tabuleiro parado, de lado; os testes automáticos também, a não
+ * ser que peçam (`__comVoltaNoMenu`), porque conferem a câmera de lado. */
+const VOLTA_DO_MENU_MS = 120000
+const voltaNoMenuLigada = () => !menosMovimento() && (!navigator.webdriver || !!(window as unknown as { __comVoltaNoMenu?: boolean }).__comVoltaNoMenu)
 /** Na luta, a câmera nunca chega mais perto que isto (pedido do usuário: o campo de visão da habilidade maior), e o
  * golpe ocupa só o miolo da tela: até onde os pontos dele podem ir, de -1 a 1 em cada direção. O resto é o tabuleiro
  * em volta, pra ver de onde a peça veio e pra onde a vítima vai. */
@@ -155,16 +160,45 @@ export function criarVistaDaCamera(
     levarCameraPara({ raio: vemDoMenu ? distanciaAutomatica : atual.raio, phi: vemDoMenu ? INCLINACAO_CAMERA_JOGO : atual.phi, theta })
   }
 
+  /** A distância da tela inicial de lado e na diagonal, onde o tabuleiro fica mais largo: na tela em pé, a câmera
+   * recua até ele caber na largura. Medidas a cada volta ao menu e a cada mudança de tamanho. */
+  let raiosDoMenu = { lado: RAIO_CAMERA_MENU, diagonal: RAIO_CAMERA_MENU }
+  function medirRaiosDoMenu() {
+    raiosDoMenu = {
+      lado: Math.max(RAIO_CAMERA_MENU, raioQueEnquadra(INCLINACAO_CAMERA_MENU, Math.PI / 2)),
+      diagonal: Math.max(RAIO_CAMERA_MENU, raioQueEnquadra(INCLINACAO_CAMERA_MENU, Math.PI / 4)),
+    }
+  }
+  /** A distância em que o tabuleiro cabe olhando do lado `theta`: a largura do quadrado visto girado vai de 1 (de
+   * lado ou de frente) a √2 (na diagonal), e a distância acompanha. */
+  function raioDoMenu(theta: number): number {
+    const largura = Math.sqrt(1 + Math.abs(Math.sin(2 * theta)))
+    return raiosDoMenu.lado + (raiosDoMenu.diagonal - raiosDoMenu.lado) * ((largura - 1) / (Math.SQRT2 - 1))
+  }
+
   /** Vista da tela inicial: de lado, com as brancas de um lado e as pretas do outro, em qualquer tela. Na tela em
-   * pé a câmera recua até o tabuleiro caber na largura, e os botões ficam embaixo dele. */
-  function irParaVistaDoMenu(instantaneo = false) {
+   * pé a câmera recua até o tabuleiro caber na largura, e os botões ficam embaixo dele. `manterVolta`: a tela mudou de
+   * tamanho com o menu aberto; a câmera fica no ponto da volta em que estava, só com a distância nova. */
+  function irParaVistaDoMenu(instantaneo = false, manterVolta = false) {
     desfazerAproximacao()
+    const continua = manterVolta && emMenu && !giroCamera
     emMenu = true
     definirLadoDaCamera(1)
-    levarCameraPara(
-      { raio: Math.max(RAIO_CAMERA_MENU, raioQueEnquadra(INCLINACAO_CAMERA_MENU, Math.PI / 2)), phi: INCLINACAO_CAMERA_MENU, theta: Math.PI / 2 },
-      instantaneo,
-    )
+    medirRaiosDoMenu()
+    const theta = continua ? poseAtualDaCamera().theta : Math.PI / 2
+    levarCameraPara({ raio: raioDoMenu(theta), phi: INCLINACAO_CAMERA_MENU, theta }, instantaneo)
+  }
+
+  /** A volta lenta da tela inicial: anda a partir de onde a câmera está, depois que ela chegou ao menu. */
+  let quadroDaVolta: number | null = null
+  function atualizarVoltaDoMenu(agora: number) {
+    const anterior = quadroDaVolta
+    quadroDaVolta = agora
+    if (!emMenu || giroCamera || anterior === null || !voltaNoMenuLigada()) return
+    // depois de uma pausa (a aba escondida), a volta continua de onde parou, sem pular
+    const passou = Math.min(agora - anterior, 100)
+    const theta = poseAtualDaCamera().theta + (passou / VOLTA_DO_MENU_MS) * Math.PI * 2
+    colocarCamera({ raio: raioDoMenu(theta), phi: INCLINACAO_CAMERA_MENU, theta })
   }
 
   /** A prévia da Loja: a câmera sai da tela inicial pra vista de jogo do lado `theta` (o tabuleiro inteiro, como numa
@@ -529,7 +563,7 @@ export function criarVistaDaCamera(
     const atual = camera.position.distanceTo(controls.target)
     const necessaria = distanciaQueEnquadra()
     if (emMenu) {
-      irParaVistaDoMenu(true)
+      irParaVistaDoMenu(true, true)
     } else if (giroCamera && Math.abs(giroCamera.para.raio - distanciaAutomatica) < 0.01) {
       // o menu ocupa a tela toda e a partida não: o giro que sai dele foi calculado no formato antigo
       distanciaAutomatica = raioQueEnquadra(giroCamera.para.phi, giroCamera.para.theta)
@@ -553,6 +587,7 @@ export function criarVistaDaCamera(
     colocarCamera,
     liberarCamera,
     atualizarGiroCamera,
+    atualizarVoltaDoMenu,
     atualizarAproximacao,
     aproximarDaLuta,
     enquadrarLuta,

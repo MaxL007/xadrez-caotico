@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { leveAutomaticamente, type ConfigXadrez, type QualidadeXadrez } from '../jogo/configXadrez'
 import { IDIOMAS, type ChaveTexto, type Idioma, type Traduzir } from '../textos/idiomas'
 import { useResumoDaNuvem } from '../dados/db'
@@ -9,8 +9,10 @@ import { PainelAmigos } from './PainelAmigos'
 import { PainelConta } from './PainelConta'
 import { PainelPerfil } from './PainelPerfil'
 import { PainelPersonalizacao } from './PainelPersonalizacao'
-import { nomeDaConquista } from './PainelConquistas'
+import { nomeDaConquista, PainelConquistas } from './PainelConquistas'
 import { Avatar, Oticoin } from './ElementosDoJogador'
+import { useMeuTitulo } from '../conta/titulos'
+import { useMinhaAparencia } from '../conta/minhaAparencia'
 import { RECOMPENSAS_POR_HORA, verificarConquistas, type Conquista, type SituacaoDasConquistas } from '../conta/conquistas'
 import { carregarPersonalizacao } from '../conta/personalizacao'
 import { PainelLoja } from './PainelLoja'
@@ -23,13 +25,17 @@ import type { VitrineDaPeca } from '../tabuleiro/pecas/equipamentos'
 import type * as THREE from 'three'
 
 // -----------------------------------------------------------------------
-// Tela inicial do jogo: fica por cima do próprio tabuleiro 3D, visto de lado
-// (brancas de um lado, pretas do outro). As cores são fixas, de madeira e ouro:
-// o fundo é sempre o tabuleiro, então não muda com o tema claro/escuro do site.
+// Tela inicial do jogo: fica por cima do próprio tabuleiro 3D, que a câmera
+// rodeia devagar (brancas de um lado, pretas do outro). Em cima, o cartão de
+// quem joga; embaixo, o botão grande de jogar e a barra de atalhos (pedido do
+// usuário, 5/12). As cores são fixas, de madeira e ouro: o fundo é sempre o
+// tabuleiro, então não muda com o tema claro/escuro do site.
 // -----------------------------------------------------------------------
 
-const botaoMenu =
-  'w-full rounded-xl border border-[#c9a24a]/70 bg-[#1c120a]/90 px-2 py-1.5 font-display text-sm font-semibold text-[#f5e6c8] shadow-lg transition hover:bg-[#3a2614] hover:border-[#e6c675] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675] sm:px-5 sm:py-2.5 sm:text-base'
+const botaoJogar =
+  'flex min-w-[13rem] flex-col items-center rounded-2xl border-2 border-[#f3d98b] bg-gradient-to-b from-[#ecd08a] to-[#b8892f] px-8 py-2.5 font-display text-[#1c120a] shadow-[0_6px_24px_rgba(0,0,0,0.6)] transition hover:from-[#f5dc9c] hover:to-[#c99a3c] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#f5e6c8]/70 [@media(max-height:520px)]:min-w-[11rem] [@media(max-height:520px)]:py-1.5'
+const botaoSecundario =
+  'rounded-xl border border-[#c9a24a]/70 bg-[#1c120a]/85 px-5 py-1.5 font-display text-sm font-semibold text-[#f5e6c8] shadow-lg transition hover:border-[#e6c675] hover:bg-[#3a2614] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675]'
 const avisoFlutuante = 'flex items-center gap-2 rounded-xl border border-[#e6c675] bg-[#1c120a]/95 text-sm font-semibold text-[#f5e6c8] shadow-xl'
 const painelMenu =
   'w-full max-w-md max-h-full overflow-y-auto rounded-2xl border border-[#c9a24a]/60 bg-[#1c120a]/95 p-5 text-[#f5e6c8] shadow-2xl max-sm:fixed max-sm:inset-2 max-sm:z-20 max-sm:max-h-none max-sm:w-auto max-sm:max-w-none max-sm:bg-[#1c120a]'
@@ -208,7 +214,7 @@ function PerguntaDosAvisos({ t, idioma }: { t: Traduzir; idioma: Idioma }) {
       .finally(() => setPerguntar(false))
   }
   return (
-    <div role="dialog" aria-label={t('avisos.pergunta')} className="absolute left-1/2 top-14 z-20 w-[min(22rem,calc(100%-2rem))] -translate-x-1/2 rounded-xl border border-[#c9a24a]/60 bg-[#1c120a]/95 p-4 text-[#f5e6c8] shadow-xl" data-pergunta-avisos>
+    <div role="dialog" aria-label={t('avisos.pergunta')} className="absolute left-1/2 top-[5.5rem] z-20 w-[min(22rem,calc(100%-2rem))] -translate-x-1/2 rounded-xl border border-[#c9a24a]/60 bg-[#1c120a]/95 p-4 text-[#f5e6c8] shadow-xl" data-pergunta-avisos>
       <p className="flex items-center gap-2 font-display text-base font-semibold">
         <img src={`${import.meta.env.BASE_URL}icones/icone-192.png`} alt="" aria-hidden className="h-6 w-6" />
         {t('avisos.pergunta')}
@@ -234,6 +240,7 @@ function Configuracoes({
   onImportou,
   onPrivacidade,
   onPasseio,
+  onConta,
 }: {
   t: Traduzir
   config: ConfigXadrez
@@ -241,7 +248,10 @@ function Configuracoes({
   onImportou: () => void
   onPrivacidade: () => void
   onPasseio: () => void
+  /** A conta: entrar, ou sair, trocar a senha e excluir (antes era o botão do nome, no canto da tela inicial). */
+  onConta: () => void
 }) {
+  const sessao = useSessao()
   const qualidades: { id: QualidadeXadrez; nome: string }[] = [
     { id: 'baixa', nome: t('config.qualidadeBaixa') },
     { id: 'media', nome: t('config.qualidadeMedia') },
@@ -249,6 +259,11 @@ function Configuracoes({
   ]
   return (
     <>
+      <Linha titulo={t('conta.titulo')} dica={sessao ? `${t('conta.logado')} ${sessao.usuario.nome}` : t('conta.convidado')}>
+        <button type="button" className={botaoPequeno} onClick={onConta} data-abrir-conta>
+          {t(sessao ? 'menu.gerenciar' : 'menu.entrar')}
+        </button>
+      </Linha>
       <Linha titulo={t('config.qualidade')} dica={!config.qualidadeEscolhida && leveAutomaticamente() ? t('config.qualidadeAutomatica') : t(`config.qualidadeDica.${config.qualidade}`)}>
         <Opcoes rotulo={t('config.qualidade')} valor={config.qualidade} opcoes={qualidades} onMudar={(qualidade) => onConfig({ qualidade })} />
       </Linha>
@@ -320,7 +335,7 @@ function Configuracoes({
   )
 }
 
-type Painel = 'inicio' | 'loja' | 'personalizacao' | 'conta' | 'amigos' | 'perfil' | 'privacidade'
+type Painel = 'inicio' | 'loja' | 'personalizacao' | 'conta' | 'amigos' | 'perfil' | 'privacidade' | 'conquistas' | 'configuracoes'
 
 const TITULOS: Record<Exclude<Painel, 'inicio'>, ChaveTexto> = {
   loja: 'menu.loja',
@@ -329,13 +344,164 @@ const TITULOS: Record<Exclude<Painel, 'inicio'>, ChaveTexto> = {
   amigos: 'menu.amigos',
   perfil: 'menu.perfil',
   privacidade: 'privacidade.titulo',
+  conquistas: 'menu.conquistas',
+  configuracoes: 'menu.configuracoes',
+}
+
+/** O lance em que a partida está: o da posição guardada, ou contado no PGN nas partidas de antes dela. */
+function lanceDaPartida(partida: PartidaXadrez): number {
+  const daPosicao = Number(partida.fen?.split(' ')[5])
+  if (Number.isInteger(daPosicao) && daPosicao > 0) return daPosicao
+  const meiosLances = partida.pgn
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\{[^}]*\}/g, ' ')
+    .split(/\s+/)
+    .filter((parte) => parte && !/^\d+\.+$/.test(parte) && !['1-0', '0-1', '1/2-1/2', '*'].includes(parte)).length
+  return Math.floor(meiosLances / 2) + 1
+}
+
+/** Embaixo do "Continuar": em que lance a partida está, e contra que máquina (ou em que ritmo, na blitz). */
+const resumoDaPartida = (t: Traduzir, partida: PartidaXadrez) =>
+  `${t('menu.lance', { n: lanceDaPartida(partida) })} · ${partida.relogio ? t('blitz.titulo', { ritmo: partida.relogio.ritmo }) : t(`dificuldade.${partida.dificuldade ?? 'dificil'}` as ChaveTexto)}`
+
+type Atalho = 'amigos' | 'loja' | 'personalizacao' | 'conquistas' | 'configuracoes'
+
+/** Os ícones da barra de atalhos, no traço dourado do menu. */
+const ICONES: Record<Atalho, ReactNode> = {
+  amigos: (
+    <>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 19.5c0-3.4 2.7-5.8 6-5.8s6 2.4 6 5.8" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M15.8 13.9a5 5 0 0 1 1.2-.1c2.6 0 4.5 2 4.5 4.7" />
+    </>
+  ),
+  loja: (
+    <>
+      <path d="M5 8h14l-1.1 11.1a1.6 1.6 0 0 1-1.6 1.4H7.7a1.6 1.6 0 0 1-1.6-1.4Z" />
+      <path d="M9 10.5V6.8a3 3 0 0 1 6 0v3.7" />
+    </>
+  ),
+  // um peão, com o brilho de quem acabou de se vestir
+  personalizacao: (
+    <>
+      <circle cx="11" cy="6.6" r="2.6" />
+      <path d="M9.3 9.6 8 16h6l-1.3-6.4" />
+      <path d="M6 20.5h10l-1-4.5H7Z" />
+      <path d="M19 2.5v4M17 4.5h4" />
+    </>
+  ),
+  conquistas: (
+    <>
+      <path d="M8 3.5h8v5.5a4 4 0 0 1-8 0Z" />
+      <path d="M8 5.5H5a3.2 3.2 0 0 0 3.3 4.4M16 5.5h3a3.2 3.2 0 0 1-3.3 4.4" />
+      <path d="M12 13v3.5M8.5 20.5h7M9.5 16.5h5v4h-5Z" />
+    </>
+  ),
+  // uma engrenagem de 8 dentes
+  configuracoes: (
+    <>
+      <path d="M11.1 2.4h1.8l1.2 2.6 1.3.6 2.7-1 1.3 1.3-1 2.7.6 1.3 2.6 1.2v1.8L19 14.1l-.6 1.3 1 2.7-1.3 1.3-2.7-1-1.3.6-1.2 2.6h-1.8L9.9 19l-1.3-.6-2.7 1-1.3-1.3 1-2.7-.6-1.3-2.6-1.2v-1.8L5 9.9l.6-1.3-1-2.7 1.3-1.3 2.7 1 1.3-.6Z" />
+      <circle cx="12" cy="12" r="3.2" />
+    </>
+  ),
+}
+
+/** Um atalho da barra de baixo: o ícone com o nome embaixo. `selo` são as novidades (os pedidos e os convites de
+ * partida) e `online` os amigos com o jogo aberto, só nos Amigos. */
+function BotaoDaBarra({
+  atalho,
+  rotulo,
+  descricao,
+  onClick,
+  passeio,
+  selo = 0,
+  online = 0,
+}: {
+  atalho: Atalho
+  rotulo: string
+  /** O nome inteiro, quando o botão mostra mais que o rótulo (os números dos Amigos). */
+  descricao?: string
+  onClick: () => void
+  passeio?: string
+  selo?: number
+  online?: number
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={descricao}
+      data-passeio={passeio}
+      data-atalho={atalho}
+      className="flex min-w-0 flex-auto flex-col items-center gap-0.5 rounded-xl px-1.5 pb-1 pt-1.5 text-[#f5e6c8] transition hover:bg-[#3a2614] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675]"
+    >
+      <span className="relative">
+        <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6 text-[#e6c675]" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+          {ICONES[atalho]}
+        </svg>
+        {selo > 0 && (
+          <span aria-hidden className="absolute -right-2.5 -top-1.5 min-w-[1.1rem] rounded-full bg-[#c9a24a] px-1 text-center text-[0.65rem] font-bold leading-[1.1rem] text-[#1c120a]" data-selo>
+            {selo}
+          </span>
+        )}
+        {online > 0 && (
+          <span aria-hidden className="absolute -left-3.5 -top-1.5 flex items-center gap-0.5 rounded-full bg-[#143a1d] px-1 text-[0.6rem] font-bold leading-4 text-[#9af0ae]" data-online>
+            <span className="h-1.5 w-1.5 rounded-full bg-[#4ade80]" />
+            {online}
+          </span>
+        )}
+      </span>
+      <span className="whitespace-nowrap text-[0.68rem] font-semibold leading-tight">{rotulo}</span>
+    </button>
+  )
+}
+
+/** O cartão de quem joga, no alto da tela inicial: o avatar com a moldura, o nome, o título escolhido e o saldo. Tocar
+ * abre o Perfil. Sem conta, é o Convidado. */
+function CartaoDoJogador({ t, conquistas, onAbrir }: { t: Traduzir; conquistas: SituacaoDasConquistas | null; onAbrir: () => void }) {
+  const sessao = useSessao()
+  const aparencia = useMinhaAparencia()
+  const titulo = useMeuTitulo()
+  const idDoResumo = useId()
+  return (
+    <button
+      type="button"
+      onClick={onAbrir}
+      aria-label={t('menu.perfil')}
+      aria-describedby={idDoResumo}
+      data-passeio="perfil"
+      data-cartao-do-jogador
+      className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#c9a24a]/60 bg-[#1c120a]/85 py-1.5 pl-1.5 pr-4 text-left text-[#f5e6c8] shadow-xl transition hover:border-[#e6c675] hover:bg-[#3a2614] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675]"
+    >
+      {/* antes da primeira resposta do servidor, o avatar padrão */}
+      <Avatar jogador={aparencia ?? { idJogador: '', avatar: null, moldura: null }} tamanho={46} />
+      <span id={idDoResumo} className="flex min-w-0 flex-col">
+        <span className="truncate font-display text-base font-semibold leading-tight">{sessao ? sessao.usuario.nome : t('conta.convidado')}</span>
+        {sessao && titulo && <span className="truncate text-[0.68rem] font-semibold uppercase tracking-wide text-[#e6c675]" data-titulo-do-cartao>{t(`titulo.${titulo}` as ChaveTexto)}</span>}
+        {conquistas?.oticoins != null ? (
+          <span className="flex items-center gap-1 text-xs font-semibold" data-saldo-menu>
+            <Oticoin tamanho={16} />
+            {conquistas.oticoins}
+            {conquistas.aReceber > 0 && (
+              <span className="ml-1 truncate text-[0.65rem] font-medium text-[#c9b48a]" data-a-receber>
+                {t('saldo.aReceber', { n: conquistas.aReceber })}
+              </span>
+            )}
+          </span>
+        ) : (
+          !sessao && <span className="truncate text-[0.68rem] text-[#c9b48a]">{t('menu.entreParaGanhar')}</span>
+        )}
+      </span>
+    </button>
+  )
 }
 
 export function MenuXadrez({
   t,
   config,
   onConfig,
-  temPartida,
+  partidaEmAndamento,
   partidasTerminadas,
   partidasContraMaquina,
   onContinuar,
@@ -353,8 +519,8 @@ export function MenuXadrez({
   t: Traduzir
   config: ConfigXadrez
   onConfig: (m: Partial<ConfigXadrez>) => void
-  /** Tem partida em andamento pra retomar. */
-  temPartida: boolean
+  /** A partida em andamento que o "Continuar" retoma (a mais recente), ou null. */
+  partidaEmAndamento: PartidaXadrez | null
   partidasTerminadas: PartidaXadrez[]
   /** Todas as partidas contra a máquina, também as em andamento: é delas que saem as conquistas. */
   partidasContraMaquina: PartidaXadrez[]
@@ -379,6 +545,9 @@ export function MenuXadrez({
   const sessao = useSessao()
   const { amigos, atualizar: atualizarAmigos } = useAmigos()
   const novidades = (amigos?.convitesRecebidos.length ?? 0) + (amigos?.partidasRecebidas.length ?? 0)
+  const amigosOnline = amigos?.amigos.filter((a) => a.online).length ?? 0
+  const temPartida = partidaEmAndamento !== null
+  const idDoResumoDaPartida = useId()
   const [painel, setPainel] = useState<Painel>(voltandoAoPerfil ? 'perfil' : 'inicio')
   const aplicativo = useAplicativo()
   const podeInstalar = !aplicativo.instalado && (aplicativo.pedido !== null || aplicativo.noIphone)
@@ -515,56 +684,165 @@ export function MenuXadrez({
 
   // o código de recuperação só aparece uma vez: nem Esc nem Voltar fecham essa tela sem querer
   const [mostrandoCodigo, setMostrandoCodigo] = useState(false)
-  // a privacidade volta pra tela de onde foi aberta (o Perfil ou a conta)
-  const [antesDaPrivacidade, setAntesDaPrivacidade] = useState<Painel>('inicio')
+  // a privacidade e a conta voltam pra tela de onde foram abertas (as Configurações, o Perfil ou a tela inicial); das
+  // Configurações de dentro do Perfil, voltam pra essa aba
+  const [voltarPara, setVoltarPara] = useState<Painel>('inicio')
   const [perfilNasConfiguracoes, setPerfilNasConfiguracoes] = useState(false)
-  function abrirPrivacidade() {
-    setAntesDaPrivacidade(painel)
-    setPerfilNasConfiguracoes(painel === 'perfil')
-    setPainel('privacidade')
+  function abrirPorCima(destino: 'privacidade' | 'conta', dasConfiguracoes: boolean) {
+    setVoltarPara(painel)
+    setPerfilNasConfiguracoes(painel === 'perfil' && dasConfiguracoes)
+    setPainel(destino)
   }
-  const voltar = () => setPainel(painel === 'privacidade' ? antesDaPrivacidade : 'inicio')
+  function abrirPerfil() {
+    setPerfilNasConfiguracoes(false)
+    setPainel('perfil')
+  }
+  const voltar = () => setPainel(painel === 'privacidade' || painel === 'conta' ? voltarPara : 'inicio')
+  const configuracoes = (
+    <Configuracoes
+      t={t}
+      config={config}
+      onConfig={onConfig}
+      onImportou={onImportou}
+      onPrivacidade={() => abrirPorCima('privacidade', true)}
+      onConta={() => abrirPorCima('conta', true)}
+      onPasseio={() => {
+        setPainel('inicio')
+        setPasseio(true)
+      }}
+    />
+  )
   useFecharComEsc(voltar, painel !== 'inicio' && !mostrandoCodigo)
 
+  // a tela inicial escurece só as beiradas, onde ficam o cartão e os botões: o meio é do tabuleiro
+  const fundo =
+    painel === 'inicio'
+      ? 'bg-[linear-gradient(to_bottom,rgba(10,6,3,0.62)_0%,rgba(10,6,3,0)_24%,rgba(10,6,3,0)_58%,rgba(10,6,3,0.72)_100%)]'
+      : 'bg-[radial-gradient(ellipse_at_center,rgba(10,6,3,0.72)_0%,rgba(10,6,3,0.28)_42%,rgba(10,6,3,0)_70%)]'
+
   return (
-    <div className={`absolute inset-0 z-10 items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_center,rgba(10,6,3,0.72)_0%,rgba(10,6,3,0.28)_42%,rgba(10,6,3,0)_70%)] p-4 ${escondido ? 'hidden' : 'flex'}`}>
+    <div className={`absolute inset-0 z-10 items-center justify-center overflow-hidden ${fundo} p-4 ${escondido ? 'hidden' : 'flex'}`}>
       {painel === 'inicio' && (
-        // no celular em pé o tabuleiro fica de lado, numa faixa no meio: o título vai logo acima dele e os botões em grade
-        // logo abaixo. Na tela muito baixa, o título vai pro canto pra não cobrir as peças
-        <div className="mt-3 grid w-full max-w-[17rem] grid-cols-2 gap-1.5 max-sm:mb-14 max-sm:self-end sm:mt-0 sm:max-w-[15rem] sm:grid-cols-1 sm:gap-2.5 [@media(max-height:520px)]:!grid-cols-2 [@media(max-height:520px)]:!max-w-sm [@media(max-height:520px)]:!gap-1.5">
-          <h2 className="absolute left-4 top-3 font-display text-xl font-bold tracking-wide text-[#f5e6c8] [text-shadow:0_2px_10px_rgba(0,0,0,0.8)] max-sm:bottom-[calc(50%+22vw)] max-sm:left-1/2 max-sm:top-auto max-sm:-translate-x-1/2 max-sm:whitespace-nowrap max-sm:text-3xl sm:static sm:mb-1 sm:justify-self-center sm:whitespace-nowrap sm:text-center sm:text-4xl [@media(max-height:520px)]:!absolute [@media(max-height:520px)]:!bottom-auto [@media(max-height:520px)]:!left-4 [@media(max-height:520px)]:!top-3 [@media(max-height:520px)]:!translate-x-0 [@media(max-height:520px)]:!text-xl flex items-center justify-center gap-2">
+        // em cima o cartão de quem joga (e o instalar/atualizar no outro canto), no meio o tabuleiro, embaixo o botão de
+        // jogar e a barra de atalhos. No celular em pé o tabuleiro fica numa faixa no meio, e o título logo acima dele;
+        // na tela muito baixa (o celular deitado), o título vai pro alto e o botão de jogar pro lado da barra
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-between gap-2 p-3"
+          style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))', paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+          data-tela-inicial
+        >
+          <div className="flex w-full items-start justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <CartaoDoJogador t={t} conquistas={conquistas} onAbrir={abrirPerfil} />
+              {!sessao && (
+                <button
+                  type="button"
+                  onClick={() => abrirPorCima('conta', false)}
+                  className="shrink-0 rounded-lg border border-[#e6c675] bg-[#c9a24a] px-3 py-1.5 text-xs font-semibold text-[#1c120a] shadow-lg transition hover:bg-[#e6c675]"
+                >
+                  {t('menu.entrar')}
+                </button>
+              )}
+            </div>
+            {(podeInstalar || aplicativo.versaoNova) && (
+              <div className="flex max-w-[40%] shrink-0 flex-col items-end gap-1.5">
+                {aplicativo.versaoNova && (
+                  <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="max-w-full truncate rounded-lg border border-[#e6c675] bg-[#c9a24a] px-3 py-1.5 text-xs font-semibold text-[#1c120a] transition hover:bg-[#e6c675]"
+                    data-versao-nova
+                  >
+                    ↻ {t('app.atualizar')}
+                  </button>
+                )}
+                {podeInstalar && (
+                  <button
+                    type="button"
+                    onClick={() => (aplicativo.pedido ? void instalarAplicativo() : setDicaDoIphone((aberta) => !aberta))}
+                    className="max-w-full truncate rounded-lg border border-[#c9a24a]/60 bg-[#1c120a]/80 px-3 py-1.5 text-xs font-semibold text-[#f5e6c8] transition hover:bg-[#3a2614]"
+                    data-instalar
+                  >
+                    ⬇ {t('app.instalar')}
+                  </button>
+                )}
+                {dicaDoIphone && (
+                  <p role="status" className="rounded-lg border border-[#c9a24a]/60 bg-[#1c120a]/95 px-3 py-2 text-[0.7rem] leading-snug text-[#f5e6c8] shadow-xl">
+                    {t('app.dicaIphone')}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <h2 className="flex items-center justify-center gap-2 whitespace-nowrap font-display text-4xl font-bold tracking-wide text-[#f5e6c8] [text-shadow:0_2px_10px_rgba(0,0,0,0.8)] max-sm:absolute max-sm:bottom-[calc(50%+22vw)] max-sm:left-1/2 max-sm:-translate-x-1/2 max-sm:text-3xl sm:text-5xl [@media(max-height:520px)]:!absolute [@media(max-height:520px)]:!bottom-auto [@media(max-height:520px)]:!left-1/2 [@media(max-height:520px)]:!top-4 [@media(max-height:520px)]:!-translate-x-1/2 [@media(max-height:520px)]:!text-xl">
             {/* a óticoin é a logo do jogo */}
-            <img src={`${import.meta.env.BASE_URL}icones/icone-192.png`} alt="" aria-hidden className="h-[1.2em] w-[1.2em] shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)]" data-logo />
+            <img src={`${import.meta.env.BASE_URL}icones/icone-192.png`} alt="" aria-hidden className="h-[1.15em] w-[1.15em] shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)]" data-logo />
             {t('titulo')}
           </h2>
-          {temPartida && (
-            <button type="button" className={botaoMenu} onClick={onContinuar}>
-              {t('menu.continuar')}
-            </button>
-          )}
-          <button type="button" className={`${botaoMenu} ${temPartida ? '' : 'col-span-2 sm:col-span-1 [@media(max-height:520px)]:!col-span-2'}`} onClick={onNovoJogo} data-passeio="novoJogo">
-            {t('menu.novoJogo')}
-          </button>
-          <button type="button" className={botaoMenu} onClick={abrirAmigos} data-passeio="amigos">
-            {t('menu.amigos')} {novidades > 0 && <span className="ml-1 rounded-full bg-[#c9a24a] px-1.5 text-xs font-bold text-[#1c120a]">{novidades}</span>}
-          </button>
-          <button type="button" className={botaoMenu} onClick={() => {
-              setPerfilNasConfiguracoes(false)
-              setPainel('perfil')
-            }} data-passeio="perfil">
-            {t('menu.perfil')}
-          </button>
-          <button type="button" className={botaoMenu} onClick={() => setPainel('loja')} data-passeio="loja">
-            {t('menu.loja')}
-          </button>
-          <button type="button" className={botaoMenu} onClick={() => setPainel('personalizacao')}>
-            {t('menu.personalizacao')}
-          </button>
+
+          {/* o meio fica livre: é onde o tabuleiro aparece */}
+          <div className="flex-1" />
+
+          <div className="flex w-full flex-col items-center gap-3 [@media(max-height:520px)]:flex-row-reverse [@media(max-height:520px)]:items-end [@media(max-height:520px)]:justify-between">
+            <div className="flex flex-col items-center gap-2">
+              {partidaEmAndamento ? (
+                <button type="button" className={botaoJogar} onClick={onContinuar} aria-label={t('menu.continuar')} aria-describedby={idDoResumoDaPartida} data-jogar>
+                  <span className="flex items-center gap-2 text-2xl font-bold leading-tight [@media(max-height:520px)]:text-xl">
+                    <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+                      <path d="M7 4.5v15l12-7.5Z" />
+                    </svg>
+                    {t('menu.continuarCurto')}
+                  </span>
+                  <span id={idDoResumoDaPartida} className="text-xs font-semibold text-[#3a2614]" data-resumo-da-partida>
+                    {resumoDaPartida(t, partidaEmAndamento)}
+                  </span>
+                </button>
+              ) : (
+                <button type="button" className={botaoJogar} onClick={onNovoJogo} data-jogar data-novo-jogo data-passeio="novoJogo">
+                  <span className="flex items-center gap-2 py-1 text-2xl font-bold leading-tight [@media(max-height:520px)]:py-0.5 [@media(max-height:520px)]:text-xl">
+                    <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+                      <path d="M7 4.5v15l12-7.5Z" />
+                    </svg>
+                    {t('menu.jogar')}
+                  </span>
+                </button>
+              )}
+              {temPartida && (
+                <button type="button" className={botaoSecundario} onClick={onNovoJogo} data-novo-jogo data-passeio="novoJogo">
+                  {t('menu.novoJogo')}
+                </button>
+              )}
+            </div>
+
+            <nav aria-label={t('menu.atalhos')} className="flex w-full max-w-md items-stretch gap-0.5 rounded-2xl border border-[#c9a24a]/50 bg-[#1c120a]/85 p-1 shadow-xl [@media(max-height:520px)]:w-auto" data-barra-do-menu>
+              <BotaoDaBarra
+                atalho="amigos"
+                rotulo={t('menu.amigos')}
+                descricao={[
+                  t('menu.amigos'),
+                  novidades > 0 ? t('menu.amigosNovidades', { n: novidades }) : '',
+                  amigosOnline > 0 ? t('menu.amigosOnline', { n: amigosOnline }) : '',
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+                onClick={abrirAmigos}
+                passeio="amigos"
+                selo={novidades}
+                online={amigosOnline}
+              />
+              <BotaoDaBarra atalho="loja" rotulo={t('menu.loja')} onClick={() => setPainel('loja')} passeio="loja" />
+              <BotaoDaBarra atalho="personalizacao" rotulo={t('menu.personalizacao')} onClick={() => setPainel('personalizacao')} />
+              <BotaoDaBarra atalho="conquistas" rotulo={t('menu.conquistas')} onClick={() => setPainel('conquistas')} />
+              <BotaoDaBarra atalho="configuracoes" rotulo={t('menu.configuracoes')} onClick={() => setPainel('configuracoes')} />
+            </nav>
+          </div>
         </div>
       )}
 
+
       {painel === 'inicio' && (conquistasNovas.length > 0 || premioDasVitorias > 0 || vitoriasSemPremio > 0 || pedidoNovo || aceiteNovo || textoDoLink) && (
-        <div className="absolute left-1/2 top-14 z-20 flex w-max max-w-[90%] -translate-x-1/2 flex-col items-center gap-2">
+        <div className="absolute left-1/2 top-[5.5rem] z-20 flex w-max max-w-[90%] -translate-x-1/2 flex-col items-center gap-2">
           {premioDasVitorias > 0 && (
             <div role="status" className={`${avisoFlutuante} px-4 py-2`} data-aviso-vitoria>
               <Oticoin tamanho={34} girando />
@@ -632,46 +910,6 @@ export function MenuXadrez({
         </div>
       )}
 
-      {painel === 'inicio' && (
-        <button
-          type="button"
-          onClick={() => setPainel('conta')}
-          className="absolute bottom-3 left-3 z-10 max-w-[48%] truncate rounded-lg border border-[#c9a24a]/60 bg-[#1c120a]/80 px-3 py-1.5 text-xs font-semibold text-[#f5e6c8] transition hover:bg-[#3a2614]"
-        >
-          {sessao ? sessao.usuario.nome : t('menu.entrar')}
-        </button>
-      )}
-
-      {painel === 'inicio' && (podeInstalar || aplicativo.versaoNova) && (
-        <div className="absolute bottom-3 right-3 z-10 flex max-w-[48%] flex-col items-end gap-1.5">
-          {dicaDoIphone && (
-            <p role="status" className="rounded-lg border border-[#c9a24a]/60 bg-[#1c120a]/95 px-3 py-2 text-[0.7rem] leading-snug text-[#f5e6c8] shadow-xl">
-              {t('app.dicaIphone')}
-            </p>
-          )}
-          {aplicativo.versaoNova && (
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="max-w-full truncate rounded-lg border border-[#e6c675] bg-[#c9a24a] px-3 py-1.5 text-xs font-semibold text-[#1c120a] transition hover:bg-[#e6c675]"
-              data-versao-nova
-            >
-              ↻ {t('app.atualizar')}
-            </button>
-          )}
-          {podeInstalar && (
-            <button
-              type="button"
-              onClick={() => (aplicativo.pedido ? void instalarAplicativo() : setDicaDoIphone((aberta) => !aberta))}
-              className="max-w-full truncate rounded-lg border border-[#c9a24a]/60 bg-[#1c120a]/80 px-3 py-1.5 text-xs font-semibold text-[#f5e6c8] transition hover:bg-[#3a2614]"
-              data-instalar
-            >
-              ⬇ {t('app.instalar')}
-            </button>
-          )}
-        </div>
-      )}
-
       {painel === 'inicio' && passeio && <PasseioInicial t={t} onFim={() => setPasseio(false)} />}
       {/* depois de entrar na conta: ativar os avisos? (uma vez só; não por cima do passeio) */}
       {painel === 'inicio' && !passeio && !mostrandoCodigo && <PerguntaDosAvisos t={t} idioma={config.idioma} />}
@@ -708,16 +946,15 @@ export function MenuXadrez({
               onVerPartida={onVerDoPerfil}
               onAbrirSala={onAbrirSalaDoPerfil}
               voltandoDaPartida={voltandoAoPerfil}
-              onEntrar={() => setPainel('conta')}
+              onEntrar={() => abrirPorCima('conta', false)}
               conquistas={conquistas}
               abaInicial={perfilNasConfiguracoes ? 'configuracoes' : 'perfil'}
             >
-              <Configuracoes t={t} config={config} onConfig={onConfig} onImportou={onImportou} onPrivacidade={abrirPrivacidade} onPasseio={() => {
-                setPainel('inicio')
-                setPasseio(true)
-              }} />
+              {configuracoes}
             </PainelPerfil>
           )}
+          {painel === 'configuracoes' && <div data-configuracoes>{configuracoes}</div>}
+          {painel === 'conquistas' && <PainelConquistas t={t} situacao={conquistas} />}
           {painel === 'amigos' && <PainelAmigos t={t} idioma={config.idioma} amigos={amigos} onAtualizar={atualizarAmigos} onAbrirSala={onAbrirSala} onCodigoNaTela={setMostrandoCodigo} />}
         </section>
       )}

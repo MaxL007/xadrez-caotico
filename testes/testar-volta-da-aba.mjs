@@ -54,7 +54,7 @@ async function brilhoDaTela(nome) {
 try {
   await page.goto(SITE, { waitUntil: 'load', timeout: 120000 })
   await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { timeout: 150000, polling: 500 })
-  await page.getByRole('button', { name: 'Novo jogo', exact: true }).waitFor()
+  await page.locator('[data-novo-jogo]').waitFor()
   await page.waitForTimeout(6000)
   const antes = await brilhoDaTela('aba-antes.png')
 

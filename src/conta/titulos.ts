@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import catalogo from '../catalogos/conquistas.json'
 import { lerMeuPerfil, mudarTitulo, ouvirSessao, sessaoAtual } from '../dados/servidor'
+import { guardarMinhaAparencia } from './minhaAparencia'
 
 // Os títulos (pedido do usuário, 26/11): cada um sai de uma conquista com patamares, como no Mobile Legends: a conquista
 // sobe de patamar e, no último, dá o título. O METAMORFO pede as três de ascensões (50,
@@ -72,7 +73,8 @@ export async function escolherTitulo(titulo: string | null) {
   guardarMeuTitulo(titulo)
 }
 
-// uma vez por conta a cada visita, o aparelho confere com o servidor (a escolha pode ter sido feita noutro aparelho)
+// uma vez por conta a cada visita, o aparelho confere com o servidor (a escolha pode ter sido feita noutro aparelho); a
+// mesma resposta traz o avatar e a moldura do cartão da tela inicial
 const conferidas = new Set<string>()
 export function conferirMeuTitulo() {
   const usuario = sessaoAtual()?.usuario.id
@@ -80,7 +82,9 @@ export function conferirMeuTitulo() {
   conferidas.add(usuario)
   lerMeuPerfil()
     .then((perfil) => {
-      if (sessaoAtual()?.usuario.id === usuario) guardarMeuTitulo(perfil.titulo)
+      if (sessaoAtual()?.usuario.id !== usuario) return
+      guardarMeuTitulo(perfil.titulo)
+      guardarMinhaAparencia(perfil)
     })
     .catch(() => conferidas.delete(usuario))
 }

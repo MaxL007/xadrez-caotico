@@ -1,7 +1,12 @@
 // O passeio da primeira vez (6 passos, cada botão em destaque, Pular, não volta depois e some para quem já jogou), a
-// página de privacidade (pelas Configurações e na criação de conta, sem perder o que foi digitado) e os volumes por
-// categoria nas Configurações. Precisa do site no ar (npm run dev); o 3D fica desligado.
+// página de privacidade (pelas Configurações e na criação de conta, sem perder o que foi digitado), os volumes por
+// categoria nas Configurações e a tela inicial (o cartão, o Jogar/Continuar, a barra de atalhos, a conta pelas
+// Configurações e a câmera que dá a volta no tabuleiro). Precisa do site no ar (npm run dev); o 3D fica desligado.
+import { execFileSync } from 'child_process'
+import fs from 'fs'
 import { createRequire } from 'module'
+import path from 'path'
+import { fileURLToPath } from 'url'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
@@ -15,15 +20,16 @@ const conferir = (nome, cond, extra = '') => {
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 
-async function abrir({ comPasseio = true, viewport = { width: 1100, height: 760 } } = {}) {
+async function abrir({ comPasseio = true, voltaNoMenu = false, viewport = { width: 1100, height: 760 } } = {}) {
   const contexto = await browser.newContext({ viewport })
   const page = await contexto.newPage()
   page.setDefaultTimeout(120000)
-  await page.addInitScript((com) => {
+  await page.addInitScript(([com, volta]) => {
     window.__semDesenho = true
     window.__comPasseio = com
+    window.__comVoltaNoMenu = volta
     if (!localStorage.getItem('xadrez:config')) localStorage.setItem('xadrez:config', JSON.stringify({ qualidade: 'baixa', qualidadeEscolhida: true, som: false, ambiente: false }))
-  }, comPasseio)
+  }, [comPasseio, voltaNoMenu])
   await page.goto(SITE, { waitUntil: 'load' })
   await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { polling: 500 })
   return { contexto, page }
@@ -86,6 +92,49 @@ try {
     await contexto.close()
   }
 
+  // --- a tela inicial: o cartão, o Jogar, a barra, a conta pelas Configurações e a câmera que dá a volta ---------------
+  {
+    const { contexto, page } = await abrir({ comPasseio: false, voltaNoMenu: true })
+    await page.locator('[data-novo-jogo]').waitFor()
+    conferir('sem partida, o botão grande é o Jogar e começa um jogo novo', (await page.locator('[data-jogar][data-novo-jogo]').innerText()).trim() === 'Jogar')
+    conferir('o cartão de cima mostra o Convidado', (await page.locator('[data-cartao-do-jogador]').innerText()).includes('Convidado'))
+    const atalhos = await page.locator('[data-barra-do-menu] [data-atalho]').evaluateAll((botoes) => botoes.map((b) => b.dataset.atalho))
+    conferir('a barra tem os cinco atalhos', atalhos.join(',') === 'amigos,loja,personalizacao,conquistas,configuracoes', atalhos.join(','))
+    const caixas = await page.locator('[data-barra-do-menu] [data-atalho]').evaluateAll((botoes) => botoes.map((b) => b.getBoundingClientRect().toJSON()))
+    conferir('os atalhos cabem na tela, numa fila só', caixas.every((c) => c.left >= 0 && c.right <= 1100 && Math.abs(c.top - caixas[0].top) < 2), JSON.stringify(caixas.map((c) => Math.round(c.left))))
+
+    // a câmera rodeia o tabuleiro devagar (uma volta a cada dois minutos)
+    const angulo = async () => {
+      const camera = await page.evaluate(() => window.__xadrez.camera())
+      return Math.atan2(camera.x, camera.z)
+    }
+    const giro = async (ms) => {
+      const antes = await angulo()
+      await page.waitForTimeout(ms)
+      return Math.abs(((await angulo()) - antes + 3 * Math.PI) % (2 * Math.PI) - Math.PI)
+    }
+    const andou = await giro(2000)
+    conferir('na tela inicial a câmera dá a volta no tabuleiro, devagar', andou > 0.02 && andou < 0.4, andou.toFixed(3))
+
+    // a engrenagem abre as Configurações direto, e a conta mora nelas
+    await page.locator('[data-atalho="configuracoes"]').click()
+    await page.locator('[data-configuracoes] [data-abrir-conta]').click()
+    await page.getByRole('button', { name: 'Criar uma conta' }).waitFor()
+    await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+    conferir('a conta abre pelas Configurações e volta pra elas', (await page.locator('[data-configuracoes] [data-abrir-conta]').count()) === 1)
+    await page.getByRole('switch', { name: 'Menos movimento', exact: true }).click()
+    await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+    await page.locator('[data-barra-do-menu]').waitFor()
+    const parada = await giro(1500)
+    conferir('com menos movimento, a câmera da tela inicial fica parada', parada < 0.002, parada.toFixed(4))
+
+    // o troféu abre as Conquistas
+    await page.locator('[data-atalho="conquistas"]').click()
+    await page.locator('[data-patamares]').waitFor()
+    conferir('o troféu abre as Conquistas', true)
+    await contexto.close()
+  }
+
   // --- a privacidade na criação de conta, sem perder o que foi digitado ----------------------------------------------
   {
     const { contexto, page } = await abrir({ comPasseio: false })
@@ -109,6 +158,9 @@ try {
     await page.getByRole('button', { name: /Brancas/ }).first().click()
     await page.getByRole('button', { name: 'Menu', exact: true }).click()
     await page.getByRole('button', { name: 'Continuar partida' }).waitFor()
+    const resumo = await page.locator('[data-resumo-da-partida]').innerText()
+    conferir('com partida, o botão grande é o Continuar, com o lance e a máquina', /^Lance 1 · (Fácil|Intermediário|Difícil)$/.test(resumo), resumo)
+    conferir('e o Novo jogo fica embaixo dele', (await page.locator('main').getByRole('button', { name: 'Novo jogo', exact: true }).count()) === 1)
     await page.evaluate(() => localStorage.removeItem('xadrez:passeioVisto'))
     await page.addInitScript(() => (window.__comPasseio = true))
     await page.reload({ waitUntil: 'load' })
@@ -132,6 +184,21 @@ try {
   }
 } finally {
   await browser.close()
+}
+
+// as fotos da tela inicial, no log (ver fotos-tela-inicial.mjs): só com o testes.yml rodado à mão ou com "[fotos]" na
+// mensagem do commit. Não contam como falha do teste
+const evento = process.env.GITHUB_EVENT_PATH ? JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')) : null
+if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || evento?.head_commit?.message?.includes('[fotos]')) {
+  try {
+    execFileSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'fotos-tela-inicial.mjs')], {
+      stdio: 'inherit',
+      env: { ...process.env, FOTOS_NO_LOG: '1' },
+      timeout: 15 * 60000,
+    })
+  } catch (e) {
+    console.log('as fotos da tela inicial falharam:', e.message.split('\n')[0])
+  }
 }
 
 console.log(falhas ? `\n${falhas} conferência(s) falharam` : '\ntudo certo')

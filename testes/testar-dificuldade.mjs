@@ -57,7 +57,8 @@ try {
   conferir('nem jogando de pretas', matesDePretas.every((lance) => lance === 'Ra1#'), matesDePretas.join(' '))
 
   // =================== a escolha no "Novo jogo" ===================
-  await botao('Novo jogo').click()
+  // sem partida em andamento, o botão grande da tela inicial ("Jogar") é o novo jogo
+  await page.locator('[data-novo-jogo]').click()
   await page.getByRole('heading', { name: 'Com qual peça você quer jogar?' }).waitFor()
   const opcoes = await page.locator('[data-dificuldade] [role=radio]').allInnerTexts()
   conferir('o novo jogo pergunta a dificuldade: fácil, intermediário e difícil', opcoes.join('|') === 'Fácil|Intermediário|Difícil', opcoes.join('|'))

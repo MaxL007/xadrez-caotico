@@ -171,7 +171,7 @@ try {
   conferir('o aviso do aceite aparece uma vez só', (await a.locator('[data-aviso-aceite]').count()) === 0)
 
   // =================== o bilhete da partida contra a máquina ===================
-  await a.locator('main').getByRole('button', { name: 'Novo jogo', exact: true }).click()
+  await a.locator('[data-novo-jogo]').click()
   await a.locator('[data-modo-opcao="normal"]').click()
   await a.getByRole('button', { name: /Brancas/ }).first().click()
   await a.waitForFunction(() => window.__xadrez.partidaAtual()?.bilhete === true, null, { timeout: 30000, polling: 300 })

@@ -51,7 +51,8 @@ try {
   await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { timeout: 120000, polling: 300 })
 
   // =================== a escolha no "Novo jogo" ===================
-  await botao('Novo jogo').click()
+  // sem partida em andamento, o botão grande da tela inicial ("Jogar") é o novo jogo
+  await page.locator('[data-novo-jogo]').click()
   const modos = await page.locator('[data-modo] [data-modo-opcao]').allInnerTexts()
   conferir('o "Novo jogo" oferece os modos normal e blitz', modos.join(',') === 'Normal,Blitz', modos.join(','))
   conferir('o normal vem marcado e não mostra ritmos', (await page.locator('[data-modo-opcao="normal"]').getAttribute('aria-checked')) === 'true' && (await page.locator('[data-ritmos]').count()) === 0)

@@ -21,8 +21,12 @@ export function definirMenosMovimento(sim: boolean) {
   menosMovimentoEscolhido = sim
 }
 
+/** O pedido do sistema do aparelho, lido uma vez: a resposta acompanha a mudança sozinha, e a volta da câmera na tela
+ * inicial pergunta a cada quadro. */
+let pedidoDoSistema: MediaQueryList | null = null
+
 /** Menos movimento: escolhido nas Configurações ou pedido pelo sistema do aparelho. */
-export const menosMovimento = () => menosMovimentoEscolhido || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const menosMovimento = () => menosMovimentoEscolhido || (pedidoDoSistema ??= window.matchMedia('(prefers-reduced-motion: reduce)')).matches
 
 /** O que a cena faz junto com a captura: a câmera, a borda e o ambiente (ver ChessBoard3D). */
 /** O golpe inteiro: os pontos que a câmera tem de mostrar e as peças que lutam. */

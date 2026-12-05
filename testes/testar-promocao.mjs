@@ -34,7 +34,7 @@ const caixa = page.getByRole('dialog', { name: 'Escolher a peça da promoção' 
 try {
   await page.goto('http://127.0.0.1:5184/xadrez-caotico/', { waitUntil: 'load', timeout: 90000 })
   await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { timeout: 90000 })
-  await page.getByRole('button', { name: 'Novo jogo', exact: true }).waitFor({ timeout: 90000 })
+  await page.locator('[data-novo-jogo]').waitFor({ timeout: 90000 })
   await page.waitForTimeout(1500)
   const h = (fn, ...args) => page.evaluate(({ fn, args }) => window.__xadrez[fn](...args), { fn, args })
   const esperarParar = async (ms = 120000) => {

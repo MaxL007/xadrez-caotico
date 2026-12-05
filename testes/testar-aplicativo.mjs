@@ -59,7 +59,7 @@ try {
   page.on('pageerror', (e) => erros.push(e.message.slice(0, 200)))
   await page.addInitScript(configBaixa)
   await page.goto(SITE, { waitUntil: 'load', timeout: 150000 })
-  await page.locator('main').getByRole('button', { name: 'Novo jogo', exact: true }).waitFor()
+  await page.locator('[data-novo-jogo]').waitFor()
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 150000, polling: 500 })
   conferir('o service worker assume a página na primeira visita', true)
 
@@ -90,7 +90,7 @@ try {
   await contexto.setOffline(true)
   foraDoAr = true
   await page.reload({ waitUntil: 'load' })
-  await page.locator('main').getByRole('button', { name: 'Novo jogo', exact: true }).waitFor()
+  await page.locator('[data-novo-jogo]').waitFor()
   await page.waitForFunction(() => !document.body.textContent.includes('Carregando o tabuleiro'), null, { timeout: 150000, polling: 500 })
   conferir('sem internet, o jogo abre com o tabuleiro', true)
   conferir('sem internet, o livro de aberturas vem do aparelho', await page.evaluate(() => fetch('chess/livro.json').then((r) => r.ok)))
@@ -124,8 +124,7 @@ try {
   conferir('com o código novo publicado, a tela aberta oferece atualizar', true)
   await page.locator('[data-versao-nova]').click()
   const abriu = await page
-    .locator('main')
-    .getByRole('button', { name: 'Novo jogo', exact: true })
+    .locator('[data-novo-jogo]')
     .waitFor({ timeout: 150000 })
     .then(() => true)
     .catch(() => false)

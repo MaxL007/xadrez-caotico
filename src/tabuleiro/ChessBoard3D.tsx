@@ -1381,6 +1381,7 @@ export function ChessBoard3D() {
       moverLivros(piecesGroup.children, agora)
       sombrasDeContato.atualizar(piecesGroup.children, !dirLight.castShadow)
       vista.atualizarGiroCamera(agora)
+      vista.atualizarVoltaDoMenu(agora)
       vista.atualizarAproximacao(agora)
       desenharFoco(agora)
       if (xequeMesh.visible) xequeMat.opacity = 0.45 + 0.25 * ((Math.sin(agora / 260) + 1) / 2)
@@ -1632,7 +1633,7 @@ export function ChessBoard3D() {
             t={t}
             config={config}
             onConfig={mudarConfig}
-            temPartida={partidasEmAndamento.length > 0}
+            partidaEmAndamento={partidasEmAndamento[0] ?? null}
             partidasTerminadas={partidasFinalizadas}
             partidasContraMaquina={partidasContraMaquina}
             onVerDoPerfil={(partida) => {

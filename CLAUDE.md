@@ -47,7 +47,8 @@ As pastas de `src` são por função:
   `PainelConquistas.tsx`, `PainelLoja.tsx`, `PainelPersonalizacao.tsx`, `QrCode.tsx` e `ui/`. `ElementosDoJogador.tsx`
   tem o avatar com moldura, o ID e o placar que amigos e perfil dividem.
 - `conta/`: `senha.ts` (PBKDF2 no aparelho; a fórmula do sal não pode mudar sem migrar as contas), `personalizacao.ts`,
-  `conquistas.ts`, `bilhete.ts`, `aparencia.ts`, `foto.ts`, `presenca.ts` e `conviteDeAmizade.ts`.
+  `conquistas.ts`, `bilhete.ts`, `aparencia.ts`, `foto.ts`, `presenca.ts`, `conviteDeAmizade.ts`, `titulos.ts` e
+  `minhaAparencia.ts` (o avatar e a moldura da conta, pro cartão da tela inicial).
 - `dados/`: `db.ts` (salva primeiro no aparelho, IndexedDB com um banco por conta, e depois na nuvem, com fila),
   `servidor.ts` (chamadas ao servidor e sessão), `salaAoVivo.ts` (WebSocket da partida, com reconexão; o token vai como
   subprotocolo) e os repositórios das partidas e do aprendizado.
@@ -120,6 +121,29 @@ As pastas de `src` são por função:
   (`POST /conquistas/progresso`, só quando muda). O servidor guarda o maior de cada medida, pra um aparelho novo que
   ainda não baixou as partidas não apagar o que já foi contado.
 
+## Tela inicial
+
+- Refeita em 5/12 (pedido do usuário). O fundo é o tabuleiro 3D, com a câmera dando a volta devagar
+  (`atualizarVoltaDoMenu` em `vistaDaCamera.ts`, uma volta a cada 2 min; a distância acompanha a largura do tabuleiro
+  girado, `raioDoMenu`, pra ele caber no celular em pé). Com "Menos movimento" (ou o pedido do sistema) a câmera fica
+  parada; no navegador automático dos testes também, a não ser com `window.__comVoltaNoMenu` (o
+  `testar-passeio-e-configuracoes` confere as duas coisas). Mudar o tamanho da tela mantém o ponto da volta.
+- Em cima, o cartão de quem joga (`CartaoDoJogador`): avatar com moldura, nome, título escolhido e saldo com o "+N a
+  receber". Tocar abre o Perfil (nome acessível "Perfil", `data-passeio="perfil"`). Sem conta, "Convidado" e o botão
+  Entrar ao lado. A sessão só tem o id e o nome: o avatar e a moldura vêm de `conta/minhaAparencia.ts`, uma cópia no
+  aparelho que a conferência da visita (`conferirMeuTitulo`) e o Perfil mantêm em dia. O instalar/atualizar fica no
+  outro canto de cima, e os avisos flutuantes (vitória paga, conquista, pedido, aceite, link) logo abaixo do cartão.
+- Embaixo, o botão grande: com partida em andamento, "Continuar" com o lance e a máquina (ou o ritmo da blitz) embaixo
+  (`partidaEmAndamento`, a mesma que ele retoma; nome acessível "Continuar partida") e o "Novo jogo" menor; sem partida,
+  "Jogar", que é o novo jogo. Os testes acham o novo jogo por `[data-novo-jogo]` (o que estiver na tela).
+- A barra de atalhos (`data-barra-do-menu`, cada botão com `data-atalho`): Amigos (o selo das novidades e quantos
+  amigos estão online), Loja, Personalização, Conquistas e Configurações. Conquistas e Configurações abrem painéis
+  próprios, com o mesmo conteúdo do Perfil. A conta (sair, trocar a senha, excluir) mora nas Configurações
+  (`data-abrir-conta`), já que o botão do nome no canto saiu; a conta e a privacidade voltam pra tela de onde foram
+  abertas.
+- Celular em pé: o título logo acima da faixa do tabuleiro. Tela baixa (celular deitado): o título no alto e o botão de
+  jogar ao lado da barra.
+
 ## Perfil
 
 - A tela inicial ocupa a página inteira (`ocupaATela`). A partida não: quando a tela muda de formato no meio do giro da
@@ -139,8 +163,8 @@ As pastas de `src` são por função:
 - O Perfil tem duas abas no topo: Perfil e Configurações. Na aba Perfil, embaixo da foto, do ID e das óticoins, ficam
   três seções recolhíveis (pedido do usuário, 26/11): Partidas, Conquistas e Títulos. Na primeira vez, todas
   recolhidas; depois, cada uma abre como a pessoa deixou (`xadrezCaotico:secoesDoPerfil`, no aparelho). O placar de
-  números saiu do Perfil: cada filtro das partidas já diz quantas são. O botão do menu que era Configurações agora é
-  Personalização.
+  números saiu do Perfil: cada filtro das partidas já diz quantas são. As Configurações também abrem direto pela
+  engrenagem da barra da tela inicial.
 - As Partidas são o histórico: abrem com todas as partidas terminadas, contra a máquina (do aparelho) e amistosas (do
   servidor), as mais novas primeiro, 30 por vez. Dois filtros que se somam: o resultado (todas, vitórias, empates,
   derrotas) e contra quem (todos, amigos, máquina); cada opção mostra quantas daria com o outro filtro aplicado. O

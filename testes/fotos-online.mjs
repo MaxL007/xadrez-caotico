@@ -37,7 +37,7 @@ async function sessao(viewport, nomeDaConta, passos) {
   })
   await page.goto(SITE, { waitUntil: 'load', timeout: 120000 })
   await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { timeout: 150000, polling: 500 })
-  await page.getByRole('button', { name: 'Novo jogo', exact: true }).waitFor()
+  await page.locator('[data-novo-jogo]').waitFor()
   await page.waitForTimeout(3000)
   const foto = async (nome) => {
     await page.screenshot({ path: path.join(FOTOS, nome), timeout: 150000 }).catch((e) => console.log(`sem foto ${nome}: ${e.message.split('\n')[0]}`))
