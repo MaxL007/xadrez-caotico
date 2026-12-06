@@ -171,6 +171,15 @@ export interface SituacaoDasConquistas {
   semConexao: boolean
 }
 
+/** As conquistas que ainda não saíram, das mais perto do fim pras mais longe (as que já começaram primeiro): a Loja mostra
+ * as três pra quem não tem as óticoins, e o Perfil, a primeira. */
+export function maisPerto(situacao: Pick<SituacaoDasConquistas, 'contagem' | 'recebidas'>, quantas: number) {
+  return CONQUISTAS.filter((c) => !situacao.recebidas.includes(c.id) && situacao.contagem[c.medida] < c.meta)
+    .map((c) => ({ conquista: c, atual: situacao.contagem[c.medida] }))
+    .sort((a, b) => b.atual / b.conquista.meta - a.atual / a.conquista.meta || a.conquista.meta - b.conquista.meta)
+    .slice(0, quantas)
+}
+
 // o último progresso que o servidor guardou, por conta: só manda de novo quando muda
 const progressoEnviado = new Map<string, string>()
 

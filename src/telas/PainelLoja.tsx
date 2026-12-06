@@ -5,8 +5,8 @@ import type { ChaveTexto, Traduzir } from '../textos/idiomas'
 import { desenhoDosPaineis, ritmoDoPainel } from '../jogo/configXadrez'
 import { urlDoAvatar } from '../conta/aparencia'
 import { acessoDaOpcao, blocoLiberado, comprarItem, NA_LOJA, opcaoLiberada, PECAS, usePersonalizacao, type Peca } from '../conta/personalizacao'
-import { CONQUISTAS, type SituacaoDasConquistas } from '../conta/conquistas'
-import { nomeDaConquista } from './PainelConquistas'
+import { CONQUISTAS, maisPerto, type SituacaoDasConquistas } from '../conta/conquistas'
+import { BarraDaConquista, nomeDaConquista } from './PainelConquistas'
 import { useCorDaVitrine, type CorDaVitrine } from './corDaVitrine'
 import { SeletorDeCor } from './SeletorDeCor'
 import { temPrevia } from '../tabuleiro/fluxo/previaDaLoja'
@@ -225,37 +225,6 @@ function usePalco(
   }, [assinatura, montarExpositor, cor])
 
   return { vistasRef, giroManualRef, giroAtualRef, toqueRef }
-}
-
-/** As conquistas que ainda não saíram, das mais perto do fim pras mais longe (as que já começaram primeiro). */
-function maisPerto(situacao: SituacaoDasConquistas, quantas: number) {
-  return CONQUISTAS.filter((c) => !situacao.recebidas.includes(c.id) && situacao.contagem[c.medida] < c.meta)
-    .map((c) => ({ conquista: c, atual: situacao.contagem[c.medida] }))
-    .sort((a, b) => b.atual / b.conquista.meta - a.atual / a.conquista.meta || a.conquista.meta - b.conquista.meta)
-    .slice(0, quantas)
-}
-
-/** Uma conquista com a barra de progresso e o prêmio. */
-function BarraDaConquista({ t, nome, atual, meta, oticoins }: { t: Traduzir; nome: string; atual: number; meta: number; oticoins?: number }) {
-  return (
-    <div className="space-y-1" data-progresso-conquista>
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="min-w-0 truncate font-semibold">{nome}</span>
-        <span className="flex shrink-0 items-center gap-1 text-[#c9b48a]">
-          {t('loja.progresso', { atual: Math.min(atual, meta), meta })}
-          {oticoins !== undefined && (
-            <>
-              <span aria-hidden="true">·</span>+{oticoins}
-              <Oticoin tamanho={13} />
-            </>
-          )}
-        </span>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-[#1c120a]">
-        <div className="h-full rounded-full bg-gradient-to-r from-[#c9a24a] to-[#f0d58c]" style={{ width: `${Math.round((Math.min(atual, meta) / meta) * 100)}%` }} />
-      </div>
-    </div>
-  )
 }
 
 export function PainelLoja({

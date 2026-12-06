@@ -138,9 +138,9 @@ As pastas de `src` são por função:
   "Jogar", que é o novo jogo. Os testes acham o novo jogo por `[data-novo-jogo]` (o que estiver na tela).
 - A barra de atalhos (`data-barra-do-menu`, cada botão com `data-atalho`): Amigos (o selo das novidades e quantos
   amigos estão online), Loja, Personalização, Conquistas e Configurações. Conquistas e Configurações abrem painéis
-  próprios, com o mesmo conteúdo do Perfil. A conta (sair, trocar a senha, excluir) mora nas Configurações
-  (`data-abrir-conta`), já que o botão do nome no canto saiu; a conta e a privacidade voltam pra tela de onde foram
-  abertas.
+  próprios, e só ali ficam: o Perfil não os repete (pedido do usuário, 6/12). A conta (sair, trocar a senha, excluir)
+  mora nas Configurações (`data-abrir-conta`), já que o botão do nome no canto saiu; a conta, a privacidade e as
+  conquistas voltam pra tela de onde foram abertas (`abrirPorCima`, `voltarPara`).
 - Celular em pé: o título logo acima da faixa do tabuleiro. Tela baixa (celular deitado): o título no alto e o botão de
   jogar ao lado da barra.
 
@@ -160,11 +160,14 @@ As pastas de `src` são por função:
   60 KB em base64. `GET /fotos/<ID>` é aberto, porque uma `<img>` não manda sessão: quem tem o ID vê a foto.
 - Os avatares sugeridos em `public/avatares` saem dos modelos das peças: `node scripts/gerar-avatares.mjs`, com o site de
   desenvolvimento no ar. As cores em `scripts/avatares/retratos.js` copiam as de `materiaisPorFaccao`.
-- O Perfil tem duas abas no topo: Perfil e Configurações. Na aba Perfil, embaixo da foto, do ID e das óticoins, ficam
-  três seções recolhíveis (pedido do usuário, 26/11): Partidas, Conquistas e Títulos. Na primeira vez, todas
-  recolhidas; depois, cada uma abre como a pessoa deixou (`xadrezCaotico:secoesDoPerfil`, no aparelho). O placar de
-  números saiu do Perfil: cada filtro das partidas já diz quantas são. As Configurações também abrem direto pela
-  engrenagem da barra da tela inicial.
+- O Perfil é só de quem joga (pedido do usuário, 6/12: as Conquistas e as Configurações repetiam os atalhos): a foto,
+  o nome com o título em uso embaixo (como no cartão da tela inicial), o ID e as óticoins; depois, o resumo das
+  conquistas (`data-resumo-das-conquistas`: quantas saíram, a barra e a mais perto de sair, `maisPerto` em
+  conta/conquistas.ts, com a `BarraDaConquista` da Loja), cujo "Ver todas" abre a tela do atalho Conquistas, e o Voltar
+  dela volta pro Perfil. Embaixo, duas seções recolhíveis (pedido do usuário, 26/11): Partidas e Títulos. Na primeira
+  vez, recolhidas; depois, cada uma abre como a pessoa deixou (`xadrezCaotico:secoesDoPerfil`, no aparelho). O placar
+  de números saiu do Perfil (pedido do usuário, 26/11: "Retire essa parte"): cada filtro das partidas já diz quantas
+  são.
 - As Partidas são o histórico: abrem com todas as partidas terminadas, contra a máquina (do aparelho) e amistosas (do
   servidor), as mais novas primeiro, 30 por vez. Dois filtros que se somam: o resultado (todas, vitórias, empates,
   derrotas) e contra quem (todos, amigos, máquina); cada opção mostra quantas daria com o outro filtro aplicado. O
@@ -776,19 +779,17 @@ As pastas de `src` são por função:
     ela (o expositor), o chapéu vem inteiro, com a ponta;
   - a máscara cobre a cabeça com o capuz; o capacete fica por baixo do chapéu da peça.
   - Sem textura nos equipamentos, a trama da palha é relevo (varetas e anéis). Os enfeites da máscara (o morcego da testa,
-    as asas sob os óculos), as lentes e o rosto do capacete são placas dobradas em volta da cabeça (`placaNaCabeca`, em
-    tiras estreitas pra seguir a curva).
-  - O capacete da lua foi refeito "igual a imagem" (pedido do usuário, 6/12): a cúpula de cobre com círculos, a aba em
-    lua crescente (`ABA_DA_LUA`, `pontoDaAba`: larga dos lados, curta na frente, as pontas subindo) com a faixa verde, o
-    friso de cobre, a franja escura e as contas, o rosto no escuro entre as placas verdes em V, e o pano branco pregueado
-    (`PANO`, `pontoDoPano`) que abre por cima dos ombros quadrados da torre. Tem as cores da imagem nas brancas e nas
-    pretas (`materiaisDoCapaceteDaLua`, em materiais.ts), pelo `material` da parte (`Parte.material`, que vale mais que o
-    papel e junta as malhas pelo material). O rosto e o pano vão presos entre o peito e a cabeça (`PESCOCO`), pra a
-    cabeça virar sem enfiar o pano no corpo.
+    as asas sob os óculos) e as lentes são placas dobradas em volta da cabeça (`placaNaCabeca`, em tiras estreitas pra
+    seguir a curva).
+  - O capacete da lua foi refeito "igual a imagem" (pedido do usuário, 6/12), só a parte de cima: a cúpula com círculos,
+    a aba em lua crescente (`ABA_DA_LUA`, `pontoDaAba`: larga dos lados, curta na frente, as pontas subindo) com a faixa e
+    o friso na beira, a franja e as contas. O pano em volta e o rosto no escuro saíram (pedido do usuário, 6/12: pareciam
+    um véu). As cores são as do jogo, não as da imagem (pedido do usuário, 6/12): cúpula na armadura, aba e franja no
+    detalhe, círculos, friso e faixa no dourado da coroa, contas no brilho.
   - Os papéis `palha` (clara nas brancas, tostada nas pretas) e `vidro` (preto, igual nas duas) entraram em
-    `MateriaisDaPeca`, pro que não é metal nem tecido. Fora o capacete da lua, o resto segue as cores da peça.
-  - A máscara e o capacete cobrem o rosto: o visor que brilha na cara da torre some (`ESCONDER.rosto`, que guarda a
-    joia da coroa da rainha, atrás da cabeça).
+    `MateriaisDaPeca`, pro que não é metal nem tecido. O resto segue as cores da peça.
+  - A máscara cobre o rosto: o visor que brilha na cara da torre some (`ESCONDER.rosto`, que guarda a joia da coroa da
+    rainha, atrás da cabeça).
 - Quem joga veste as próprias peças (`tabuleiro/pecas/vestimenta.ts`); no menu, as brancas. Na partida contra outra
   pessoa, as peças do adversário vestem o que ele comprou e equipou (`vestimenta.adversario`, `escolhasDaCor`): pedido
   do usuário (25/11), pra quem não comprou ver as armas e as habilidades e ter vontade de jogar pra comprar. A sala lê a
@@ -977,8 +978,8 @@ sem interface). Os .fbx e o .blend ficam só nesta máquina e não vão pro git.
   a ponta do cabo atrás do quadril direito e a cabeça acima do ombro esquerdo, deitada (`matrizNasCostasDaTorre`). As
   peças da arma saem de `pecas/armasDaTorre.ts` (`pedacosDaArmaDaTorre`), as mesmas da arma da mão (`criarMarreta`), pra
   a que sai das costas ser igual. `vestirPeca` põe a cópia das costas no osso do peito, na camada `nasCostas` (fora da
-  junção das malhas), e guarda as malhas e o lugar em `userData.armaDaTorreNasCostas`. Com o capacete da lua e o chapéu
-  de palha, ela fica mais afastada (`ARMA_LONGE_DAS_COSTAS`), por fora do pano e da aba. A vitrine também mostra a arma
+  junção das malhas), e guarda as malhas e o lugar em `userData.armaDaTorreNasCostas`. Com o chapéu de palha, ela fica
+  mais afastada (`ARMA_LONGE_DAS_COSTAS`), por fora da aba. A vitrine também mostra a arma
   nas costas, e a promoção faz ela voar até lá (`pecasDoEquipamento`).
   - Na captura (`quadroDaMarretada`, em combate/marreta.ts): a mão direita vai ao cabo nas costas (até 260 ms), saca a
     arma por cima do ombro direito até acima da cabeça, com a esquerda pegando junto (até 700 ms), bate (980 ms), e a

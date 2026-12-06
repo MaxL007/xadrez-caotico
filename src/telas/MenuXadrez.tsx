@@ -687,28 +687,22 @@ export function MenuXadrez({
 
   // o código de recuperação só aparece uma vez: nem Esc nem Voltar fecham essa tela sem querer
   const [mostrandoCodigo, setMostrandoCodigo] = useState(false)
-  // a privacidade e a conta voltam pra tela de onde foram abertas (as Configurações, o Perfil ou a tela inicial); das
-  // Configurações de dentro do Perfil, voltam pra essa aba
+  // a privacidade, a conta e as conquistas voltam pra tela de onde foram abertas (as Configurações, o Perfil ou a tela
+  // inicial)
   const [voltarPara, setVoltarPara] = useState<Painel>('inicio')
-  const [perfilNasConfiguracoes, setPerfilNasConfiguracoes] = useState(false)
-  function abrirPorCima(destino: 'privacidade' | 'conta', dasConfiguracoes: boolean) {
+  function abrirPorCima(destino: 'privacidade' | 'conta' | 'conquistas') {
     setVoltarPara(painel)
-    setPerfilNasConfiguracoes(painel === 'perfil' && dasConfiguracoes)
     setPainel(destino)
   }
-  function abrirPerfil() {
-    setPerfilNasConfiguracoes(false)
-    setPainel('perfil')
-  }
-  const voltar = () => setPainel(painel === 'privacidade' || painel === 'conta' ? voltarPara : 'inicio')
+  const voltar = () => setPainel(painel === 'privacidade' || painel === 'conta' || painel === 'conquistas' ? voltarPara : 'inicio')
   const configuracoes = (
     <Configuracoes
       t={t}
       config={config}
       onConfig={onConfig}
       onImportou={onImportou}
-      onPrivacidade={() => abrirPorCima('privacidade', true)}
-      onConta={() => abrirPorCima('conta', true)}
+      onPrivacidade={() => abrirPorCima('privacidade')}
+      onConta={() => abrirPorCima('conta')}
       onPasseio={() => {
         setPainel('inicio')
         setPasseio(true)
@@ -736,11 +730,11 @@ export function MenuXadrez({
         >
           <div className="flex w-full items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <CartaoDoJogador t={t} conquistas={conquistas} onAbrir={abrirPerfil} />
+              <CartaoDoJogador t={t} conquistas={conquistas} onAbrir={() => setPainel('perfil')} />
               {!sessao && (
                 <button
                   type="button"
-                  onClick={() => abrirPorCima('conta', false)}
+                  onClick={() => abrirPorCima('conta')}
                   className="shrink-0 rounded-lg border border-[#e6c675] bg-[#c9a24a] px-3 py-1.5 text-xs font-semibold text-[#1c120a] shadow-lg transition hover:bg-[#e6c675]"
                 >
                   {t('menu.entrar')}
@@ -836,7 +830,7 @@ export function MenuXadrez({
               />
               <BotaoDaBarra atalho="loja" rotulo={t('menu.loja')} onClick={() => setPainel('loja')} passeio="loja" />
               <BotaoDaBarra atalho="personalizacao" rotulo={t('menu.personalizacao')} onClick={() => setPainel('personalizacao')} />
-              <BotaoDaBarra atalho="conquistas" rotulo={t('menu.conquistas')} onClick={() => setPainel('conquistas')} />
+              <BotaoDaBarra atalho="conquistas" rotulo={t('menu.conquistas')} onClick={() => abrirPorCima('conquistas')} />
               <BotaoDaBarra atalho="configuracoes" rotulo={t('menu.configuracoes')} onClick={() => setPainel('configuracoes')} />
             </nav>
           </div>
@@ -949,12 +943,10 @@ export function MenuXadrez({
               onVerPartida={onVerDoPerfil}
               onAbrirSala={onAbrirSalaDoPerfil}
               voltandoDaPartida={voltandoAoPerfil}
-              onEntrar={() => abrirPorCima('conta', false)}
+              onEntrar={() => abrirPorCima('conta')}
+              onVerConquistas={() => abrirPorCima('conquistas')}
               conquistas={conquistas}
-              abaInicial={perfilNasConfiguracoes ? 'configuracoes' : 'perfil'}
-            >
-              {configuracoes}
-            </PainelPerfil>
+            />
           )}
           {painel === 'configuracoes' && <div data-configuracoes>{configuracoes}</div>}
           {painel === 'conquistas' && <PainelConquistas t={t} situacao={conquistas} />}

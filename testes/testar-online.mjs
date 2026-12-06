@@ -122,8 +122,12 @@ try {
   await ana.getByRole('button', { name: /^Partidas \(/ }).click()
   await ana.getByText('Nenhuma partida terminada ainda.').waitFor()
   conferir('sem conta, o perfil mostra as partidas do aparelho e convida a entrar', (await ana.locator('[data-secao-do-perfil="partidas"] [data-historico]').count()) === 1)
-  await ana.getByRole('tab', { name: 'Configurações', exact: true }).click()
-  conferir('as configurações são uma aba dentro do perfil', (await ana.locator('[data-configuracoes]').getByText('Qualidade do jogo').count()) === 1)
+  // as Configurações e as conquistas inteiras ficam nos atalhos (6/12): no perfil, só o resumo das conquistas
+  await ana.locator('[data-resumo-das-conquistas]').waitFor()
+  conferir(
+    'o perfil não repete as Configurações nem a lista das conquistas, só o resumo delas',
+    (await ana.getByRole('tab', { name: 'Configurações', exact: true }).count()) === 0 && (await ana.locator('[data-configuracoes]').count()) === 0 && (await ana.locator('[data-conquista]').count()) === 0,
+  )
   await botao(ana, 'Voltar').click()
   conferir('a barra da tela inicial tem Personalização, Conquistas e Configurações', (await botao(ana, 'Personalização').count()) === 1 && (await botao(ana, 'Conquistas').count()) === 1 && (await botao(ana, 'Configurações').count()) === 1)
   await botao(ana, 'Configurações').click()
@@ -396,15 +400,16 @@ try {
   await ana.locator('[data-meu-id]').waitFor()
   await ana.locator('[data-saldo-perfil]').waitFor()
   conferir('o perfil mostra o saldo de óticoins', (await ana.locator('[data-saldo-perfil]').innerText()).includes('10 óticoins'), await ana.locator('[data-saldo-perfil]').innerText())
-  await ana.getByRole('button', { name: /^Conquistas \(/ }).click()
-  // o convite agora é o patamar I da conquista Amigos: o tracinho dele fica marcado
+  conferir('o resumo das conquistas mostra quantas saíram e a mais perto de sair', (await ana.locator('[data-resumo-das-conquistas]').innerText()).includes('Conquistas (') && (await ana.locator('[data-resumo-das-conquistas] [data-mais-perto] [data-progresso-conquista]').count()) === 1, await ana.locator('[data-resumo-das-conquistas]').innerText())
+  // o "Ver todas" abre a tela do atalho; o convite agora é o patamar I da conquista Amigos: o tracinho dele fica marcado
+  await ana.locator('[data-ver-conquistas]').click()
   await ana.locator('[data-serie="amigos"] [data-conquista="convite-1"][data-alcancado]').waitFor()
   conferir('as conquistas aparecem só nos cartões com patamares (nenhuma solta, nenhuma repetida), com a do convite recebida', (await ana.locator('[data-nivel]').count()) === 0 && (await ana.locator('[data-serie]').count()) === 10 && (await ana.locator('[data-conquista]').count()) === 34)
-  await ana.getByRole('tab', { name: 'Perfil', exact: true }).click()
+  await botao(ana, 'Voltar').click()
+  await ana.locator('[data-meu-id]').waitFor()
+  conferir('o Voltar das conquistas volta pro perfil', (await ana.locator('[data-resumo-das-conquistas]').count()) === 1)
   conferir('o perfil mostra o nome e o ID', (await ana.locator('[data-meu-id]').innerText()) === idAna && (await ana.getByText(nomeAna, { exact: true }).count()) >= 1)
   conferir('o perfil não mostra mais o placar', (await ana.locator('[data-placar]').count()) === 0)
-  await ana.getByRole('button', { name: /^Conquistas \(/ }).click()
-  conferir('as conquistas recolhem', (await ana.locator('[data-conquista]').count()) === 0)
   await ana.locator('[data-historico]').getByText(`Contra ${nomeBia}`).waitFor()
   conferir('a partida amistosa está na aba Partidas, com o resultado', (await ana.locator('[data-historico]').getByText('Perdeu', { exact: true }).count()) === 1)
   await ana.locator('[data-opcao-filtro="venceu"]').click()

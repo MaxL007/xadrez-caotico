@@ -63,10 +63,10 @@ try {
     await page.waitForTimeout(2500)
     conferir('não volta ao abrir de novo', (await page.locator('[data-passeio-passo]').count()) === 0)
 
-    // Configurações: rever o passeio, a privacidade e os volumes
-    const abaConfiguracoes = () => page.getByRole('tab', { name: 'Configurações' }).click()
-    await page.locator('[data-passeio="perfil"]').click()
-    await abaConfiguracoes()
+    // Configurações (pelo atalho da tela inicial; o Perfil não as repete desde 6/12): rever o passeio, a privacidade e os
+    // volumes
+    const abrirConfiguracoes = () => page.locator('[data-atalho="configuracoes"]').click()
+    await abrirConfiguracoes()
     await page.locator('[data-rever-passeio]').click()
     await page.locator('[data-passeio-passo="0"]').waitFor()
     conferir('"Ver de novo" nas Configurações abre o passeio', true)
@@ -74,8 +74,7 @@ try {
     await page.locator('[data-passeio-passo]').waitFor({ state: 'detached' })
     conferir('Pular fecha', true)
 
-    await page.locator('[data-passeio="perfil"]').click()
-    await abaConfiguracoes()
+    await abrirConfiguracoes()
     const volumes = page.locator('[data-volumes] input[type=range]')
     conferir('três volumes por categoria', (await volumes.count()) === 3)
     conferir('sem som, os volumes ficam desligados', await volumes.nth(1).isDisabled())
@@ -94,7 +93,7 @@ try {
     const titulos = await page.locator('[data-privacidade] h4').allTextContents()
     conferir('a privacidade abre pelas Configurações', titulos.length >= 8, titulos.join(' / '))
     await page.getByRole('button', { name: 'Voltar', exact: true }).click()
-    conferir('Voltar leva de volta às Configurações do Perfil', (await page.locator('[data-rever-passeio]').count()) === 1)
+    conferir('Voltar leva de volta às Configurações', (await page.locator('[data-rever-passeio]').count()) === 1)
     await contexto.close()
   }
 

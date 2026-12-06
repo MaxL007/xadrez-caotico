@@ -1,17 +1,19 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import type { ChaveTexto, Idioma, Traduzir } from '../textos/idiomas'
 import { AVATARES, MOLDURAS, urlDoAvatar } from '../conta/aparencia'
 import { prepararFoto } from '../conta/foto'
 import { enviarFoto, lerMeuPerfil, listarSalas, mudarAparencia, useSessao, type Jogador, type SalaNaLista } from '../dados/servidor'
 import { resultadoDaPartida, type PartidaXadrez } from '../dados/xadrezRepo'
 import type { SituacaoDasConquistas } from '../conta/conquistas'
-import { CONQUISTAS } from '../conta/conquistas'
+import { CONQUISTAS, maisPerto } from '../conta/conquistas'
 import { Avatar, MeuId, Oticoin } from './ElementosDoJogador'
-import { nomeDaConquista, PainelConquistas, romano } from './PainelConquistas'
+import { BarraDaConquista, nomeDaConquista, romano } from './PainelConquistas'
 import { escolherTitulo, guardarMeuTitulo, tituloLiberado, TITULOS, useMeuTitulo } from '../conta/titulos'
 import { guardarMinhaAparencia } from '../conta/minhaAparencia'
 
-// Perfil de quem está jogando: quem é, a foto e a moldura, os números e o histórico das partidas.
+// Perfil de quem está jogando: quem é (a foto, a moldura, o título e o ID), o saldo, o resumo das conquistas, o histórico
+// das partidas e os títulos. As conquistas inteiras e as Configurações ficam nos atalhos da tela inicial (pedido do
+// usuário, 6/12: no Perfil elas repetiam o que os atalhos já abrem).
 
 const botaoCor = 'rounded-lg border border-[#c9a24a]/40 px-3 py-2 text-sm font-semibold text-[#f5e6c8] transition hover:bg-[#3a2614] disabled:opacity-50'
 const botaoLink = 'text-xs font-semibold text-[#c9b48a] underline-offset-2 hover:underline disabled:opacity-50'
@@ -31,9 +33,8 @@ interface ItemDoHistorico {
 
 type FiltroDoResultado = 'todas' | Desfecho
 type FiltroDoAdversario = 'todos' | 'amigos' | 'maquina'
-type Aba = 'perfil' | 'configuracoes'
-/** O que o Perfil mostra embaixo dos números: as partidas ou as conquistas. */
-type Secao = 'partidas' | 'conquistas' | 'titulos'
+/** As seções recolhíveis do Perfil. */
+type Secao = 'partidas' | 'titulos'
 
 /** Como o perfil estava quando a pessoa abriu uma partida dele: o "Voltar" da partida devolve tudo igual. */
 interface PerfilLembrado {
@@ -49,12 +50,12 @@ let lembrado: PerfilLembrado | null = null
 // as seções abertas ou recolhidas ficam do jeito que a pessoa deixou (pedido do usuário), guardadas no aparelho. Na
 // primeira vez, todas recolhidas
 const CHAVE_DAS_SECOES = 'xadrezCaotico:secoesDoPerfil'
-const TODAS_RECOLHIDAS: Record<Secao, boolean> = { partidas: false, conquistas: false, titulos: false }
+const TODAS_RECOLHIDAS: Record<Secao, boolean> = { partidas: false, titulos: false }
 
 function secoesGuardadas(): Record<Secao, boolean> {
   try {
     const lidas = JSON.parse(localStorage.getItem(CHAVE_DAS_SECOES) ?? '{}') as Partial<Record<Secao, unknown>>
-    return { partidas: lidas.partidas === true, conquistas: lidas.conquistas === true, titulos: lidas.titulos === true }
+    return { partidas: lidas.partidas === true, titulos: lidas.titulos === true }
   } catch {
     return TODAS_RECOLHIDAS
   }
@@ -267,9 +268,8 @@ export function PainelPerfil({
   onVerPartida,
   onAbrirSala,
   onEntrar,
+  onVerConquistas,
   conquistas,
-  children,
-  abaInicial,
   voltandoDaPartida = false,
 }: {
   t: Traduzir
@@ -279,12 +279,10 @@ export function PainelPerfil({
   onVerPartida: (partida: PartidaXadrez) => void
   onAbrirSala: (codigo: string) => void
   onEntrar: () => void
+  /** Abre as conquistas inteiras (a mesma tela do atalho), pelo "Ver todas" do resumo. */
+  onVerConquistas: () => void
   /** O que já foi alcançado e o saldo de óticoins; null enquanto confere. */
   conquistas: SituacaoDasConquistas | null
-  /** As configurações do jogo, que moram no fim do perfil. */
-  children: ReactNode
-  /** A aba que abre: quem volta da privacidade volta para as Configurações. */
-  abaInicial?: Aba
   /** Voltando de uma partida aberta daqui: o perfil volta como estava. */
   voltandoDaPartida?: boolean
 }) {
@@ -298,8 +296,8 @@ export function PainelPerfil({
   const [falhou, setFalhou] = useState(false)
   const [editando, setEditando] = useState(false)
   const [quantos, setQuantos] = useState(antes?.quantos ?? HISTORICO_POR_VEZ)
-  const [aba, setAba] = useState<Aba>(abaInicial ?? 'perfil')
-  // as partidas, as conquistas e os títulos são seções recolhíveis (pedido do usuário): abrem como ficaram da última vez
+  const meuTitulo = useMeuTitulo()
+  // as partidas e os títulos são seções recolhíveis (pedido do usuário): abrem como ficaram da última vez
   const [abertas, setAbertas] = useState<Record<Secao, boolean>>(() => antes?.abertas ?? secoesGuardadas())
   const [filtroDoResultado, setFiltroDoResultado] = useState<FiltroDoResultado>(antes?.filtroDoResultado ?? 'todas')
   const [filtroDoAdversario, setFiltroDoAdversario] = useState<FiltroDoAdversario>(antes?.filtroDoAdversario ?? 'todos')
@@ -355,29 +353,6 @@ export function PainelPerfil({
   // as conquistas recebidas: as do servidor (no perfil) e as que acabaram de entrar (na situação das conquistas)
   const recebidas = [...new Set([...(perfil?.conquistas ?? []), ...(conquistas?.recebidas ?? [])])]
   const feitas = conquistas ? CONQUISTAS.filter((c) => conquistas.contagem[c.medida] >= c.meta).length : 0
-  /** Um grupo de abas: as do topo (o perfil e as configurações) e as de dentro do perfil (partidas e conquistas). */
-  const grupoDeAbas = <T extends string>(rotulo: string, atual: T, mudar: (id: T) => void, itens: readonly (readonly [T, string])[]) => (
-    <div role="tablist" aria-label={rotulo} className="grid gap-1" style={{ gridTemplateColumns: `repeat(${itens.length}, minmax(0, 1fr))` }}>
-      {itens.map(([id, nome]) => (
-        <button
-          key={id}
-          type="button"
-          role="tab"
-          aria-selected={atual === id}
-          onClick={() => mudar(id)}
-          className={`truncate rounded-lg border px-1 py-1.5 text-xs font-semibold transition ${atual === id ? 'border-[#e6c675] bg-[#c9a24a] text-[#1c120a]' : 'border-[#c9a24a]/40 text-[#f5e6c8] hover:bg-[#3a2614]'}`}
-        >
-          {nome}
-        </button>
-      ))}
-    </div>
-  )
-  // o perfil em abas, pra não virar uma página só comprida: o perfil e as configurações. As partidas e as conquistas
-  // ficam dentro do perfil (pedido do usuário), em abas embaixo dos números
-  const abas = grupoDeAbas<Aba>(t('menu.perfil'), aba, setAba, [
-    ['perfil', t('menu.perfil')],
-    ['configuracoes', t('menu.configuracoes')],
-  ])
   // as partidas: o histórico inteiro primeiro; os filtros juntam o resultado e contra quem (pedido do usuário)
   const mostrarPartidas = () => {
     // o histórico inteiro primeiro; os filtros juntam o resultado e contra quem (pedido do usuário). Cada opção mostra
@@ -451,24 +426,55 @@ export function PainelPerfil({
       </div>
     )
   }
-  if (aba === 'configuracoes') {
-    return (
-      <div className="space-y-2" data-configuracoes>
-        {abas}
-        <div>{children}</div>
+  // o resumo das conquistas: quantas saíram, a barra e a mais perto de sair (pedido do usuário, 6/12; a lista inteira é a
+  // do atalho Conquistas, aberta pelo "Ver todas")
+  const proxima = conquistas ? maisPerto(conquistas, 1)[0] : undefined
+  const resumoDasConquistas = conquistas && (
+    <section className="space-y-2 rounded-xl border border-[#c9a24a]/30 p-3" data-resumo-das-conquistas>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold">{t('perfil.abaConquistas', { feitas, total: CONQUISTAS.length })}</p>
+        <button type="button" className={botaoLink} onClick={onVerConquistas} data-ver-conquistas>
+          {t('perfil.verTodas')} →
+        </button>
       </div>
-    )
-  }
+      <div
+        role="progressbar"
+        aria-label={t('menu.conquistas')}
+        aria-valuemin={0}
+        aria-valuemax={CONQUISTAS.length}
+        aria-valuenow={feitas}
+        className="h-1.5 overflow-hidden rounded-full bg-[#1c120a]"
+      >
+        <div className="h-full rounded-full bg-gradient-to-r from-[#c9a24a] to-[#f0d58c]" style={{ width: `${Math.round((feitas / CONQUISTAS.length) * 100)}%` }} />
+      </div>
+      {proxima ? (
+        <div className="space-y-1.5 rounded-lg bg-[#2a1c10] p-2.5" data-mais-perto>
+          <p className="text-[0.7rem] font-semibold uppercase tracking-wide text-[#c9b48a]">{t('perfil.maisPerto')}</p>
+          {/* sem conta, as conquistas não pagam: sem o prêmio */}
+          <BarraDaConquista
+            t={t}
+            nome={nomeDaConquista(t, proxima.conquista)}
+            atual={proxima.atual}
+            meta={proxima.conquista.meta}
+            oticoins={conquistas.oticoins != null ? proxima.conquista.oticoins : undefined}
+          />
+        </div>
+      ) : (
+        <p className="text-xs font-semibold text-[#9fe0a8]">{t('perfil.todasFeitas')}</p>
+      )}
+    </section>
+  )
 
   return (
     <div className="space-y-4">
-      {abas}
       {token && perfil ? (
         <>
           <div className="flex items-center gap-4 pt-2">
             <Avatar jogador={perfil} tamanho={88} />
             <div className="min-w-0">
               <p className="truncate font-display text-xl font-semibold">{perfil.nome}</p>
+              {/* o título em uso, como no cartão da tela inicial */}
+              {meuTitulo && <p className="truncate text-xs font-semibold uppercase tracking-wide text-[#e6c675]" data-titulo-do-perfil>{t(`titulo.${meuTitulo}` as ChaveTexto)}</p>}
               <p className="text-xs text-[#c9b48a]">{t('amigos.perfilDesde', { data: new Date(perfil.desde).toLocaleDateString(idioma) })}</p>
               <button type="button" className={`${botaoLink} mt-1`} onClick={() => setEditando((v) => !v)}>
                 {t(editando ? 'perfil.concluir' : 'perfil.mudarAparencia')}
@@ -515,11 +521,12 @@ export function PainelPerfil({
         </p>
       )}
 
+      {resumoDasConquistas}
+
       <div className="space-y-2" data-secoes-do-perfil>
         {(
           [
             ['partidas', t('perfil.abaPartidas', { n: historico.length }), mostrarPartidas],
-            ['conquistas', t('perfil.abaConquistas', { feitas, total: CONQUISTAS.length }), () => <PainelConquistas t={t} situacao={conquistas} />],
             [
               'titulos',
               t('perfil.abaTitulos', { feitos: TITULOS.filter((titulo) => token && tituloLiberado(titulo, recebidas, perfil?.tudoLiberado)).length, total: TITULOS.length }),

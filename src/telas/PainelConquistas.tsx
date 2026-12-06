@@ -18,6 +18,29 @@ export function nomeDaConquista(t: Traduzir, conquista: Conquista): string {
   return t(chave as ChaveTexto, { n: conquista.meta })
 }
 
+/** Uma conquista com a barra de progresso e o prêmio (na Loja e no resumo do Perfil). */
+export function BarraDaConquista({ t, nome, atual, meta, oticoins }: { t: Traduzir; nome: string; atual: number; meta: number; oticoins?: number }) {
+  return (
+    <div className="space-y-1" data-progresso-conquista>
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="min-w-0 truncate font-semibold">{nome}</span>
+        <span className="flex shrink-0 items-center gap-1 text-[#c9b48a]">
+          {t('loja.progresso', { atual: Math.min(atual, meta), meta })}
+          {oticoins !== undefined && (
+            <>
+              <span aria-hidden="true">·</span>+{oticoins}
+              <Oticoin tamanho={13} />
+            </>
+          )}
+        </span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-[#1c120a]">
+        <div className="h-full rounded-full bg-gradient-to-r from-[#c9a24a] to-[#f0d58c]" style={{ width: `${Math.round((Math.min(atual, meta) / meta) * 100)}%` }} />
+      </div>
+    </div>
+  )
+}
+
 /** O que o painel mostra: as conquistas de quem joga ou, no perfil de um amigo, as dele. */
 /** A de um amigo só tem a contagem e as recebidas; a de quem joga, também o que espera a internet e se está sem ela. */
 type Situacao = Pick<SituacaoDasConquistas, 'contagem' | 'oticoins' | 'recebidas'> & Partial<Pick<SituacaoDasConquistas, 'aReceber' | 'semConexao'>>
