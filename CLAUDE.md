@@ -679,7 +679,7 @@ As pastas de `src` são por função:
   vai pro osso do peito, na conta da pele (inverso da ligação do osso × volta pras costas × matriz de ligação). O cajado
   de sempre do bispo, que vem no modelo, é recortado pra uma malha própria (`separarDoModelo`); ela divide os vértices
   com o corpo, então a arma é medida pelos triângulos dela, não pela caixa da geometria. As do peão vão pra bainha e
-  pras bolsas (`embainharAntes`), e a da torre só aparece no golpe. A Empurrão da rainha, que luta com as palmas,
+  pras bolsas (`embainharAntes`), e a da torre já mora nas costas (ver "A torre carrega a arma nas costas"). A Empurrão da rainha, que luta com as palmas,
   também pendura a arma. `testar-armas` confere a cópia nas costas e a volta (`armasNasCostas`).
 - Sem arma (`userData.arma === 'nenhuma'`), toda peça menos o cavalo, que pisoteia com as patas, vai até a vítima e luta
   com o corpo (`src/tabuleiro/combate/lutaSemArma.ts`): um jab e um direto, ou um chute de frente, sorteados, com sons próprios
@@ -768,6 +768,27 @@ As pastas de `src` são por função:
 - `src/tabuleiro/pecas/equipamentos.ts` monta as armaduras e armas: cada parte vira malha com esqueleto presa ao osso que cobre,
   medida no corpo em pose de braços abertos (igual nas seis peças). O que a parte nova substitui (ombreira redonda,
   cajado, sela, katana) some do modelo pela regra de `ESCONDER`, numa cópia da geometria.
+- Os da cabeça (pedido do usuário, 6/12, das imagens dele; nas seis peças): o elmo; o chapéu de palha (`palha`, 30); a
+  máscara da serpente (`serpente`, 30); e o capacete da lua (`lunar`, 50; não `lua`, que já é a arma da rainha e o texto
+  dela). O que diz qual peça é (o cone do peão e do cavalo, a ameia, a mitra, as coroas) fica sempre à vista:
+  - o chapéu de palha é um cone largo e baixo cuja boca (`BOCA_DO_CHAPEU`, medida no modelo) fica logo por dentro do
+    chapéu da peça, que sai por ela e vira a ponta. Por isso `CABECA` e `DO_CORPO` recebem a peça (`montar(tipo)`); sem
+    ela (o expositor), o chapéu vem inteiro, com a ponta;
+  - a máscara cobre a cabeça com o capuz; o capacete fica por baixo do chapéu da peça.
+  - Sem textura nos equipamentos, a trama da palha é relevo (varetas e anéis). Os enfeites da máscara (o morcego da testa,
+    as asas sob os óculos), as lentes e o rosto do capacete são placas dobradas em volta da cabeça (`placaNaCabeca`, em
+    tiras estreitas pra seguir a curva).
+  - O capacete da lua foi refeito "igual a imagem" (pedido do usuário, 6/12): a cúpula de cobre com círculos, a aba em
+    lua crescente (`ABA_DA_LUA`, `pontoDaAba`: larga dos lados, curta na frente, as pontas subindo) com a faixa verde, o
+    friso de cobre, a franja escura e as contas, o rosto no escuro entre as placas verdes em V, e o pano branco pregueado
+    (`PANO`, `pontoDoPano`) que abre por cima dos ombros quadrados da torre. Tem as cores da imagem nas brancas e nas
+    pretas (`materiaisDoCapaceteDaLua`, em materiais.ts), pelo `material` da parte (`Parte.material`, que vale mais que o
+    papel e junta as malhas pelo material). O rosto e o pano vão presos entre o peito e a cabeça (`PESCOCO`), pra a
+    cabeça virar sem enfiar o pano no corpo.
+  - Os papéis `palha` (clara nas brancas, tostada nas pretas) e `vidro` (preto, igual nas duas) entraram em
+    `MateriaisDaPeca`, pro que não é metal nem tecido. Fora o capacete da lua, o resto segue as cores da peça.
+  - A máscara e o capacete cobrem o rosto: o visor que brilha na cara da torre some (`ESCONDER.rosto`, que guarda a
+    joia da coroa da rainha, atrás da cabeça).
 - Quem joga veste as próprias peças (`tabuleiro/pecas/vestimenta.ts`); no menu, as brancas. Na partida contra outra
   pessoa, as peças do adversário vestem o que ele comprou e equipou (`vestimenta.adversario`, `escolhasDaCor`): pedido
   do usuário (25/11), pra quem não comprou ver as armas e as habilidades e ter vontade de jogar pra comprar. A sala lê a
@@ -949,9 +970,23 @@ sem interface). Os .fbx e o .blend ficam só nesta máquina e não vão pro git.
 
 - Clipes: Parado, Gesto1/2, Walk, Attack1..N, Mortal, MortalTombo. Materiais: Corpo/Detalhe/Coroa/Brilho.
 - Sem arma, as peças lutam com socos e chutes feitos em código (ver Personalização). O cavalo é um cavaleiro
-  com ossos de cavalo e clipes procedurais. A torre usa a marreta feita em código (`posarComMarreta`, IK de dois
+  com ossos de cavalo e clipes procedurais. A torre usa a marreta feita em código (`posarNoCabo`, IK de dois
   ossos depois do mixer). O machado vai numa mão só (pedido do usuário, 5/12): a direita, perto da ponta do cabo, com a
-  arma do lado dela (`LADO_DO_MACHADO`, `porArmaNaPose`, também na vitrine); a mão esquerda fica com o clipe.
+  arma do lado dela (`LADO_DO_MACHADO`, `lugarDaPose`); a mão esquerda fica com o clipe.
+- A torre carrega a arma nas costas (pedido do usuário, 6/12): com marreta, machado ou maça, a arma fica atravessada,
+  a ponta do cabo atrás do quadril direito e a cabeça acima do ombro esquerdo, deitada (`matrizNasCostasDaTorre`). As
+  peças da arma saem de `pecas/armasDaTorre.ts` (`pedacosDaArmaDaTorre`), as mesmas da arma da mão (`criarMarreta`), pra
+  a que sai das costas ser igual. `vestirPeca` põe a cópia das costas no osso do peito, na camada `nasCostas` (fora da
+  junção das malhas), e guarda as malhas e o lugar em `userData.armaDaTorreNasCostas`. Com o capacete da lua e o chapéu
+  de palha, ela fica mais afastada (`ARMA_LONGE_DAS_COSTAS`), por fora do pano e da aba. A vitrine também mostra a arma
+  nas costas, e a promoção faz ela voar até lá (`pecasDoEquipamento`).
+  - Na captura (`quadroDaMarretada`, em combate/marreta.ts): a mão direita vai ao cabo nas costas (até 260 ms), saca a
+    arma por cima do ombro direito até acima da cabeça, com a esquerda pegando junto (até 700 ms), bate (980 ms), e a
+    arma volta por cima da cabeça e do ombro pras costas (`VOLTA_MS`), e a mão larga (`LARGA_MS`). A arma da mão é outra
+    malha: ela aparece e a das costas some na hora da troca (`armaNaMao`), com os sons `marreta:saca` e
+    `marreta:guarda`. O lugar das costas sai da conta da pele do peito no quadro (`lugarNasCostas`).
+  - A torre só anda pra casa depois de guardar a arma (`depoisDeGuardarAArma`): andar começa outra sequência da peça,
+    e isso cortaria a volta no meio.
 - As interações amigáveis sorteadas (dois aliados trocando um gesto a cada 6 a 13 s) esperam o lance acabar
   (`lancesEmAndamento`): o gesto começa outra sequência na peça (`novaSequenciaRPG`), e uma captura que esperava a
   senha dela perdia o golpe e travava o jogo. A luta sem arma só para se outro jogo entrar (`vigente`).

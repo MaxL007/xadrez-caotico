@@ -1,16 +1,15 @@
 import * as THREE from 'three'
-import { type OssoSalvo, restaurarOssos } from './ossos'
 import { emblemaDaHabilidade, emblemaDoBloco } from './emblemas'
 import { cajadoDoModelo, equipamentoSozinho, vestirPeca, type VitrineDaPeca } from './equipamentos'
-import { ARMAS_DA_TORRE, criarMarreta, porArmaNaPose, posarComMarreta, POSE_MARRETA_GUARDA, salvarOssosDoGolpe } from '../combate/marreta'
+import { ARMAS_DA_TORRE, criarMarreta } from '../combate/marreta'
 import { materiaisDaPeca } from './materiais'
 import { buildPecaRPG, modelosRPG, mostrarEspadaRPG } from './modelosRPG'
 import { moverLivro } from './livroFlutuante'
 
 // A peça sozinha da vitrine da Personalização e o equipamento sozinho dos expositores (Personalização e Loja).
 
-/** A peça sozinha, vestida, pra vitrine da Personalização: o peão com a espada na mão, a torre com a arma na pose
- * de guarda do golpe, na cor escolhida (as brancas ou as pretas). Null enquanto os modelos não chegaram. */
+/** A peça sozinha, vestida, pra vitrine da Personalização: o peão com a espada na mão e a torre com a arma nas costas,
+ * como no tabuleiro, na cor escolhida (as brancas ou as pretas). Null enquanto os modelos não chegaram. */
 export function montarVitrine(tipo: string, escolhas: Record<string, string>, cor: 'w' | 'b' = 'w'): VitrineDaPeca | null {
   const modelo = modelosRPG[tipo]
   if (!modelo) return null
@@ -18,28 +17,12 @@ export function montarVitrine(tipo: string, escolhas: Record<string, string>, co
   vestirPeca(grupo, tipo, escolhas, materiaisDaPeca(cor))
   mostrarEspadaRPG(grupo, true)
   const mixer = grupo.userData.mixer as THREE.AnimationMixer
-  if (tipo !== 'r' || !ARMAS_DA_TORRE.includes(grupo.userData.arma as string)) {
-    return {
-      grupo,
-      atualizar(delta) {
-        mixer.update(delta)
-        // o livro de magia do bispo flutuando ao lado dele
-        moverLivro(grupo, performance.now())
-      },
-    }
-  }
-  const marreta = criarMarreta(cor, grupo.userData.arma as string | undefined)
-  porArmaNaPose(grupo, marreta, POSE_MARRETA_GUARDA)
-  grupo.add(marreta)
-  let ossos: OssoSalvo[] = []
   return {
     grupo,
     atualizar(delta) {
-      // o clipe só regrava o osso que muda: a pose com a arma é desfeita antes do clipe e refeita depois
-      restaurarOssos(ossos)
       mixer.update(delta)
-      ossos = salvarOssosDoGolpe(grupo)
-      posarComMarreta(grupo, POSE_MARRETA_GUARDA, 1)
+      // o livro de magia do bispo flutuando ao lado dele
+      moverLivro(grupo, performance.now())
     },
   }
 }

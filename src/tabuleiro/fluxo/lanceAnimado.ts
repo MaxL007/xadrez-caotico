@@ -23,7 +23,7 @@ import { massaDaPeca } from '../sensacao/realismo'
 import { congelar } from '../sensacao/relogioDoJogo'
 import { squareToPosPeca } from '../casas'
 import { ALCANCE_GOLPE, animarAtaqueEspada, animarImpacto, type EstiloAtaque } from '../combate/golpes'
-import { alcanceDaMaca, ARMAS_DA_TORRE, baterComMarreta, cairDaMaca, esmagarPeca, MACA_ERGUIDA_ATE_MS, MARRETA_PANCADA_MS, ondaDaMarretada, pancadaNoPeito, poeiraDaPancada, prenderPeloPeito, soltarDaMaca } from '../combate/marreta'
+import { alcanceDaMaca, ARMAS_DA_TORRE, baterComMarreta, cairDaMaca, depoisDeGuardarAArma, esmagarPeca, MACA_ERGUIDA_ATE_MS, MARRETA_PANCADA_MS, ondaDaMarretada, pancadaNoPeito, poeiraDaPancada, prenderPeloPeito, soltarDaMaca } from '../combate/marreta'
 import { lancarOndaDoRei, lancarPoderDoBispo, lancarRaioDaDama } from '../combate/poderes'
 import { CAPTURAS, type CapturaComHabilidade } from '../combate/habilidades'
 import { ehGolpeDaCaptura, HABILIDADES, habilidadesQuePodem } from '../../conta/habilidades'
@@ -604,7 +604,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // (a habilidade que chega aqui é de perto, o retalhamento: com as kunais, ele vai até a vítima e corta com elas)
       const aDistancia = ehRPG && !semArma && !habilidade && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k' || (tipoAtacante === 'p' && armaNoGolpe === 'kunai'))
       /** A luta de mãos com uma arma na mão: a do bispo, da rainha e do rei vai pras costas até a peça chegar na casa
-       * (as do peão vão pra bainha e pras bolsas, embainharAntes; a da torre só aparece no golpe). */
+       * (as do peão vão pra bainha e pras bolsas, embainharAntes; a da torre já mora nas costas e só sai no golpe). */
       const armaPrasCostas = () => {
         if (armaDoAtacante !== 'nenhuma') devolverArma = pendurarArmaNasCostas(atacante)
       }
@@ -736,12 +736,14 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         // a torre só bate de marreta (ou machado, ou maça) se tiver uma na mão; sem arma, golpeia como as outras
         if (tipoAtacante === 'r' && ehRPG && ARMAS_DA_TORRE.includes(armaNoGolpe)) {
           pararRPG(atacante)
-          tocarSom('marreta:ergue')
+          // a arma sai das costas (combate/marreta.ts): a força de erguer casa com o tempo de chegar no alto
+          tocarSom('marreta:ergue', 0.06)
           const armaDaTorre = armaNoGolpe
           const continua = () => vigente() && sequenciaRPGValida(atacante, senha)
+          // a vítima some e a torre só anda pra casa depois de pôr a arma de volta nas costas
           const fim = () => {
             removerVitima()
-            seguirParaDestino()
+            depoisDeGuardarAArma(atacante, seguirParaDestino)
           }
           if (armaDaTorre === 'machado') {
             // o machado corta a peça ao meio

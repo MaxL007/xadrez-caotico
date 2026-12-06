@@ -7,8 +7,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // triângulos. Aqui, as malhas da peça que usam o mesmo material e o mesmo esqueleto viram uma só: a peça desenha 4 vezes
 // (o tabuleiro inteiro, de ~210 pra ~130), com a mesma imagem.
 //
-// Ficam de fora as que acendem e apagam no jogo: a arma na mão e na bainha (a camada `naMao`/`naBainha` dos
-// equipamentos e a katana do modelo) e a peça da promoção, vestida parte por parte (cada parte aparece sozinha).
+// Ficam de fora as que acendem e apagam no jogo: a arma na mão, na bainha e nas costas da torre (as camadas `naMao`,
+// `naBainha` e `nasCostas` dos equipamentos), a katana do modelo e a peça da promoção, vestida parte por parte (cada
+// parte aparece sozinha).
 
 /** As malhas do modelo que acendem e apagam (a katana do modelo e a bainha dela). */
 const DO_MODELO_QUE_ALTERNAM = new Set(['EspadaLamina', 'EspadaCabo', 'CaboBainha', 'BainhaKatana'])
@@ -53,7 +54,7 @@ export function juntarMalhasPorMaterial(peca: THREE.Object3D) {
   const porMaterial = new Map<THREE.Material, THREE.SkinnedMesh[]>()
   peca.traverse((objeto) => {
     if (!(objeto instanceof THREE.SkinnedMesh) || !objeto.visible || Array.isArray(objeto.material)) return
-    if (/^vestimenta:(naMao|naBainha):/.test(objeto.name) || DO_MODELO_QUE_ALTERNAM.has(objeto.userData.material as string)) return
+    if (/^vestimenta:(naMao|naBainha|nasCostas):/.test(objeto.name) || DO_MODELO_QUE_ALTERNAM.has(objeto.userData.material as string)) return
     const lista = porMaterial.get(objeto.material) ?? []
     lista.push(objeto)
     porMaterial.set(objeto.material, lista)

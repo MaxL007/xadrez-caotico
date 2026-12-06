@@ -537,11 +537,25 @@ export const SONS: Record<string, (s: Saida) => number> = {
     return 0.4
   },
   'marreta:ergue': (s) => {
-    // a força de levantar e, no fim, o peso descendo: casa com o tempo do golpe (ver poseDaMarreta)
+    // a força de levantar e, no fim, o peso descendo: casa com o tempo do golpe (quadroDaMarretada, tocado 0,06 s depois
+    // do começo: a arma sai das costas e chega no alto em 0,84 s)
     sopro(s, { inicio: 0.24, ataque: 0.2, dur: 0.22, vol: 0.09, freq: 180, ate: 520, q: 1 })
     tom(s, { tipo: 'sawtooth', freq: 62, ate: 82, inicio: 0.24, ataque: 0.25, dur: 0.25, vol: 0.05, corte: 260 })
     sopro(s, { inicio: 0.78, ataque: 0.1, dur: 0.05, vol: 0.28, freq: 300, ate: 1900, q: 0.9 })
     return 0.95
+  },
+  // a arma da torre saindo das costas: o estalo da correia de couro e o arrasto pesado do cabo passando pelo ombro
+  'marreta:saca': (s) => {
+    sopro(s, { dur: 0.03, vol: 0.14, freq: 900, q: 2 })
+    sopro(s, { inicio: 0.03, ataque: 0.06, dur: 0.3, vol: 0.17, freq: 380, ate: 1400, q: 1.6 })
+    tom(s, { tipo: 'sawtooth', freq: 90, ate: 130, inicio: 0.03, ataque: 0.06, dur: 0.28, vol: 0.03, corte: 600 })
+    return 0.5
+  },
+  // e voltando pras costas: o arrasto descendo e o baque surdo do peso encostando
+  'marreta:guarda': (s) => {
+    sopro(s, { ataque: 0.05, dur: 0.24, vol: 0.15, freq: 1200, ate: 420, q: 1.6 })
+    pancada(s, 120, 70, 0.08, 0.2, 0.02)
+    return 0.45
   },
   'marreta:impacto': (s) => {
     pancada(s, 104, 27, 0.7, 0.8)

@@ -1038,6 +1038,9 @@ try {
   conferir('a marreta continua à venda depois da conquista (sem saldo, não compra)', (await comprar('r:arma:marreta')).status === 402)
   conferir('a katana está à venda (sem saldo, não compra)', (await comprar('p:arma:katana')).status === 402)
   conferir('e a espada também', (await comprar('p:arma:espada')).status === 402)
+  // os da cabeça de 6/12: o chapéu de palha, a máscara da serpente e o capacete da lua, à venda pra todas as peças
+  conferir('o chapéu de palha, a máscara e o capacete da lua estão à venda (sem saldo, não compra)', (await Promise.all(['p:cabeca:palha', 'b:cabeca:serpente', 'k:cabeca:lunar'].map((item) => comprar(item)))).every((c) => c.status === 402))
+  conferir('e só se vestem comprados', (await personalizar({ peca: 'n', parte: 'cabeca', opcao: 'lunar' }, bia.token)).status === 403)
   conferir('o 2º bloco de habilidade do peão está à venda (sem saldo, não compra)', (await comprar('p:bloco:2')).status === 402)
   // com o Espiral Absoluto o peão tem três habilidades: o 3º bloco dele está à venda, mas pede o 2º antes
   const terceiroDoPeao = await comprar('p:bloco:3')

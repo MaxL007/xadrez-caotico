@@ -27,13 +27,15 @@ execFileSync(process.execPath, [path.join(pastaDoServidor, 'node_modules', 'wran
 // por peça: o que vestir em cada foto (a peça começa sem arma), parte por parte (o quadrado da parte, depois a opção)
 const CORPO_1 = [['cabeca', 'Elmo'], ['ombros', 'Placas'], ['maos', 'Manoplas'], ['peito', 'Brasão'], ['calca', 'Grevas'], ['botas', 'De ferro']]
 const CORPO_2 = [['cabeca', 'Padrão'], ['ombros', 'Espinhos'], ['maos', 'Garras'], ['peito', 'Padrão'], ['calca', 'Padrão'], ['botas', 'Padrão']]
+// os da cabeça de 6/12, um por foto: o chapéu da peça tem de sair pela boca do chapéu de palha e por cima dos outros dois
+const CABECAS = ['Chapéu de Palha', 'Máscara da Serpente', 'Capacete da Lua'].map((nome) => [['cabeca', nome]])
 const PECAS = [
-  ['Peão', [[...CORPO_1, ['arma', 'Espada']], [...CORPO_2, ['arma', 'Katana'], ['golpe', 'Retalhamento']]]],
-  ['Torre', [[...CORPO_1, ['arma', 'Machado']], [...CORPO_2, ['arma', 'Maça']]]],
-  ['Cavalo', [[...CORPO_1, ['cavalo', 'Armadura'], ['sela', 'De guerra'], ['cabresto', 'De guerra'], ['arma', 'Lança']], [...CORPO_2, ['cavalo', 'Padrão'], ['sela', 'Padrão'], ['cabresto', 'Padrão']]]],
-  ['Bispo', [[...CORPO_1, ['arma', 'Cristal']], [...CORPO_2, ['arma', 'Cajado']]]],
-  ['Rainha', [[...CORPO_1, ['arma', 'Lua']], [...CORPO_2, ['arma', 'Cristal']]]],
-  ['Rei', [[...CORPO_1, ['arma', 'Cetro']], [...CORPO_2, ['arma', 'Cajado']]]],
+  ['Peão', [[...CORPO_1, ['arma', 'Espada']], [...CORPO_2, ['arma', 'Katana'], ['golpe', 'Retalhamento']], ...CABECAS]],
+  ['Torre', [[...CORPO_1, ['arma', 'Machado']], [...CORPO_2, ['arma', 'Maça']], ...CABECAS]],
+  ['Cavalo', [[...CORPO_1, ['cavalo', 'Armadura'], ['sela', 'De guerra'], ['cabresto', 'De guerra'], ['arma', 'Lança']], [...CORPO_2, ['cavalo', 'Padrão'], ['sela', 'Padrão'], ['cabresto', 'Padrão']], ...CABECAS]],
+  ['Bispo', [[...CORPO_1, ['arma', 'Cristal']], [...CORPO_2, ['arma', 'Cajado']], ...CABECAS]],
+  ['Rainha', [[...CORPO_1, ['arma', 'Lua']], [...CORPO_2, ['arma', 'Cristal']], ...CABECAS]],
+  ['Rei', [[...CORPO_1, ['arma', 'Cetro']], [...CORPO_2, ['arma', 'Cajado']], ...CABECAS]],
 ]
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })

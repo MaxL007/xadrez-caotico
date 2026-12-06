@@ -3,6 +3,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { criarLivro, livroSozinho, type Livro } from './livroFlutuante'
 import { linhaDaBainhaDaKatana, type LinhaDaBainha } from './bainha'
+import { materiaisDoCapaceteDaLua } from './materiais'
+import { ARMAS_DA_TORRE, matrizNasCostasDaTorre, pedacosDaArmaDaTorre } from './armasDaTorre'
 
 // Armaduras e armas da personalização. Todas as peças têm o mesmo corpo e o mesmo esqueleto do Mixamo, em
 // pose de braços abertos: as medidas abaixo são as desse corpo, no espaço do modelo (frente em +Z, braço
@@ -16,6 +18,10 @@ export interface MateriaisDaPeca {
   brilho: THREE.Material
   coroa: THREE.Material
   lamina: THREE.Material
+  /** A palha do chapéu de palha, na cor da peça. */
+  palha: THREE.Material
+  /** Vidro preto: as lentes da máscara da serpente, o rosto do capacete da lua. */
+  vidro: THREE.Material
 }
 type Papel = keyof MateriaisDaPeca
 
@@ -23,8 +29,27 @@ type Papel = keyof MateriaisDaPeca
 type Osso = string | { baixo: string; alto: string; y0: number; y1: number }
 
 /** `naMao`/`naBainha`: a espada do peão, que aparece e some conforme ele saca e guarda; `naMao` também é a arma de mão do
- * bispo, da rainha e do rei, que vai pras costas na luta de mãos (armaNasCostas.ts). */
-type Camada = 'fixa' | 'naMao' | 'naBainha'
+ * bispo, da rainha e do rei, que vai pras costas na luta de mãos (armaNasCostas.ts). `nasCostas`: a arma da torre, que
+ * some enquanto ela a tem na mão, no golpe (combate/marreta.ts). */
+type Camada = 'fixa' | 'naMao' | 'naBainha' | 'nasCostas'
+
+/** A arma da torre vestida nas costas: as malhas (que somem quando ela saca) e o lugar dela no espaço do modelo, pra a
+ * arma da mão sair de onde ela está. */
+export interface ArmaDaTorreNasCostas {
+  malhas: THREE.SkinnedMesh[]
+  noModelo: THREE.Matrix4
+}
+
+/** O quanto a arma das costas se afasta a mais com cada coisa da cabeça: por fora do pano do capacete da lua e da aba
+ * do chapéu de palha, que o cabo atravessaria. */
+const ARMA_LONGE_DAS_COSTAS: Record<string, number> = { lunar: 0.045, palha: 0.035 }
+
+/** A arma da torre nas costas, presa ao peito, `longe` a mais das costas. */
+function armaDaTorreNasCostas(arma: string, longe = 0): { partes: Parte[]; noModelo: THREE.Matrix4 } {
+  const noModelo = matrizNasCostasDaTorre(longe)
+  const partes = pedacosDaArmaDaTorre(arma).map(({ geo, papel, matriz }): Parte => ({ geo, papel, osso: 'Spine2', pos: [0, 0, 0], matriz: noModelo.clone().multiply(matriz), camada: 'nasCostas' }))
+  return { partes, noModelo }
+}
 
 interface Parte {
   geo: THREE.BufferGeometry
@@ -39,7 +64,12 @@ interface Parte {
   /** A parte da personalização de onde ela vem (cabeca, arma, sela…): vestida com `porParte`, cada uma vira malha
    * própria, que pode aparecer sozinha. */
   parte?: string
+  /** Um material próprio, no lugar do papel: o que tem de ser igual nas duas cores (o capacete da lua, como na imagem
+   * do usuário). */
+  material?: THREE.Material
 }
+/** O material da parte: o próprio dela, ou o do papel na cor da peça. */
+const materialDa = (parte: { papel: Papel; material?: THREE.Material }, materiais: MateriaisDaPeca) => parte.material ?? materiais[parte.papel]
 
 type Lado = 'Left' | 'Right'
 /** O braço e a perna esquerdos ficam em +X. */
@@ -66,8 +96,355 @@ function elmo(): Parte[] {
   ]
 }
 
-const CABECA: Record<string, () => Parte[]> = {
+/** Uma superfície em grade: `ponto(u, v)`, com u e v de 0 a 1, em `nu` × `nv` quadrados. A frente é o lado de onde u
+ * cresce pra direita e v pra cima; `dupla` põe o verso também, pra ver dos dois lados. Cada triângulo com a própria
+ * normal: as facetas e as dobras aparecem, como no resto da peça. */
+function superficie(nu: number, nv: number, ponto: (u: number, v: number) => THREE.Vector3, dupla = false): THREE.BufferGeometry {
+  const posicoes: number[] = []
+  const triangulo = (...pontos: THREE.Vector3[]) => pontos.forEach((p) => posicoes.push(p.x, p.y, p.z))
+  for (let i = 0; i < nu; i++) {
+    for (let j = 0; j < nv; j++) {
+      const a = ponto(i / nu, j / nv)
+      const b = ponto((i + 1) / nu, j / nv)
+      const c = ponto((i + 1) / nu, (j + 1) / nv)
+      const d = ponto(i / nu, (j + 1) / nv)
+      triangulo(a, b, c)
+      triangulo(a, c, d)
+      if (dupla) {
+        triangulo(a, c, b)
+        triangulo(a, d, c)
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(posicoes, 3))
+  geo.computeVertexNormals()
+  return geo
+}
+
+type Linha = [number, number][]
+/** A linha inteira, de -x a x, a partir da metade da direita (de x = 0 pra fora): os enfeites são simétricos. */
+const espelhar = (metade: Linha): Linha => [...metade.filter(([x]) => x > 0).map(([x, y]): [number, number] => [-x, y]).reverse(), ...metade]
+/** O y da linha no x dado, entre os dois pontos em volta. */
+function naLinha(linha: Linha, x: number): number {
+  const i = linha.findIndex(([xi]) => xi >= x)
+  if (i < 0) return linha[linha.length - 1][1]
+  if (i === 0) return linha[0][1]
+  const [xa, ya] = linha[i - 1]
+  const [xb, yb] = linha[i]
+  return xb === xa ? yb : ya + ((yb - ya) * (x - xa)) / (xb - xa)
+}
+
+/** Uma placa fina presa na cabeça e dobrada em volta dela (as lentes, os enfeites da máscara, o rosto do capacete): entre
+ * as linhas `cima` e `baixo`, desenhada como se a cabeça fosse chata, com o x medido em volta dela. Fica `folga` pra fora
+ * da superfície de raio `raio(y)`, com a espessura pra fora. Em tiras estreitas, pra seguir a curva da cabeça. */
+function placaNaCabeca(cima: Linha, baixo: Linha, raio: (y: number) => number, { folga = 0.001, espessura = 0.0025, passo = 0.004 } = {}): THREE.BufferGeometry {
+  const x0 = cima[0][0]
+  const x1 = cima[cima.length - 1][0]
+  const marcas = new Set([...cima, ...baixo].map(([x]) => x))
+  for (let x = x0; x < x1; x += passo) marcas.add(x)
+  const xs = [...marcas].filter((x) => x >= x0 && x <= x1).sort((a, b) => a - b)
+  const ponto = (x: number, y: number, fora: number) => {
+    const r = raio(y)
+    const angulo = x / r
+    return new THREE.Vector3(Math.sin(angulo) * (r + folga + fora), y, Math.cos(angulo) * (r + folga + fora))
+  }
+  const posicoes: number[] = []
+  const triangulo = (...pontos: THREE.Vector3[]) => pontos.forEach((p) => posicoes.push(p.x, p.y, p.z))
+  const quatro = (x: number) => {
+    const c = naLinha(cima, x)
+    const b = naLinha(baixo, x)
+    return { fc: ponto(x, c, espessura), fb: ponto(x, b, espessura), vc: ponto(x, c, 0), vb: ponto(x, b, 0) }
+  }
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const a = quatro(xs[i])
+    const b = quatro(xs[i + 1])
+    triangulo(a.fc, a.fb, b.fb)
+    triangulo(a.fc, b.fb, b.fc)
+    triangulo(a.vc, b.vb, a.vb)
+    triangulo(a.vc, b.vc, b.vb)
+    triangulo(a.fc, b.fc, b.vc)
+    triangulo(a.fc, b.vc, a.vc)
+    triangulo(a.fb, b.vb, b.fb)
+    triangulo(a.fb, a.vb, b.vb)
+  }
+  const inicio = quatro(xs[0])
+  const fim = quatro(xs[xs.length - 1])
+  triangulo(inicio.fc, inicio.vb, inicio.fb)
+  triangulo(inicio.fc, inicio.vc, inicio.vb)
+  triangulo(fim.fc, fim.fb, fim.vb)
+  triangulo(fim.fc, fim.vb, fim.vc)
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(posicoes, 3))
+  geo.computeVertexNormals()
+  return geo
+}
+
+/** Uma geometria já no lugar: a parte vai com pos zero. Pra quando a conta da posição é mais fácil feita na geometria. */
+const noLugar = (geo: THREE.BufferGeometry, papel: Papel): Parte => ({ geo, papel, osso: 'Head', pos: [0, 0, 0] })
+
+/** Onde o chapéu de palha de cada peça termina em cima: [y, raio] da boca, logo por dentro do que diz qual peça é (o cone
+ * do peão e do cavalo, a ameia da torre, a mitra do bispo, as coroas), que sai por ela e vira a ponta do chapéu. Medido
+ * no modelo. Sem a peça (o expositor), o chapéu inteiro, com a ponta. */
+const BOCA_DO_CHAPEU: Record<string, [number, number]> = {
+  p: [0.785, 0.039],
+  n: [0.785, 0.039],
+  r: [0.745, 0.07],
+  b: [0.79, 0.045],
+  q: [0.77, 0.062],
+  k: [0.768, 0.066],
+}
+const ABA_DA_PALHA = 0.185
+/** Quanto o chapéu desce por metro que abre: um cone largo e baixo, como o da imagem. */
+const CAIDA_DA_PALHA = 0.58
+
+/** O chapéu de palha (pedido do usuário, 6/12): o cone largo e baixo de palha trançada, com a borda escura. A trama vira
+ * relevo (as varetas do topo à aba e os anéis em volta), porque o equipamento não leva textura. A palha segue a cor da
+ * peça (clara nas brancas, tostada nas pretas) e a borda é o detalhe dela. */
+function chapeuDePalha(tipo?: string): Parte[] {
+  const boca = tipo ? BOCA_DO_CHAPEU[tipo] : undefined
+  const [yBoca, rBoca] = boca ?? [0.82, 0]
+  const yAba = yBoca - CAIDA_DA_PALHA * (ABA_DA_PALHA - rBoca)
+  const espessura = 0.006
+  const naCopa = (t: number) => new THREE.Vector2(rBoca + (ABA_DA_PALHA - rBoca) * t, yBoca + (yAba - yBoca) * t)
+  // por fora (da aba pra boca, de baixo pra cima) e por dentro (ao contrário, olhando pra baixo); a boca fecha a casca
+  const fora = new THREE.LatheGeometry([naCopa(1), naCopa(0)], 32)
+  const dentro = new THREE.LatheGeometry([naCopa(0).setY(yBoca - espessura), naCopa(1).setY(yAba - espessura)], 32)
+  const partes: Parte[] = [noLugar(fora, 'palha'), noLugar(dentro, 'palha')]
+  if (rBoca > 0) partes.push(noLugar(new THREE.LatheGeometry([new THREE.Vector2(rBoca, yBoca), new THREE.Vector2(rBoca, yBoca - espessura)], 32), 'palha'))
+  // a trama: varetas do topo à aba, por cima da copa, e anéis em volta
+  const inclinacao = Math.atan2(yBoca - yAba, ABA_DA_PALHA - rBoca)
+  const comprimento = Math.hypot(yBoca - yAba, ABA_DA_PALHA - rBoca)
+  const meio = naCopa(0.5)
+  const VARETAS = 28
+  for (let i = 0; i < VARETAS; i++) {
+    const vareta = new THREE.BoxGeometry(0.0034, 0.0022, comprimento)
+    vareta.rotateX(inclinacao)
+    vareta.translate(0, meio.y + 0.0008 * Math.cos(inclinacao), meio.x + 0.0008 * Math.sin(inclinacao))
+    vareta.rotateY((i / VARETAS) * Math.PI * 2)
+    partes.push(noLugar(vareta, 'palha'))
+  }
+  for (const t of [0.3, 0.55, 0.8]) {
+    const ponto = naCopa(t)
+    if (ponto.x < 0.02) continue
+    const anel = new THREE.TorusGeometry(ponto.x, 0.0017, 4, 40)
+    anel.rotateX(Math.PI / 2)
+    anel.translate(0, ponto.y + 0.0006, 0)
+    partes.push(noLugar(anel, 'palha'))
+  }
+  // a borda da aba
+  const borda = new THREE.TorusGeometry(ABA_DA_PALHA, 0.0052, 6, 48)
+  borda.rotateX(Math.PI / 2)
+  borda.translate(0, yAba - espessura / 2, 0)
+  partes.push(noLugar(borda, 'detalhe'))
+  return partes
+}
+
+/** O capuz da máscara da serpente: uma bola um pouco maior que a cabeça (raio 0,07 em y 0,70), mais alta que larga. */
+const CAPUZ = { y: 0.697, raio: 0.075, alto: 0.0825 }
+const raioDoCapuz = (y: number) => CAPUZ.raio * Math.sqrt(Math.max(0, 1 - ((y - CAPUZ.y) / CAPUZ.alto) ** 2))
+
+/** Uma lente da máscara: um retângulo bem arredondado, centrado em (x, y), na linha de cima e na de baixo. */
+function lente(x: number, y: number, largura: number, altura: number): [Linha, Linha] {
+  const cima: Linha = []
+  const baixo: Linha = []
+  for (let i = 0; i <= 16; i++) {
+    const t = -1 + i / 8
+    const meia = (altura / 2) * (1 - Math.abs(t) ** 3) ** (1 / 3)
+    cima.push([x + (t * largura) / 2, y + meia])
+    baixo.push([x + (t * largura) / 2, y - meia])
+  }
+  return [cima, baixo]
+}
+
+/** A máscara da serpente (pedido do usuário, 6/12): o capuz de pano cobrindo a cabeça toda, a faixa na testa com o
+ * morcego dourado na frente, os dois óculos pretos grandes e o enfeite dourado de asas por baixo deles. O pano é o
+ * detalhe da peça, a faixa é a armadura, o dourado é a coroa e as lentes são de vidro preto. */
+function mascaraDaSerpente(): Parte[] {
+  const partes: Parte[] = [
+    { geo: esfera(CAPUZ.raio, 18, 12), papel: 'detalhe', osso: 'Head', pos: [0, CAPUZ.y, 0], esc: [1, CAPUZ.alto / CAPUZ.raio, 1] },
+    // a faixa da testa, rente ao capuz
+    { geo: cilindro(raioDoCapuz(0.735) + 0.0025, raioDoCapuz(0.719) + 0.0025, 0.016, 22), papel: 'armadura', osso: 'Head', pos: [0, 0.727, 0] },
+  ]
+  // os óculos: grandes, dobrando em volta da cara
+  for (const lado of [1, -1]) {
+    const [cima, baixo] = lente(lado * 0.042, 0.705, 0.07, 0.03)
+    partes.push(noLugar(placaNaCabeca(cima, baixo, raioDoCapuz, { folga: 0.0005, espessura: 0.002, passo: 0.005 }), 'vidro'))
+  }
+  // o enfeite de baixo: asas por baixo dos óculos, pontudas nos cantos de fora, e o bico no meio
+  const enfeiteDeBaixo = placaNaCabeca(
+    espelhar([[0, 0.699], [0.01, 0.693], [0.02, 0.6915], [0.042, 0.6915], [0.062, 0.6925], [0.072, 0.697], [0.084, 0.712]]),
+    espelhar([[0, 0.663], [0.012, 0.676], [0.026, 0.6715], [0.042, 0.6805], [0.058, 0.6785], [0.072, 0.689], [0.084, 0.712]]),
+    raioDoCapuz,
+    { folga: 0.0012, espessura: 0.003 },
+  )
+  // o morcego da testa: as asas abertas por cima da faixa, as orelhas no meio e o bico pra baixo
+  const morcego = placaNaCabeca(
+    espelhar([[0, 0.738], [0.005, 0.741], [0.008, 0.747], [0.012, 0.74], [0.026, 0.741], [0.04, 0.744], [0.05, 0.75]]),
+    espelhar([[0, 0.713], [0.009, 0.724], [0.02, 0.719], [0.031, 0.729], [0.041, 0.727], [0.05, 0.75]]),
+    (y) => raioDoCapuz(y) + 0.0025,
+    { folga: 0.0006, espessura: 0.003 },
+  )
+  partes.push(noLugar(enfeiteDeBaixo, 'coroa'), noLugar(morcego, 'coroa'))
+  return partes
+}
+
+// --- o capacete da lua (pedido do usuário, 6/12; refeito no mesmo dia: "igual a imagem") ----------------------------
+// Com as cores da imagem, iguais nas brancas e nas pretas (materiaisDoCapaceteDaLua). Medido na imagem, com a cúpula do
+// tamanho da cabeça: a aba tem 2,8 vezes a largura da cúpula; o rosto no escuro desce 0,14 abaixo da aba, até o peito; o
+// pano cai 0,2 e abre dos lados, por cima dos ombros.
+const LUA = materiaisDoCapaceteDaLua
+/** A cúpula: por cima da cabeça (raio 0,07 em 0,70) e por baixo do chapéu da peça, que sai por cima dela. */
+const CUPULA = { y: 0.71, raio: 0.08 }
+/** A aba em crescente: do círculo de dentro (sob a cúpula) à elipse de fora, larga dos lados e curta na frente. */
+const ABA_DA_LUA = { dentro: 0.074, largura: 0.225, fundo: 0.13, sobe: 0.095, meio: 0.707 }
+const naAba = (x: number) => Math.min(1, Math.abs(x) / ABA_DA_LUA.largura)
+/** A altura do meio da aba: as pontas sobem como as da lua. */
+const alturaDaAba = (x: number) => ABA_DA_LUA.meio + ABA_DA_LUA.sobe * naAba(x) ** 2.3
+/** A grossura da aba: grossa no meio, fina nas pontas. */
+const grossuraDaAba = (x: number) => 0.022 - 0.012 * naAba(x) ** 1.5
+/** O rosto e o pano descem até o peito: em cima seguem a cabeça, embaixo o peito, pra a cabeça virar sem enfiar o pano no
+ * corpo. */
+const PESCOCO: Osso = { baixo: 'Spine2', alto: 'Head', y0: 0.6, y1: 0.69 }
+
+/** Um ponto da aba: o ângulo (0 na frente, crescendo pra +X), a fração do caminho do círculo de dentro (0) à elipse de
+ * fora (1), a altura a partir do meio da aba em grossuras (-0,5 embaixo, 0,5 em cima) e o quanto sai pra fora. */
+function pontoDaAba(angulo: number, t: number, h: number, fora = 0): THREE.Vector3 {
+  const { dentro, largura, fundo } = ABA_DA_LUA
+  const x = Math.sin(angulo) * (dentro + (largura - dentro) * t + fora)
+  const z = Math.cos(angulo) * (dentro + (fundo - dentro) * t + fora)
+  return new THREE.Vector3(x, alturaDaAba(x) + h * grossuraDaAba(x), z)
+}
+const VOLTA_DA_ABA = 56
+const volta = (u: number) => u * Math.PI * 2
+const subir = (ponto: THREE.Vector3, quanto: number) => ponto.setY(ponto.y + quanto)
+
+/** O rosto no escuro e as placas em volta dele ficam num cone que abre pra baixo, pra passar na frente do peito. */
+const raioDoRosto = (y: number) => 0.082 + Math.max(0, 0.705 - y) * 0.27
+
+/** O pano: do círculo sob a aba até a elipse de baixo, larga dos lados (por cima dos ombros), abrindo depressa em cima. */
+const PANO = { topo: 0.704, baixo: 0.505, lado: 0.21, atras: 0.17, de: 0.8, pregas: 22 }
+function pontoDoPano(yBaixo: number, yCima: number, fora: number) {
+  return (u: number, v: number) => {
+    const { topo, baixo, lado, atras, de, pregas } = PANO
+    const angulo = de + (Math.PI * 2 - 2 * de) * u
+    const y = yBaixo + (yCima - yBaixo) * v
+    const desceu = (topo - y) / (topo - baixo)
+    const abre = 1 - (1 - desceu) ** 3
+    const largo = 1 / Math.hypot(Math.sin(angulo) / lado, Math.cos(angulo) / atras)
+    // as pregas: dobra pra fora e pra dentro, mais fundas embaixo
+    const prega = Math.round(u * pregas * 2) % 2 === 0 ? 1 : -1
+    const r = 0.08 + (largo - 0.08) * abre + prega * (0.002 + 0.011 * desceu) + fora
+    return new THREE.Vector3(Math.sin(angulo) * r, y, Math.cos(angulo) * r)
+  }
+}
+
+/** O capacete da lua (pedido do usuário, 6/12, da imagem dele): a cúpula de cobre coberta de círculos, a aba marrom em
+ * lua crescente com a faixa verde e o friso de cobre, a franja escura e as contas penduradas embaixo dela, o rosto no
+ * escuro entre as duas placas verdes que descem em V, e o pano branco pregueado caindo dos lados e atrás, com a barra verde
+ * e o friso laranja. */
+function capaceteDaLua(): Parte[] {
+  const proprio = (geo: THREE.BufferGeometry, material: THREE.Material, osso: Osso = 'Head'): Parte => ({ geo, papel: 'armadura', material, osso, pos: [0, 0, 0] })
+  const partes: Parte[] = []
+  // a cúpula e os círculos (argola e ponto), em quatro voltas
+  const cupula = new THREE.SphereGeometry(CUPULA.raio, 24, 9, 0, Math.PI * 2, 0, Math.PI / 2)
+  cupula.translate(0, CUPULA.y, 0)
+  partes.push(proprio(cupula, LUA.cobre))
+  const voltas: [number, number, number][] = [
+    [10, 14, 0],
+    [27, 12, 0.5],
+    [44, 9, 0],
+    [61, 6, 0.5],
+  ]
+  for (const [graus, quantos, desvio] of voltas) {
+    const elevacao = THREE.MathUtils.degToRad(graus)
+    for (let i = 0; i < quantos; i++) {
+      const azimute = ((i + desvio) / quantos) * Math.PI * 2
+      const normal = new THREE.Vector3(Math.cos(elevacao) * Math.sin(azimute), Math.sin(elevacao), Math.cos(elevacao) * Math.cos(azimute))
+      const centro = normal.clone().multiplyScalar(CUPULA.raio + 0.0004).add(new THREE.Vector3(0, CUPULA.y, 0))
+      for (const geo of [new THREE.TorusGeometry(0.0072, 0.0015, 3, 10), esfera(0.0022, 5, 3)]) {
+        geo.rotateX(-elevacao)
+        geo.rotateY(azimute)
+        geo.translate(centro.x, centro.y, centro.z)
+        partes.push(proprio(geo, LUA.cobreClaro))
+      }
+    }
+  }
+  // a aba: em cima, embaixo, a beira de fora e a de dentro
+  const n = VOLTA_DA_ABA
+  partes.push(
+    proprio(superficie(2, n, (u, v) => pontoDaAba(volta(v), u, 0.5)), LUA.aba),
+    proprio(superficie(n, 2, (u, v) => pontoDaAba(volta(u), v, -0.5)), LUA.aba),
+    proprio(superficie(n, 1, (u, v) => pontoDaAba(volta(u), 1, v - 0.5)), LUA.aba),
+    proprio(superficie(1, n, (u, v) => pontoDaAba(volta(v), 0, u - 0.5)), LUA.aba),
+    // o friso de cobre em cima, rente à beira, e a faixa verde correndo na beira de fora
+    proprio(superficie(1, n, (u, v) => subir(pontoDaAba(volta(v), 0.9 + 0.075 * u, 0.5), 0.0007)), LUA.cobreClaro),
+    proprio(superficie(n, 1, (u, v) => pontoDaAba(volta(u), 1, -0.15 + 0.4 * v, 0.0012)), LUA.verde),
+    // a franja escura pendurada sob a beira, recortada em arcos
+    proprio(
+      superficie(
+        n * 2,
+        1,
+        (u, v) => subir(pontoDaAba(volta(u), 0.96, -0.5), -(1 - v) * (0.005 + 0.007 * Math.abs(Math.sin(u * Math.PI * 56)))),
+        true,
+      ),
+      LUA.franja,
+    ),
+  )
+  // as contas penduradas na franja: a verde grande e a de cobre embaixo, na frente e atrás (a peça é vista muito de costas)
+  const { largura, fundo } = ABA_DA_LUA
+  const contas: [number, number][] = [
+    ...[0.022, 0.06, 0.098, 0.134, 0.168, 0.198].map((x): [number, number] => [x, 1]),
+    ...[0.04, 0.095, 0.15, 0.195].map((x): [number, number] => [x, -1]),
+  ]
+  for (const [x, frente] of contas) {
+    for (const lado of [1, -1]) {
+      const z = frente * fundo * Math.sqrt(1 - (x / largura) ** 2) * 0.955
+      const y = alturaDaAba(x) - grossuraDaAba(x) / 2 - 0.0125 - 0.0092
+      partes.push(
+        { geo: esfera(0.0092, 8, 6), papel: 'armadura', material: LUA.conta, osso: 'Head', pos: [lado * x * 0.955, y, z] },
+        { geo: esfera(0.0042, 5, 3), papel: 'armadura', material: LUA.cobreClaro, osso: 'Head', pos: [lado * x * 0.955, y - 0.0149, z] },
+      )
+    }
+  }
+  // o rosto no escuro, da aba até o peito
+  partes.push(
+    proprio(placaNaCabeca(espelhar([[0, 0.709], [0.1, 0.709]]), espelhar([[0, 0.556], [0.03, 0.578], [0.058, 0.595], [0.1, 0.67]]), raioDoRosto, { folga: 0, espessura: 0.002, passo: 0.006 }), LUA.escuro, PESCOCO),
+  )
+  // as placas verdes dos lados do rosto, descendo em V até o queixo, com a beira laranja por dentro
+  for (const lado of [1, -1]) {
+    // desenhadas do lado +X; do outro, espelhadas (a linha vai sempre do x menor pro maior)
+    const doLado = (linha: Linha): Linha => (lado > 0 ? linha : linha.map(([x, y]): [number, number] => [-x, y]).reverse())
+    const placa = placaNaCabeca(
+      doLado([[0.004, 0.566], [0.025, 0.6], [0.039, 0.635], [0.047, 0.67], [0.05, 0.709], [0.1, 0.709]]),
+      doLado([[0.004, 0.566], [0.03, 0.583], [0.058, 0.6], [0.086, 0.65], [0.1, 0.68]]),
+      raioDoRosto,
+      { folga: 0.002, espessura: 0.005 },
+    )
+    const beira = placaNaCabeca(
+      doLado([[0, 0.56], [0.021, 0.6], [0.035, 0.635], [0.043, 0.67], [0.046, 0.709], [0.07, 0.709]]),
+      doLado([[0, 0.562], [0.03, 0.586], [0.05, 0.6], [0.07, 0.625]]),
+      raioDoRosto,
+      { folga: 0.001, espessura: 0.0045 },
+    )
+    partes.push(proprio(placa, LUA.verde, PESCOCO), proprio(beira, LUA.laranja, PESCOCO))
+  }
+  // o pano pregueado, com a barra verde e o friso laranja
+  const { pregas, baixo } = PANO
+  partes.push(
+    proprio(superficie(pregas * 2, 5, pontoDoPano(baixo, PANO.topo, 0), true), LUA.pano, PESCOCO),
+    proprio(superficie(pregas * 2, 1, pontoDoPano(baixo - 0.001, baixo + 0.013, 0.0015), true), LUA.verde, PESCOCO),
+    proprio(superficie(pregas * 2, 1, pontoDoPano(baixo + 0.018, baixo + 0.022, 0.0015), true), LUA.laranja, PESCOCO),
+  )
+  return partes
+}
+
+/** Os equipamentos da cabeça. Recebem a peça: o chapéu de palha abre a boca no tamanho do chapéu de cada uma. */
+const CABECA: Record<string, (tipo?: string) => Parte[]> = {
   elmo,
+  palha: chapeuDePalha,
+  serpente: mascaraDaSerpente,
+  lunar: capaceteDaLua,
 }
 
 // --- ombros: trocam as ombreiras redondas do modelo -----------------------------------------------
@@ -598,7 +975,12 @@ const ESCONDER: Record<string, Esconder> = {
     return !noAntebraco
   },
   sela: (v) => v.material === 'Detalhe' && v.osso === 'Cavalo',
+  // o visor que brilha na cara da torre, sob o que cobre o rosto (atravessava as lentes da máscara); a joia da coroa da
+  // rainha, atrás da cabeça, fica
+  rosto: (v) => v.material === 'Brilho' && v.osso === 'Head' && v.z > 0.05,
 }
+/** Os da cabeça que cobrem o rosto. */
+const COBREM_O_ROSTO = new Set(['serpente', 'lunar'])
 
 // --- montagem ------------------------------------------------------------------------------------
 const nomeDoOsso = (osso: THREE.Bone) => osso.name.replace(/^mixamorig:?/, '')
@@ -775,7 +1157,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   /** Cada pedaço sabe de que parte da personalização ele é. */
   const daParte = (lista: Parte[], parte: string) => lista.map((p) => ({ ...p, parte }))
 
-  const doCorpo: [string, Record<string, () => Parte[]>][] = [
+  const doCorpo: [string, Record<string, (tipo?: string) => Parte[]>][] = [
     ['cabeca', CABECA],
     ['ombros', OMBROS],
     ['maos', MAOS],
@@ -786,8 +1168,9 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   for (const [parte, catalogo] of doCorpo) {
     const montar = catalogo[escolha(parte) ?? '']
     if (!montar) continue
-    partes.push(...daParte(montar(), parte))
+    partes.push(...daParte(montar(tipo), parte))
     if (parte === 'ombros') regras.push(ESCONDER.ombros)
+    if (parte === 'cabeca' && COBREM_O_ROSTO.has(escolha(parte) ?? '')) regras.push(ESCONDER.rosto)
   }
   // as mãos, quando nada as cobre
   if (!MAOS[escolha('maos') ?? '']) partes.push(...maosDeSempre())
@@ -816,6 +1199,9 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     grupo.userData.livro = livro
   }
   if (tipo === 'n' && arma === 'lanca') partes.push(...daParte(lanca(), 'arma'))
+  // a arma da torre fica nas costas e sai delas no golpe (pedido do usuário, 6/12; antes só aparecia na mão, no golpe)
+  const armaDaTorre = tipo === 'r' && ARMAS_DA_TORRE.includes(arma) ? armaDaTorreNasCostas(arma, ARMA_LONGE_DAS_COSTAS[escolha('cabeca')] ?? 0) : null
+  if (armaDaTorre) partes.push(...daParte(armaDaTorre.partes, 'arma'))
 
   // a katana do modelo sai sempre (30/11): a katana de agora é a feita em código
   const semKatana = tipo === 'p'
@@ -846,23 +1232,25 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
 
   // as partes novas, juntas por material e por camada (e por parte da personalização, com `porParte`)
   const indiceDoOsso = (nome: string) => corpo.skeleton.bones.findIndex((osso) => nomeDoOsso(osso) === nome)
-  const porGrupo = new Map<string, { papel: Papel; camada: Camada; parte?: string; geos: THREE.BufferGeometry[] }>()
+  const porGrupo = new Map<string, { papel: Papel; material?: THREE.Material; camada: Camada; parte?: string; geos: THREE.BufferGeometry[] }>()
   for (const parte of partes) {
     const geo = geometriaComOssos(parte, indiceDoOsso)
     if (!geo) continue
     const camada = parte.camada ?? 'fixa'
-    const chave = porParte ? `${parte.parte}:${camada}:${parte.papel}` : `${camada}:${parte.papel}`
-    const grupoDaChave = porGrupo.get(chave) ?? { papel: parte.papel, camada, parte: porParte ? parte.parte : undefined, geos: [] }
+    const deQue = parte.material ? `proprio-${parte.material.uuid}` : parte.papel
+    const chave = porParte ? `${parte.parte}:${camada}:${deQue}` : `${camada}:${deQue}`
+    const grupoDaChave = porGrupo.get(chave) ?? { papel: parte.papel, material: parte.material, camada, parte: porParte ? parte.parte : undefined, geos: [] }
     grupoDaChave.geos.push(geo)
     porGrupo.set(chave, grupoDaChave)
   }
   const naMao: THREE.Object3D[] = []
   const naBainha: THREE.Object3D[] = []
-  for (const { papel, camada, parte, geos } of porGrupo.values()) {
+  const nasCostas: THREE.SkinnedMesh[] = []
+  for (const { papel, material, camada, parte, geos } of porGrupo.values()) {
     const geo = mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g)))
     if (!geo) continue
-    const malha = new THREE.SkinnedMesh(geo, materiais[papel])
-    malha.name = `vestimenta:${camada}:${papel}`
+    const malha = new THREE.SkinnedMesh(geo, materialDa({ papel, material }, materiais))
+    malha.name = `vestimenta:${camada}:${material ? 'proprio' : papel}`
     if (parte) malha.userData.parte = parte
     malha.castShadow = true
     malha.receiveShadow = true
@@ -874,7 +1262,9 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     corpo.parent?.add(malha)
     if (camada === 'naMao') naMao.push(malha)
     if (camada === 'naBainha') naBainha.push(malha)
+    if (camada === 'nasCostas') nasCostas.push(malha)
   }
+  grupo.userData.armaDaTorreNasCostas = armaDaTorre ? ({ malhas: nasCostas, noModelo: armaDaTorre.noModelo } satisfies ArmaDaTorreNasCostas) : undefined
 
   // a arma de mão do bispo, da rainha e do rei (os cajados): o que vai pras costas na luta de mãos
   if (maoDoCajado) grupo.userData.armaNaMao = [...naMao, ...cajadoDoModeloNaMao]
@@ -898,7 +1288,8 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
 // --- expositor da Personalização --------------------------------------------------------------------
 // No quadrado de cada parte, o equipamento aparece sozinho, fora da peça, como numa vitrine de loja.
 
-const DO_CORPO: Record<string, Record<string, () => Parte[]>> = { cabeca: CABECA, ombros: OMBROS, maos: MAOS, peito: PEITO, calca: CALCA, botas: BOTAS }
+/** Montados com a peça, o chapéu de palha abre a boca pro chapéu dela; sem a peça (o expositor), vem inteiro, com a ponta. */
+const DO_CORPO: Record<string, Record<string, (tipo?: string) => Parte[]>> = { cabeca: CABECA, ombros: OMBROS, maos: MAOS, peito: PEITO, calca: CALCA, botas: BOTAS }
 /** As que vêm em par mostram só a do lado esquerdo. */
 const EM_PAR = new Set(['ombros', 'maos', 'calca', 'botas'])
 
@@ -921,13 +1312,14 @@ export function equipamentoSozinho(tipo: string, parte: string, opcao: string, m
   } else if (tipo === 'n' && MONTARIA[parte]) {
     partes = MONTARIA[parte][opcao]?.() ?? []
   } else {
+    // sem a peça: o chapéu de palha vem inteiro, com a ponta, como na vitrine de loja
     partes = DO_CORPO[parte]?.[opcao]?.() ?? []
   }
   if (EM_PAR.has(parte)) partes = partes.filter((p) => p.pos[0] >= 0)
   if (partes.length === 0) return null
   const grupo = new THREE.Group()
   for (const p of partes) {
-    const malha = new THREE.Mesh(p.geo, materiais[p.papel])
+    const malha = new THREE.Mesh(p.geo, materialDa(p, materiais))
     malha.applyMatrix4(matrizDaParte(p))
     grupo.add(malha)
   }
@@ -982,7 +1374,7 @@ function parDeKunais(materiais: MateriaisDaPeca): THREE.Object3D {
   for (const lado of [1, -1]) {
     const kunai = new THREE.Group()
     for (const p of kunaiNaMao(1, 'Left')) {
-      const malha = new THREE.Mesh(p.geo, materiais[p.papel])
+      const malha = new THREE.Mesh(p.geo, materialDa(p, materiais))
       malha.applyMatrix4(matrizDaParte(p))
       kunai.add(malha)
     }
@@ -1023,10 +1415,13 @@ export function pecasDoEquipamento(tipo: string, parte: string, opcao: string, m
   if (parte === 'arma') {
     if (tipo === 'n' && opcao === 'lanca') partes = lanca()
     else if (MAO_DO_CAJADO[tipo] && CAJADOS[opcao]) partes = CAJADOS[opcao](...MAO_DO_CAJADO[tipo])
+    // a arma da torre voa pras costas
+    else if (tipo === 'r' && ARMAS_DA_TORRE.includes(opcao)) partes = armaDaTorreNasCostas(opcao).partes
   } else if (tipo === 'n' && MONTARIA[parte]) {
     partes = MONTARIA[parte][opcao]?.() ?? []
   } else {
-    partes = DO_CORPO[parte]?.[opcao]?.() ?? []
+    // o que voa é o que pousa: o chapéu de palha já com a boca do chapéu da peça
+    partes = DO_CORPO[parte]?.[opcao]?.(tipo) ?? []
   }
   const lados = EM_PAR.has(parte) ? [partes.filter((p) => p.pos[0] >= 0), partes.filter((p) => p.pos[0] < 0)] : [partes]
   return lados
@@ -1034,7 +1429,7 @@ export function pecasDoEquipamento(tipo: string, parte: string, opcao: string, m
     .map((lista) => {
       const objeto = new THREE.Group()
       for (const p of lista) {
-        const malha = new THREE.Mesh(p.geo, materiais[p.papel])
+        const malha = new THREE.Mesh(p.geo, materialDa(p, materiais))
         malha.applyMatrix4(matrizDaParte(p))
         objeto.add(malha)
       }

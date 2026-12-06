@@ -52,7 +52,31 @@ export const materialCaboEspada = new THREE.MeshStandardMaterial({ color: 0x8b5a
 export const materialCaboKatana = new THREE.MeshStandardMaterial({ color: 0x1f2a44, metalness: 0.2, roughness: 0.7 })
 export const materialSaya = new THREE.MeshStandardMaterial({ color: 0x0c0c10, metalness: 0.1, roughness: 0.22 })
 
+// O que não é metal nem tecido nos equipamentos da cabeça (6/12). A palha do chapéu: clara nas brancas, tostada nas pretas,
+// pra seguir a cor da peça sem virar aço. O vidro: as lentes da máscara da serpente e o rosto no escuro do capacete da lua,
+// preto e brilhante nas duas cores.
+const materiaisDaPalha: Record<'w' | 'b', THREE.MeshStandardMaterial> = {
+  w: new THREE.MeshStandardMaterial({ color: 0xd2ae66, metalness: 0, roughness: 0.82 }),
+  b: new THREE.MeshStandardMaterial({ color: 0x77502c, metalness: 0, roughness: 0.82 }),
+}
+const materialVidro = new THREE.MeshStandardMaterial({ color: 0x06070a, metalness: 0.35, roughness: 0.12 })
+
+/** O capacete da lua com as cores da imagem do usuário (pedido dele, 6/12: "igual a imagem"), iguais nas brancas e nas
+ * pretas: a cúpula de cobre com os círculos claros, a aba marrom escura com a franja, a faixa e as placas verdes, as
+ * contas verdes brilhantes com as de cobre embaixo, o rosto no escuro e o pano branco com a barra verde e o friso laranja. */
+export const materiaisDoCapaceteDaLua = {
+  cobre: new THREE.MeshStandardMaterial({ color: 0xa8643c, metalness: 0.85, roughness: 0.32 }),
+  cobreClaro: new THREE.MeshStandardMaterial({ color: 0xe8b48a, metalness: 0.9, roughness: 0.22 }),
+  aba: new THREE.MeshStandardMaterial({ color: 0x3e271b, metalness: 0.35, roughness: 0.45 }),
+  franja: new THREE.MeshStandardMaterial({ color: 0x21140d, metalness: 0.2, roughness: 0.6 }),
+  verde: new THREE.MeshStandardMaterial({ color: 0x3f8f3b, metalness: 0.25, roughness: 0.3 }),
+  conta: new THREE.MeshStandardMaterial({ color: 0x5dbb47, metalness: 0.15, roughness: 0.15 }),
+  laranja: new THREE.MeshStandardMaterial({ color: 0xc4602c, metalness: 0.2, roughness: 0.5 }),
+  escuro: new THREE.MeshStandardMaterial({ color: 0x050506, metalness: 0, roughness: 0.95 }),
+  pano: new THREE.MeshStandardMaterial({ color: 0xeee8dc, metalness: 0, roughness: 0.85 }),
+}
+
 export function materiaisDaPeca(cor: 'w' | 'b'): MateriaisDaPeca {
   const { armadura, detalhe, brilho } = materiaisPorFaccao[cor]
-  return { armadura, detalhe, brilho, coroa: materialCoroa, lamina: materialLaminaEspada }
+  return { armadura, detalhe, brilho, coroa: materialCoroa, lamina: materialLaminaEspada, palha: materiaisDaPalha[cor], vidro: materialVidro }
 }

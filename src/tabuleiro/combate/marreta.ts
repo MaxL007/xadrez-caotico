@@ -1,23 +1,27 @@
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG, type OssoSalvo, restaurarOssos, salvarOssos } from '../pecas/ossos'
 import { tocarSom } from '../../som/sons'
 import { prepararParaSumir } from '../animacoes/queda'
 import { animarParticulas, geoOndaPoder, type Particula, texturaBrilho } from './poderes'
-import { materiaisPorFaccao, materialCoroa, materialLaminaEspada } from '../pecas/materiais'
+import { materiaisDaPeca } from '../pecas/materiais'
 import { imobilizar, mostrarEspadaRPG, novaSequenciaRPG } from '../pecas/modelosRPG'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { naDensidade } from '../sensacao/densidade'
+import { ARMAS_DA_TORRE, COMPRIMENTO_CABO_MARRETA, matrizNasCostasDaTorre, pedacosDaArmaDaTorre } from '../pecas/armasDaTorre'
+import type { ArmaDaTorreNasCostas } from '../pecas/equipamentos'
+
+export { ARMAS_DA_TORRE }
 
 // As armas da torre feitas em código: marreta, machado e maça, com a pose do corpo seguindo o cabo, a peça presa na maça e os efeitos da pancada.
 
 // ---------------------------------------------------------------------------
-// Marreta da torre — na captura a torre vai até a vítima, a marreta surge nas mãos dela, sobe acima
-// da cabeça e desce com tudo: o tabuleiro treme, a madeira racha, sobe poeira e a vítima fica
-// achatada. O corpo não segue um clipe do modelo: a cada quadro, por cima do "Parado", a pose da
-// marreta é calculada e os braços são levados até o cabo, pras duas mãos ficarem nele o tempo todo.
+// A torre carrega a arma nas costas (pedido do usuário, 6/12; a montagem e o lugar dela ficam em pecas/armasDaTorre.ts).
+// Na captura ela vai até a vítima, leva a mão direita às costas, saca a arma por cima do ombro até acima da cabeça e
+// desce com tudo: o tabuleiro treme, a madeira racha, sobe poeira e a vítima fica achatada. Depois a arma volta por cima
+// da cabeça e do ombro pras costas, e a mão a larga. O corpo não segue um clipe do modelo: a cada quadro, por cima do
+// "Parado", a arma é posta no lugar do momento e os braços são levados até o cabo (as duas mãos; no machado, só a
+// direita). A da mão é outra malha, igual à das costas, que some enquanto a da mão aparece.
 // ---------------------------------------------------------------------------
-const COMPRIMENTO_CABO_MARRETA = 0.72
 /** Onde cada mão segura, a partir da ponta do cabo. */
 const PEGADA_MAO_ESQUERDA = 0.03
 const PEGADA_MAO_DIREITA = 0.12
@@ -25,114 +29,21 @@ const PEGADA_MAO_DIREITA = 0.12
  * lado direito da peça é o -X do modelo). A marreta e a maça vão nas duas mãos, no meio do corpo. */
 const PEGADA_DO_MACHADO = 0.07
 const LADO_DO_MACHADO = -0.13
+/** Onde a mão direita pega o cabo nas costas: acima da ponta, que fica atrás do quadril, longe do ombro. */
+const PEGADA_NAS_COSTAS = 0.26
 const numaMaoSo = (torre: THREE.Object3D) => torre.userData.arma === 'machado'
 
-const geoCaboMarreta = new THREE.CylinderGeometry(0.017, 0.022, COMPRIMENTO_CABO_MARRETA + 0.05, 16)
-const geoPegadaMarreta = new THREE.CylinderGeometry(0.026, 0.026, 0.22, 16)
-const geoPonteiraMarreta = new THREE.SphereGeometry(0.034, 16, 12)
-const geoCabecaMarreta = new RoundedBoxGeometry(0.25, 0.25, 0.36, 3, 0.03)
-const geoCintaMarreta = new RoundedBoxGeometry(0.265, 0.265, 0.04, 2, 0.012)
-const geoFaceMarreta = new RoundedBoxGeometry(0.27, 0.27, 0.05, 2, 0.015)
-const geoAmeiaMarreta = new RoundedBoxGeometry(0.075, 0.075, 0.06, 2, 0.012)
-const geoGemaMarreta = new THREE.SphereGeometry(0.036, 16, 12)
-
-/** A marreta é da peça: os mesmos materiais do corpo (armadura), dos detalhes, do dourado da coroa e
- * do brilho, e as ameias da torre nas duas faces. Montada com a ponta do cabo na origem, o cabo pra
- * cima (+Y) e as faces da cabeça em Z: girando em X, ela desce batendo com a face. */
-export const ARMAS_DA_TORRE = ['marreta', 'machado', 'maca']
-
-/** A lâmina do machado em meia-lua, no plano do golpe (Y pra cima, Z pra frente): a curva de fora é o fio, a de
- * dentro abraça o cabo. `espessura` em X. */
-function laminaMeiaLua(espessura: number, raioFora: number, raioDentro: number): THREE.BufferGeometry {
-  const forma = new THREE.Shape()
-  const abertura = THREE.MathUtils.degToRad(68)
-  // a curva de fora, centrada um pouco atrás do cabo, e a de dentro voltando, mais perto
-  forma.absarc(0.04, 0, raioFora, -abertura, abertura, false)
-  forma.absarc(-0.02, 0, raioDentro, abertura * 0.95, -abertura * 0.95, true)
-  forma.closePath()
-  const geo = new THREE.ExtrudeGeometry(forma, { depth: espessura, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1, curveSegments: 24 })
-  // a forma foi desenhada com X pra frente: vira pra Z, e a espessura fica em X, centrada no cabo
-  geo.rotateY(-Math.PI / 2)
-  geo.translate(espessura / 2, 0, 0)
-  return geo
-}
-
-/** O fio dourado acompanhando a curva da lâmina. */
-function filoMeiaLua(): THREE.BufferGeometry {
-  const abertura = THREE.MathUtils.degToRad(68)
-  const geo = new THREE.TorusGeometry(0.2, 0.009, 6, 32, abertura * 2)
-  geo.rotateZ(-abertura)
-  geo.translate(0.04, 0, 0)
-  // no mesmo plano da lâmina: X da forma vira Z
-  geo.rotateY(-Math.PI / 2)
-  return geo
-}
-
+/** A arma é da peça: os pedaços de pecas/armasDaTorre.ts nos materiais dela (o corpo, os detalhes, o dourado da coroa,
+ * o brilho e o aço da lâmina). A ponta do cabo na origem, o cabo pra cima (+Y) e as faces da cabeça em Z: girando em
+ * X, ela desce batendo com a face. */
 export function criarMarreta(cor: 'w' | 'b', arma = 'marreta'): THREE.Group {
-  const { armadura, detalhe, brilho } = materiaisPorFaccao[cor]
+  const materiais = materiaisDaPeca(cor)
   const marreta = new THREE.Group()
-  const topo = COMPRIMENTO_CABO_MARRETA
-  const pecas: [THREE.BufferGeometry, THREE.Material, number, number, number][] = [
-    [geoCaboMarreta, detalhe, 0, topo / 2, 0],
-    [geoPegadaMarreta, armadura, 0, 0.1, 0],
-    [geoPonteiraMarreta, materialCoroa, 0, -0.01, 0],
-  ]
-  if (arma === 'machado') {
-    // a lâmina em meia-lua bate pra frente, onde a marreta bate com a face, com o fio dourado na curva; atrás, uma ponta
-    pecas.push(
-      [new RoundedBoxGeometry(0.12, 0.15, 0.13, 2, 0.02), armadura, 0, topo, 0],
-      [laminaMeiaLua(0.03, 0.2, 0.15), materialLaminaEspada, 0, topo, 0],
-      [filoMeiaLua(), materialCoroa, 0, topo, 0],
-      [geoGemaMarreta, brilho, 0.065, topo, 0],
-      [geoGemaMarreta, brilho, -0.065, topo, 0],
-    )
-  } else if (arma === 'maca') {
-    pecas.push([new THREE.SphereGeometry(0.15, 16, 12), armadura, 0, topo, 0], [new THREE.CylinderGeometry(0.155, 0.155, 0.03, 16), materialCoroa, 0, topo, 0])
-  } else {
-    pecas.push(
-      [geoCabecaMarreta, armadura, 0, topo, 0],
-      [geoCintaMarreta, materialCoroa, 0, topo, 0],
-      [geoFaceMarreta, detalhe, 0, topo, 0.175],
-      [geoFaceMarreta, detalhe, 0, topo, -0.175],
-      [geoGemaMarreta, brilho, 0.13, topo, 0],
-      [geoGemaMarreta, brilho, -0.13, topo, 0],
-    )
-    // as ameias, nos quatro cantos de cada face
-    for (const face of [1, -1]) {
-      for (const x of [-0.095, 0.095]) {
-        for (const y of [-0.095, 0.095]) pecas.push([geoAmeiaMarreta, detalhe, x, topo + y, face * 0.225])
-      }
-    }
-  }
-  for (const [geometria, material, x, y, z] of pecas) {
-    const parte = new THREE.Mesh(geometria, material)
-    parte.position.set(x, y, z)
+  for (const { geo, papel, matriz } of pedacosDaArmaDaTorre(arma)) {
+    const parte = new THREE.Mesh(geo, materiais[papel])
+    parte.applyMatrix4(matriz)
     parte.castShadow = true
     marreta.add(parte)
-  }
-  // pontas que saem da cabeça, cada uma apontando pra fora
-  const pontas: [THREE.Vector3, number, THREE.Material][] =
-    arma === 'machado'
-      ? [[new THREE.Vector3(0, 0, -1), 0.065, detalhe]]
-      : arma === 'maca'
-        ? [
-            [new THREE.Vector3(1, 0, 0), 0.15, detalhe],
-            [new THREE.Vector3(-1, 0, 0), 0.15, detalhe],
-            [new THREE.Vector3(0, 0, 1), 0.15, detalhe],
-            [new THREE.Vector3(0, 0, -1), 0.15, detalhe],
-            [new THREE.Vector3(0, 1, 0), 0.15, detalhe],
-            [new THREE.Vector3(1, 0.8, 1).normalize(), 0.15, brilho],
-            [new THREE.Vector3(-1, 0.8, -1).normalize(), 0.15, brilho],
-            [new THREE.Vector3(1, -0.8, -1).normalize(), 0.15, brilho],
-            [new THREE.Vector3(-1, -0.8, 1).normalize(), 0.15, brilho],
-          ]
-        : []
-  for (const [direcao, raio, material] of pontas) {
-    const ponta = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.11, 8), material)
-    ponta.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direcao)
-    ponta.position.set(0, topo, 0).addScaledVector(direcao, raio + 0.04)
-    ponta.castShadow = true
-    marreta.add(ponta)
   }
   return marreta
 }
@@ -145,102 +56,151 @@ interface PoseMarreta {
   z: number
   tronco: number
 }
-export const POSE_MARRETA_GUARDA: PoseMarreta = { angulo: 0.45, y: 0.43, z: 0.16, tronco: 0 }
 const POSE_MARRETA_ERGUIDA: PoseMarreta = { angulo: -0.75, y: 0.52, z: 0.04, tronco: -0.24 }
 const POSE_MARRETA_PANCADA: PoseMarreta = { angulo: 2.06, y: 0.47, z: 0.14, tronco: 0.55 }
 
-const MARRETA_SURGIU_MS = 240
-const MARRETA_ERGUIDA_MS = 640
-const MARRETA_NO_ALTO_ATE_MS = 780
-export const MARRETA_PANCADA_MS = 920
-const MARRETA_CRAVADA_ATE_MS = 1350
-const MARRETA_FIM_MS = 1700
+/** A mão direita chega no cabo, nas costas. */
+const ALCANCA_ATE_MS = 260
+/** A arma sai das costas por cima do ombro e para acima da cabeça (a pose erguida). */
+const SACADA_ATE_MS = 700
+const NO_ALTO_ATE_MS = 840
+export const MARRETA_PANCADA_MS = 980
+const CRAVADA_ATE_MS = 1410
+/** Da pancada (ou da sacudida da maça) de volta às costas, por cima da cabeça e do ombro. */
+const VOLTA_MS = 460
+/** A mão larga o cabo nas costas e volta pro clipe. */
+const LARGA_MS = 240
 
 /** A maça: depois da pancada, sobe com a peça presa nos espinhos, sacode e a peça cai. */
 const POSE_MACA_SACODE: PoseMarreta = { angulo: 0.95, y: 0.5, z: 0.2, tronco: 0.12 }
-export const MACA_ERGUIDA_ATE_MS = 1900
-const MACA_SOLTA_MS = 2420
-const MACA_SACODE_ATE_MS = 2650
-const MACA_FIM_MS = 3050
+export const MACA_ERGUIDA_ATE_MS = 1960
+const MACA_SOLTA_MS = 2480
+const MACA_SACODE_ATE_MS = 2710
 
 function misturarPoses(a: PoseMarreta, b: PoseMarreta, t: number): PoseMarreta {
   const m = (x: number, y: number) => x + (y - x) * t
   return { angulo: m(a.angulo, b.angulo), y: m(a.y, b.y), z: m(a.z, b.z), tronco: m(a.tronco, b.tronco) }
 }
-const suaveMarreta = (t: number) => t * t * (3 - 2 * t)
+const suaveMarreta = (t: number) => {
+  const c = THREE.MathUtils.clamp(t, 0, 1)
+  return c * c * (3 - 2 * c)
+}
 
-/** Em que ponto do golpe a marreta está: `peso` é quanto os braços seguem o cabo (0 = o clipe
- * normal da peça) e `escala`, o tamanho da marreta, que surge e some nas mãos. */
-function poseDaMarreta(decorrido: number, pancada = POSE_MARRETA_PANCADA): { pose: PoseMarreta; peso: number; escala: number } {
-  if (decorrido < MARRETA_SURGIU_MS) {
-    const t = suaveMarreta(decorrido / MARRETA_SURGIU_MS)
-    return { pose: POSE_MARRETA_GUARDA, peso: t, escala: t }
-  }
-  if (decorrido < MARRETA_ERGUIDA_MS) {
-    const t = suaveMarreta((decorrido - MARRETA_SURGIU_MS) / (MARRETA_ERGUIDA_MS - MARRETA_SURGIU_MS))
-    return { pose: misturarPoses(POSE_MARRETA_GUARDA, POSE_MARRETA_ERGUIDA, t), peso: 1, escala: 1 }
-  }
-  if (decorrido < MARRETA_NO_ALTO_ATE_MS) {
+/** A pose do golpe, da arma erguida em diante: o tremor no alto, a descida, o pulo depois de bater e, na maça
+ * (`pancada` é onde ela para, no peito da vítima), a subida com a peça presa e a sacudida. */
+function poseDoGolpe(decorrido: number, pancada: PoseMarreta): PoseMarreta {
+  if (decorrido < NO_ALTO_ATE_MS) {
     // no alto, um tremor do peso, antes de descer
-    const tremor = 0.02 * Math.sin(decorrido / 18)
-    return { pose: { ...POSE_MARRETA_ERGUIDA, angulo: POSE_MARRETA_ERGUIDA.angulo + tremor }, peso: 1, escala: 1 }
+    return { ...POSE_MARRETA_ERGUIDA, angulo: POSE_MARRETA_ERGUIDA.angulo + 0.02 * Math.sin(decorrido / 18) }
   }
   if (decorrido < MARRETA_PANCADA_MS) {
-    const t = (decorrido - MARRETA_NO_ALTO_ATE_MS) / (MARRETA_PANCADA_MS - MARRETA_NO_ALTO_ATE_MS)
-    return { pose: misturarPoses(POSE_MARRETA_ERGUIDA, pancada, t * t * t), peso: 1, escala: 1 }
+    const t = (decorrido - NO_ALTO_ATE_MS) / (MARRETA_PANCADA_MS - NO_ALTO_ATE_MS)
+    return misturarPoses(POSE_MARRETA_ERGUIDA, pancada, t * t * t)
   }
-  if (decorrido < MARRETA_CRAVADA_ATE_MS) {
+  if (decorrido < CRAVADA_ATE_MS) {
     // pulo da cabeça da marreta logo depois de bater
-    const t = (decorrido - MARRETA_PANCADA_MS) / (MARRETA_CRAVADA_ATE_MS - MARRETA_PANCADA_MS)
-    const quique = 0.09 * Math.sin(Math.min(1, t * 2.5) * Math.PI)
-    return { pose: { ...pancada, angulo: pancada.angulo - quique }, peso: 1, escala: 1 }
+    const t = (decorrido - MARRETA_PANCADA_MS) / (CRAVADA_ATE_MS - MARRETA_PANCADA_MS)
+    return { ...pancada, angulo: pancada.angulo - 0.09 * Math.sin(Math.min(1, t * 2.5) * Math.PI) }
   }
-  const t = suaveMarreta(Math.min(1, (decorrido - MARRETA_CRAVADA_ATE_MS) / (MARRETA_FIM_MS - MARRETA_CRAVADA_ATE_MS)))
-  return { pose: misturarPoses(pancada, POSE_MARRETA_GUARDA, t), peso: 1 - t, escala: 1 - suaveMarreta(Math.max(0, t * 2 - 1)) }
+  if (decorrido < MACA_ERGUIDA_ATE_MS) return misturarPoses(pancada, POSE_MACA_SACODE, suaveMarreta((decorrido - CRAVADA_ATE_MS) / (MACA_ERGUIDA_ATE_MS - CRAVADA_ATE_MS)))
+  // chacoalha pra frente e pra trás, cada vez mais forte, até a peça soltar
+  const t = Math.min(1, (decorrido - MACA_ERGUIDA_ATE_MS) / (MACA_SACODE_ATE_MS - MACA_ERGUIDA_ATE_MS))
+  const sacode = Math.sin(t * Math.PI * 2 * 4) * (0.22 + 0.2 * t)
+  return { ...POSE_MACA_SACODE, angulo: POSE_MACA_SACODE.angulo + sacode, tronco: POSE_MACA_SACODE.tronco + sacode * 0.2 }
 }
 
-/** `pancada`: a maça para no peito da vítima (`pancadaNoPeito`), em vez de descer até o chão como a marreta. */
-function poseDaMaca(decorrido: number, pancada: PoseMarreta): { pose: PoseMarreta; peso: number; escala: number } {
-  if (decorrido < MARRETA_CRAVADA_ATE_MS) return poseDaMarreta(decorrido, pancada)
-  if (decorrido < MACA_ERGUIDA_ATE_MS) {
-    const t = suaveMarreta((decorrido - MARRETA_CRAVADA_ATE_MS) / (MACA_ERGUIDA_ATE_MS - MARRETA_CRAVADA_ATE_MS))
-    return { pose: misturarPoses(pancada, POSE_MACA_SACODE, t), peso: 1, escala: 1 }
-  }
-  if (decorrido < MACA_SACODE_ATE_MS) {
-    // chacoalha pra frente e pra trás, cada vez mais forte, até a peça soltar
-    const t = (decorrido - MACA_ERGUIDA_ATE_MS) / (MACA_SACODE_ATE_MS - MACA_ERGUIDA_ATE_MS)
-    const sacode = Math.sin(t * Math.PI * 2 * 4) * (0.22 + 0.2 * t)
-    return { pose: { ...POSE_MACA_SACODE, angulo: POSE_MACA_SACODE.angulo + sacode, tronco: POSE_MACA_SACODE.tronco + sacode * 0.2 }, peso: 1, escala: 1 }
-  }
-  const t = suaveMarreta(Math.min(1, (decorrido - MACA_SACODE_ATE_MS) / (MACA_FIM_MS - MACA_SACODE_ATE_MS)))
-  return { pose: misturarPoses(POSE_MACA_SACODE, POSE_MARRETA_GUARDA, t), peso: 1 - t, escala: 1 - suaveMarreta(Math.max(0, t * 2 - 1)) }
+/** A arma no espaço da torre: a ponta do cabo e o giro dela. */
+interface LugarDaArma {
+  pos: THREE.Vector3
+  giro: THREE.Quaternion
+}
+const EIXO_X = new THREE.Vector3(1, 0, 0)
+
+function lugarDaPose(torre: THREE.Object3D, pose: PoseMarreta): LugarDaArma {
+  return { pos: new THREE.Vector3(numaMaoSo(torre) ? LADO_DO_MACHADO : 0, pose.y, pose.z), giro: new THREE.Quaternion().setFromAxisAngle(EIXO_X, pose.angulo) }
 }
 
-/** A arma da torre no lugar da pose (filha da torre): o cabo girado em X e, no machado, do lado da mão direita. */
-export function porArmaNaPose(torre: THREE.Object3D, arma: THREE.Object3D, pose: PoseMarreta) {
-  arma.position.set(numaMaoSo(torre) ? LADO_DO_MACHADO : 0, pose.y, pose.z)
-  arma.rotation.x = pose.angulo
+/** A arma das costas agora, no espaço da torre: vai presa ao peito, que o clipe mexe, na conta da pele (osso no mundo ×
+ * inverso da ligação × matriz de ligação). Sem ela vestida (a vitrine), o lugar dela no modelo parado. */
+function lugarNasCostas(torre: THREE.Object3D): LugarDaArma {
+  const costas = torre.userData.armaDaTorreNasCostas as ArmaDaTorreNasCostas | undefined
+  const noModelo = costas?.noModelo ?? matrizNasCostasDaTorre()
+  let local = noModelo
+  const malha = costas?.malhas[0]
+  const indice = malha ? malha.skeleton.bones.findIndex((osso) => osso.name.replace(/^mixamorig:?/, '') === 'Spine2') : -1
+  if (malha && indice >= 0) {
+    const noMundo = malha.skeleton.bones[indice].matrixWorld.clone().multiply(malha.skeleton.boneInverses[indice]).multiply(malha.bindMatrix).multiply(noModelo)
+    local = torre.matrixWorld.clone().invert().multiply(noMundo)
+  }
+  const lugar = { pos: new THREE.Vector3(), giro: new THREE.Quaternion() }
+  local.decompose(lugar.pos, lugar.giro, new THREE.Vector3())
+  return lugar
 }
 
-/** O corpo por cima do clipe da peça: inclina o tronco e põe as duas mãos no cabo (no machado, só a direita; a
- * esquerda fica com o clipe). */
-export function posarComMarreta(torre: THREE.Object3D, pose: PoseMarreta, peso: number) {
+/** De um lugar a outro; `porFora` faz a ponta do cabo passar por fora do ombro direito (o -X da torre) e por cima,
+ * entre as costas e a frente, em vez de atravessar o corpo. */
+function entreLugares(a: LugarDaArma, b: LugarDaArma, t: number, porFora = false): LugarDaArma {
+  const curva = porFora ? Math.sin(Math.PI * t) : 0
+  return { pos: a.pos.clone().lerp(b.pos, t).add(new THREE.Vector3(-0.15 * curva, 0.1 * curva, 0)), giro: a.giro.clone().slerp(b.giro, t) }
+}
+
+/** Um momento do golpe: onde está a arma da mão (nenhuma enquanto a arma está nas costas), o cabo que a mão direita
+ * segura ou procura, a inclinação do tronco, o quanto cada braço segue o cabo (0 = o clipe) e onde a direita pega. */
+interface QuadroDaMarretada {
+  naMao: LugarDaArma | null
+  cabo: LugarDaArma
+  tronco: number
+  direita: number
+  esquerda: number
+  pegada: number
+}
+
+/** O golpe inteiro, das costas às costas. Null quando acabou. */
+function quadroDaMarretada(torre: THREE.Object3D, decorrido: number, maca: boolean, pancada: PoseMarreta): QuadroDaMarretada | null {
+  const pegadaNaMao = numaMaoSo(torre) ? PEGADA_DO_MACHADO : PEGADA_MAO_DIREITA
+  const costas = lugarNasCostas(torre)
+  const erguida = lugarDaPose(torre, POSE_MARRETA_ERGUIDA)
+  if (decorrido < ALCANCA_ATE_MS) {
+    return { naMao: null, cabo: costas, tronco: 0, direita: suaveMarreta(decorrido / ALCANCA_ATE_MS), esquerda: 0, pegada: PEGADA_NAS_COSTAS }
+  }
+  if (decorrido < SACADA_ATE_MS) {
+    const t = suaveMarreta((decorrido - ALCANCA_ATE_MS) / (SACADA_ATE_MS - ALCANCA_ATE_MS))
+    const lugar = entreLugares(costas, erguida, t, true)
+    // a esquerda vem pegar o cabo quando ele já passou do ombro
+    return { naMao: lugar, cabo: lugar, tronco: POSE_MARRETA_ERGUIDA.tronco * t, direita: 1, esquerda: suaveMarreta((t - 0.55) / 0.45), pegada: THREE.MathUtils.lerp(PEGADA_NAS_COSTAS, pegadaNaMao, t) }
+  }
+  const fimDoGolpe = maca ? MACA_SACODE_ATE_MS : CRAVADA_ATE_MS
+  if (decorrido < fimDoGolpe) {
+    const pose = poseDoGolpe(decorrido, pancada)
+    const lugar = lugarDaPose(torre, pose)
+    return { naMao: lugar, cabo: lugar, tronco: pose.tronco, direita: 1, esquerda: 1, pegada: pegadaNaMao }
+  }
+  if (decorrido < fimDoGolpe + VOLTA_MS) {
+    const t = suaveMarreta((decorrido - fimDoGolpe) / VOLTA_MS)
+    const ultima = maca ? POSE_MACA_SACODE : pancada
+    // primeiro sobe por cima da cabeça, depois desce por cima do ombro pras costas
+    const lugar = t < 0.5 ? entreLugares(lugarDaPose(torre, ultima), erguida, t * 2) : entreLugares(erguida, costas, t * 2 - 1, true)
+    const tronco = t < 0.5 ? THREE.MathUtils.lerp(ultima.tronco, POSE_MARRETA_ERGUIDA.tronco, t * 2) : POSE_MARRETA_ERGUIDA.tronco * (2 - t * 2)
+    return { naMao: lugar, cabo: lugar, tronco, direita: 1, esquerda: 1 - suaveMarreta(t / 0.4), pegada: THREE.MathUtils.lerp(pegadaNaMao, PEGADA_NAS_COSTAS, t) }
+  }
+  const largou = (decorrido - fimDoGolpe - VOLTA_MS) / LARGA_MS
+  if (largou < 1) return { naMao: null, cabo: costas, tronco: 0, direita: 1 - suaveMarreta(largou), esquerda: 0, pegada: PEGADA_NAS_COSTAS }
+  return null
+}
+
+/** O corpo por cima do clipe da peça: inclina o tronco e leva as mãos ao cabo, cada uma com o seu peso (no machado, só
+ * a direita; a esquerda fica com o clipe). */
+function posarNoCabo(torre: THREE.Object3D, cabo: LugarDaArma, tronco: number, direita: number, esquerda: number, pegadaDireita: number) {
   torre.updateWorldMatrix(true, true)
   const eixo = new THREE.Vector3(1, 0, 0).transformDirection(torre.matrixWorld)
-  const inclinacao = new THREE.Quaternion().setFromAxisAngle(eixo, (pose.tronco * peso) / 2)
+  const inclinacao = new THREE.Quaternion().setFromAxisAngle(eixo, tronco / 2)
   for (const nome of ['Spine', 'Spine1']) {
     const osso = ossoRPG(torre, nome)
     if (osso) girarOssoNoMundo(osso, inclinacao)
   }
-  const x = numaMaoSo(torre) ? LADO_DO_MACHADO : 0
-  const pegada = (s: number) =>
-    torre.localToWorld(new THREE.Vector3(x, pose.y + s * Math.cos(pose.angulo), pose.z + s * Math.sin(pose.angulo)))
-  if (numaMaoSo(torre)) {
-    levarBracoAte(torre, 'Right', pegada(PEGADA_DO_MACHADO), peso)
-    return
-  }
-  levarBracoAte(torre, 'Left', pegada(PEGADA_MAO_ESQUERDA), peso)
-  levarBracoAte(torre, 'Right', pegada(PEGADA_MAO_DIREITA), peso)
+  const pegada = (s: number) => torre.localToWorld(new THREE.Vector3(0, s, 0).applyQuaternion(cabo.giro).add(cabo.pos))
+  if (direita > 0) levarBracoAte(torre, 'Right', pegada(pegadaDireita), direita)
+  if (esquerda > 0 && !numaMaoSo(torre)) levarBracoAte(torre, 'Left', pegada(PEGADA_MAO_ESQUERDA), esquerda)
 }
 
 /** Os ossos que o golpe mexe, com a posição de antes dele. O mixer só regrava um osso quando o valor
@@ -248,7 +208,7 @@ export function posarComMarreta(torre: THREE.Object3D, pose: PoseMarreta, peso: 
  * e o tronco ia dobrando até o chão. */
 const OSSOS_DO_GOLPE = ['Spine', 'Spine1', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm']
 
-export const salvarOssosDoGolpe = (torre: THREE.Object3D): OssoSalvo[] => salvarOssos(torre, OSSOS_DO_GOLPE)
+const salvarOssosDoGolpe = (torre: THREE.Object3D): OssoSalvo[] => salvarOssos(torre, OSSOS_DO_GOLPE)
 
 interface Marretada {
   torre: THREE.Object3D
@@ -263,14 +223,38 @@ interface Marretada {
   soltou: boolean
   /** Só a maça: onde ela para, no peito da vítima. */
   pancada: PoseMarreta
+  /** A arma está na mão (a das costas some) ou nas costas. */
+  naMao: boolean
+  /** O que espera a arma voltar pras costas (depoisDeGuardarAArma). */
+  depois: (() => void)[]
 }
 export const marretadas = new Set<Marretada>()
+
+/** Troca a arma de lugar: a da mão aparece e a das costas some, ou o contrário. */
+function armaNaMao(m: Marretada, naMao: boolean) {
+  if (m.naMao === naMao) return
+  m.naMao = naMao
+  m.marreta.visible = naMao
+  const costas = m.torre.userData.armaDaTorreNasCostas as ArmaDaTorreNasCostas | undefined
+  for (const malha of costas?.malhas ?? []) malha.visible = !naMao
+}
 
 function encerrarMarretada(m: Marretada) {
   restaurarOssos(m.ossos)
   soltarDaMaca(m.marreta)
+  armaNaMao(m, false)
   m.torre.remove(m.marreta)
   marretadas.delete(m)
+  for (const depois of m.depois) depois()
+}
+
+/** Roda `depois` quando a torre acabar de guardar a arma nas costas (na hora, se ela não está golpeando): ela só segue
+ * pra casa com as mãos livres, como o peão, que embainha antes de andar. Andar começa outra sequência da peça, e isso
+ * cortaria a volta da arma no meio. */
+export function depoisDeGuardarAArma(torre: THREE.Object3D, depois: () => void) {
+  const golpe = [...marretadas].find((m) => m.torre === torre)
+  if (golpe) golpe.depois.push(depois)
+  else depois()
 }
 
 /** Roda a cada quadro, depois dos clipes: a pose precisa ser a última a mexer nos ossos. */
@@ -282,11 +266,23 @@ export function atualizarMarretadas(agora: number) {
     }
     const decorrido = agora - m.inicio
     const ehMaca = m.torre.userData.arma === 'maca'
-    const { pose, peso, escala } = ehMaca ? poseDaMaca(decorrido, m.pancada) : poseDaMarreta(decorrido)
-    porArmaNaPose(m.torre, m.marreta, pose)
-    m.marreta.scale.setScalar(Math.max(0.001, escala))
+    // o lugar das costas sai do peito do clipe deste quadro, sem a inclinação do quadro anterior
     restaurarOssos(m.ossos)
-    posarComMarreta(m.torre, pose, peso)
+    m.torre.updateWorldMatrix(true, true)
+    const quadro = quadroDaMarretada(m.torre, decorrido, ehMaca, m.pancada)
+    if (!quadro) {
+      encerrarMarretada(m)
+      continue
+    }
+    if (quadro.naMao) {
+      m.marreta.position.copy(quadro.naMao.pos)
+      m.marreta.quaternion.copy(quadro.naMao.giro)
+    }
+    // o som da arma saindo das costas e o de voltar pra elas
+    if (!m.naMao && quadro.naMao) tocarSom('marreta:saca')
+    if (m.naMao && !quadro.naMao) tocarSom('marreta:guarda')
+    armaNaMao(m, Boolean(quadro.naMao))
+    posarNoCabo(m.torre, quadro.cabo, quadro.tronco, quadro.direita, quadro.esquerda, quadro.pegada)
     const presa = pecasPresas.get(m.marreta)
     if (presa) pendurar(presa, agora)
     if (!m.acertou && decorrido >= MARRETA_PANCADA_MS) {
@@ -297,12 +293,12 @@ export function atualizarMarretadas(agora: number) {
       m.soltou = true
       m.aoSoltar()
     }
-    if (decorrido >= (ehMaca ? MACA_FIM_MS : MARRETA_FIM_MS)) encerrarMarretada(m)
   }
 }
 
-/** Começa o golpe; `aoAcertar` roda no instante em que a marreta bate no chão (a maça, no peito da vítima: `pancada`).
- * `continua` falso (outro jogo entrou no meio) tira a marreta da mão sem acertar. */
+/** Começa o golpe: a mão vai às costas, saca a arma e bate. `aoAcertar` roda no instante em que a marreta bate no chão
+ * (a maça, no peito da vítima: `pancada`). `continua` falso (outro jogo entrou no meio) devolve a arma às costas sem
+ * acertar. */
 export function baterComMarreta(
   torre: THREE.Object3D,
   cor: 'w' | 'b',
@@ -312,9 +308,9 @@ export function baterComMarreta(
   pancada = POSE_MARRETA_PANCADA,
 ): THREE.Group {
   const marreta = criarMarreta(cor, torre.userData.arma as string | undefined)
-  marreta.scale.setScalar(0.001)
+  marreta.visible = false
   torre.add(marreta)
-  marretadas.add({ torre, marreta, ossos: salvarOssosDoGolpe(torre), inicio: agoraDoJogo(), acertou: false, continua, aoAcertar, aoSoltar, soltou: false, pancada })
+  marretadas.add({ torre, marreta, ossos: salvarOssosDoGolpe(torre), inicio: agoraDoJogo(), acertou: false, continua, aoAcertar, aoSoltar, soltou: false, pancada, naMao: false, depois: [] })
   return marreta
 }
 
