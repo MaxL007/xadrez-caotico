@@ -283,94 +283,113 @@ function mascaraDaSerpente(): Parte[] {
   return partes
 }
 
-// --- o capacete da lua (pedido do usuário, 6/12; refeito no mesmo dia: "igual a imagem") ----------------------------
-// Só a parte de cima da imagem, sem o pano em volta nem o rosto no escuro (pedido do usuário, 6/12), e nas cores do jogo:
-// a cúpula na armadura; a aba e a franja no detalhe; os círculos, o friso e a faixa da beira no dourado da coroa; e as
-// contas no brilho. Medido na imagem, com a cúpula do tamanho da cabeça: a aba tem 2,8 vezes a largura da cúpula.
-/** A cúpula: por cima da cabeça (raio 0,07 em 0,70) e por baixo do chapéu da peça, que sai por cima dela. */
-const CUPULA = { y: 0.71, raio: 0.08 }
-/** A aba em crescente: do círculo de dentro (sob a cúpula) à elipse de fora, larga dos lados e curta na frente. */
-const ABA_DA_LUA = { dentro: 0.074, largura: 0.225, fundo: 0.13, sobe: 0.095, meio: 0.707 }
-const naAba = (x: number) => Math.min(1, Math.abs(x) / ABA_DA_LUA.largura)
-/** A altura do meio da aba: as pontas sobem como as da lua. */
-const alturaDaAba = (x: number) => ABA_DA_LUA.meio + ABA_DA_LUA.sobe * naAba(x) ** 2.3
-/** A grossura da aba: grossa no meio, fina nas pontas. */
-const grossuraDaAba = (x: number) => 0.022 - 0.012 * naAba(x) ** 1.5
-
-/** Um ponto da aba: o ângulo (0 na frente, crescendo pra +X), a fração do caminho do círculo de dentro (0) à elipse de
- * fora (1), a altura a partir do meio da aba em grossuras (-0,5 embaixo, 0,5 em cima) e o quanto sai pra fora. */
-function pontoDaAba(angulo: number, t: number, h: number, fora = 0): THREE.Vector3 {
-  const { dentro, largura, fundo } = ABA_DA_LUA
-  const x = Math.sin(angulo) * (dentro + (largura - dentro) * t + fora)
-  const z = Math.cos(angulo) * (dentro + (fundo - dentro) * t + fora)
-  return new THREE.Vector3(x, alturaDaAba(x) + h * grossuraDaAba(x), z)
-}
-const VOLTA_DA_ABA = 56
+// --- o capacete da lua (pedido do usuário, 6/12; refeito em 7/12, mais perto do desenho da imagem) -------------------
+// Só a parte de cima da imagem e nas cores do jogo: a cúpula grande coberta de círculos (armadura, os círculos no
+// dourado), a faixa em lua crescente que passa na frente dela, reta no meio e subindo depressa até as pontas finas dos
+// lados (detalhe, com a listra e a beira de baixo no dourado; de cima também é uma lua crescente), a franja recortada em volta da base da cúpula (detalhe) e
+// o colar de contas pendurado na faixa (brilho, com a gota dourada embaixo). Medido na imagem: a faixa tem 2,5 vezes a
+// largura da cúpula, as pontas sobem 0,43 da meia largura, e a subida se concentra no fim (curva 4).
+/** A cúpula: meia esfera mais larga que a cabeça (raio 0,07 em 0,70). Na peça, aberta em cima na boca do chapéu
+ * (`BOCA_DO_CHAPEU`), pra o que diz qual peça é sair por ela. */
+const CUPULA = { y: 0.7, raio: 0.095 }
+/** A faixa: a metade da frente de uma elipse em volta da cúpula (`lado` em X, `frente` em Z), com o meio em `y` e as
+ * pontas subindo `sobe` (`curva`); `altura` e `grossura` são as metades da seção no meio, que afina até `ponta` nas
+ * pontas. */
+const FAIXA_DA_LUA = { lado: 0.24, frente: CUPULA.raio + 0.013, y: 0.697, sobe: 0.105, curva: 4, altura: 0.0195, grossura: 0.0135, ponta: 0.2 }
+const VOLTA_DA_FAIXA = 72
 const volta = (u: number) => u * Math.PI * 2
-const subir = (ponto: THREE.Vector3, quanto: number) => ponto.setY(ponto.y + quanto)
 
-/** O capacete da lua (pedido do usuário, 6/12, da imagem dele): a cúpula coberta de círculos, a aba em lua crescente com
- * a faixa e o friso na beira, e a franja e as contas penduradas embaixo dela. */
-function capaceteDaLua(): Parte[] {
+/** A faixa num ângulo (0 na frente, π/2 na ponta do lado +X): o centro da seção, a direção pra fora (deitada), a de
+ * cima da seção (que nas pontas, onde a faixa sobe, fica de lado) e o quanto ela afinou. */
+function naFaixa(angulo: number) {
+  const { lado, frente, y, sobe, curva, ponta } = FAIXA_DA_LUA
+  const ponto = (a: number) => new THREE.Vector3(Math.sin(a) * lado, y + sobe * Math.abs(Math.sin(a)) ** curva, Math.cos(a) * frente)
+  const centro = ponto(angulo)
+  const tangente = ponto(angulo + 1e-4).sub(centro).normalize()
+  const fora = new THREE.Vector3(Math.sin(angulo) / lado, 0, Math.cos(angulo) / frente).normalize()
+  const cima = new THREE.Vector3().crossVectors(fora, tangente).normalize()
+  const afina = 1 - (1 - ponta) * (Math.abs(Math.sin(angulo)) ** curva) ** 1.5
+  return { centro, fora, cima, afina }
+}
+
+/** Um ponto da superfície da faixa: o ângulo dela, o da seção (0 pra fora, π/2 em cima) e o quanto sai a mais. */
+function pontoDaFaixa(angulo: number, secao: number, mais = 0): THREE.Vector3 {
+  const { centro, fora, cima, afina } = naFaixa(angulo)
+  return centro
+    .addScaledVector(fora, (FAIXA_DA_LUA.grossura * afina + mais) * Math.cos(secao))
+    .addScaledVector(cima, (FAIXA_DA_LUA.altura * afina + mais) * Math.sin(secao))
+}
+
+/** Uma peça redonda e chata (argola ou ponto) deitada na cúpula, de frente pra fora, no rumo `normal`. */
+function naCupula(geo: THREE.BufferGeometry, normal: THREE.Vector3): THREE.BufferGeometry {
+  geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal))
+  const centro = normal.clone().multiplyScalar(CUPULA.raio + 0.0006)
+  geo.translate(centro.x, centro.y + CUPULA.y, centro.z)
+  return geo
+}
+
+/** O capacete da lua (pedido do usuário, 6/12, da imagem dele). Recebe a peça: a cúpula abre em cima na boca do chapéu
+ * dela; sem ela (o expositor), a cúpula vem fechada. */
+function capaceteDaLua(tipo?: string): Parte[] {
   const partes: Parte[] = []
-  // a cúpula e os círculos (argola e ponto), em quatro voltas
-  const cupula = new THREE.SphereGeometry(CUPULA.raio, 24, 9, 0, Math.PI * 2, 0, Math.PI / 2)
+  const { raio } = CUPULA
+  // a cúpula, aberta em cima logo por dentro do que diz qual peça é
+  const boca = tipo ? BOCA_DO_CHAPEU[tipo] : undefined
+  const abertura = boca ? Math.asin(Math.min(0.95, (boca[1] - 0.003) / raio)) : 0
+  const cupula = new THREE.SphereGeometry(raio, 32, 10, 0, Math.PI * 2, abertura, Math.PI / 2 - abertura)
   cupula.translate(0, CUPULA.y, 0)
   partes.push(noLugar(cupula, 'armadura'))
-  const voltas: [number, number, number][] = [
-    [10, 14, 0],
-    [27, 12, 0.5],
-    [44, 9, 0],
-    [61, 6, 0.5],
-  ]
-  for (const [graus, quantos, desvio] of voltas) {
-    const elevacao = THREE.MathUtils.degToRad(graus)
+  // os círculos (argola com ponto no meio), em fileiras desencontradas da base até a abertura
+  const passo = 0.021
+  for (let fileira = 0, elevacao = 0.1; Math.PI / 2 - elevacao > abertura + 0.011 / raio; fileira++, elevacao += passo / raio) {
+    const quantos = Math.floor((Math.PI * 2 * raio * Math.cos(elevacao)) / passo)
+    if (quantos < 3) break
     for (let i = 0; i < quantos; i++) {
-      const azimute = ((i + desvio) / quantos) * Math.PI * 2
+      const azimute = ((i + (fileira % 2) * 0.5) / quantos) * Math.PI * 2
       const normal = new THREE.Vector3(Math.cos(elevacao) * Math.sin(azimute), Math.sin(elevacao), Math.cos(elevacao) * Math.cos(azimute))
-      const centro = normal.clone().multiplyScalar(CUPULA.raio + 0.0004).add(new THREE.Vector3(0, CUPULA.y, 0))
-      for (const geo of [new THREE.TorusGeometry(0.0072, 0.0015, 3, 10), esfera(0.0022, 5, 3)]) {
-        geo.rotateX(-elevacao)
-        geo.rotateY(azimute)
-        geo.translate(centro.x, centro.y, centro.z)
-        partes.push(noLugar(geo, 'coroa'))
-      }
+      partes.push(noLugar(naCupula(new THREE.RingGeometry(0.0047, 0.0074, 8), normal), 'coroa'), noLugar(naCupula(new THREE.CircleGeometry(0.0021, 5), normal), 'coroa'))
     }
   }
-  // a aba: em cima, embaixo, a beira de fora e a de dentro
-  const n = VOLTA_DA_ABA
+  // a franja em volta da base da cúpula, recortada em arcos embaixo e abrindo um pouco
+  const arcos = 36
   partes.push(
-    noLugar(superficie(2, n, (u, v) => pontoDaAba(volta(v), u, 0.5)), 'detalhe'),
-    noLugar(superficie(n, 2, (u, v) => pontoDaAba(volta(u), v, -0.5)), 'detalhe'),
-    noLugar(superficie(n, 1, (u, v) => pontoDaAba(volta(u), 1, v - 0.5)), 'detalhe'),
-    noLugar(superficie(1, n, (u, v) => pontoDaAba(volta(v), 0, u - 0.5)), 'detalhe'),
-    // o friso em cima, rente à beira, e a faixa correndo na beira de fora
-    noLugar(superficie(1, n, (u, v) => subir(pontoDaAba(volta(v), 0.9 + 0.075 * u, 0.5), 0.0007)), 'coroa'),
-    noLugar(superficie(n, 1, (u, v) => pontoDaAba(volta(u), 1, -0.15 + 0.4 * v, 0.0012)), 'coroa'),
-    // a franja pendurada sob a beira, recortada em arcos
     noLugar(
       superficie(
-        n * 2,
+        arcos * 4,
         1,
-        (u, v) => subir(pontoDaAba(volta(u), 0.96, -0.5), -(1 - v) * (0.005 + 0.007 * Math.abs(Math.sin(u * Math.PI * 56)))),
+        (u, v) => {
+          const a = volta(u)
+          const r = raio + 0.003 + 0.004 * (1 - v)
+          const y = CUPULA.y + 0.002 - (1 - v) * (0.016 + 0.008 * Math.abs(Math.sin(u * Math.PI * arcos)))
+          return new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r)
+        },
         true,
       ),
       'detalhe',
     ),
   )
-  // as contas penduradas na franja: a grande, que brilha, e a dourada embaixo, na frente e atrás (a peça é vista muito de costas)
-  const { largura, fundo } = ABA_DA_LUA
-  const contas: [number, number][] = [
-    ...[0.022, 0.06, 0.098, 0.134, 0.168, 0.198].map((x): [number, number] => [x, 1]),
-    ...[0.04, 0.095, 0.15, 0.195].map((x): [number, number] => [x, -1]),
-  ]
-  for (const [x, frente] of contas) {
-    for (const lado of [1, -1]) {
-      const z = frente * fundo * Math.sqrt(1 - (x / largura) ** 2) * 0.955
-      const y = alturaDaAba(x) - grossuraDaAba(x) / 2 - 0.0125 - 0.0092
+  // a faixa em lua crescente, de uma ponta à outra pela frente, a listra correndo nela e a beira de baixo
+  const n = VOLTA_DA_FAIXA
+  const deUmaPontaAOutra = (u: number) => (u - 0.5) * Math.PI
+  partes.push(
+    noLugar(superficie(n, 8, (u, v) => pontoDaFaixa(deUmaPontaAOutra(u), volta(v))), 'detalhe'),
+    noLugar(superficie(n, 1, (u, v) => pontoDaFaixa(deUmaPontaAOutra(u), -0.25 + 0.4 * v, 0.0007)), 'coroa'),
+    noLugar(superficie(n, 1, (u, v) => pontoDaFaixa(deUmaPontaAOutra(u), -1.25 + 0.3 * v, 0.0007)), 'coroa'),
+  )
+  // a bolinha que fecha a ponta de cada lado, como na imagem
+  for (const lado of [1, -1]) {
+    const { centro } = naFaixa((lado * Math.PI) / 2)
+    partes.push({ geo: esfera(0.0045, 8, 6), papel: 'detalhe', osso: 'Head', pos: [centro.x, centro.y, centro.z] })
+  }
+  // o colar: as contas penduradas embaixo da faixa (a que brilha e a gota dourada), onde a imagem tem; as do meio, maiores
+  for (const fracao of [0.11, 0.35, 0.54, 0.71, 0.85, 0.94]) {
+    const raioDaConta = fracao < 0.2 ? 0.013 : 0.0115
+    for (const angulo of [Math.asin(fracao), -Math.asin(fracao)]) {
+      const { centro, cima, afina } = naFaixa(angulo)
+      const y = centro.y - FAIXA_DA_LUA.altura * afina * Math.abs(cima.y) - 0.0008 - raioDaConta
       partes.push(
-        { geo: esfera(0.0092, 8, 6), papel: 'brilho', osso: 'Head', pos: [lado * x * 0.955, y, z] },
-        { geo: esfera(0.0042, 5, 3), papel: 'coroa', osso: 'Head', pos: [lado * x * 0.955, y - 0.0149, z] },
+        { geo: esfera(raioDaConta, 8, 6), papel: 'brilho', osso: 'Head', pos: [centro.x, y, centro.z] },
+        { geo: esfera(0.0046, 6, 4), papel: 'coroa', osso: 'Head', pos: [centro.x, y - raioDaConta - 0.0042, centro.z] },
       )
     }
   }

@@ -781,11 +781,15 @@ As pastas de `src` são por função:
   - Sem textura nos equipamentos, a trama da palha é relevo (varetas e anéis). Os enfeites da máscara (o morcego da testa,
     as asas sob os óculos) e as lentes são placas dobradas em volta da cabeça (`placaNaCabeca`, em tiras estreitas pra
     seguir a curva).
-  - O capacete da lua foi refeito "igual a imagem" (pedido do usuário, 6/12), só a parte de cima: a cúpula com círculos,
-    a aba em lua crescente (`ABA_DA_LUA`, `pontoDaAba`: larga dos lados, curta na frente, as pontas subindo) com a faixa e
-    o friso na beira, a franja e as contas. O pano em volta e o rosto no escuro saíram (pedido do usuário, 6/12: pareciam
-    um véu). As cores são as do jogo, não as da imagem (pedido do usuário, 6/12): cúpula na armadura, aba e franja no
-    detalhe, círculos, friso e faixa no dourado da coroa, contas no brilho.
+  - O capacete da lua segue o desenho da imagem (pedido do usuário, 6/12; refeito em 7/12, "mais próximo do original"),
+    só a parte de cima: a cúpula grande coberta de círculos (argola e ponto, chatos), aberta em cima na boca do chapéu de
+    cada peça (`BOCA_DO_CHAPEU`, como o chapéu de palha), pra o que diz qual peça é sair por ela; a faixa em lua
+    crescente só na frente (`FAIXA_DA_LUA`, `naFaixa`, `pontoDaFaixa`: meia elipse, reta no meio e subindo na curva 4
+    até as pontas finas dos lados, com uma bolinha na ponta; de cima também é uma lua), com a listra e a beira de baixo;
+    a franja recortada em volta da base da cúpula; e o colar de contas embaixo da faixa, nas posições da imagem. Fechada
+    atrás, a faixa virava um anel visto de cima, como o jogo vê. O pano em volta e o rosto no escuro saíram (pedido do
+    usuário, 6/12: pareciam um véu). As cores são as do jogo (pedido do usuário, 6/12): cúpula na armadura, faixa e
+    franja no detalhe, círculos, listra e beira no dourado da coroa, contas no brilho.
   - Os papéis `palha` (clara nas brancas, tostada nas pretas) e `vidro` (preto, igual nas duas) entraram em
     `MateriaisDaPeca`, pro que não é metal nem tecido. O resto segue as cores da peça.
   - A máscara cobre o rosto: o visor que brilha na cara da torre some (`ESCONDER.rosto`, que guarda a joia da coroa da
