@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { reflexoDoAmbiente } from '../tabuleiro/cena/reflexoDoAmbiente'
 import type { ChaveTexto, Traduzir } from '../textos/idiomas'
@@ -21,6 +21,14 @@ const ALTURA_MINIMA = 340
 const ALTURA_POR_QUADRADO = 78
 const LADO_DO_QUADRADO = 58
 const GIRO_INICIAL = 0.55
+/** A câmera da vitrine: de quase de frente (a inclinação, em radianos) até quase de cima, e de perto até o rosto. */
+const INCLINACAO_INICIAL = 0.03
+const INCLINACAO_MINIMA = -0.45
+const INCLINACAO_MAXIMA = 1.25
+/** A menor distância, em fração da que mostra a peça inteira. */
+const ZOOM_MINIMO = 0.16
+/** Até onde o dedo anda (em pixels) e ainda é um toque, não um arraste. */
+const TOQUE = 8
 
 /** Osso que o traço do quadrado aponta na peça. */
 function ossoDaParte(peca: Peca, parte: string): string {
@@ -61,6 +69,14 @@ const alturaDaVitrine = (peca: Peca) => {
 /** O expositor fica vazio quando a parte está no padrão (e a arma, quando a peça está sem arma). */
 const temAlgoVestido = (parte: ParteDaPeca, escolha: string) => escolha !== parte.opcoes[0]
 
+interface CenaDaVitrine {
+  trocar: (vitrine: VitrineDaPeca, tipo: Peca, expositores: (THREE.Object3D | null)[]) => void
+  /** Volta a câmera pro começo e enquadra de novo. */
+  reenquadrar: () => void
+  /** Aproxima (fator < 1) ou afasta a câmera, mirando o meio da caixa. */
+  aproximar: (fator: number) => void
+}
+
 interface PropsDaVitrine {
   t: Traduzir
   peca: Peca
@@ -77,9 +93,11 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
   const caixaRef = useRef<HTMLDivElement>(null)
   const quadradosRef = useRef<(HTMLButtonElement | null)[]>([])
   const tracosRef = useRef<SVGSVGElement>(null)
-  const cenaRef = useRef<{ trocar: (vitrine: VitrineDaPeca, tipo: Peca, expositores: (THREE.Object3D | null)[]) => void } | null>(null)
+  const cenaRef = useRef<CenaDaVitrine | null>(null)
   const giroRef = useRef(GIRO_INICIAL)
-  const arrasteRef = useRef<number | null>(null)
+  // de perto: só a peça, sem os quadrados, do tamanho da caixa (pedido do usuário, 6/12)
+  const [dePerto, setDePerto] = useState(false)
+  const dePertoRef = useRef(false)
   const [carregando, setCarregando] = useState(true)
   const partes = partesDaPeca(peca)
 
@@ -105,8 +123,8 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
     contorno.position.set(-3, 3, -4)
     cena.add(contorno)
     const camera = new THREE.PerspectiveCamera(28, 1, 0.01, 50)
-    const centro = new THREE.Vector3()
     let vitrine: VitrineDaPeca | null = null
+    let tipoAtual: Peca | null = null
     let ossos: (THREE.Object3D | undefined)[] = []
 
     // o expositor: uma cena à parte, com o pedestal, onde só o equipamento do quadrado aparece
@@ -114,22 +132,99 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
     reflexo.cenas.add(expositor.cena)
     let expositores: (THREE.Group | null)[] = []
 
+    // A câmera: a peça gira em volta do próprio eixo (o arraste de lado), e a câmera fica de frente, olhando um ponto
+    // (o alvo) de uma altura (a inclinação, o arraste de cima pra baixo) e de uma distância (o zoom, a pinça ou a roda do
+    // mouse). O alvo começa no meio da peça; aproximando, ele vai pra onde estão os dedos, e dá pra arrastar a vista com
+    // dois dedos. Quanto mais longe, menos ele sai do meio: afastando de todo, a peça volta pro meio da caixa.
+    const caixaDaPeca = new THREE.Box3()
+    const centro = new THREE.Vector3()
+    const desvio = new THREE.Vector3()
+    const alvo = new THREE.Vector3()
+    let raioDoGiro = 0
+    let distanciaInteira = 1
+    let zoom = 1
+    let inclinacao = INCLINACAO_INICIAL
+
     function enquadrar() {
       if (!vitrine) return
-      const caixaDaPeca = new THREE.Box3().setFromObject(vitrine.grupo)
+      caixaDaPeca.setFromObject(vitrine.grupo)
       const tamanho = caixaDaPeca.getSize(new THREE.Vector3())
       // a peça gira em volta do próprio eixo (a origem dela): a câmera mira o eixo, não o meio da caixa, que a arma na
       // mão, o livro do lado do bispo ou o corpo comprido do cavalo puxam pro lado (bug visto pelo usuário, 1/12: peças
       // fora do meio); a largura é a do giro inteiro
       const { raio, eixo } = giroDaCaixa(caixaDaPeca, vitrine.grupo)
+      raioDoGiro = raio
       centro.set(eixo.x, (caixaDaPeca.min.y + caixaDaPeca.max.y) / 2, eixo.z)
-      // a peça fica no meio, entre as duas colunas de quadrados
-      const largura = caixa!.clientWidth - 2 * (LADO_DO_QUADRADO + 24)
+      // a peça fica no meio, entre as duas colunas de quadrados (de perto, sem os quadrados, ela usa a caixa toda)
+      const largura = caixa!.clientWidth - (dePertoRef.current ? 16 : 2 * (LADO_DO_QUADRADO + 24))
       const proporcao = Math.max(largura, 60) / caixa!.clientHeight
       const visivel = Math.max(tamanho.y, (2 * raio) / proporcao) * 1.15
-      const distancia = visivel / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-      camera.position.set(centro.x, centro.y + tamanho.y * 0.06, centro.z + distancia)
-      camera.lookAt(centro)
+      distanciaInteira = visivel / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+      posicionar()
+    }
+
+    function posicionar() {
+      const solto = (1 - zoom) / (1 - ZOOM_MINIMO)
+      const lado = raioDoGiro * solto
+      desvio.x = THREE.MathUtils.clamp(desvio.x, -lado, lado)
+      desvio.z = THREE.MathUtils.clamp(desvio.z, -lado, lado)
+      desvio.y = THREE.MathUtils.clamp(desvio.y, (caixaDaPeca.min.y - centro.y) * solto, (caixaDaPeca.max.y - centro.y) * solto)
+      alvo.copy(centro).add(desvio)
+      const distancia = distanciaInteira * zoom
+      camera.position.set(alvo.x, alvo.y + Math.sin(inclinacao) * distancia, alvo.z + Math.cos(inclinacao) * distancia)
+      camera.lookAt(alvo)
+      camera.updateMatrixWorld()
+    }
+
+    function voltarAoInicio() {
+      zoom = 1
+      inclinacao = INCLINACAO_INICIAL
+      desvio.set(0, 0, 0)
+    }
+
+    // o ponto da cena sob um ponto da caixa (em pixels), no plano de frente pra câmera que passa pelo alvo
+    const mira = new THREE.Raycaster()
+    const plano = new THREE.Plane()
+    const olhar = new THREE.Vector3()
+    function pontoSob(x: number, y: number, saida: THREE.Vector3) {
+      mira.setFromCamera(new THREE.Vector2((x / caixa!.clientWidth) * 2 - 1, 1 - (y / caixa!.clientHeight) * 2), camera)
+      plano.setFromNormalAndCoplanarPoint(camera.getWorldDirection(olhar), alvo)
+      return mira.ray.intersectPlane(plano, saida)
+    }
+
+    /** Aproxima (fator < 1) ou afasta, deixando parado o que está sob o ponto (x, y) da caixa. */
+    const sob = new THREE.Vector3()
+    function aproximar(fator: number, x = caixa!.clientWidth / 2, y = caixa!.clientHeight / 2) {
+      const novo = THREE.MathUtils.clamp(zoom * fator, ZOOM_MINIMO, 1)
+      if (novo === zoom) return
+      // o alvo anda na reta até o ponto sob os dedos, na mesma razão da distância: o ponto fica onde está na tela
+      if (pontoSob(x, y, sob)) desvio.copy(alvo).sub(sob).multiplyScalar(novo / zoom).add(sob).sub(centro)
+      zoom = novo
+      posicionar()
+    }
+
+    const de = new THREE.Vector3()
+    const para = new THREE.Vector3()
+    /** Arrasta a vista: o ponto que estava sob (x0, y0) vai pra (x1, y1). */
+    function arrastarVista(x0: number, y0: number, x1: number, y1: number) {
+      if (!pontoSob(x0, y0, de) || !pontoSob(x1, y1, para)) return
+      desvio.add(de).sub(para)
+      posicionar()
+    }
+
+    /** Se o ponto da caixa cai na peça: no retângulo que o giro inteiro dela ocupa na tela. */
+    const naTelaDaPeca = new THREE.Box2()
+    const canto = new THREE.Vector3()
+    function naPeca(x: number, y: number) {
+      if (!vitrine) return false
+      naTelaDaPeca.makeEmpty()
+      for (const dx of [-1, 1])
+        for (const dz of [-1, 1])
+          for (const altura of [caixaDaPeca.min.y, caixaDaPeca.max.y]) {
+            canto.set(centro.x + dx * raioDoGiro, altura, centro.z + dz * raioDoGiro).project(camera)
+            naTelaDaPeca.expandByPoint(new THREE.Vector2(((canto.x + 1) / 2) * caixa!.clientWidth, ((1 - canto.y) / 2) * caixa!.clientHeight))
+          }
+      return naTelaDaPeca.expandByScalar(8).containsPoint(new THREE.Vector2(x, y))
     }
 
     function medir() {
@@ -144,18 +239,81 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
     const observador = new ResizeObserver(medir)
     observador.observe(caixa)
 
+    // Os dedos: um gira a peça e inclina a câmera; dois aproximam (a pinça) e arrastam a vista. Um toque rápido na
+    // peça, sem arrastar, mostra ela de perto. A roda do mouse aproxima onde está o ponteiro.
+    const dedos = new Map<number, { x: number; y: number }>()
+    let toque: { x: number; y: number; quando: number } | null = null
+    const naCaixa = (e: MouseEvent) => {
+      const r = caixa.getBoundingClientRect()
+      return { x: e.clientX - r.left, y: e.clientY - r.top }
+    }
+    function apertar(e: PointerEvent) {
+      if ((e.target as HTMLElement).closest('button')) return
+      caixa!.setPointerCapture(e.pointerId)
+      const ponto = naCaixa(e)
+      dedos.set(e.pointerId, ponto)
+      toque = dedos.size === 1 ? { ...ponto, quando: performance.now() } : null
+    }
+    function mover(e: PointerEvent) {
+      const antes = dedos.get(e.pointerId)
+      if (!antes) return
+      const agora = naCaixa(e)
+      if (toque && Math.hypot(agora.x - toque.x, agora.y - toque.y) > TOQUE) toque = null
+      if (dedos.size === 1) {
+        giroRef.current += (agora.x - antes.x) * 0.012
+        inclinacao = THREE.MathUtils.clamp(inclinacao + (agora.y - antes.y) * 0.008, INCLINACAO_MINIMA, INCLINACAO_MAXIMA)
+        posicionar()
+      } else {
+        const outro = [...dedos].find(([id]) => id !== e.pointerId)?.[1]
+        if (outro) {
+          const longeAntes = Math.hypot(antes.x - outro.x, antes.y - outro.y)
+          const longeAgora = Math.hypot(agora.x - outro.x, agora.y - outro.y)
+          const meio = (a: { x: number; y: number }) => [(a.x + outro.x) / 2, (a.y + outro.y) / 2] as const
+          const [x0, y0] = meio(antes)
+          const [x1, y1] = meio(agora)
+          if (longeAntes > 1 && longeAgora > 1) aproximar(longeAntes / longeAgora, x0, y0)
+          arrastarVista(x0, y0, x1, y1)
+        }
+      }
+      dedos.set(e.pointerId, agora)
+    }
+    function soltar(e: PointerEvent) {
+      if (!dedos.delete(e.pointerId)) return
+      if (e.type === 'pointerup' && toque && dedos.size === 0 && performance.now() - toque.quando < 500 && naPeca(toque.x, toque.y)) setDePerto(true)
+      if (dedos.size === 0) toque = null
+    }
+    function rodar(e: WheelEvent) {
+      e.preventDefault()
+      const { x, y } = naCaixa(e)
+      // a roda anda em linhas no Firefox
+      aproximar(Math.exp(e.deltaY * (e.deltaMode === 1 ? 16 : 1) * 0.0015), x, y)
+    }
+    caixa.addEventListener('pointerdown', apertar)
+    caixa.addEventListener('pointermove', mover)
+    caixa.addEventListener('pointerup', soltar)
+    caixa.addEventListener('pointercancel', soltar)
+    caixa.addEventListener('wheel', rodar, { passive: false })
+
     cenaRef.current = {
       trocar(nova, tipo, equipamentos) {
         if (vitrine) cena.remove(vitrine.grupo)
         vitrine = nova
         nova.atualizar(0)
         cena.add(nova.grupo)
+        // trocando um equipamento, a vista fica onde está (dá pra comparar de perto); trocando de peça, volta
+        if (tipo !== tipoAtual) voltarAoInicio()
+        tipoAtual = tipo
         enquadrar()
         ossos = partesDaPeca(tipo).map(({ parte }) => nova.grupo.getObjectByName(ossoDaParte(tipo, parte)))
         for (const antigo of expositores) if (antigo) expositor.cena.remove(antigo)
         expositores = equipamentos.map((equipamento) => (equipamento ? noSuporte(equipamento) : null))
         for (const novo of expositores) if (novo) expositor.cena.add(novo)
       },
+      reenquadrar() {
+        voltarAoInicio()
+        enquadrar()
+      },
+      aproximar,
     }
 
     const relogio = new THREE.Clock()
@@ -207,6 +365,11 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
     return () => {
       cancelAnimationFrame(quadro)
       observador.disconnect()
+      caixa.removeEventListener('pointerdown', apertar)
+      caixa.removeEventListener('pointermove', mover)
+      caixa.removeEventListener('pointerup', soltar)
+      caixa.removeEventListener('pointercancel', soltar)
+      caixa.removeEventListener('wheel', rodar)
       cenaRef.current = null
       reflexo.desligar()
       renderer.dispose()
@@ -214,6 +377,12 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
       renderer.domElement.remove()
     }
   }, [])
+
+  // entrando ou saindo da vista de perto, a câmera volta pro começo (a caixa muda de tamanho e o observador reenquadra)
+  useEffect(() => {
+    dePertoRef.current = dePerto
+    cenaRef.current?.reenquadrar()
+  }, [dePerto])
 
   // troca a peça quando muda a escolha; enquanto os modelos não chegam, tenta de novo
   const assinatura = JSON.stringify(escolhas)
@@ -237,12 +406,6 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
     return () => window.clearTimeout(tentativa)
   }, [peca, assinatura, montarVitrine, montarExpositor, cor])
 
-  function arrastar(e: PointerEvent<HTMLDivElement>) {
-    if (arrasteRef.current === null) return
-    giroRef.current += (e.clientX - arrasteRef.current) * 0.012
-    arrasteRef.current = e.clientX
-  }
-
   const naColuna = (lado: 'esquerda' | 'direita') => partes.filter((_, i) => ladoDoQuadrado(i) === lado)
   const posicao = (indice: number) => {
     const lado = ladoDoQuadrado(indice)
@@ -250,56 +413,68 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
     const espaco = (alturaDaVitrine(peca) - 22) / coluna.length
     return { top: 6 + espaco * coluna.indexOf(partes[indice]) + (espaco - LADO_DO_QUADRADO - 14) / 2, [lado === 'esquerda' ? 'left' : 'right']: 6 }
   }
+  const botaoDaVista = 'absolute flex h-8 min-w-8 items-center justify-center rounded-lg border border-[#c9a24a]/60 bg-[#1c120a]/80 px-2 text-sm font-semibold text-[#f5e6c8] active:bg-[#3a2614]'
 
   return (
     <div
       ref={caixaRef}
       className="relative cursor-grab overflow-hidden rounded-xl bg-[radial-gradient(ellipse_at_center,#3a2614_0%,#1c120a_75%)] active:cursor-grabbing"
-      style={{ height: alturaDaVitrine(peca) }}
-      onPointerDown={(e) => {
-        if ((e.target as HTMLElement).closest('button')) return
-        arrasteRef.current = e.clientX
-        e.currentTarget.setPointerCapture(e.pointerId)
-      }}
-      onPointerMove={arrastar}
-      onPointerUp={() => (arrasteRef.current = null)}
-      onPointerCancel={() => (arrasteRef.current = null)}
+      style={{ height: dePerto ? `max(${alturaDaVitrine(peca)}px, min(72vh, 560px))` : alturaDaVitrine(peca) }}
       data-vitrine={peca}
+      data-de-perto={dePerto || undefined}
     >
-      <svg ref={tracosRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full">
-        {partes.map(({ parte }) => (
-          <line key={parte} stroke={parte === selecionada ? '#e6c675' : '#c9a24a'} strokeOpacity={parte === selecionada ? 0.95 : 0.55} strokeWidth={parte === selecionada ? 1.6 : 1} />
-        ))}
-      </svg>
-      {partes.map((parte, i) => {
-        const escolha = escolhas[parte.parte] ?? parte.opcoes[0]
-        const vestido = temAlgoVestido(parte, escolha)
-        return (
-          <button
-            key={parte.parte}
-            ref={(el) => {
-              quadradosRef.current[i] = el
-            }}
-            type="button"
-            onClick={() => onSelecionar(parte.parte)}
-            aria-pressed={parte.parte === selecionada}
-            aria-label={`${rotuloDaParte(t, peca, parte.parte)}: ${vestido ? t(`personalizacao.opcao.${escolha}` as ChaveTexto) : t('personalizacao.vazio')}`}
-            className="absolute flex w-[4.5rem] flex-col items-center"
-            style={posicao(i)}
-            data-caixa={parte.parte}
-          >
-            <span
-              className={`flex items-center justify-center rounded-md border-2 ${parte.parte === selecionada ? 'border-[#e6c675]' : 'border-[#c9a24a]/60'} ${vestido ? '' : 'bg-[#1c120a]/80'}`}
-              style={{ width: LADO_DO_QUADRADO, height: LADO_DO_QUADRADO }}
+      {!dePerto && (
+        <svg ref={tracosRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full">
+          {partes.map(({ parte }) => (
+            <line key={parte} stroke={parte === selecionada ? '#e6c675' : '#c9a24a'} strokeOpacity={parte === selecionada ? 0.95 : 0.55} strokeWidth={parte === selecionada ? 1.6 : 1} />
+          ))}
+        </svg>
+      )}
+      {!dePerto &&
+        partes.map((parte, i) => {
+          const escolha = escolhas[parte.parte] ?? parte.opcoes[0]
+          const vestido = temAlgoVestido(parte, escolha)
+          return (
+            <button
+              key={parte.parte}
+              ref={(el) => {
+                quadradosRef.current[i] = el
+              }}
+              type="button"
+              onClick={() => onSelecionar(parte.parte)}
+              aria-pressed={parte.parte === selecionada}
+              aria-label={`${rotuloDaParte(t, peca, parte.parte)}: ${vestido ? t(`personalizacao.opcao.${escolha}` as ChaveTexto) : t('personalizacao.vazio')}`}
+              className="absolute flex w-[4.5rem] flex-col items-center"
+              style={posicao(i)}
+              data-caixa={parte.parte}
             >
-              {!vestido && <span className="text-[0.6rem] text-[#8f7a58]">{t('personalizacao.vazio')}</span>}
-            </span>
-            <span className="mt-0.5 max-w-full truncate text-[0.6rem] font-semibold text-[#c9b48a]">{rotuloDoQuadrado(t, peca, parte.parte)}</span>
+              <span
+                className={`flex items-center justify-center rounded-md border-2 ${parte.parte === selecionada ? 'border-[#e6c675]' : 'border-[#c9a24a]/60'} ${vestido ? '' : 'bg-[#1c120a]/80'}`}
+                style={{ width: LADO_DO_QUADRADO, height: LADO_DO_QUADRADO }}
+              >
+                {!vestido && <span className="text-[0.6rem] text-[#8f7a58]">{t('personalizacao.vazio')}</span>}
+              </span>
+              <span className="mt-0.5 max-w-full truncate text-[0.6rem] font-semibold text-[#c9b48a]">{rotuloDoQuadrado(t, peca, parte.parte)}</span>
+            </button>
+          )
+        })}
+      {dePerto && (
+        <>
+          <button type="button" onClick={() => setDePerto(false)} className={`${botaoDaVista} left-2 top-2 text-xs`} data-sair-de-perto>
+            ← {t('personalizacao.voltarAosQuadrados')}
           </button>
-        )
-      })}
+          <button type="button" onClick={() => cenaRef.current?.aproximar(1 / 0.75)} aria-label={t('personalizacao.afastar')} className={`${botaoDaVista} bottom-7 right-12`}>
+            −
+          </button>
+          <button type="button" onClick={() => cenaRef.current?.aproximar(0.75)} aria-label={t('personalizacao.aproximar')} className={`${botaoDaVista} bottom-7 right-2`}>
+            +
+          </button>
+        </>
+      )}
       {carregando && <p className="absolute inset-0 flex items-center justify-center text-xs text-[#c9b48a]">{t('personalizacao.carregando')}</p>}
-      <p className="pointer-events-none absolute bottom-1.5 left-0 right-0 text-center text-[0.6rem] text-[#c9b48a]">{t('personalizacao.girar')}</p>
+      <p className="pointer-events-none absolute bottom-1.5 left-0 right-0 text-center text-[0.6rem] text-[#c9b48a]">
+        {t(dePerto ? 'personalizacao.dicaDePerto' : 'personalizacao.dicaDaVitrine')}
+      </p>
     </div>
   )
 }

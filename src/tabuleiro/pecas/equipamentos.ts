@@ -3,7 +3,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { criarLivro, livroSozinho, type Livro } from './livroFlutuante'
 import { linhaDaBainhaDaKatana, type LinhaDaBainha } from './bainha'
-import { ARMAS_DA_TORRE, matrizNasCostasDaTorre, pedacosDaArmaDaTorre } from './armasDaTorre'
+import { ARMAS_DA_TORRE, matrizNasCostasDaTorre, pedacosDaArmaDaTorre, raioDoCaboDaTorre } from './armasDaTorre'
+import { CAPA_NAS_COSTAS, fundoDoTalabarte, geometriaDaPresilha, geometriaDoTalabarte, type Talabarte } from './suporteNasCostas'
 
 // Armaduras e armas da personalização. Todas as peças têm o mesmo corpo e o mesmo esqueleto do Mixamo, em
 // pose de braços abertos: as medidas abaixo são as desse corpo, no espaço do modelo (frente em +Z, braço
@@ -29,8 +30,16 @@ type Osso = string | { baixo: string; alto: string; y0: number; y1: number }
 
 /** `naMao`/`naBainha`: a espada do peão, que aparece e some conforme ele saca e guarda; `naMao` também é a arma de mão do
  * bispo, da rainha e do rei, que vai pras costas na luta de mãos (armaNasCostas.ts). `nasCostas`: a arma da torre, que
- * some enquanto ela a tem na mão, no golpe (combate/marreta.ts). */
-type Camada = 'fixa' | 'naMao' | 'naBainha' | 'nasCostas'
+ * some enquanto ela a tem na mão, no golpe (combate/marreta.ts). `suporte`: a tira que segura nas costas a arma de mão do
+ * bispo, da rainha e do rei, escondida até a arma ir pra lá (suporteNasCostas.ts). */
+type Camada = 'fixa' | 'naMao' | 'naBainha' | 'nasCostas' | 'suporte'
+
+/** A tira das costas do bispo, da rainha e do rei (escondida) e por onde ela passa, pra a presilha da arma achar onde
+ * se apoiar. */
+export interface SuporteNasCostas {
+  malhas: THREE.SkinnedMesh[]
+  talabarte: Talabarte
+}
 
 /** A arma da torre vestida nas costas: as malhas (que somem quando ela saca) e o lugar dela no espaço do modelo, pra a
  * arma da mão sair de onde ela está. */
@@ -40,8 +49,31 @@ export interface ArmaDaTorreNasCostas {
 }
 
 /** O quanto a arma das costas se afasta a mais com cada coisa da cabeça: por fora da aba do chapéu de palha, que o cabo
- * atravessaria. */
+ * atravessaria. As presilhas do suporte crescem junto. */
 const ARMA_LONGE_DAS_COSTAS: Record<string, number> = { palha: 0.035 }
+
+/** O suporte da arma da torre (pedido do usuário, 8/12): a tira por baixo do cabo, nas costas, subindo pro ombro
+ * esquerdo e descendo pela frente até o quadril direito, e duas presilhas abraçando o cabo, acima da pegada. */
+function suporteDaArmaDaTorre(noModelo: THREE.Matrix4, couraca: boolean): Parte[] {
+  const base = new THREE.Vector3().setFromMatrixPosition(noModelo)
+  const eixo = new THREE.Vector3().setFromMatrixColumn(noModelo, 1).normalize()
+  // a tira segue a reta do cabo nas costas
+  const talabarte: Talabarte = { ombro: eixo.x > 0 ? 1 : -1, yCostas: base.y - (base.x * eixo.y) / eixo.x, subidaCostas: Math.abs(eixo.y / eixo.x), couraca }
+  const { tira, fivela } = geometriaDoTalabarte(talabarte)
+  const partes: Parte[] = [noLugar(tira, 'detalhe', TRONCO), noLugar(fivela, 'coroa', TRONCO)]
+  for (const t of [0.245, 0.345]) {
+    const centro = base.clone().addScaledVector(eixo, t)
+    for (const geo of geometriaDaPresilha(centro, eixo, raioDoCaboDaTorre(t), fundoDoTalabarte(talabarte, centro.y))) partes.push(noLugar(geo, 'coroa', 'Spine2'))
+  }
+  return partes
+}
+
+/** A tira das costas da arma de mão do bispo, da rainha e do rei. A arma vai pras costas atravessada, com o enfeite pro
+ * lado do ombro da mão vazia (armaNasCostas.ts): a tira passa pelo ombro da mão da arma e cruza com ela em X no meio das
+ * costas, por cima da capa. É de couro (a palha): a túnica dessas peças já é o detalhe, e a tira sumiria nela. */
+function talabarteDaArmaDeMao(tipo: string, lado: 1 | -1, couraca: boolean): Talabarte {
+  return { ombro: lado, yCostas: 0.47, subidaCostas: 2, capa: CAPA_NAS_COSTAS[tipo], couraca }
+}
 
 /** A arma da torre nas costas, presa ao peito, `longe` a mais das costas. */
 function armaDaTorreNasCostas(arma: string, longe = 0): { partes: Parte[]; noModelo: THREE.Matrix4 } {
@@ -283,11 +315,12 @@ function mascaraDaSerpente(): Parte[] {
   return partes
 }
 
-// --- o capacete da lua (pedido do usuário, 6/12; refeito em 7/12, mais perto do desenho da imagem) -------------------
-// Só a parte de cima da imagem e nas cores do jogo: a cúpula grande coberta de círculos (armadura, os círculos no
-// dourado), a faixa em lua crescente que passa na frente dela, reta no meio e subindo depressa até as pontas finas dos
-// lados (detalhe, com a listra e a beira de baixo no dourado; de cima também é uma lua crescente), a franja recortada em volta da base da cúpula (detalhe) e
-// o colar de contas pendurado na faixa (brilho, com a gota dourada embaixo). Medido na imagem: a faixa tem 2,5 vezes a
+// --- o capacete da lua (pedido do usuário, 6/12; refeito em 7/12, mais perto do desenho da imagem; a máscara voltou em 8/12)
+// A cabeça da imagem, sem o pano que desce pelo corpo, nas cores do jogo: a cúpula grande coberta de círculos
+// (armadura, os círculos no dourado), a faixa em lua crescente que passa na frente dela, reta no meio e subindo depressa
+// até as pontas finas dos lados (detalhe, com a listra e a beira de baixo no dourado; de cima também é uma lua
+// crescente), a franja recortada em volta da base da cúpula (detalhe), o colar de contas pendurado na faixa (brilho, com
+// a gota dourada embaixo) e, embaixo, a máscara: o rosto escuro e as placas em V dos lados. Medido na imagem: a faixa tem 2,5 vezes a
 // largura da cúpula, as pontas sobem 0,43 da meia largura, e a subida se concentra no fim (curva 4).
 /** A cúpula: meia esfera mais larga que a cabeça (raio 0,07 em 0,70). Na peça, aberta em cima na boca do chapéu
  * (`BOCA_DO_CHAPEU`), pra o que diz qual peça é sair por ela. */
@@ -298,6 +331,11 @@ const CUPULA = { y: 0.7, raio: 0.095 }
 const FAIXA_DA_LUA = { lado: 0.24, frente: CUPULA.raio + 0.013, y: 0.697, sobe: 0.105, curva: 4, altura: 0.0195, grossura: 0.0135, ponta: 0.2 }
 const VOLTA_DA_FAIXA = 72
 const volta = (u: number) => u * Math.PI * 2
+/** A máscara desce até o peito: em cima segue a cabeça, embaixo o peito, pra a cabeça virar sem enfiar a máscara no
+ * corpo. */
+const PESCOCO: Osso = { baixo: 'Spine2', alto: 'Head', y0: 0.6, y1: 0.69 }
+/** O rosto e as placas em volta dele ficam num cone que abre pra baixo, pra passar na frente do peito. */
+const raioDoRosto = (y: number) => 0.082 + Math.max(0, 0.705 - y) * 0.27
 
 /** A faixa num ângulo (0 na frente, π/2 na ponta do lado +X): o centro da seção, a direção pra fora (deitada), a de
  * cima da seção (que nas pontas, onde a faixa sobe, fica de lado) e o quanto ela afinou. */
@@ -392,6 +430,32 @@ function capaceteDaLua(tipo?: string): Parte[] {
         { geo: esfera(0.0046, 6, 4), papel: 'coroa', osso: 'Head', pos: [centro.x, y - raioDaConta - 0.0042, centro.z] },
       )
     }
+  }
+  // a máscara, embaixo da franja (pedido do usuário, 8/12: a parte de baixo da imagem, sem o pano): o rosto no escuro
+  // (vidro), descendo até o peito, e as placas dos lados dele em V até o queixo (coroa), com a beira por dentro (detalhe)
+  partes.push(
+    noLugar(
+      placaNaCabeca(espelhar([[0, 0.7], [0.1, 0.7]]), espelhar([[0, 0.556], [0.03, 0.578], [0.058, 0.595], [0.1, 0.67]]), raioDoRosto, { folga: 0, espessura: 0.002, passo: 0.006 }),
+      'vidro',
+      PESCOCO,
+    ),
+  )
+  for (const lado of [1, -1]) {
+    // desenhadas do lado +X; do outro, espelhadas (a linha vai sempre do x menor pro maior)
+    const doLado = (linha: Linha): Linha => (lado > 0 ? linha : linha.map(([x, y]): [number, number] => [-x, y]).reverse())
+    const placa = placaNaCabeca(
+      doLado([[0.004, 0.566], [0.025, 0.6], [0.039, 0.635], [0.047, 0.67], [0.05, 0.7], [0.1, 0.7]]),
+      doLado([[0.004, 0.566], [0.03, 0.583], [0.058, 0.6], [0.086, 0.65], [0.1, 0.68]]),
+      raioDoRosto,
+      { folga: 0.002, espessura: 0.005 },
+    )
+    const beira = placaNaCabeca(
+      doLado([[0, 0.56], [0.021, 0.6], [0.035, 0.635], [0.043, 0.67], [0.046, 0.7], [0.07, 0.7]]),
+      doLado([[0, 0.562], [0.03, 0.586], [0.05, 0.6], [0.07, 0.625]]),
+      raioDoRosto,
+      { folga: 0.001, espessura: 0.0045 },
+    )
+    partes.push(noLugar(placa, 'coroa', PESCOCO), noLugar(beira, 'detalhe', PESCOCO))
   }
   return partes
 }
@@ -937,7 +1001,7 @@ const ESCONDER: Record<string, Esconder> = {
   rosto: (v) => v.material === 'Brilho' && v.osso === 'Head' && v.z > 0.05,
 }
 /** Os da cabeça que cobrem o rosto. */
-const COBREM_O_ROSTO = new Set(['serpente'])
+const COBREM_O_ROSTO = new Set(['serpente', 'lunar'])
 
 // --- montagem ------------------------------------------------------------------------------------
 const nomeDoOsso = (osso: THREE.Bone) => osso.name.replace(/^mixamorig:?/, '')
@@ -1158,7 +1222,14 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   if (tipo === 'n' && arma === 'lanca') partes.push(...daParte(lanca(), 'arma'))
   // a arma da torre fica nas costas e sai delas no golpe (pedido do usuário, 6/12; antes só aparecia na mão, no golpe)
   const armaDaTorre = tipo === 'r' && ARMAS_DA_TORRE.includes(arma) ? armaDaTorreNasCostas(arma, ARMA_LONGE_DAS_COSTAS[escolha('cabeca')] ?? 0) : null
-  if (armaDaTorre) partes.push(...daParte(armaDaTorre.partes, 'arma'))
+  if (armaDaTorre) partes.push(...daParte([...armaDaTorre.partes, ...suporteDaArmaDaTorre(armaDaTorre.noModelo, escolha('peito') === 'brasao')], 'arma'))
+  // a tira que segura nas costas a arma de mão do bispo, da rainha e do rei, na luta de mãos: fora das partes da
+  // personalização (a promoção mostra a parte inteira quando ela chega), escondida até a arma ir pra lá
+  const talabarte = maoDoCajado && (arma === 'cajado' || CAJADOS[arma]) ? talabarteDaArmaDeMao(tipo, maoDoCajado[0], escolha('peito') === 'brasao') : undefined
+  if (talabarte) {
+    const { tira, fivela } = geometriaDoTalabarte(talabarte)
+    partes.push({ ...noLugar(tira, 'palha', TRONCO), camada: 'suporte' }, { ...noLugar(fivela, 'coroa', TRONCO), camada: 'suporte' })
+  }
 
   // a katana do modelo sai sempre (30/11): a katana de agora é a feita em código
   const semKatana = tipo === 'p'
@@ -1202,6 +1273,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   const naMao: THREE.Object3D[] = []
   const naBainha: THREE.Object3D[] = []
   const nasCostas: THREE.SkinnedMesh[] = []
+  const suporte: THREE.SkinnedMesh[] = []
   for (const { papel, camada, parte, geos } of porGrupo.values()) {
     const geo = mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g)))
     if (!geo) continue
@@ -1219,7 +1291,12 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     if (camada === 'naMao') naMao.push(malha)
     if (camada === 'naBainha') naBainha.push(malha)
     if (camada === 'nasCostas') nasCostas.push(malha)
+    if (camada === 'suporte') {
+      malha.visible = false
+      suporte.push(malha)
+    }
   }
+  grupo.userData.suporteNasCostas = talabarte ? ({ malhas: suporte, talabarte } satisfies SuporteNasCostas) : undefined
   grupo.userData.armaDaTorreNasCostas = armaDaTorre ? ({ malhas: nasCostas, noModelo: armaDaTorre.noModelo } satisfies ArmaDaTorreNasCostas) : undefined
 
   // a arma de mão do bispo, da rainha e do rei (os cajados): o que vai pras costas na luta de mãos

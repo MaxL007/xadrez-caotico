@@ -54,7 +54,7 @@ export function juntarMalhasPorMaterial(peca: THREE.Object3D) {
   const porMaterial = new Map<THREE.Material, THREE.SkinnedMesh[]>()
   peca.traverse((objeto) => {
     if (!(objeto instanceof THREE.SkinnedMesh) || !objeto.visible || Array.isArray(objeto.material)) return
-    if (/^vestimenta:(naMao|naBainha|nasCostas):/.test(objeto.name) || DO_MODELO_QUE_ALTERNAM.has(objeto.userData.material as string)) return
+    if (/^vestimenta:(naMao|naBainha|nasCostas|suporte):/.test(objeto.name) || DO_MODELO_QUE_ALTERNAM.has(objeto.userData.material as string)) return
     const lista = porMaterial.get(objeto.material) ?? []
     lista.push(objeto)
     porMaterial.set(objeto.material, lista)

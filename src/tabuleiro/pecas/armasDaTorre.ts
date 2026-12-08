@@ -17,6 +17,8 @@ export interface PedacoDaArma {
 }
 
 const geoCaboMarreta = new THREE.CylinderGeometry(0.017, 0.022, COMPRIMENTO_CABO_MARRETA + 0.05, 16)
+/** O raio do cabo a `t` da ponta de baixo, ao longo dele: a pegada embaixo, e depois o cabo afinando até a cabeça. */
+export const raioDoCaboDaTorre = (t: number) => (t < 0.21 ? 0.026 : 0.022 - ((t + 0.025) / (COMPRIMENTO_CABO_MARRETA + 0.05)) * 0.005)
 const geoPegadaMarreta = new THREE.CylinderGeometry(0.026, 0.026, 0.22, 16)
 const geoPonteiraMarreta = new THREE.SphereGeometry(0.034, 16, 12)
 const geoCabecaMarreta = new RoundedBoxGeometry(0.25, 0.25, 0.36, 3, 0.03)
@@ -123,7 +125,7 @@ export function pedacosDaArmaDaTorre(arma = 'marreta'): PedacoDaArma[] {
  * Atravessada, como se carrega uma arma grande: a ponta do cabo embaixo, atrás do quadril direito (o lado direito da
  * peça é o -X), e a cabeça em cima, atrás do ombro esquerdo, acima da cabeça da peça. A cabeça fica deitada nas costas
  * (as faces da marreta e a lâmina do machado pros lados), pra não sair pra trás. `longe`: o quanto a mais ela fica
- * afastada das costas (o pano do capacete da lua). No espaço do modelo (frente em +Z). */
+ * afastada das costas (a aba do chapéu de palha). No espaço do modelo (frente em +Z). */
 export const INCLINACAO_NAS_COSTAS = 0.42
 export function matrizNasCostasDaTorre(longe = 0): THREE.Matrix4 {
   const giro = new THREE.Quaternion()

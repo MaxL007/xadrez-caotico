@@ -684,6 +684,17 @@ As pastas de `src` são por função:
   com o corpo, então a arma é medida pelos triângulos dela, não pela caixa da geometria. As do peão vão pra bainha e
   pras bolsas (`embainharAntes`), e a da torre já mora nas costas (ver "A torre carrega a arma nas costas"). A Empurrão da rainha, que luta com as palmas,
   também pendura a arma. `testar-armas` confere a cópia nas costas e a volta (`armasNasCostas`).
+- O suporte das armas das costas (pedido do usuário, 8/12): um talabarte, a tira atravessada no tronco de um ombro ao
+  quadril do outro lado, com a fivela no peito, e presilhas douradas (anel em volta da haste e o pé até a tira). Fica em
+  `pecas/suporteNasCostas.ts`: a tira contorna o fecho convexo do corte do tronco em cada altura (o cone do corpo, a
+  couraça e a placa do brasão, e a capa da rainha e do rei, `CAPA_NAS_COSTAS`, medidas no modelo), numa reta na
+  frente e outra nas costas, deitando em volta do tronco embaixo do ombro e em cima do quadril. Na torre ela vai sempre
+  (é da parte `arma`): por baixo do cabo, na reta dele, e duas presilhas acima da pegada (`suporteDaArmaDaTorre`,
+  `raioDoCaboDaTorre`). No bispo, na rainha e no rei, só na luta de mãos: a tira é a camada `suporte`, escondida
+  (`userData.suporteNasCostas`, sem `parte`, pra a promoção não mostrar), e `pendurarArmaNasCostas` a mostra,
+  mede nos triângulos da arma onde a haste cruza o meio das costas (`hasteNoMeio`), recua a arma pra fora da tira
+  (por cima da capa) e põe ali a presilha. A tira cruza a arma em X, passando pelo ombro da mão da arma, e é de couro
+  (a palha), porque a túnica dessas peças já é o detalhe; a da torre é o detalhe, como a bandoleira de kunais.
 - Sem arma (`userData.arma === 'nenhuma'`), toda peça menos o cavalo, que pisoteia com as patas, vai até a vítima e luta
   com o corpo (`src/tabuleiro/combate/lutaSemArma.ts`): um jab e um direto, ou um chute de frente, sorteados, com sons próprios
   (`soco:jab`, `soco`, `chute:ar`, `chute`). A pose vai osso por osso por cima do clipe, com o IK de dois ossos de
@@ -787,19 +798,31 @@ As pastas de `src` são por função:
     crescente só na frente (`FAIXA_DA_LUA`, `naFaixa`, `pontoDaFaixa`: meia elipse, reta no meio e subindo na curva 4
     até as pontas finas dos lados, com uma bolinha na ponta; de cima também é uma lua), com a listra e a beira de baixo;
     a franja recortada em volta da base da cúpula; e o colar de contas embaixo da faixa, nas posições da imagem. Fechada
-    atrás, a faixa virava um anel visto de cima, como o jogo vê. O pano em volta e o rosto no escuro saíram (pedido do
-    usuário, 6/12: pareciam um véu). As cores são as do jogo (pedido do usuário, 6/12): cúpula na armadura, faixa e
-    franja no detalhe, círculos, listra e beira no dourado da coroa, contas no brilho.
+    atrás, a faixa virava um anel visto de cima, como o jogo vê. O pano em volta saiu (pedido do usuário, 6/12: parecia
+    um véu) e não volta; a máscara embaixo voltou (pedido do usuário, 8/12, "a parte de baixo do capacete com a máscara
+    mas sem o véu"): o rosto escuro descendo até o peito e as placas em V dos lados, com a beira por dentro
+    (`placaNaCabeca` num cone, `raioDoRosto`, presas entre o peito e a cabeça, `PESCOCO`). As cores são as do jogo
+    (pedido do usuário, 6/12): cúpula na armadura, faixa e franja no detalhe, círculos, listra e beira no dourado da
+    coroa, contas no brilho, o rosto no vidro, as placas na coroa e a beira delas no detalhe.
   - Os papéis `palha` (clara nas brancas, tostada nas pretas) e `vidro` (preto, igual nas duas) entraram em
     `MateriaisDaPeca`, pro que não é metal nem tecido. O resto segue as cores da peça.
-  - A máscara cobre o rosto: o visor que brilha na cara da torre some (`ESCONDER.rosto`, que guarda a joia da coroa da
-    rainha, atrás da cabeça).
+  - A máscara da serpente e a do capacete da lua cobrem o rosto (`COBREM_O_ROSTO`): o visor que brilha na cara da torre
+    some (`ESCONDER.rosto`, que guarda a joia da coroa da rainha, atrás da cabeça).
 - Quem joga veste as próprias peças (`tabuleiro/pecas/vestimenta.ts`); no menu, as brancas. Na partida contra outra
   pessoa, as peças do adversário vestem o que ele comprou e equipou (`vestimenta.adversario`, `escolhasDaCor`): pedido
   do usuário (25/11), pra quem não comprou ver as armas e as habilidades e ter vontade de jogar pra comprar. A sala lê a
   personalização dos dois no banco a cada conexão (`lerVestimentas` em `sala.ts`; o banco só guarda o que foi comprado)
   e manda a do outro em `vestimentaDoAdversario`. A marreta da torre muda em
   `criarMarreta`. A vitrine da aba tem renderizador próprio e é montada por `montarVitrine`.
+- A câmera da vitrine da Personalização (pedido do usuário, 6/12 e 8/12: aproximar e rodar em volta da peça): a peça
+  gira no próprio eixo (arraste de lado) e a câmera fica de frente, olhando um alvo de uma inclinação (arraste de cima
+  pra baixo) e de uma distância (pinça, roda do mouse ou os botões − e +, até `ZOOM_MINIMO` da que mostra a peça
+  inteira). Aproximando, o alvo anda pra onde estão os dedos (o ponto sob eles fica parado na tela), e dois dedos
+  arrastam a vista; quanto mais longe, menos o alvo sai do meio, e afastada de todo a peça volta pro meio. Os gestos são
+  ouvintes do DOM na caixa (a roda precisa de `passive: false`). Um toque rápido na peça (no retângulo do giro dela na
+  tela) abre a vista de perto: só a peça, sem os quadrados e os traços, numa caixa mais alta (`data-de-perto`), com o
+  "← Voltar". Trocar um equipamento mantém a câmera onde está, pra comparar de perto; trocar de peça, entrar ou sair da
+  vista de perto, volta pro começo.
 - `testes/fotos-personalizacao.mjs` fotografa cada peça vestida: é como se confere se as partes encaixam.
 
 ## Conquistas e óticoins
