@@ -32,8 +32,10 @@ export class RelogioDeXadrez {
   readonly ritmo: Ritmo
   readonly restante: { w: number; b: number }
   private readonly acrescimoMs: number
-  /** Desde quando o tempo de quem tem a vez está correndo sem ter sido descontado; null com o relógio parado. */
-  private desde: number | null = null
+  /** Desde quando o tempo de quem tem a vez está correndo sem ter sido descontado, e de quem; null com o relógio parado.
+   * Cada lado pode contar o tempo numa medida própria (o de quem joga, o tempo de tela; ver vigiaDaTela.ts): o instante
+   * só vale pro mesmo lado. */
+  private desde: { vez: 'w' | 'b'; em: number } | null = null
 
   constructor(salvo: RelogioSalvo) {
     this.ritmo = salvo.ritmo
@@ -41,10 +43,11 @@ export class RelogioDeXadrez {
     this.acrescimoMs = temposDoRitmo(salvo.ritmo).acrescimoMs
   }
 
-  /** Desconta de quem tem a vez o tempo desde a última conta, se o relógio estava correndo; `correndo` diz se continua. */
+  /** Desconta de quem tem a vez o tempo desde a última conta, se o relógio estava correndo; `correndo` diz se continua.
+   * `agora` é o instante na medida do tempo de quem tem a vez (por padrão, o relógio do aparelho). */
   andar(vez: 'w' | 'b', correndo: boolean, agora = performance.now()) {
-    if (this.desde !== null) this.restante[vez] = Math.max(0, this.restante[vez] - (agora - this.desde))
-    this.desde = correndo ? agora : null
+    if (this.desde?.vez === vez) this.restante[vez] = Math.max(0, this.restante[vez] - Math.max(0, agora - this.desde.em))
+    this.desde = correndo ? { vez, em: agora } : null
   }
 
   /** Quem acabou de jogar ganha o acréscimo; o relógio para até a peça terminar de andar. */

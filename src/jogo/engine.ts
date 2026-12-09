@@ -158,24 +158,31 @@ const NIVEIS: Record<Dificuldade, Nivel> = {
   dificil: { livro: true, aprendizado: true, profundidade: PROFUNDIDADE_MAXIMA, tempoMs: ORCAMENTO_BUSCA_MS, descuido: 0, entre: 1 },
 }
 
+/** Quanto (em centésimos de peão) a busca desconta, na raiz, de um lance com que a máquina já perdeu mais do que ganhou
+ * nessa posição: com outro quase tão bom, ela tenta o outro; se ele é bem melhor que os demais (salvar a dama, dar
+ * mate), ela joga mesmo assim. */
+const DESCONTO_DO_LANCE_QUE_PERDE = 80
+
 /**
  * Aprofundamento iterativo: tenta profundidade 1, 2, 3... até a do nível ou o tempo acabar, ficando com o melhor lance
  * do nível mais fundo que chegou a ver. No descuido, sorteia entre os melhores da última profundidade vista inteira.
+ * `evitar`: os lances que já perderam aqui (ver `lerAprendizado`), com a nota descontada.
  */
-function jogadaPorBusca(chess: Chess, nivel: Nivel): string | null {
+function jogadaPorBusca(chess: Chess, nivel: Nivel, evitar: ReadonlySet<string> = new Set()): string | null {
+  const nota = (a: Avaliado) => a.valor - (evitar.has(a.san) ? DESCONTO_DO_LANCE_QUE_PERDE : 0)
   const orcamento: OrcamentoBusca = { fim: performance.now() + nivel.tempoMs }
   let melhor: string | null = null
   let ultimaInteira: Avaliado[] = []
   for (let profundidade = 1; profundidade <= nivel.profundidade; profundidade++) {
     const { avaliados, completo } = avaliarNaProfundidade(chess, profundidade, orcamento, melhor)
     // o primeiro de nota mais alta, mesmo se o tempo acabou no meio da profundidade (o melhor de antes foi visto primeiro)
-    const doNivel = avaliados.reduce<Avaliado | null>((atual, a) => (!atual || a.valor > atual.valor ? a : atual), null)
+    const doNivel = avaliados.reduce<Avaliado | null>((atual, a) => (!atual || nota(a) > nota(atual) ? a : atual), null)
     if (doNivel) melhor = doNivel.san
     if (completo) ultimaInteira = avaliados
     if (performance.now() > orcamento.fim) break
   }
   if (nivel.descuido > 0 && Math.random() < nivel.descuido && ultimaInteira.length > 0) {
-    const opcoes = [...ultimaInteira].sort((a, b) => b.valor - a.valor).slice(0, nivel.entre)
+    const opcoes = [...ultimaInteira].sort((a, b) => nota(b) - nota(a)).slice(0, nivel.entre)
     return opcoes[Math.floor(Math.random() * opcoes.length)].san
   }
   return melhor
@@ -199,16 +206,22 @@ function pontuacaoLance(l: LanceAprendido): number {
   return l.vitorias * 2 + l.empates - l.derrotas * 2
 }
 
-/** Entre os lances aprendidos com amostra suficiente, sorteia entre os que estão perto do melhor desempenho (mantém alguma exploração, não trava sempre no mesmo). */
-function escolherLanceAprendido(lances: LanceAprendido[] | undefined): string | null {
-  if (!lances) return null
-  const candidatos = lances
-    .map((l) => ({ san: l.san, total: l.vitorias + l.derrotas + l.empates, taxa: pontuacaoLance(l) / (l.vitorias + l.derrotas + l.empates || 1) }))
+/**
+ * O que o aprendizado diz nessa posição, entre os lances com amostra suficiente. Os de saldo negativo (perderam mais do
+ * que ganharam) não são escolhidos: vão pra `evitar`, e a busca desconta a nota deles. Antes eles eram escolhidos
+ * mesmo assim, e quem vencesse a máquina 3 vezes do mesmo jeito repetia a receita pra sempre (visto em 8/12). Entre os
+ * outros, sorteia entre os perto do melhor desempenho (mantém alguma exploração, não trava sempre no mesmo).
+ */
+function lerAprendizado(lances: LanceAprendido[] | undefined): { lance: string | null; evitar: Set<string> } {
+  const candidatos = (lances ?? [])
+    .map((l) => ({ san: l.san, total: l.vitorias + l.derrotas + l.empates, pontos: pontuacaoLance(l) }))
     .filter((c) => c.total >= AMOSTRAS_MINIMAS_APRENDIZADO)
-  if (candidatos.length === 0) return null
-  const melhorTaxa = Math.max(...candidatos.map((c) => c.taxa))
-  const melhores = candidatos.filter((c) => c.taxa >= melhorTaxa - 0.5)
-  return melhores[Math.floor(Math.random() * melhores.length)].san
+  const evitar = new Set(candidatos.filter((c) => c.pontos < 0).map((c) => c.san))
+  const bons = candidatos.filter((c) => c.pontos >= 0).map((c) => ({ san: c.san, taxa: c.pontos / c.total }))
+  if (bons.length === 0) return { lance: null, evitar }
+  const melhorTaxa = Math.max(...bons.map((c) => c.taxa))
+  const melhores = bons.filter((c) => c.taxa >= melhorTaxa - 0.5)
+  return { lance: melhores[Math.floor(Math.random() * melhores.length)].san, evitar }
 }
 
 /**
@@ -216,7 +229,8 @@ function escolherLanceAprendido(lances: LanceAprendido[] | undefined): string | 
  * 1. Livro de partidas de referência (livro.json), se a posição aparecer nele — resposta na hora;
  * 2. O que a própria máquina já aprendeu jogando (vitórias/derrotas/empates registrados a partir
  *    dessa posição, tanto em partidas reais quanto no modo demonstração) — quanto mais partidas
- *    concluídas, mais essa camada tem pra oferecer;
+ *    concluídas, mais essa camada tem pra oferecer. O lance que mais perdeu do que ganhou não volta
+ *    por aqui: a busca desconta a nota dele;
  * 3. Busca própria com aprofundamento iterativo (material + tabelas de posição + mobilidade,
  *    ~900ms de orçamento por lance) quando nenhuma das anteriores tem uma resposta.
  * `limiteMs`: o tempo máximo da busca, quando o relógio da blitz pede menos que o do nível.
@@ -229,13 +243,14 @@ export async function escolherJogadaDaMaquina(chess: Chess, livro: LivroDeAbertu
     return escolherPeso(entradasLivro).move
   }
 
+  let evitar = new Set<string>()
   if (nivel.aprendizado) {
-    const aprendizado = await buscarAprendizado(chavePosicao(chess.fen())).catch(() => undefined)
-    const lanceAprendido = escolherLanceAprendido(aprendizado)
-    if (lanceAprendido) return lanceAprendido
+    const aprendizado = lerAprendizado(await buscarAprendizado(chavePosicao(chess.fen())).catch(() => undefined))
+    if (aprendizado.lance) return aprendizado.lance
+    evitar = aprendizado.evitar
   }
 
-  return jogadaPorBusca(chess, nivel)
+  return jogadaPorBusca(chess, nivel, evitar)
 }
 
 /** Até quantos centésimos de peão de vantagem a máquina aceita empatar: quanto mais fácil, mais boazinha. */

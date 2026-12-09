@@ -25,6 +25,7 @@ import { atualizarLancas, desfazerPosesDasLancas } from './combate/lancaDoCavalo
 import { desesmaecer, esmaecer } from './cena/esmaecer'
 import { definirMenosMovimento, menosMovimento, type SensacaoDaPartida } from './sensacao/golpeQuePesa'
 import { passarQuadro } from './sensacao/relogioDoJogo'
+import { criarVigiaDaTela, type Parada } from './fluxo/vigiaDaTela'
 import { aplicarInercia, desfazerInercia } from './sensacao/inercia'
 import { Vinheta } from './Vinheta'
 import { abafarAmbiente, ambienteDoTabuleiro, configurarSom, definirTomDosGolpes, destravarSom, tocarSom } from '../som/sons'
@@ -180,10 +181,14 @@ export function ChessBoard3D() {
     /** A prévia da Loja: a captura com a arma ou a habilidade, no tabuleiro da tela inicial (ver fluxo/previaDaLoja.ts). */
     verEmAcao: (item: string) => void
     pularPrevia: () => void
+    /** A imagem parada (fluxo/vigiaDaTela.ts): grava o tempo da blitz e recarrega a página; a partida volta pelo Continuar. */
+    recarregar: () => void
   } | null>(null)
   // o relógio da partida blitz contra a máquina; null nas partidas sem relógio
   const relogioRef = useRef<RelogioDeXadrez | null>(null)
   const [ritmoNaTela, setRitmoNaTela] = useState<Ritmo | null>(null)
+  /** O que está parado agora, pela vigia da tela (a imagem, a placa de vídeo ou um lance); null com tudo andando. */
+  const [paradaNaTela, setParadaNaTela] = useState<Parada | null>(null)
   const andarRelogio = useCallback(() => acoesRef.current?.andarRelogio() ?? null, [])
 
   const [config, mudarConfig] = useConfigXadrez()
@@ -393,6 +398,8 @@ export function ChessBoard3D() {
     const pieceMeshBySquare = new Map<string, THREE.Group>()
     // geração do tabuleiro, lances rodando, fila da sala, comemoração e empate (ver fluxo/andamento.ts)
     const andamento = andamentoNovo()
+    // o tempo em que a imagem esteve à vista de verdade e a vigia da imagem parada (ver fluxo/vigiaDaTela.ts)
+    const vigia = criarVigiaDaTela()
     /** Na prévia da Loja, o que as peças vestem (o item no lugar); fora dela, null. */
     let escolhasDaPrevia: Record<string, Record<string, string>> | null = null
     /** A resolução dinâmica da qualidade baixa (ver medirQuadro): o fator sobre a resolução e a janela de quadros medida. */
@@ -869,6 +876,7 @@ export function ChessBoard3D() {
       comemorarFimDaSala,
       setPartidasEmAndamento,
       setPartidasFinalizadas,
+      tempoDeTela: vigia.tempoDeTela,
     })
 
     const online = criarPartidaOnline({
@@ -1113,6 +1121,9 @@ export function ChessBoard3D() {
         }, chega + 150)
       },
       pularPrevia: () => encerrarPrevia(),
+      recarregar() {
+        void maquina.guardarRelogio().finally(() => location.reload())
+      },
       carregarSala: () => online.carregarSala(),
       receberEstadoDaSala: (estado) => online.receberEstadoDaSala(estado),
       receberLanceDaSala: (lance) => online.receberLanceDaSala(lance),
@@ -1415,8 +1426,37 @@ export function ChessBoard3D() {
         scene.updateMatrixWorld()
         camera.updateMatrixWorld()
       } else renderer.render(scene, camera)
+      vigia.quadro(intervalo)
     }
     animate()
+
+    // a vigia da imagem parada: a placa de vídeo perdida (e devolvida), a página voltando à vista e, a cada segundo, o
+    // que está parado (a imagem, a placa ou um lance), pro aviso com o Recarregar
+    const perdeuAPlaca = () => vigia.perdeuAPlaca()
+    const voltouAPlaca = () => vigia.voltouAPlaca()
+    const voltouAVista = () => document.visibilityState === 'visible' && vigia.ficouVisivel()
+    renderer.domElement.addEventListener('webglcontextlost', perdeuAPlaca)
+    renderer.domElement.addEventListener('webglcontextrestored', voltouAPlaca)
+    document.addEventListener('visibilitychange', voltouAVista)
+    const detalhesDaParada = () => {
+      const chess = chessRef.current
+      const partida = partidaAtualRef.current
+      return [
+        partida ? `${partida.dificuldade ?? 'dificil'}${partida.relogio ? ` ${partida.relogio.ritmo}` : ''}` : salaRef.current ? 'sala' : 'sem partida',
+        `lance ${chess.history().length}: ${chess.history().slice(-1)[0] ?? '-'}`,
+        `${andamento.lancesEmAndamento} andando`,
+        vezDaMaquinaRef.current ? 'vez da máquina' : `vez ${chess.turn()}`,
+        `qualidade ${configRef.current.qualidade}`,
+      ].join(', ')
+    }
+    // o navegador automático dos testes não tem a vigia (a não ser com `window.__comVigiaDaTela`): sem placa de vídeo,
+    // e com o relógio da página parado nas fotos, a imagem fica segundos sem quadro e o aviso cobriria a tela
+    const semVigia = navigator.webdriver && !(window as unknown as { __comVigiaDaTela?: boolean }).__comVigiaDaTela
+    const vigiaDaTela = window.setInterval(() => {
+      if (semVigia) return
+      const parada = vigia.vigiar(document.visibilityState === 'visible', andamento.lancesEmAndamento, detalhesDaParada)
+      setParadaNaTela((antes) => (antes === parada ? antes : parada))
+    }, 1000)
 
     window.addEventListener('resize', vista.onResize)
     // só no desenvolvimento: os testes conferem o que está dentro do desenho 3D (casa em xeque, câmera)
@@ -1497,6 +1537,10 @@ export function ChessBoard3D() {
       renderer.domElement.removeEventListener('webglcontextrestored', gerarReflexoDoAmbiente)
       renderer.domElement.removeEventListener('webglcontextrestored', aquecerDeNovo)
       window.clearTimeout(aquecimento)
+      window.clearInterval(vigiaDaTela)
+      renderer.domElement.removeEventListener('webglcontextlost', perdeuAPlaca)
+      renderer.domElement.removeEventListener('webglcontextrestored', voltouAPlaca)
+      document.removeEventListener('visibilitychange', voltouAVista)
       cancelAnimationFrame(frameId)
       controls.dispose()
       sombrasDeContato.descartar()
@@ -1709,6 +1753,20 @@ export function ChessBoard3D() {
                   {t('menu.novoJogo')}
                 </button>
               )}
+            </div>
+          </div>
+        )}
+
+        {tela === 'jogo' && paradaNaTela && (
+          // o jogo travado (fluxo/vigiaDaTela.ts): na blitz contra a máquina o seu relógio já parou junto; entre pessoas o
+          // relógio é o do servidor. Recarregar traz a partida de volta
+          <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-4">
+            <div className="pointer-events-auto max-w-sm rounded-xl border border-[#c9a24a]/60 bg-[#1c120a]/95 p-4 text-center shadow-lg" role="alert" data-imagem-parada={paradaNaTela}>
+              <p className="text-sm font-semibold text-[#f2c94c]">{t('tela.parada')}</p>
+              <p className="mt-1 text-xs text-[#e8dcc4]">{t(sala ? 'tela.paradaDicaOnline' : ritmoNaTela ? 'tela.paradaDicaBlitz' : 'tela.paradaDica')}</p>
+              <button type="button" onClick={() => acoesRef.current?.recarregar()} className="mt-3 rounded-lg bg-[#c9a24a] px-4 py-2 text-sm font-bold text-[#1c120a] shadow" data-recarregar>
+                {t('tela.recarregar')}
+              </button>
             </div>
           </div>
         )}

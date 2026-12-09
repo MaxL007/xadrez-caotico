@@ -175,8 +175,11 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
     const minhaGeracao = andamento.geracao
     const vigente = () => minhaGeracao === andamento.geracao
     andamento.lancesEmAndamento++
+    // uma vez só: um fim chamado duas vezes descontaria o lance de outro, e o relógio correria com aquele no meio
+    let terminado = false
     const terminar = () => {
-      if (!vigente()) return
+      if (!vigente() || terminado) return
+      terminado = true
       andamento.lancesEmAndamento = Math.max(0, andamento.lancesEmAndamento - 1)
       aoTerminar()
     }

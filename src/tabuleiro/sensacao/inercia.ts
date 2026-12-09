@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { girarOssoNoMundo, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
 import { menosMovimento } from './golpeQuePesa'
+import { andarMola } from './mola'
 
 // A inércia das peças ("o golpe que pesa"): andando, o tronco inclina pra frente, mais quanto mais rápido; ao parar, o
 // corpo passa um pouco do ponto e volta, como uma mola. Os braços (e com eles a arma, o cajado, a capa) ficam um pouco
@@ -57,9 +58,9 @@ export function aplicarInercia(pecas: THREE.Object3D[], dt: number) {
     // a velocidade pra frente (pra onde a peça olha)
     const frente = pulou ? 0 : (dx * Math.sin(peca.rotation.y) + dz * Math.cos(peca.rotation.y)) / dt
     const alvo = THREE.MathUtils.clamp(frente * INCLINACAO_POR_VELOCIDADE, -INCLINACAO_MAXIMA / 2, INCLINACAO_MAXIMA)
-    const aceleracao = DUREZA * (alvo - estado.inclinacao) - AMORTECIMENTO * estado.giro
-    estado.giro += aceleracao * dt
-    estado.inclinacao += estado.giro * dt
+    // em passos curtos: num passo por quadro, com o celular fraco a uns 7 quadros por segundo, o tronco virava pra frente
+    // e pra trás sem parar (ver mola.ts)
+    ;[estado.inclinacao, estado.giro] = andarMola(estado.inclinacao, estado.giro, alvo, DUREZA, AMORTECIMENTO, dt)
     if (Math.abs(estado.inclinacao) < 0.002 && Math.abs(estado.giro) < 0.01) continue
     peca.updateWorldMatrix(true, false)
     estado.ossos = salvarOssos(peca, OSSOS)

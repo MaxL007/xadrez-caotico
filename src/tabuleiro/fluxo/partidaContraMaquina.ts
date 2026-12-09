@@ -36,6 +36,8 @@ export interface DependenciasDaPartida {
   comemorarFimDaSala: (corVencedora: 'w' | 'b', motivo: string) => void
   setPartidasEmAndamento: (mudar: (antes: PartidaXadrez[]) => PartidaXadrez[]) => void
   setPartidasFinalizadas: (mudar: (antes: PartidaXadrez[]) => PartidaXadrez[]) => void
+  /** O tempo em que o tabuleiro esteve desenhado à vista, em ms (vigiaDaTela.ts): o relógio de quem joga anda por ele. */
+  tempoDeTela: () => number
 }
 
 export function criarPartidaContraMaquina(dependencias: DependenciasDaPartida) {
@@ -58,6 +60,7 @@ export function criarPartidaContraMaquina(dependencias: DependenciasDaPartida) {
     comemorarFimDaSala,
     setPartidasEmAndamento,
     setPartidasFinalizadas,
+    tempoDeTela,
   } = dependencias
 
   /** Partida do jogador encerrada por desistência, acordo ou tempo (o tabuleiro ainda teria lances legais). */
@@ -77,20 +80,23 @@ export function criarPartidaContraMaquina(dependencias: DependenciasDaPartida) {
     if (!relogio) return null
     const vez = chessRef.current.turn()
     const correndo = relogioCorre()
-    relogio.andar(vez, correndo)
+    // o tempo de quem joga corre só com a imagem à vista (bug visto pelo usuário, 8/12: a tela travou e o relógio
+    // continuou contando); o da máquina, no relógio do aparelho: a busca dela trava a tela de propósito, e é o tempo dela
+    relogio.andar(vez, correndo, vez === corHumanoRef.current ? tempoDeTela() : performance.now())
     if (correndo && relogio.restante[vez] <= 0) acabouOTempo(vez)
     return { w: relogio.restante.w, b: relogio.restante.b, vez, correndo: relogioCorre() }
   }
 
-  /** Grava o tempo de agora na blitz em andamento (ao sair dela ou esconder o jogo): o relógio para fora da tela. */
-  function guardarRelogio() {
+  /** Grava o tempo de agora na blitz em andamento (ao sair dela ou esconder o jogo): o relógio para fora da tela. A
+   * promessa acaba com a partida gravada (ou sem ter o que gravar). */
+  function guardarRelogio(): Promise<void> {
     const partida = partidaAtualRef.current
-    if (!relogioRef.current || !partida || partida.status === 'FINALIZADA' || salaRef.current) return
+    if (!relogioRef.current || !partida || partida.status === 'FINALIZADA' || salaRef.current) return Promise.resolve()
     andarRelogioDaPartida()
     // o tempo pode ter zerado agora: aí quem salvou foi o fim no tempo
-    if ((partida.status as PartidaXadrez['status']) === 'FINALIZADA' || !relogioRef.current) return
+    if ((partida.status as PartidaXadrez['status']) === 'FINALIZADA' || !relogioRef.current) return Promise.resolve()
     partida.relogio = relogioRef.current.salvo()
-    salvarPartida(partida).catch(() => {
+    return salvarPartida(partida).catch(() => {
       // sem servidor no momento — fica o tempo do último lance
     })
   }

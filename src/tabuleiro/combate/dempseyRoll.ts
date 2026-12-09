@@ -5,6 +5,7 @@ import { novaSequenciaRPG } from '../pecas/modelosRPG'
 import { cabecaDoCavalo, corpoLargado, ehCavalo, OSSOS_DO_CORPO_LARGADO, realismo } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
+import { andarMola } from '../sensacao/mola'
 
 // A Dempsey Roll, habilidade do peão (símbolo do usuário: a luva de boxe). O golpe do boxe de Jack Dempsey, que é o golpe
 // final do Ippo em Hajime no Ippo: agachado na guarda alta (os punhos no rosto), o tronco descreve um oito deitado (∞)
@@ -357,11 +358,8 @@ function posar(d: Dempsey, t: number) {
  */
 function posarVitima(d: Dempsey, t: number, dt: number, agora: number) {
   const { vitima } = d
-  if (dt > 0) {
-    const aceleracao = -200 * d.balanco - 13 * d.velocidade
-    d.velocidade += aceleracao * dt
-    d.balanco += d.velocidade * dt
-  }
+  // a mola da cabeça em passos curtos: num passo por quadro, ficava instável abaixo de uns 11 quadros por segundo (mola.ts)
+  if (dt > 0) [d.balanco, d.velocidade] = andarMola(d.balanco, d.velocidade, 0, 200, 13, dt)
   const forca = d.balanco * realismo()
   const medo = sobe(t, AQUECE_DE + 150, AQUECE_DE + 550)
   // a guarda sobe no aquecimento e cai com os ganchos (dois bastam pra abrir)

@@ -1037,6 +1037,12 @@ sem interface). Os .fbx e o .blend ficam só nesta máquina e não vão pro git.
   difícil é a máquina de sempre: livro, o que aprendeu e busca de até 6 lances em 0,9 s. O intermediário usa o livro,
   pensa 3 lances e em 20% das vezes sorteia entre os 3 melhores. O fácil pensa 1 lance, não usa o livro e em 40% das
   vezes joga qualquer lance. Só o difícil alimenta o aprendizado: os descuidos dos outros a ensinariam a jogar mal.
+- O aprendizado é de cada conta (ou do convidado no aparelho), não da máquina de todos: fica no banco da conta e vai pro
+  servidor com o id dela, só pra seguir a pessoa noutro aparelho. Fora do livro, um lance jogado naquela posição em 3
+  partidas ou mais é repetido se o saldo não é negativo (vitória 2, empate 1, derrota -2; `lerAprendizado`). O de saldo
+  negativo não é repetido e a busca desconta 80 centésimos dele na raiz (`DESCONTO_DO_LANCE_QUE_PERDE`): com outro
+  quase tão bom ela tenta o outro, mas ainda joga ele se for bem melhor (salvar a dama). Antes ela repetia o lance que
+  perdeu, e quem a vencesse 3 vezes do mesmo jeito repetia a receita pra sempre (visto em 8/12).
 - Na busca, o melhor lance da profundidade anterior vai primeiro, senão o tempo acabando no meio de uma profundidade
   descartava o que já tinha sido achado (perdia mate em um). E o mate vale -100000 pra quem tem a vez, sem o sinal da
   cor: com ele, a máquina de brancas fugia de dar mate.
@@ -1058,6 +1064,18 @@ sem interface). Os .fbx e o .blend ficam só nesta máquina e não vão pro git.
 - Quem desconta é o tabuleiro (`andarRelogioDaPartida`, também ao abrir a partida, pra já começar a contar, e antes de
   cada lance: se zerou, o lance não sai); o
   `RelogioDaPartida.tsx`, no canto de cima, chama a cada 0,1 s e só desenha quando o que aparece muda.
+- O tempo de quem joga corre pelo tempo de tela, não pelo relógio do aparelho (bug visto pelo usuário, 8/12: numa
+  blitz a tela travou e o relógio continuou contando; nenhum erro no registro). `tabuleiro/fluxo/vigiaDaTela.ts` soma os
+  quadros desenhados de verdade (`tempoDeTela`): um quadro que levou mais de 1 s não conta, nem os do contexto gráfico
+  perdido. O da máquina continua no relógio do aparelho, porque a busca dela trava a tela de propósito (é o tempo dela);
+  por isso o `RelogioDeXadrez` guarda de quem é o instante de partida (`desde.vez`) e não mistura as duas medidas. A
+  vigia olha a cada segundo, com a página à vista: imagem sem quadro há 3 s, placa de vídeo perdida há 3 s ou um lance
+  sem terminar há 30 s (`LANCE_PRESO_MS`, contando só o tempo à vista) mostram o aviso "O jogo travou" com o
+  Recarregar (`data-imagem-parada`, `acoes.recarregar`: grava o tempo e recarrega; a partida volta pelo Continuar), e
+  cada caso vai uma vez pro registro de erros ("vigia da tela: …", com a dificuldade, o ritmo, o último lance, os lances
+  andando, de quem é a vez e a qualidade). O navegador automático dos testes não tem a vigia (só com
+  `window.__comVigiaDaTela`): sem placa de vídeo e com o relógio parado nas fotos, o aviso cobriria a tela. O fim de
+  cada lance (`terminar`, em lanceAnimado) vale uma vez só.
 - Entre pessoas (partida amistosa com ritmo, revanche no mesmo ritmo, e o adversário automático), o relógio mora na
   sala (`worker/src/sala.ts`): cada lance desconta o tempo de quem jogou e soma o acréscimo; um alarme do Durable Object
   acorda a sala quando o tempo de quem tem a vez acaba. O primeiro lance de cada um não gasta tempo, mas tem de sair em
@@ -1101,7 +1119,11 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
 - **Antecipação, continuação e inércia:** antes do golpe de perto, a peça recua um palmo e volta (`antecipar`); depois,
   dá um passo para trás (`continuarDoGolpe`). Andando, o tronco inclina e os braços ficam para trás, e ao parar o corpo
   passa do ponto e volta (`sensacao/inercia.ts`, uma mola). É a última pose do quadro, então é a primeira a ser
-  desfeita: as poses saem na ordem contrária à que entraram.
+  desfeita: as poses saem na ordem contrária à que entraram. Toda mola anda em passos curtos (`andarMola`, em
+  `sensacao/mola.ts`, de 1/120 s): num passo só por quadro ela ficava instável com o quadro longo, e no celular fraco
+  com a qualidade alta (7 quadros por segundo ou menos) a peça que andou ficava se inclinando pra frente e pra trás sem
+  parar, cada vez mais (bug visto pelo usuário, 9/12). A cabeça da vítima na Dempsey Roll usa a mesma conta (ali
+  desandava já abaixo de 11 quadros por segundo). Mola nova: `andarMola`, nunca a conta de um passo por quadro.
 - **Menos movimento** (Configurações, ou o sistema com movimento reduzido): sem câmera, sem tremor forte, sem borda
   pulsando, sem antecipação e sem inércia. O congelamento e as vozes ficam.
 - **O que não foi feito:** o desfoque de fundo (precisaria de pós-processamento, pesado no celular).
