@@ -68,7 +68,7 @@ try {
   conferir('e a aba fecha de novo', (await lista.count()) === 0)
 
   // a tela é sempre a cheia: sem botão de tela normal, o menu no alto à esquerda e a situação da partida embaixo
-  conferir('não existe mais tela normal', (await page.getByRole('button', { name: /Expandir|Tela normal/ }).count()) === 0)
+  conferir('não existe mais tela normal', (await page.getByRole('button', { name: /Expandir|Tela Normal/ }).count()) === 0)
   await page.locator('[data-status-partida]').waitFor()
   const menu = await page.locator('main').getByRole('button', { name: 'Menu', exact: true }).last().boundingBox()
   const situacao = await page.locator('[data-status-partida]').boundingBox()

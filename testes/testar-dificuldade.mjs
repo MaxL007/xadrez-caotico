@@ -75,12 +75,12 @@ try {
   // fechou e voltou: a partida continua no fácil, e o próximo novo jogo já vem marcado no fácil
   await page.waitForTimeout(1500)
   await abrir()
-  await botao('Continuar partida').click()
+  await botao('Continuar Partida').click()
   await page.waitForFunction(() => window.__xadrez.dificuldadeDaPartida() === 'facil', null, { timeout: 60000, polling: 300 })
   conferir('continuar a partida mantém a dificuldade', true)
   // não existe mais tela normal: com a partida em andamento, o novo jogo sai do Menu
   await botao('Menu').click()
-  await botao('Novo jogo').first().click()
+  await botao('Novo Jogo').first().click()
   await page.getByRole('heading', { name: 'Com Qual Peça Você Quer Jogar?' }).waitFor()
   conferir('o próximo novo jogo lembra a última dificuldade', (await page.getByRole('radio', { name: 'Fácil' }).getAttribute('aria-checked')) === 'true')
   conferir('sem erros de JavaScript', erros.length === 0, erros.join(' | '))

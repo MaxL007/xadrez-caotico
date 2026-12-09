@@ -89,7 +89,7 @@ try {
   await botao('Menu').click()
   // 5 s no menu: se contassem, o relógio voltaria com 5 s a menos (a margem cobre o clique e a volta da partida)
   await page.waitForTimeout(5000)
-  await botao('Continuar partida').click()
+  await botao('Continuar Partida').click()
   await page.locator('[data-relogio="5+3"]').waitFor()
   const aoVoltar = await relogio()
   conferir('no menu o relógio para, e a partida volta com o tempo de quando saiu', aoVoltar && aoSair - aoVoltar.w < 2500, `${aoSair} → ${aoVoltar?.w}`)

@@ -71,10 +71,10 @@ async function criarConta(page, nome, senha) {
   await page.getByLabel('Nome De Jogador').fill(nome)
   await page.getByLabel('Senha', { exact: true }).fill(senha)
   await page.getByLabel('Repita A Senha').fill(senha)
-  await botao(page, 'Criar conta').click()
+  await botao(page, 'Criar Conta').click()
   await page.locator('[data-codigo-recuperacao]').waitFor()
   const codigo = await page.locator('[data-codigo-recuperacao]').innerText()
-  await botao(page, 'Já guardei').click()
+  await botao(page, 'Já Guardei').click()
   return codigo
 }
 
