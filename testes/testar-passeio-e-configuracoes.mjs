@@ -48,12 +48,16 @@ try {
       await page.locator(`[data-passeio-passo="${passo}"]`).waitFor()
       const alvo = alvos[passo]
       if (alvo) {
-        await page.waitForTimeout(450) // o anel desliza até o botão
-        // o anel em destaque fica em volta do botão do passo
-        const caixa = await page.locator(`[data-passeio="${alvo}"]`).boundingBox()
-        const anel = await page.locator('[data-passeio-passo] .ring-2').boundingBox()
-        const emVolta = caixa && anel && anel.x <= caixa.x && anel.y <= caixa.y && anel.x + anel.width >= caixa.x + caixa.width && anel.y + anel.height >= caixa.y + caixa.height
-        conferir(`passo ${passo + 1}: destaque em "${alvo}"`, !!emVolta)
+        // o anel em destaque fica em volta do botão do passo. Ele desliza até lá (0,3 s), e no GitHub, com a máquina
+        // ocupada, chegou a passar dos 450 ms que o teste esperava: confere de novo até 3 s
+        let emVolta = false
+        for (let espera = 0; espera < 3000 && !emVolta; espera += 150) {
+          await page.waitForTimeout(150)
+          const caixa = await page.locator(`[data-passeio="${alvo}"]`).boundingBox()
+          const anel = await page.locator('[data-passeio-passo] .ring-2').boundingBox().catch(() => null)
+          emVolta = !!(caixa && anel && anel.x <= caixa.x && anel.y <= caixa.y && anel.x + anel.width >= caixa.x + caixa.width && anel.y + anel.height >= caixa.y + caixa.height)
+        }
+        conferir(`passo ${passo + 1}: destaque em "${alvo}"`, emVolta)
       }
       await page.locator('[data-passeio-proximo]').click()
     }
