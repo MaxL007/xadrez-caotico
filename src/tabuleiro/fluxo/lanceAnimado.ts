@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { Chess, type Square } from 'chess.js'
 import { RelogioDeXadrez } from '../../jogo/relogio'
 import { convocarCristal, cortarAoMeio, rachadurasNoTabuleiro, soltarOCavalo, tornadoDaLua, tremerTabuleiro } from '../combate/efeitosDasArmas'
-import { distanciaDaLuta, type GolpeSemArma, inicioDaCorrida, lutarSemArma, sortearGolpeSemArma } from '../combate/lutaSemArma'
+import { distanciaDaLuta, type GolpeSemArma, lutarSemArma, sortearGolpeSemArma } from '../combate/lutaSemArma'
 import { tocarSom, tocarUmPasso } from '../../som/sons'
 import { type PartidaXadrez } from '../../dados/xadrezRepo'
 import { type Peca } from '../../conta/personalizacao'
@@ -706,9 +706,9 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         const golpe: GolpeSemArma = golpePedido === 'socos' || golpePedido === 'chute' ? golpePedido : sortearGolpeSemArma()
         voltarAoDescanso(atacante)
         armaPrasCostas()
-        // só outro jogo entrando no meio para a luta: um gesto que cai na peça não pode deixar a captura sem fim. Quem
-        // está longe anda até o começo da corrida; dali corre, pula e acerta (lutaSemArma.ts)
-        embainharAntes(atacante, () => vigente() && chegarPerto(inicioDaCorrida(golpe, atacante, vitima), () => {
+        // só outro jogo entrando no meio para a luta: um gesto que cai na peça não pode deixar a captura sem fim. Virada
+        // pra vítima, a peça corre da casa dela até a vítima, pula e acerta (lutaSemArma.ts)
+        embainharAntes(atacante, () => vigente() && virarRPG(atacante, rumoEntre(atacante.position, posVitima), () => {
           if (!vigente()) return
           pararRPG(atacante)
           const direcaoGolpe = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }

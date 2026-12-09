@@ -6,8 +6,8 @@ import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 
 // A luta de quem não tem arma (ou escolheu os socos ou o chute na captura). A pose vai por cima do clipe da peça, osso
 // por osso, como a marreta da torre, e o lugar e o giro da peça inteira também são da luta enquanto ela dura.
-// Os dois golpes começam com uma corrida até a vítima e acabam num pulo (pedido do usuário, 9/12), de punho fechado
-// (punhos.ts):
+// Os dois golpes são uma corrida desde a casa de quem bate até a vítima, por mais longe que ela esteja, e acabam num pulo
+// (pedido do usuário, 9/12; antes a peça andava até perto e só corria o fim), de punho fechado (punhos.ts):
 // - o soco: no fim da corrida a peça pula com o joelho de trás subindo, a mão da frente apontando e o punho de trás
 //   puxado com o tronco torcido; no ar o tronco gira de uma vez e o punho sai com o corpo todo, de cima pra baixo, e
 //   joga a vítima longe. Ela pousa um pouco adiante, agachada, e volta à guarda;
@@ -28,16 +28,18 @@ export const sortearGolpeSemArma = (): GolpeSemArma => golpeForcado ?? (Math.ran
 /** Até onde o golpe chega, do centro de quem bate (no tamanho do modelo): o braço é curto, a perna vai mais longe. A
  * Dempsey Roll para no alcance dos socos. */
 const ALCANCE: Record<GolpeSemArma, number> = { socos: 0.27, chute: 0.4 }
-/** A corrida antes do golpe (no tamanho do modelo): quem está mais longe anda até o começo dela e corre o resto. */
-const CORRIDA = 1.1
 /** O quanto o pulo cobre, se der (no tamanho do modelo); o resto é corrida. */
 const PULO: Record<GolpeSemArma, number> = { socos: 0.42, chute: 0.5 }
-/** A velocidade no fim da corrida, em tamanhos do modelo por segundo: sai parada e acelera até ela. */
+/** A velocidade da corrida, em tamanhos do modelo por segundo: sai parada, chega nela em `ACELERA_MS` e segue nela até o
+ * pulo (antes a corrida durava no máximo 1 s, e de longe a peça voaria). */
 const VELOCIDADE = 2.6
+const ACELERA_MS = 400
 /** A peça se agacha e inclina antes de sair correndo. */
 const PREPARO_MS = 120
-/** Os passos da corrida por segundo. */
+/** Os passos da corrida por segundo, no começo; rápida, a passada acompanha o chão (`PASSADA`), pro pé não deslizar. */
 const PASSOS_POR_S = 3.4
+/** O quanto o corpo anda numa volta das pernas (dois passos, no tamanho do modelo): os pés vão 0,13 pra frente e pra trás. */
+const PASSADA = 0.52
 /** O cavalo visto de cima (no tamanho do modelo): a cabeça vai até 0,45 na frente, o rabo até 0,32 atrás, e de lado ele
  * tem 0,2. */
 const CAVALO_FRENTE = 0.45
@@ -62,9 +64,20 @@ export function distanciaDaLuta(golpe: GolpeSemArma, atacante: THREE.Object3D, v
   return ALCANCE[golpe] * atacante.scale.x + bordaDaVitima(vitima, atacante) * vitima.scale.x
 }
 
-/** Onde a corrida começa: quem está mais longe que isso anda até aqui antes. */
-export function inicioDaCorrida(golpe: GolpeSemArma, atacante: THREE.Object3D, vitima: THREE.Object3D): number {
-  return distanciaDaLuta(golpe, atacante, vitima) + CORRIDA * atacante.scale.x
+/** Quanto dura a corrida de `corrida` (no mundo), em ms: acelerando até a `VELOCIDADE` e, se ainda faltar, nela. */
+function duracaoDaCorrida(corrida: number, escala: number): number {
+  const v = (VELOCIDADE * escala) / 1000
+  const acelerando = (v * ACELERA_MS) / 2
+  if (corrida <= acelerando) return Math.sqrt((2 * corrida * ACELERA_MS) / v)
+  return ACELERA_MS + (corrida - acelerando) / v
+}
+
+/** O quanto a peça andou `ms` depois de sair correndo (no mundo). */
+function andadoNaCorrida(l: Luta, ms: number): number {
+  const v = (VELOCIDADE * l.peca.scale.x) / 1000
+  const t = Math.min(Math.max(0, ms), l.correndo)
+  const andado = t <= ACELERA_MS ? (v * t * t) / (2 * ACELERA_MS) : (v * ACELERA_MS) / 2 + v * (t - ACELERA_MS)
+  return Math.min(l.corrida, andado)
 }
 
 /** Os instantes de cada luta, em ms desde o começo: o pulo, o acerto, o pouso e o fim. A corrida dura o que a distância
@@ -166,8 +179,8 @@ const estala = (t: number, de: number, ate: number) => 1 - (1 - Math.min(1, Math
 /** De 0 a 1 entre `de` e `ate`, sem curva. */
 const fracao = (t: number, de: number, ate: number) => Math.min(1, Math.max(0, (t - de) / Math.max(1, ate - de)))
 
-/** Começa o golpe, com quem bate já virado pra vítima (a até `inicioDaCorrida` dela). `continua` falso (outro lance
- * entrou no meio) larga a pose sem acertar. */
+/** Começa o golpe, com quem bate já virado pra vítima, de onde ele estiver: corre até ela, pula e acerta. `continua`
+ * falso (outro lance entrou no meio) larga a pose sem acertar. */
 export function lutarSemArma(peca: THREE.Object3D, vitima: THREE.Object3D, golpe: GolpeSemArma, continua: () => boolean, avisos: AvisosDaLuta) {
   peca.updateWorldMatrix(true, true)
   vitima.updateWorldMatrix(true, true)
@@ -189,8 +202,7 @@ export function lutarSemArma(peca: THREE.Object3D, vitima: THREE.Object3D, golpe
   const borda = bordaDaVitima(vitima, peca) * vitima.scale.x
   const noAcerto = golpe === 'socos' ? Math.max(0, distancia - distanciaDaLuta('socos', peca, vitima)) : Math.max(0.1 * escala, distancia - borda - 0.02 * tamanho)
   const corrida = Math.max(0, noAcerto - PULO[golpe] * escala)
-  // sai parada e acelera até a velocidade do fim: o tempo de andar `corrida` assim
-  const correndo = corrida > 0.01 * escala ? THREE.MathUtils.clamp(((2 * corrida) / (VELOCIDADE * escala)) * 1000, 150, 1000) : 0
+  const correndo = corrida > 0.01 * escala ? duracaoDaCorrida(corrida, escala) : 0
   const jaEmPose = Boolean(peca.userData.poseDeHabilidade)
   // a inércia de quem anda não mexe na peça que corre e pula aqui
   peca.userData.poseDeHabilidade = true
@@ -266,12 +278,13 @@ function pernasNoChao(l: Luta, esquerdo: THREE.Vector3, direito: THREE.Vector3, 
 function correr(l: Luta, t: number): number {
   const escala = l.peca.scale.x
   const preparo = sobe(t, 0, PREPARO_MS)
-  const u = fracao(t, PREPARO_MS, PREPARO_MS + l.correndo)
-  // os passos começam no fim do preparo; a fase segue no pulo, pra a pose do pulo sair da passada
-  const fase = Math.max(0, t - PREPARO_MS) * 0.001 * PASSOS_POR_S * 2 * Math.PI
+  const andado = andadoNaCorrida(l, t - PREPARO_MS)
+  // os passos começam no fim do preparo, no ritmo de quem sai e, rápida, no do chão; a fase segue no pulo, pra a pose
+  // do pulo sair da passada
+  const voltas = Math.max(Math.max(0, t - PREPARO_MS) * 0.001 * PASSOS_POR_S, andado / (PASSADA * escala))
   const agacha = 0.035 * preparo
-  porNoLugar(l, l.corrida * u * u, -agacha * escala)
-  return fase
+  porNoLugar(l, andado, -agacha * escala)
+  return voltas * 2 * Math.PI
 }
 
 function avisarPisadas(l: Luta, fase: number) {

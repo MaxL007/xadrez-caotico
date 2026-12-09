@@ -54,6 +54,7 @@ import { assinaturaDaVestimenta, definirVestimenta, vestimenta } from './pecas/v
 import { ehGolpeDaCaptura, golpesQuePodem, habilidadesQuePodem, textoDoNome } from '../conta/habilidades'
 import { guardarUltimoGolpe, ultimoGolpe } from '../jogo/ultimoGolpe'
 import { montarExpositor, montarVitrine } from './pecas/vitrine'
+import { retratosDoExpositor, retratosGuardados, type ItemDoRetrato } from './pecas/retratoDoExpositor'
 import { montarCena, QUALIDADES } from './cena/montarCena'
 import { aquecerEfeitos } from './cena/aquecerEfeitos'
 import { criarSombrasDeContato } from './cena/sombraDeContato'
@@ -72,7 +73,9 @@ import { criarPartidaContraMaquina, PAUSA_MAQUINA_MS } from './fluxo/partidaCont
 
 
 
-/** Na escolha da captura, um sinal pra cada habilidade e golpe (a do catálogo sem sinal fica com o brilho). */
+/** Na escolha da captura, as habilidades e o golpe da arma aparecem como na Loja, no pedestal do expositor
+ * (`retratosDoExpositor`); os socos, o chute e as patas, que a Loja não vende, ficam com o sinal daqui. Os sinais das
+ * habilidades e da arma só aparecem sem o retrato (sem WebGL, ou nos testes sem desenho). */
 const ICONE_DA_HABILIDADE: Record<string, string> = {
   retalhamento: '⚔️',
   puxao: '🌀',
@@ -86,6 +89,40 @@ const ICONE_DA_HABILIDADE: Record<string, string> = {
   socos: '👊',
   chute: '🦶',
   patas: '🐎',
+}
+
+/** A pergunta "Como capturar?": as opções, a marcada e os retratos da Loja (null enquanto são desenhados). */
+interface EscolhaDoGolpe {
+  opcoes: string[]
+  marcada: string
+  retratos: Record<string, string> | null
+}
+
+/** O que a Loja mostra de cada opção: a habilidade, o símbolo dela; o golpe normal, a arma na mão. */
+function itensDosRetratos(opcoes: string[], peca: string, arma: string, cor: 'w' | 'b'): ItemDoRetrato[] {
+  return opcoes.flatMap((id): ItemDoRetrato[] =>
+    !ehGolpeDaCaptura(id) ? [{ id, tipo: peca, parte: 'golpe', opcao: id, cor }] : id === 'normal' && arma !== 'nenhuma' ? [{ id, tipo: peca, parte: 'arma', opcao: arma, cor }] : [],
+  )
+}
+
+/** Nos testes sem placa de vídeo, nada de renderizador à parte: as opções ficam com os sinais. */
+const semDesenho3D = () => import.meta.env.DEV && (window as unknown as { __semDesenho?: boolean }).__semDesenho === true
+
+const temRetrato = (id: string) => !ehGolpeDaCaptura(id) || id === 'normal'
+
+/** O símbolo de uma opção da escolha: o retrato da Loja, o lugar dele enquanto é desenhado, ou o sinal. Com algum
+ * retrato na pergunta, os sinais ficam no mesmo quadrado, pra os nomes ficarem alinhados. */
+function SimboloDoGolpe({ id, escolha }: { id: string; escolha: EscolhaDoGolpe }) {
+  const retrato = escolha.retratos?.[id]
+  // o fundo é o do cartão da Loja
+  const quadro = 'h-14 w-14 rounded-md bg-[radial-gradient(ellipse_at_center,#3a2614_0%,#1c120a_80%)]'
+  if (retrato) return <img src={retrato} alt="" aria-hidden className={quadro} draggable={false} data-retrato-do-golpe={id} />
+  if (temRetrato(id) && escolha.retratos === null) return <span aria-hidden className={quadro} />
+  return (
+    <span aria-hidden className={`flex items-center justify-center text-2xl leading-none ${escolha.opcoes.some(temRetrato) ? 'h-14 w-14' : ''}`}>
+      {ICONE_DA_HABILIDADE[id] ?? '✨'}
+    </span>
+  )
 }
 
 const PECAS_PROMOCAO: { peca: PecaPromocao; nome: ChaveTexto; branca: string; preta: string }[] = [
@@ -271,7 +308,8 @@ export function ChessBoard3D() {
   useFecharComEsc(() => resolverPromocaoRef.current?.(null), promocaoPendente !== null)
   // a captura: quem joga escolhe o golpe (as habilidades equipadas e os golpes de sempre), com o último daquela peça
   // marcado; com a escolha desligada nas Configurações, só quando há duas habilidades ou mais (os blocos de habilidade)
-  const [habilidadesNaEscolha, setHabilidadesNaEscolha] = useState<{ opcoes: string[]; marcada: string } | null>(null)
+  // `retratos`: o desenho da Loja de cada opção que tem um (null enquanto é desenhado)
+  const [habilidadesNaEscolha, setHabilidadesNaEscolha] = useState<EscolhaDoGolpe | null>(null)
   const resolverHabilidadeRef = useRef<((id: string | null) => void) | null>(null)
   useFecharComEsc(() => resolverHabilidadeRef.current?.(null), habilidadesNaEscolha !== null)
   const [resultadoOverlay, setResultadoOverlay] = useState<FimDaPartida | null>(null)
@@ -1052,6 +1090,11 @@ export function ChessBoard3D() {
           jogar(promotion, opcoes[0])
           return
         }
+        const itens = itensDosRetratos(opcoes, peca, arma, vestimenta.cor)
+        const guardados = retratosGuardados(itens)
+        const falta = !semDesenho3D() && itens.some((item) => !guardados[item.id])
+        const ultimo = perguntar ? ultimoGolpe(peca) : undefined
+        const escolha: EscolhaDoGolpe = { opcoes, marcada: ultimo && opcoes.includes(ultimo) ? ultimo : opcoes[0], retratos: falta ? null : guardados }
         resolverHabilidadeRef.current = (id) => {
           resolverHabilidadeRef.current = null
           setHabilidadesNaEscolha(null)
@@ -1059,8 +1102,18 @@ export function ChessBoard3D() {
           if (perguntar) guardarUltimoGolpe(peca, id)
           jogar(promotion, id)
         }
-        const ultimo = perguntar ? ultimoGolpe(peca) : undefined
-        setHabilidadesNaEscolha({ opcoes, marcada: ultimo && opcoes.includes(ultimo) ? ultimo : opcoes[0] })
+        setHabilidadesNaEscolha(escolha)
+        // os retratos que faltam saem depois de a pergunta aparecer: o primeiro monta um renderizador à parte (no
+        // celular, uma fração de segundo), e depois ficam guardados. Respondida antes, a pergunta não desenha
+        if (falta)
+          requestAnimationFrame(() =>
+            window.setTimeout(() => {
+              const resolver = resolverHabilidadeRef.current
+              if (!resolver) return
+              const retratos = retratosDoExpositor(itens)
+              if (resolverHabilidadeRef.current === resolver) setHabilidadesNaEscolha((atual) => (atual && atual.opcoes === opcoes ? { ...atual, retratos } : atual))
+            }, 0),
+          )
       }
       if (!chess.moves({ square: origem, verbose: true }).some((m) => m.to === destino && m.promotion)) {
         escolherHabilidadeEJogar()
@@ -2130,9 +2183,7 @@ export function ChessBoard3D() {
                       data-escolher-habilidade={id}
                       data-marcada={marcada || undefined}
                     >
-                      <span aria-hidden className="text-2xl leading-none">
-                        {ICONE_DA_HABILIDADE[id] ?? '✨'}
-                      </span>
+                      <SimboloDoGolpe id={id} escolha={habilidadesNaEscolha} />
                       <span className="text-xs font-semibold">{t(golpe ? `golpe.${id}` : textoDoNome(id))}</span>
                       <span className="text-[0.6rem] text-[#c9b48a]">
                         {marcada && habilidadesNaEscolha.opcoes.length > 2 ? t('golpe.ultimo') : golpe ? t(`golpe.${id}Dica`) : t('habilidade.bloco', { n: i + 1 })}

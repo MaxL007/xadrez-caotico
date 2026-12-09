@@ -598,6 +598,10 @@ As pastas de `src` são por função:
     mão) e os golpes de sempre (`golpesQuePodem`, `GOLPES_DA_CAPTURA` em conta/habilidades.ts): o "Golpe normal" (o
     da arma, só com uma na mão), os Socos e o Chute; o cavalo tem as Patas (o salto) no lugar das mãos. Pergunta com
     duas opções ou mais, com o último golpe daquela peça marcado (`jogo/ultimoGolpe.ts`, no aparelho; `data-marcada`).
+    Os símbolos são os da Loja (pedido do usuário, 9/12): a habilidade, o símbolo dela no pedestal; o golpe normal, a
+    arma na mão, de três quartos (`pecas/retratoDoExpositor.ts`: o expositor desenhado num renderizador à parte, que é
+    desligado logo depois, e guardado como imagem; `data-retrato-do-golpe`). Saem logo depois de a pergunta aparecer.
+    Os socos, o chute e as patas, que a Loja não vende, ficam com o sinal; sem WebGL (e nos testes sem desenho), todos.
     Desligado nas Configurações ("Escolher o golpe na captura", `config.escolherGolpe`), volta ao de antes: só
     pergunta com duas habilidades ou mais. Os socos, o chute e as patas deixam a habilidade e a arma de lado
     (`armaNoGolpe`, em lanceAnimado): a peça luta como quem não tem arma. O `jogar` dos testes joga como desligado;
@@ -743,9 +747,11 @@ As pastas de `src` são por função:
   depois deles guarda o que o clipe deixou e posa de novo (`atualizarLutas`). O orbe do bispo e a onda do rei, que eram
   o ataque sem arma, ficaram sem uso no código.
 - Os dois golpes são uma corrida com um pulo no fim (pedido do usuário, 9/12; antes, um jab e um direto, ou um chute de
-  frente, parados). Quem bate anda até `inicioDaCorrida` (a `distanciaDaLuta` mais 1,1 do tamanho) e corre o resto,
-  acelerando, com os braços e as pernas correndo; o pulo cobre o fim. A peça inteira (o lugar, o giro e, na voadora, a
-  inclinação em volta dos pés) é da luta enquanto ela dura, e os ossos vão pelo IK:
+  frente, parados). Quem bate corre desde a casa dela até acertar a vítima (pedido do usuário, 9/12; antes andava até
+  perto e só corria o fim): vira pra vítima e sai correndo, acelerando em 0,4 s até 2,6 do tamanho por segundo
+  (`duracaoDaCorrida`, `andadoNaCorrida`), com os braços e as pernas no ritmo da passada (`PASSADA`); o pulo cobre o
+  fim. A peça inteira (o lugar, o giro e, na voadora, a inclinação em volta dos pés) é da luta enquanto ela dura, e os
+  ossos vão pelo IK:
   - o soco: no pulo, o joelho de trás sobe, a mão da frente aponta e o punho de trás fica puxado com o tronco torcido; no
     ar o tronco gira de uma vez e o punho vai na cabeça da vítima com o corpo todo, passando do ponto. Pousa adiante,
     agachado, e volta à guarda;
