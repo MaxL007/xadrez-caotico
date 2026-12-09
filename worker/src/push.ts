@@ -7,6 +7,8 @@
 // - o servidor se identifica com um JWT assinado (VAPID, RFC 8292). A chave privada fica no segredo VAPID_PRIVADA (JWK)
 //   e a pública em VAPID_PUBLICA (base64url, 65 bytes). Sem as duas (o simulador dos testes), nada é enviado.
 
+import { comMaiusculas } from '../../src/textos/maiusculas'
+
 export interface InscricaoPush {
   endpoint: string
   /** A chave pública do aparelho (base64url, 65 bytes) e o segredo de autenticação (base64url, 16 bytes). */
@@ -174,53 +176,68 @@ const MOTIVOS: Record<Idioma, Record<string, string>> = {
   es: { 'xeque-mate': 'jaque mate', tempo: 'por tiempo', desistencia: 'por abandono', afogamento: 'ahogado', repeticao: 'repetición', material: 'material insuficiente', 'cinquenta-lances': '50 jugadas', acordo: 'acuerdo' },
 }
 
+/** O texto com as maiúsculas no começo das palavras, como todo texto do jogo; o que entra (os nomes) fica como veio. */
+function m(partes: TemplateStringsArray, ...valores: unknown[]): string {
+  return partes.reduce((texto, parte, i) => texto + comMaiusculas(parte) + (i < valores.length ? String(valores[i]) : ''), '')
+}
+
 /** O texto do aviso no idioma do aparelho. `url` é relativa ao site do jogo. */
 export function avisoDe(acontecimento: Acontecimento, idioma: Idioma): AvisoPush {
   const pt = idioma === 'pt-BR'
   const en = idioma === 'en'
-  const m = (motivo: string) => MOTIVOS[idioma][motivo] ?? motivo
+  const motivo = (qual: string) => comMaiusculas(MOTIVOS[idioma][qual] ?? qual)
   switch (acontecimento.tipo) {
-    case 'vez':
+    case 'vez': {
+      const { adversario, lance } = acontecimento
       return {
-        titulo: pt ? 'Sua vez' : en ? 'Your move' : 'Tu turno',
-        texto: pt ? `${acontecimento.adversario} jogou ${acontecimento.lance}` : en ? `${acontecimento.adversario} played ${acontecimento.lance}` : `${acontecimento.adversario} jugó ${acontecimento.lance}`,
+        titulo: pt ? m`Sua vez` : en ? m`Your move` : m`Tu turno`,
+        texto: pt ? m`${adversario} jogou ${lance}` : en ? m`${adversario} played ${lance}` : m`${adversario} jugó ${lance}`,
         url: `?sala=${acontecimento.codigo}`,
         etiqueta: `sala-${acontecimento.codigo}`,
       }
-    case 'fim': {
-      const r = acontecimento.resultado
-      const titulo = r === 'venceu' ? (pt ? 'Você venceu!' : en ? 'You won!' : '¡Ganaste!') : r === 'perdeu' ? (pt ? 'Você perdeu' : en ? 'You lost' : 'Perdiste') : pt ? 'Empate' : en ? 'Draw' : 'Empate'
-      const contra = pt ? `contra ${acontecimento.adversario}` : en ? `against ${acontecimento.adversario}` : `contra ${acontecimento.adversario}`
-      return { titulo, texto: `${contra} · ${m(acontecimento.motivo)}`, url: `?sala=${acontecimento.codigo}`, etiqueta: `sala-${acontecimento.codigo}` }
     }
-    case 'convite-partida':
+    case 'fim': {
+      const { resultado: r, adversario } = acontecimento
+      const titulo = r === 'venceu' ? (pt ? m`Você venceu!` : en ? m`You won!` : m`¡Ganaste!`) : r === 'perdeu' ? (pt ? m`Você perdeu` : en ? m`You lost` : m`Perdiste`) : pt ? m`Empate` : en ? m`Draw` : m`Empate`
+      const contra = pt ? m`contra ${adversario}` : en ? m`against ${adversario}` : m`contra ${adversario}`
+      return { titulo, texto: `${contra} · ${motivo(acontecimento.motivo)}`, url: `?sala=${acontecimento.codigo}`, etiqueta: `sala-${acontecimento.codigo}` }
+    }
+    case 'convite-partida': {
+      const { amigo } = acontecimento
       return {
-        titulo: pt ? 'Convite pra jogar' : en ? 'Game invite' : 'Invitación a jugar',
-        texto: pt ? `${acontecimento.amigo} chamou você pra uma partida` : en ? `${acontecimento.amigo} invited you to a game` : `${acontecimento.amigo} te invitó a una partida`,
+        titulo: pt ? m`Convite pra jogar` : en ? m`Game invite` : m`Invitación a jugar`,
+        texto: pt ? m`${amigo} chamou você pra uma partida` : en ? m`${amigo} invited you to a game` : m`${amigo} te invitó a una partida`,
         url: '?amigos=1',
         etiqueta: `convite-${acontecimento.codigo}`,
       }
-    case 'pedido-amizade':
+    }
+    case 'pedido-amizade': {
+      const { amigo } = acontecimento
       return {
-        titulo: pt ? 'Pedido de amizade' : en ? 'Friend request' : 'Solicitud de amistad',
-        texto: pt ? `${acontecimento.amigo} quer ser seu amigo no Xadrez Caótico` : en ? `${acontecimento.amigo} wants to be your friend in Xadrez Caótico` : `${acontecimento.amigo} quiere ser tu amigo en Xadrez Caótico`,
+        titulo: pt ? m`Pedido de amizade` : en ? m`Friend request` : m`Solicitud de amistad`,
+        texto: pt ? m`${amigo} quer ser seu amigo no Xadrez Caótico` : en ? m`${amigo} wants to be your friend in Xadrez Caótico` : m`${amigo} quiere ser tu amigo en Xadrez Caótico`,
         url: '?amigos=1',
         etiqueta: 'amizade',
       }
-    case 'amizade-aceita':
+    }
+    case 'amizade-aceita': {
+      const { amigo } = acontecimento
       return {
-        titulo: pt ? 'Pedido aceito' : en ? 'Request accepted' : 'Solicitud aceptada',
-        texto: pt ? `${acontecimento.amigo} aceitou seu convite. Agora vocês são amigos` : en ? `${acontecimento.amigo} accepted your invitation. You are now friends` : `${acontecimento.amigo} aceptó tu invitación. Ahora son amigos`,
+        titulo: pt ? m`Pedido aceito` : en ? m`Request accepted` : m`Solicitud aceptada`,
+        texto: pt ? m`${amigo} aceitou seu convite. Agora vocês são amigos` : en ? m`${amigo} accepted your invitation. You are now friends` : m`${amigo} aceptó tu invitación. Ahora son amigos`,
         url: '?amigos=1',
         etiqueta: 'amizade-aceita',
       }
-    case 'adversario-achado':
+    }
+    case 'adversario-achado': {
+      const { adversario } = acontecimento
       return {
-        titulo: pt ? 'Adversário encontrado' : en ? 'Opponent found' : 'Rival encontrado',
-        texto: pt ? `Sua partida contra ${acontecimento.adversario} começou` : en ? `Your game against ${acontecimento.adversario} has started` : `Tu partida contra ${acontecimento.adversario} empezó`,
+        titulo: pt ? m`Adversário encontrado` : en ? m`Opponent found` : m`Rival encontrado`,
+        texto: pt ? m`Sua partida contra ${adversario} começou` : en ? m`Your game against ${adversario} has started` : m`Tu partida contra ${adversario} empezó`,
         url: `?sala=${acontecimento.codigo}`,
         etiqueta: `sala-${acontecimento.codigo}`,
       }
+    }
   }
 }
 

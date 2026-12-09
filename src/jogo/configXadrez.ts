@@ -35,6 +35,23 @@ export interface ConfigXadrez {
   /** O modo do último "Novo jogo": normal, sem relógio, ou blitz, com o relógio no `ritmo`. */
   modo: 'normal' | 'blitz'
   ritmo: Ritmo
+  /** A resposta da pergunta da primeira vez (pedido do usuário, 9/12): quanto a pessoa sabe de xadrez. Sem resposta,
+   * quem já jogava antes dela existir. */
+  nivel?: Nivel
+  /** As ajudas contra a máquina: a peça em perigo marcada e, no Fácil e no Intermediário sem relógio, a Dica e o
+   * Desfazer. */
+  ajudas: boolean
+}
+
+export type Nivel = 'iniciante' | 'intermediario' | 'avancado'
+
+export const NIVEIS: Nivel[] = ['iniciante', 'intermediario', 'avancado']
+
+/** O que cada nível muda: a máquina do "Novo jogo" e as ajudas. O avançado vai pro Mestre (o Stockfish). */
+export const PADROES_DO_NIVEL: Record<Nivel, Pick<ConfigXadrez, 'dificuldade' | 'ajudas'>> = {
+  iniciante: { dificuldade: 'facil', ajudas: true },
+  intermediario: { dificuldade: 'intermediario', ajudas: false },
+  avancado: { dificuldade: 'mestre', ajudas: false },
 }
 
 /** Aparelho fraco: até 4 GB de memória. O navegador só informa a memória em faixas (0,25 a 8); sem a informação
@@ -64,6 +81,7 @@ const PADRAO: ConfigXadrez = {
   dificuldade: 'intermediario',
   modo: 'normal',
   ritmo: RITMO_PADRAO,
+  ajudas: false,
 }
 
 // --- a qualidade automática (pedido do usuário, 4/12: o jogo leve no celular fraco) -----------------------------------

@@ -838,6 +838,14 @@ try {
   }
   conferir('sem sessão não recebe vitórias', (await api('POST', '/vitorias/receber', { corpo: { partidas: ['vitoria-facil'] } })).status === 401)
 
+  // o bônus das aulas da entrada: 20 óticoins, uma vez por conta (fora do teto de 3 recompensas por hora)
+  const antesDoBonus = await saldoDaAna()
+  const bonus = (await api('POST', '/tutorial/concluir', { token: ana.token, corpo: {} })).json
+  conferir('terminar o tutorial paga 20 óticoins', bonus?.pago === 20 && bonus.oticoins === antesDoBonus + 20, JSON.stringify(bonus))
+  const bonusDeNovo = (await api('POST', '/tutorial/concluir', { token: ana.token, corpo: {} })).json
+  conferir('o bônus do tutorial não paga duas vezes', bonusDeNovo?.pago === 0 && bonusDeNovo.oticoins === antesDoBonus + 20, JSON.stringify(bonusDeNovo))
+  conferir('sem sessão não recebe o bônus do tutorial', (await api('POST', '/tutorial/concluir', { corpo: {} })).status === 401)
+
   // no máximo 3 recompensas por hora, em qualquer modo: a Ana já recebeu 2 (fácil e difícil)
   await salvarPartidas([
     partidaSalva('vitoria-blitz', { ...TEMPO_DA_MAQUINA, resultado: 'Você venceu (tempo)', dificuldade: 'intermediario', relogio: { ritmo: '3+2', w: 1200, b: 0 } }),

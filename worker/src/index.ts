@@ -821,7 +821,7 @@ async function guardarProgresso(pedido: Request, env: Ambiente) {
 }
 
 /** Vitória contra a máquina paga pela dificuldade em que foi jogada (no modo normal e na blitz, igual). */
-const PREMIO_DA_VITORIA: Record<string, number> = { facil: 1, intermediario: 2, dificil: 3 }
+const PREMIO_DA_VITORIA: Record<string, number> = { facil: 1, intermediario: 2, dificil: 3, mestre: 5 }
 /** Recompensas de óticoins por vitória que uma conta recebe em 60 minutos, somando todos os modos. */
 const RECOMPENSAS_POR_HORA = 3
 const VITORIAS_POR_PEDIDO = 20
@@ -1005,6 +1005,20 @@ async function receberConquistas(pedido: Request, env: Ambiente) {
     env.DB.prepare('SELECT conquista FROM conquistas WHERE usuario_id = ?1').bind(usuario.id).all<{ conquista: string }>(),
   ])
   return responder({ oticoins: conta?.oticoins ?? 0, novas, recebidas: recebidas.results.map((r) => r.conquista) })
+}
+
+/** O bônus das aulas da entrada (pedido do usuário, 9/12): quem termina o tutorial recebe isso, uma vez por conta. */
+const BONUS_DO_TUTORIAL = 20
+
+/** Quem terminou as aulas recebe o bônus, uma vez só: a hora do pagamento fica na conta, e a moeda entra no mesmo
+ * comando que a grava. Quem jogou as aulas sem conta manda ao entrar. */
+async function receberBonusDoTutorial(pedido: Request, env: Ambiente) {
+  const usuario = await exigirUsuario(pedido, env)
+  const pago = await env.DB.prepare('UPDATE usuarios SET oticoins = oticoins + ?1, tutorial_pago_em = ?2 WHERE id = ?3 AND tutorial_pago_em IS NULL')
+    .bind(BONUS_DO_TUTORIAL, Date.now(), usuario.id)
+    .run()
+  const conta = await env.DB.prepare('SELECT oticoins FROM usuarios WHERE id = ?1').bind(usuario.id).first<{ oticoins: number }>()
+  return responder({ pago: (pago.meta.changes ?? 0) > 0 ? BONUS_DO_TUTORIAL : 0, oticoins: conta?.oticoins ?? 0 })
 }
 
 // --- salas -------------------------------------------------------------------------------
@@ -1575,6 +1589,7 @@ async function rotear(pedido: Request, env: Ambiente, url: URL): Promise<Respons
   if (metodo === 'POST' && caminho === '/partidas/bilhete') return pedirBilhete(pedido, env)
   if (metodo === 'POST' && caminho === '/bilhetes/reserva') return pedirReservas(pedido, env)
   if (metodo === 'POST' && caminho === '/vitorias/receber') return receberVitorias(pedido, env)
+  if (metodo === 'POST' && caminho === '/tutorial/concluir') return receberBonusDoTutorial(pedido, env)
   if (metodo === 'GET' && caminho === '/vitorias/recompensas') return lerRecompensas(pedido, env)
   if (metodo === 'POST' && caminho === '/presenca') return marcarPresenca(pedido, env)
   if (metodo === 'POST' && caminho === '/presenca/sair') return sairDaPresenca(pedido, env)

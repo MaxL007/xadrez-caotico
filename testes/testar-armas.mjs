@@ -32,7 +32,8 @@ const esperarParar = async () => {
 const sons = () => page.evaluate(() => [...window.__sonsTocados])
 const limparSons = () => page.evaluate(() => (window.__sonsTocados.length = 0))
 /** A luta sem arma: o jab antes do direto, ou a perna no ar antes do chute, e a vítima caindo. */
-const socou = ({ tocados }) => tocados.indexOf('soco:jab') >= 0 && tocados.indexOf('soco:jab') < tocados.indexOf('soco') && tocados.some((s) => s.startsWith('queda:'))
+// os dois golpes de mãos correm e pulam (o vento do pulo, `chute:ar`) antes de acertar
+const socou = ({ tocados }) => tocados.indexOf('chute:ar') >= 0 && tocados.indexOf('chute:ar') < tocados.indexOf('soco') && tocados.some((s) => s.startsWith('queda:'))
 const chutou = ({ tocados }) => tocados.indexOf('chute:ar') >= 0 && tocados.indexOf('chute:ar') < tocados.indexOf('chute') && tocados.some((s) => s.startsWith('queda:'))
 
 /** Monta a posição com a peça de quem joga vestida, captura e devolve os sons tocados e o estado do tabuleiro. */
@@ -197,7 +198,7 @@ try {
   conferir('a captura pergunta como capturar: a habilidade, a arma, os socos e o chute', primeira.opcoes.join(',') === 'caixao,normal,socos,chute', primeira.opcoes.join(','))
   conferir('da primeira vez, a habilidade vem marcada', primeira.marcada === 'caixao', String(primeira.marcada))
   await h('escolherHabilidade', 'socos')
-  await page.waitForFunction(() => window.__sonsTocados.includes('soco:jab'), null, { timeout: 30000, polling: 50 })
+  await page.waitForFunction(() => window.__sonsTocados.includes('chute:ar'), null, { timeout: 30000, polling: 50 })
   const nasCostas = await h('armasNasCostas')
   await esperarParar()
   const deSocos = await sons()

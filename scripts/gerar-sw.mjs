@@ -7,8 +7,9 @@ import { fileURLToPath } from 'url'
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = process.argv[2] ? path.resolve(process.argv[2]) : path.join(RAIZ, 'dist')
-/** Ficam de fora: o próprio service worker e o que o jogo não usa (o PGN é a fonte do livro, o LEIA-ME é pra gente). */
-const FORA = (caminho) => caminho === 'sw.js' || caminho.endsWith('.pgn') || caminho.endsWith('.txt')
+/** Ficam de fora: o próprio service worker, o que o jogo não usa (o PGN é a fonte do livro, o LEIA-ME é pra gente) e o
+ * motor do Mestre (motor/, uns 1,9 MB), que só desce pra quem joga contra ele e o service worker guarda nessa hora. */
+const FORA = (caminho) => caminho === 'sw.js' || caminho.endsWith('.pgn') || caminho.endsWith('.txt') || caminho.startsWith('motor/')
 
 function listar(pasta) {
   return fs.readdirSync(pasta, { withFileTypes: true }).flatMap((item) => {

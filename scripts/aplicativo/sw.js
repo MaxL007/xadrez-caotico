@@ -6,6 +6,7 @@
 const ARQUIVOS = /* ARQUIVOS */ {}
 const CACHE = 'xadrez-caotico'
 const FONTES = 'xadrez-caotico-fontes'
+const MOTOR = 'xadrez-caotico-motor'
 const ESCOPO = self.registration.scope
 const REVISOES = new URL('__revisoes__', ESCOPO).href
 const enderecoDe = (caminho) => new URL(caminho, ESCOPO).href
@@ -47,15 +48,16 @@ self.addEventListener('activate', (evento) => {
       const { atual, anterior } = await revisoesGuardadas(cache)
       const manter = new Set([REVISOES, ...Object.keys(atual).map(enderecoDe), ...Object.keys(anterior).map(enderecoDe)])
       for (const pedido of await cache.keys()) if (!manter.has(pedido.url)) await cache.delete(pedido)
-      for (const nome of await caches.keys()) if (nome !== CACHE && nome !== FONTES) await caches.delete(nome)
+      for (const nome of await caches.keys()) if (nome !== CACHE && nome !== FONTES && nome !== MOTOR) await caches.delete(nome)
       await self.clients.claim()
     })(),
   )
 })
 
-/** As fontes do Google não mudam: depois da primeira vez, vêm do aparelho. */
-async function daFonte(pedido) {
-  const cache = await caches.open(FONTES)
+/** As fontes do Google e o motor do Mestre não mudam (o motor novo vem com outro nome): depois da primeira vez, vêm do
+ * aparelho. */
+async function guardadoNaPrimeiraVez(nome, pedido) {
+  const cache = await caches.open(nome)
   const guardada = await cache.match(pedido)
   if (guardada) return guardada
   const resposta = await fetch(pedido)
@@ -68,10 +70,14 @@ self.addEventListener('fetch', (evento) => {
   if (pedido.method !== 'GET') return
   const { origin } = new URL(pedido.url)
   if (origin === 'https://fonts.googleapis.com' || origin === 'https://fonts.gstatic.com') {
-    evento.respondWith(daFonte(pedido))
+    evento.respondWith(guardadoNaPrimeiraVez(FONTES, pedido))
     return
   }
   if (!pedido.url.startsWith(ESCOPO)) return
+  if (pedido.url.startsWith(ESCOPO + 'motor/')) {
+    evento.respondWith(guardadoNaPrimeiraVez(MOTOR, pedido))
+    return
+  }
   if (pedido.mode === 'navigate') {
     // a página vem sempre da rede quando há internet: assim ninguém fica com o jogo velho falando com o servidor novo
     evento.respondWith(fetch(pedido).catch(async () => (await caches.match(enderecoDe('index.html'))) ?? Response.error()))

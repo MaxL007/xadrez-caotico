@@ -138,7 +138,7 @@ try {
   conferir('a prévia esconde o menu e roda a Dempsey Roll no tabuleiro', menuEscondido && sonsDaPrevia.includes('dempsey:gancho') && sonsDaPrevia.includes('dempsey:final'), sonsDaPrevia.join(' '))
   conferir(
     'depois da prévia a Loja volta no item, com o que ele faz e o convite pra comprar',
-    (await page.locator('[data-gostou]').count()) === 1 && (await page.locator('[data-como-conseguir]').innerText()).includes('oito'),
+    (await page.locator('[data-gostou]').count()) === 1 && (await page.locator('[data-como-conseguir]').innerText()).includes('Oito'),
   )
   conferir('e o tabuleiro volta pra tela inicial, sem partida', (await h(page, 'cena')).menu && (await h(page, 'partidaAtual')) === null && (await h(page, 'problemasDoTabuleiro')).length === 0, JSON.stringify(await h(page, 'problemasDoTabuleiro')))
   // pular no meio também volta

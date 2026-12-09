@@ -32,7 +32,8 @@ type Osso = string | { baixo: string; alto: string; y0: number; y1: number }
  * bispo, da rainha e do rei, que vai pras costas na luta de mãos (armaNasCostas.ts). `nasCostas`: a arma da torre, que
  * some enquanto ela a tem na mão, no golpe (combate/marreta.ts). `suporte`: a tira que segura nas costas a arma de mão do
  * bispo, da rainha e do rei, escondida até a arma ir pra lá (suporteNasCostas.ts). */
-type Camada = 'fixa' | 'naMao' | 'naBainha' | 'nasCostas' | 'suporte'
+/** `maoAberta` e `maoFechada`: as mãos de sempre, abertas, e os punhos fechados da luta de mãos (punhos.ts). */
+type Camada = 'fixa' | 'naMao' | 'naBainha' | 'nasCostas' | 'suporte' | 'maoAberta' | 'maoFechada'
 
 /** A tira das costas do bispo, da rainha e do rei (escondida) e por onde ela passa, pra a presilha da arma achar onde
  * se apoiar. */
@@ -509,7 +510,12 @@ const MAOS: Record<string, () => Parte[]> = {
 /** As mãos de sempre (pedido do usuário, 5/12: o modelo não tinha mão, o braço acabava no punho): a palma, os quatro
  * dedos meio dobrados (os do meio mais compridos) e o polegar pra frente, em blocos como o resto da peça e na cor do
  * corpo. Presas no osso da mão: seguem os clipes, os golpes e as pegadas das armas. As manoplas e as garras cobrem a mão
- * e ficam no lugar delas. Sem `parte`: não são equipamento (a promoção não as esconde, a vitrine não as lista). */
+ * e ficam no lugar delas. Sem `parte`: não são equipamento (a promoção não as esconde, a vitrine não as lista).
+ *
+ * Vêm também os punhos fechados (pedido do usuário, 9/12: os golpes com os punhos, de punho fechado), na camada
+ * `maoFechada`, escondidos: a luta de mãos e a Dempsey Roll trocam uma pela outra (`fecharPunhos`, punhos.ts). A palma
+ * é a mesma; os dedos dobrados por inteiro, a primeira falange pra fora e as outras duas viradas pra palma, embaixo; e o
+ * polegar atravessado na frente delas. */
 function maosDeSempre(): Parte[] {
   // [z, comprimento] de cada dedo, do mínimo (atrás) ao indicador (na frente)
   const dedos: [number, number][] = [
@@ -520,13 +526,29 @@ function maosDeSempre(): Parte[] {
   ]
   return porLado((s, lado) => {
     const osso = `${lado}Hand`
-    return [
-      { geo: caixa(0.062, 0.034, 0.064, 0.01), papel: 'armadura', osso, pos: [s * 0.356, 0.565, 0.002] },
+    const palma: Parte = { geo: caixa(0.062, 0.034, 0.064, 0.01), papel: 'armadura', osso, pos: [s * 0.356, 0.565, 0.002] }
+    const aberta: Parte[] = [
       ...dedos.map(
-        ([z, comprimento]): Parte => ({ geo: caixa(comprimento, 0.021, 0.0142, 0.005), papel: 'armadura', osso, pos: [s * (0.381 + comprimento / 2), 0.558, z], rot: [0, 0, -s * 0.38] }),
+        ([z, comprimento]): Parte => ({ geo: caixa(comprimento, 0.021, 0.0142, 0.005), papel: 'armadura', osso, pos: [s * (0.381 + comprimento / 2), 0.558, z], rot: [0, 0, -s * 0.38], camada: 'maoAberta' }),
       ),
-      { geo: caixa(0.04, 0.021, 0.017, 0.005), papel: 'armadura', osso, pos: [s * 0.35, 0.56, 0.04], rot: [0, -s * 0.6, 0] },
+      { geo: caixa(0.04, 0.021, 0.017, 0.005), papel: 'armadura', osso, pos: [s * 0.35, 0.56, 0.04], rot: [0, -s * 0.6, 0], camada: 'maoAberta' },
     ]
+    // a palma é pra baixo (-y) e os dedos saem pra fora do braço (+x na mão esquerda)
+    const fechada: Parte[] = [
+      ...dedos.flatMap(([z, comprimento]): Parte[] => {
+        const recuo = (0.047 - comprimento) * 0.35
+        return [
+          // a primeira falange, o nó do dedo na ponta de fora do punho
+          { geo: caixa(0.024, 0.026, 0.0148, 0.006), papel: 'armadura', osso, pos: [s * (0.397 - recuo), 0.565, z], camada: 'maoFechada' },
+          // as outras duas, dobradas pra palma
+          { geo: caixa(0.026, 0.024, 0.0146, 0.006), papel: 'armadura', osso, pos: [s * (0.392 - recuo), 0.54, z], camada: 'maoFechada' },
+        ]
+      }),
+      // o polegar sai da beira da palma e atravessa a frente das falanges dobradas
+      { geo: caixa(0.03, 0.019, 0.02, 0.006), papel: 'armadura', osso, pos: [s * 0.37, 0.548, 0.034], rot: [0, -s * 0.5, 0], camada: 'maoFechada' },
+      { geo: caixa(0.034, 0.017, 0.018, 0.006), papel: 'armadura', osso, pos: [s * 0.394, 0.527, 0.018], rot: [0, s * 1.15, 0], camada: 'maoFechada' },
+    ]
+    return [palma, ...aberta, ...fechada]
   })
 }
 
@@ -1295,6 +1317,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
       malha.visible = false
       suporte.push(malha)
     }
+    if (camada === 'maoFechada') malha.visible = false
   }
   grupo.userData.suporteNasCostas = talabarte ? ({ malhas: suporte, talabarte } satisfies SuporteNasCostas) : undefined
   grupo.userData.armaDaTorreNasCostas = armaDaTorre ? ({ malhas: nasCostas, noModelo: armaDaTorre.noModelo } satisfies ArmaDaTorreNasCostas) : undefined

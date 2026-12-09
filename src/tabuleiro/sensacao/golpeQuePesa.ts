@@ -51,7 +51,7 @@ export function areaDaLuta(
   vitima: THREE.Object3D,
   deLonge: boolean,
   joga: boolean,
-  jeito: { alto?: boolean; parada?: number; praFora?: boolean; espiral?: boolean; caixao?: boolean; trovao?: boolean } = {},
+  jeito: { alto?: boolean; parada?: number; praFora?: boolean; espiral?: boolean; caixao?: boolean; trovao?: boolean; salto?: boolean } = {},
 ): AreaDaLuta {
   const distanciaDaParada = jeito.parada ?? 0.45
   const alturaDe = (peca: THREE.Object3D) => Math.max(0.5, new THREE.Box3().setFromObject(peca).max.y)
@@ -68,6 +68,9 @@ export function areaDaLuta(
   // espera ele lá, em vez de mostrar o caminho)
   if (deLonge) pontos.push(...corpo(a, alturaA))
   else pontos.push(...corpo(v.clone().addScaledVector(rumo, -distanciaDaParada), alturaA))
+  // o soco e a voadora acabam num pulo: quem bate sobe acima da altura dele, e na voadora o corpo deita pra trás dos pés,
+  // que acertam o peito da vítima
+  if (jeito.salto) pontos.push(v.clone().addScaledVector(rumo, -distanciaDaParada).setY(alturaA + 0.2), v.clone().addScaledVector(rumo, -0.95).setY(0.55))
   // a vítima jogada pela força cai uma casa adiante
   if (joga) pontos.push(v.clone().addScaledVector(rumo, 0.9).setY(0.3))
   // a hélice do Puxão: a vítima gira presa na mão erguida, acima da rainha e pra trás dela

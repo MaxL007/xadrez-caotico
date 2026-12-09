@@ -6,6 +6,7 @@ import { cabecaDoCavalo, corpoLargado, ehCavalo, OSSOS_DO_CORPO_LARGADO, realism
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
 import { andarMola } from '../sensacao/mola'
+import { fecharPunhos } from '../pecas/punhos'
 
 // A Dempsey Roll, habilidade do peão (símbolo do usuário: a luva de boxe). O golpe do boxe de Jack Dempsey, que é o golpe
 // final do Ippo em Hajime no Ippo: agachado na guarda alta (os punhos no rosto), o tronco descreve um oito deitado (∞)
@@ -205,6 +206,8 @@ export function dempseyRoll(peca: THREE.Object3D, vitima: THREE.Object3D, contin
   const parado = new THREE.Vector3()
   peca.userData.poseDeHabilidade = true
   vitima.userData.poseDeHabilidade = true
+  // boxe é de punho fechado (pedido do usuário, 9/12)
+  fecharPunhos(peca, true)
   dempseys.add({
     peca,
     vitima,
@@ -526,6 +529,7 @@ export function atualizarDempseys(agora: number) {
     if (!d.continua() || !d.peca.parent || t >= FIM) {
       d.peca.position.copy(d.base)
       delete d.peca.userData.poseDeHabilidade
+      fecharPunhos(d.peca, false)
       if (!d.vitimaSolta) delete d.vitima.userData.poseDeHabilidade
       dempseys.delete(d)
       continue

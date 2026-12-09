@@ -37,12 +37,12 @@ async function abrir(contexto, gravada) {
 async function marcada(page) {
   await page.locator('main').getByRole('button', { name: 'Perfil', exact: true }).click()
   await page.getByRole('tab', { name: 'Configurações', exact: true }).click()
-  const escolhida = await page.getByRole('radiogroup', { name: 'Qualidade do jogo' }).locator('[aria-checked="true"]').innerText()
+  const escolhida = await page.getByRole('radiogroup', { name: 'Qualidade Do Jogo' }).locator('[aria-checked="true"]').innerText()
   return escolhida
 }
 
 /** O botão de uma qualidade, nas Configurações. */
-const qualidade = (page, nome) => page.getByRole('radiogroup', { name: 'Qualidade do jogo' }).getByRole('radio', { name: nome, exact: true })
+const qualidade = (page, nome) => page.getByRole('radiogroup', { name: 'Qualidade Do Jogo' }).getByRole('radio', { name: nome, exact: true })
 
 /** Quantos pixels o desenho tem por pixel da tela. */
 const resolucao = (page) =>
@@ -57,10 +57,10 @@ try {
   let page = await abrir(contexto, null)
   conferir('aparelho novo: o jogo abre na média', (await marcada(page)) === 'Média')
   conferir('a média no computador: um pouco mais que a tela, perto de Full HD', Math.abs((await resolucao(page)) - 1.4) < 0.05, String(await resolucao(page)))
-  conferir('a explicação da média aparece', (await page.locator('[data-configuracoes]').innerText()).includes('O padrão: boa de jogar'))
+  conferir('a explicação da média aparece', (await page.locator('[data-configuracoes]').innerText()).includes('O Padrão: Boa De Jogar'))
   await qualidade(page, 'Baixa').click()
   conferir('a baixa no computador: a resolução da tela, sem embaçar', Math.abs((await resolucao(page)) - 1) < 0.05, String(await resolucao(page)))
-  conferir('a explicação da baixa fala dos aparelhos fracos', (await page.locator('[data-configuracoes]').innerText()).includes('celulares e computadores mais fracos'))
+  conferir('a explicação da baixa fala dos aparelhos fracos', (await page.locator('[data-configuracoes]').innerText()).includes('Celulares E Computadores Mais Fracos'))
   await qualidade(page, 'Alta').click()
   conferir('a alta continua no mínimo Full HD', Math.abs((await resolucao(page)) - 1.75) < 0.05, String(await resolucao(page)))
   conferir('a escolha fica gravada como escolha', (await page.evaluate(() => JSON.parse(localStorage.getItem('xadrez:config')).qualidadeEscolhida)) === true)

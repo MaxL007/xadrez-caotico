@@ -60,7 +60,7 @@ try {
   const ritmos = await page.locator('[data-ritmos] [data-ritmo]').allInnerTexts()
   conferir('a blitz mostra os ritmos 3+2, 5+0 e 5+3, com o 3+2 marcado', ritmos.join(',') === '3+2,5+0,5+3' && (await page.locator('[data-ritmo="3+2"]').getAttribute('aria-checked')) === 'true', ritmos.join(','))
   await page.locator('[data-ritmo="5+3"]').click()
-  conferir('a explicação diz o tempo e o acréscimo', (await page.locator('[data-modo]').innerText()).includes('5 min para cada um e +3 s a cada lance'))
+  conferir('a explicação diz o tempo e o acréscimo', (await page.locator('[data-modo]').innerText()).includes('5 min Para Cada Um E +3 s A Cada Lance'))
   await page.getByRole('button', { name: /Brancas/ }).first().click()
   await page.locator('[data-relogio="5+3"]').waitFor()
   const salva = await h('partidaAtual')
@@ -103,7 +103,7 @@ try {
   await page.locator('[data-resultado="perdeu"]').waitFor({ timeout: 20000 })
   let partida = await h('partidaAtual')
   conferir('o seu tempo zerou: derrota no tempo', partida.status === 'FINALIZADA' && partida.resultado === 'A máquina venceu (tempo)', partida.resultado)
-  conferir('a tela diz que o tempo acabou', (await page.locator('[data-resultado="perdeu"]').innerText()).includes('Seu tempo acabou'))
+  conferir('a tela diz que o tempo acabou', (await page.locator('[data-resultado="perdeu"]').innerText()).includes('Seu Tempo Acabou'))
   conferir('o relógio mostra 0:00.0 do seu lado', (await page.locator('[data-relogio-lado="w"] [data-tempo]').innerText()) === '0:00.0')
   const fenNoFim = await h('fen')
   await h('jogar', 'g1', 'f3')
@@ -188,7 +188,7 @@ try {
   // o prêmio ou o aviso de sem prêmio: o que vier diz o que aconteceu
   await page.locator('[data-premio], [data-sem-premio]').first().waitFor({ timeout: 20000 })
   const naTaca = await page.locator('[data-premio], [data-sem-premio]').first().innerText()
-  conferir('com vaga na hora, a taça mostra o prêmio da vitória', naTaca.includes('+1 pela vitória'), naTaca)
+  conferir('com vaga na hora, a taça mostra o prêmio da vitória', naTaca.includes('+1 Pela Vitória'), naTaca)
 
   const semVaga = await novaConta(`Blitz cheia ${sufixo}`)
   const vitoria = (id) => ({ store: 'xadrezPartidas', dados: { id, jogador: 'x', ...MATE, status: 'FINALIZADA', resultado: 'Você venceu (xeque-mate)', dificuldade: 'facil', criadaEm: Date.now(), atualizadaEm: Date.now() } })
@@ -200,7 +200,7 @@ try {
   await vencerNoTempo()
   await page.locator('[data-sem-premio]').waitFor({ timeout: 20000 })
   const aviso = await page.locator('[data-sem-premio]').innerText()
-  conferir('sem vaga, a taça diz que não paga e a que horas volta', aviso.includes('no máximo 3 recompensas por hora') && /\d\d:\d\d/.test(aviso) && (await page.locator('[data-premio]').count()) === 0, aviso)
+  conferir('sem vaga, a taça diz que não paga e a que horas volta', aviso.includes('No Máximo 3 Recompensas Por Hora') && /\d\d:\d\d/.test(aviso) && (await page.locator('[data-premio]').count()) === 0, aviso)
   await page.evaluate(() => localStorage.removeItem('xadrezCaotico:sessao'))
 
   conferir('nenhum erro na página', erros.length === 0, erros.join(' | '))

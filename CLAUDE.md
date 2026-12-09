@@ -28,7 +28,8 @@ As pastas de `src` são por função:
     `vistaDaCamera.ts` (o giro da câmera, as coordenadas que viram junto, o enquadramento e o ajuste de tamanho).
   - `tabuleiro/fluxo/`: `andamento.ts` (o que muda a cada lance: `geracao` invalida animações de um tabuleiro antigo,
     `lancesEmAndamento`, a fila da sala), `lanceAnimado.ts` (o lance com a luta, o roque e a promoção),
-    `partidaContraMaquina.ts` (a vez da máquina e o relógio da blitz contra ela), `partidaOnline.ts` (o tabuleiro da
+    `partidaContraMaquina.ts` (a vez da máquina e o relógio da blitz contra ela), `aulas.ts` (as aulas do iniciante),
+    `partidaOnline.ts` (o tabuleiro da
     partida entre pessoas e o relógio do servidor) e `useSalaOnline.ts` (a conexão ao vivo e a revanche). Cada módulo
     recebe o que usa num objeto (`dependencias`): o que é `let` compartilhado mora no `andamento`.
   - `tabuleiro/pecas/`: as peças. `modelosRPG.ts` (carregar os .glb, os clipes, a espada do peão), `geometricas.ts` (o
@@ -42,20 +43,27 @@ As pastas de `src` são por função:
     `marreta.ts` (marreta, machado e maça, com a peça presa), `efeitosDasArmas.ts` (os efeitos de cada arma) e
     `lutaSemArma.ts` (socos e chute), `nocaute.ts` (a vítima jogada pela força), `lancaDoCavalo.ts` (a estocada da
     lança) e as habilidades (`habilidades.ts`, com um módulo pra cada uma que tem pose própria).
-- `telas/`: `MenuXadrez.tsx` (tela inicial e painéis), `PasseioInicial.tsx` (o passeio da primeira vez),
+- `telas/`: `MenuXadrez.tsx` (tela inicial, painéis e a pergunta do nível), `PasseioInicial.tsx` (o passeio da primeira vez),
   `PainelPrivacidade.tsx` (texto em `textos/privacidade.ts`), `AdversarioAutomatico.tsx`, `PainelConta.tsx`, `PainelAmigos.tsx`, `PainelPerfil.tsx`,
   `PainelConquistas.tsx`, `PainelLoja.tsx`, `PainelPersonalizacao.tsx`, `QrCode.tsx` e `ui/`. `ElementosDoJogador.tsx`
   tem o avatar com moldura, o ID e o placar que amigos e perfil dividem.
 - `conta/`: `senha.ts` (PBKDF2 no aparelho; a fórmula do sal não pode mudar sem migrar as contas), `personalizacao.ts`,
-  `conquistas.ts`, `bilhete.ts`, `aparencia.ts`, `foto.ts`, `presenca.ts`, `conviteDeAmizade.ts`, `titulos.ts` e
+  `conquistas.ts`, `bilhete.ts`, `tutorial.ts` (o bônus das aulas), `aparencia.ts`, `foto.ts`, `presenca.ts`,
+  `conviteDeAmizade.ts`, `titulos.ts` e
   `minhaAparencia.ts` (o avatar e a moldura da conta, pro cartão da tela inicial).
 - `dados/`: `db.ts` (salva primeiro no aparelho, IndexedDB com um banco por conta, e depois na nuvem, com fila),
   `servidor.ts` (chamadas ao servidor e sessão), `salaAoVivo.ts` (WebSocket da partida, com reconexão; o token vai como
   subprotocolo) e os repositórios das partidas e do aprendizado.
-- `jogo/` (regras, a máquina, o livro de aberturas e as configurações), `som/sons.ts`, `textos/idiomas.ts` e `app/`
+- `jogo/` (regras, a máquina, `mestre.ts` com o Stockfish, o livro de aberturas e as configurações), `som/sons.ts`,
+  `textos/idiomas.ts` (e `maiusculas.ts`) e `app/`
   (`aplicativo.ts`, o jogo instalado como aplicativo: service worker, instalar, versão nova; `registroDeErros.ts`; e
   utilidades).
 - `worker/src/index.ts` (rotas), `conta.ts` (senhas e limites), `sala.ts` (Durable Object, o árbitro).
+- Toda palavra dos textos começa com maiúscula (pedido do usuário, 9/12): `comMaiusculas` (`textos/maiusculas.ts`) entra
+  no `tradutor` antes dos valores (o nome de quem joga, o ID e o link ficam como foram escritos), nos textos da
+  privacidade e nos avisos do servidor (`worker/src/push.ts`, só a parte fixa). Ficam como estão as casas (e4), as
+  unidades depois de número (3 s, 5 min) e o que vem grudado (o resto de "lê-los", `{nome}`, ".json", "https://"). Os
+  textos novos se escrevem normalmente, em minúscula: a maiúscula é posta na hora.
 
 ## Nomes das contas
 
@@ -144,6 +152,32 @@ As pastas de `src` são por função:
 - Celular em pé: o título logo acima da faixa do tabuleiro. Tela baixa (celular deitado): o título no alto e o botão de
   jogar ao lado da barra.
 
+## Primeira vez: o nível, as aulas e as ajudas
+
+- Pedido do usuário, 9/12 (ensinar quem ainda não sabe; quem é profissional joga contra o Mestre). Na primeira vez, antes
+  do passeio, a pergunta "Quanto você já sabe de xadrez?" (`PerguntaDoNivel`, em MenuXadrez.tsx; `config.nivel`).
+  `PADROES_DO_NIVEL` (configXadrez.ts) dá o que cada resposta muda: Iniciante, a máquina fácil e as ajudas, e abre as
+  aulas na hora (o passeio vem na volta pro menu); Intermediário, a intermediária sem ajudas; Avançado, o Mestre. Quem já
+  jogou ou já viu o passeio não é perguntado (sem `nivel`, nenhum marcado nas Configurações). As Configurações têm o
+  nível, as ajudas e "Ver as aulas". O navegador automático não vê a pergunta, a não ser com `window.__comPerguntaDoNivel`.
+- As aulas (`tabuleiro/fluxo/aulas.ts`, cartão em `CartaoDaAula.tsx`): 10 posições no próprio tabuleiro, com as peças e as
+  lutas de verdade: o peão, a torre, o bispo, a dama e o cavalo (capturar os peões pretos, sem rei: o chess.js aceita com
+  `load(fen, { skipValidation: true })`, e os lances valem), o xeque, o mate, o roque, a promoção e um desafio (mate em
+  1). As pretas não jogam: depois de cada lance, `passarAVezDeVolta` devolve a vez às brancas. Cada aula tem um limite
+  de lances; passou sem o objetivo, falha e dá "Tentar de novo". Sem pular (o bônus é de quem passou por todas; sair é
+  pelo Menu). Na aula não há partida (`partidaAtualRef` vazia, `aulaRef` no lugar): a seleção não olha o fim de jogo (a
+  posição sem rei conta como material insuficiente), a máquina não joga e o golpe da captura não é perguntado.
+  `novoTabuleiro` encerra a aula.
+- O bônus das aulas (pedido do usuário, 9/12): 20 óticoins, uma vez por conta (`POST /tutorial/concluir`,
+  `usuarios.tutorial_pago_em`, migração 0022). Concluir a última aula anota no aparelho (`conta/tutorial.ts`) e já pede;
+  sem conta ou sem internet, o menu pede quando der e avisa (`data-aviso-bonus-das-aulas`).
+- As ajudas (`config.ajudas`), só contra a máquina e na vez de quem joga: a peça em perigo com um anel vermelho e o aviso
+  embaixo (`pecasEmPerigo`, em engine.ts: atacada e sem defesa, ou atacada por uma mais barata; o rei fica de fora), em
+  qualquer dificuldade; a Dica (`lanceDaDica`, a busca de 3 lances em 0,9 s: com meio segundo, no celular, sugeria g4 na
+  abertura; a peça fica escolhida só com a casa da dica) e o Desfazer (o seu lance e o da máquina), só no Fácil e no
+  Intermediário sem relógio, porque a vitória paga óticoins. `testar-passeio-e-configuracoes` confere a pergunta, as
+  10 aulas (e uma que falha) e as ajudas.
+
 ## Perfil
 
 - A tela inicial ocupa a página inteira (`ocupaATela`). A partida não: quando a tela muda de formato no meio do giro da
@@ -222,7 +256,9 @@ As pastas de `src` são por função:
   sobem 2,3% na hora de mostrar (a classe `oticoin`, em index.css), pra gerar de novo não desfazer nem dobrar a correção.
 - `npm run build` roda `scripts/gerar-sw.mjs`, que grava `dist/sw.js` com a lista de arquivos e o hash de cada um. O
   aparelho guarda tudo e, a cada versão, baixa só o que mudou. Os arquivos da versão anterior ficam mais uma rodada,
-  porque uma tela aberta há tempo ainda pode pedir algum.
+  porque uma tela aberta há tempo ainda pode pedir algum. O motor do Mestre (`public/motor/`, uns 2 MB) fica fora da
+  lista: o service worker o guarda na primeira vez que ele é pedido (cache `xadrez-caotico-motor`, que fica entre as
+  versões), e quem nunca joga contra o Mestre não baixa.
 - A página vem sempre da rede quando há internet: ninguém fica com o site velho falando com o servidor novo. Sem
   internet, vem do aparelho e dá pra jogar contra a máquina. O servidor do jogo (outro endereço) nunca passa pelo cache.
 - O service worker só é registrado no build de produção (`src/app/aplicativo.ts`). Ao voltar pro aplicativo, ele compara o
@@ -675,6 +711,11 @@ As pastas de `src` são por função:
 - As peças têm mãos (pedido do usuário, 5/12; o modelo acabava no punho): `maosDeSempre`, em equipamentos.ts, a palma,
   os quatro dedos meio dobrados e o polegar, em blocos na cor do corpo, presos ao osso da mão. As manoplas e as garras
   ficam no lugar delas. A espada e as kunais andaram pra frente pra o cabo ficar dentro da mão.
+- O punho fechado (pedido do usuário, 9/12: quem luta com os punhos fecha a mão): `maosDeSempre` também faz o punho (os
+  nós dos dedos e os dedos dobrados por baixo, e o polegar por cima), na camada `maoFechada`, escondida; a mão aberta é a
+  camada `maoAberta`, e a palma (`fixa`) serve às duas. Na malha juntada, as duas ficam no fim (aberta, depois o punho;
+  `userData.punhos`), e `fecharPunhos` (`pecas/punhos.ts`) troca o `drawRange` da geometria, sem desenho a mais; fora da
+  junção, troca a visibilidade. Fecham nos socos, no chute e na Dempsey Roll, e abrem no fim.
 - A arma nas costas (pedido do usuário, 5/12): nos socos e no chute escolhidos com uma arma na mão, a do bispo, da
   rainha e do rei (cajado, cristal, lua, cetro; não têm bainha) vai pras costas, atravessada, com o enfeite pra cima, e
   volta pra mão quando a peça chega na casa (`chegou` em lanceAnimado). Fica em `pecas/armaNasCostas.ts`: as malhas da
@@ -696,15 +737,24 @@ As pastas de `src` são por função:
   (por cima da capa) e põe ali a presilha. A tira cruza a arma em X, passando pelo ombro da mão da arma, e é de couro
   (a palha), porque a túnica dessas peças já é o detalhe; a da torre é o detalhe, como a bandoleira de kunais.
 - Sem arma (`userData.arma === 'nenhuma'`), toda peça menos o cavalo, que pisoteia com as patas, vai até a vítima e luta
-  com o corpo (`src/tabuleiro/combate/lutaSemArma.ts`): um jab e um direto, ou um chute de frente, sorteados, com sons próprios
-  (`soco:jab`, `soco`, `chute:ar`, `chute`). A pose vai osso por osso por cima do clipe, com o IK de dois ossos de
+  com o corpo (`src/tabuleiro/combate/lutaSemArma.ts`): o soco ou a voadora, sorteados, com sons próprios (`chute:ar` no
+  pulo, `soco` e `chute` no acerto). A pose vai osso por osso por cima do clipe, com o IK de dois ossos de
   `src/tabuleiro/pecas/ossos.ts` (o mesmo da marreta): antes dos clipes o quadro desfaz a pose (`desfazerPosesDasLutas`), e
-  depois deles guarda o que o clipe deixou e posa de novo (`atualizarLutas`). Quem bate para a `distanciaDaLuta` da
-  vítima. O orbe do bispo e a onda do rei, que eram o ataque sem arma, ficaram sem uso no código.
-- Os golpes simples são fortes de verdade (pedido do usuário: a queda tem de fazer sentido). O direto tem carga (o punho
-  puxado pra trás, o tronco torcido) e sai com o corpo todo: um passo pra dentro do soco, o punho passando do ponto. O
-  chute sobe o joelho alto, joga o tronco pra trás e empurra atravessando a vítima. O passo de quem bate parte de onde
-  estava e volta pra lá no fim (`avancar`, em `lutaSemArma.ts`).
+  depois deles guarda o que o clipe deixou e posa de novo (`atualizarLutas`). O orbe do bispo e a onda do rei, que eram
+  o ataque sem arma, ficaram sem uso no código.
+- Os dois golpes são uma corrida com um pulo no fim (pedido do usuário, 9/12; antes, um jab e um direto, ou um chute de
+  frente, parados). Quem bate anda até `inicioDaCorrida` (a `distanciaDaLuta` mais 1,1 do tamanho) e corre o resto,
+  acelerando, com os braços e as pernas correndo; o pulo cobre o fim. A peça inteira (o lugar, o giro e, na voadora, a
+  inclinação em volta dos pés) é da luta enquanto ela dura, e os ossos vão pelo IK:
+  - o soco: no pulo, o joelho de trás sobe, a mão da frente aponta e o punho de trás fica puxado com o tronco torcido; no
+    ar o tronco gira de uma vez e o punho vai na cabeça da vítima com o corpo todo, passando do ponto. Pousa adiante,
+    agachado, e volta à guarda;
+  - a voadora: os joelhos recolhem, o corpo deita pra trás (até 1,3 rad) e as duas pernas esticam juntas no peito da
+    vítima; do peito, a peça quica pra trás, fica de pé no ar e pousa agachada.
+
+  A vítima vai bem mais longe que antes (força 1,9 no soco e 2,1 na voadora). Os passos e o pouso fazem o som dos passos
+  (`aoPisar`), e o enquadramento da luta inclui o caminho da corrida (`salto` em `areaDaLuta`). As fotos saem de
+  `node testes/fotos-armas.mjs` (`golpe-pulo`, `socos-pulo`, `chute-rainha-voadora`, `chute-recolhe`).
 - A vítima dos golpes simples (socos, chute, espada e katana sem habilidade, raio, poder do bispo, onda do rei, cristal) é
   jogada pela força (`src/tabuleiro/combate/nocaute.ts`, `nocautear`), não cai mais no lugar:
   - a distância sai da força do golpe e da razão das massas (`massaDaPeca`): a rainha arremessa o peão a mais de uma
@@ -714,7 +764,7 @@ As pastas de `src` são por função:
   - apanhando de frente, os membros vão pra frente; de costas, cai de cara;
   - uma peça no caminho segura o voo antes dela; perto da beira, cai na mesa.
 
-  O jab só sacode (`sacudir`): a cabeça vai pra trás e a peça recua meio passo, tonta. Tudo anda no relógio do jogo: no
+  O `sacudir` (a primeira kunai, por exemplo) não derruba: a cabeça vai pra trás e a peça recua meio passo, tonta. Tudo anda no relógio do jogo: no
   congelamento do impacto, a vítima fica parada na pose da pancada e voa quando o tempo volta. O som de queda (`queda:<peça>`)
   toca quando ela bate no chão, não no golpe. As duas peças em pose ganham `userData.poseDeHabilidade`, que tira a
   inércia. As fotos saem de `SO=golpe,chute-rainha,golpe-peao,socos,chute node testes/fotos-armas.mjs`. A queda antiga
@@ -860,7 +910,7 @@ As pastas de `src` são por função:
   Menu) mostra o nome e o título embaixo, contra a máquina e contra amigos; na partida online, a sala lê o título dos
   dois junto com a vestimenta (`titulos` na fotografia), e o amigo vê o seu embaixo do "Contra <nome>". Título novo:
   o grupo em `titulos`, o texto `titulo.<id>` nos três idiomas e publicar o servidor.
-- Vitória contra a máquina paga pela dificuldade: 1 no fácil, 2 no intermediário, 3 no difícil (`POST /vitorias/receber`,
+- Vitória contra a máquina paga pela dificuldade: 1 no fácil, 2 no intermediário, 3 no difícil e 5 no Mestre (`POST /vitorias/receber`,
   tabela `vitorias_pagas`). O servidor confere a partida salva na conta (terminada, vencida, com dificuldade) e paga cada
   uma uma vez só. A blitz paga igual. O aparelho manda ao abrir o menu, as mais antigas primeiro.
 - No máximo 3 recompensas por hora, somando os modos (`RECOMPENSAS_POR_HORA`, nos dois lados; as conquistas ficam fora
@@ -977,7 +1027,10 @@ Ver README. Armadilhas:
   (28/11): o relógio só começava a contar no primeiro tique do mostrador na tela, e com a página ocupada a máquina jogava
   antes dele, sem gastar tempo. Agora `carregarPgn` já começa a contar (`andarRelogioDaPartida` ao abrir).
 - O passeio da primeira vez não aparece pro navegador automático (`navigator.webdriver`), a não ser com
-  `window.__comPasseio`: senão cobriria os botões de todos os testes.
+  `window.__comPasseio`: senão cobriria os botões de todos os testes. A pergunta do nível, do mesmo jeito, com
+  `window.__comPerguntaDoNivel`.
+- Os textos de tela estão com a primeira letra de cada palavra maiúscula: os testes procuram "Novo Jogo", "Continuar
+  Partida" e assim por diante.
 - Entrar em tela cheia leva segundos sem GPU e o canvas fica 12 px menor nesse meio-tempo: medir em laço.
 - O build de produção não tem `__semDesenho`: no teste do aplicativo, uma tela 3D por vez e o iPhone simulado em 1x,
   senão passa do tempo.
@@ -1033,7 +1086,13 @@ sem interface). Os .fbx e o .blend ficam só nesta máquina e não vão pro git.
 
 ## A máquina
 
-- Três dificuldades, escolhidas no "Novo jogo" e gravadas na partida (`dificuldade`; as antigas valem como difícil). O
+- O Mestre (pedido do usuário, 9/12: competir com quem é profissional) é o Stockfish 19 lite de uma linha só, em
+  WebAssembly (`public/motor/`, GPL-3: a licença e de onde veio no LEIA-ME de lá), num Web Worker falando UCI
+  (`jogo/mestre.ts`): a posição em FEN e 1,2 s pra pensar (na blitz, o que o relógio deixa). Carrega no começo da
+  partida (`aquecerMestre`), uma busca por vez; sem resposta em 4 s além do pedido, o motor é descartado e abre de novo.
+  Sem o motor (sem internet na primeira vez), joga como o difícil sem o livro. Não alimenta o aprendizado e não aceita
+  empate na frente (folga 0).
+- As outras três dificuldades, escolhidas no "Novo jogo" e gravadas na partida (`dificuldade`; as antigas valem como difícil). O
   difícil é a máquina de sempre: livro, o que aprendeu e busca de até 6 lances em 0,9 s. O intermediário usa o livro,
   pensa 3 lances e em 20% das vezes sorteia entre os 3 melhores. O fácil pensa 1 lance, não usa o livro e em 40% das
   vezes joga qualquer lance. Só o difícil alimenta o aprendizado: os descuidos dos outros a ensinariam a jogar mal.

@@ -256,6 +256,9 @@ export const marcarPresenca = () => pedir('POST', '/presenca')
 export function avisarQueSaiu() {
   if (sessao && typeof navigator.sendBeacon === 'function') navigator.sendBeacon(`${API}/presenca/sair`, JSON.stringify({ token: sessao.token }))
 }
+/** O bônus das aulas da entrada: `pago` é o que entrou agora (0 se a conta já tinha recebido). */
+export const receberBonusDoTutorial = () => pedir<{ pago: number; oticoins: number }>('POST', '/tutorial/concluir', {})
+
 export const receberConquistas = (ids: string[]) => pedir<{ oticoins: number; novas: string[]; recebidas: string[] }>('POST', '/conquistas/receber', { ids })
 export const enderecoDaFoto = (idJogador: string, versao: string) => `${API}/fotos/${idJogador}?v=${versao}`
 

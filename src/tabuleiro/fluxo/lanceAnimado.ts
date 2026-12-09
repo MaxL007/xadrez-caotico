@@ -6,8 +6,8 @@ import * as THREE from 'three'
 import { Chess, type Square } from 'chess.js'
 import { RelogioDeXadrez } from '../../jogo/relogio'
 import { convocarCristal, cortarAoMeio, rachadurasNoTabuleiro, soltarOCavalo, tornadoDaLua, tremerTabuleiro } from '../combate/efeitosDasArmas'
-import { distanciaDaLuta, type GolpeSemArma, lutarSemArma, sortearGolpeSemArma } from '../combate/lutaSemArma'
-import { tocarSom } from '../../som/sons'
+import { distanciaDaLuta, type GolpeSemArma, inicioDaCorrida, lutarSemArma, sortearGolpeSemArma } from '../combate/lutaSemArma'
+import { tocarSom, tocarUmPasso } from '../../som/sons'
 import { type PartidaXadrez } from '../../dados/xadrezRepo'
 import { type Peca } from '../../conta/personalizacao'
 import { animarAscensao, virarSuave } from '../animacoes/cerimonias'
@@ -20,7 +20,6 @@ import { nocautear, sacudir } from '../combate/nocaute'
 import { lancarFeiticoDoLivro } from '../combate/feiticoDoLivro'
 import { arremessarKunais } from '../combate/kunaiArremessada'
 import { massaDaPeca } from '../sensacao/realismo'
-import { congelar } from '../sensacao/relogioDoJogo'
 import { squareToPosPeca } from '../casas'
 import { ALCANCE_GOLPE, animarAtaqueEspada, animarImpacto, type EstiloAtaque } from '../combate/golpes'
 import { alcanceDaMaca, ARMAS_DA_TORRE, baterComMarreta, cairDaMaca, depoisDeGuardarAArma, esmagarPeca, MACA_ERGUIDA_ATE_MS, MARRETA_PANCADA_MS, ondaDaMarretada, pancadaNoPeito, poeiraDaPancada, prenderPeloPeito, soltarDaMaca } from '../combate/marreta'
@@ -428,8 +427,10 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       const paradaDoCavalo = comLanca ? paradaDaLanca(atacante, vitima) : undefined
       const comEfeitoProprio =
         ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaNoGolpe) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || comLanca
+      // os socos e o chute (sem arma, ou escolhidos na captura): o cavalo luta com as patas
+      const lutaDeMaos = ehRPG && tipoAtacante !== 'n' && !habilidade && armaNoGolpe === 'nenhuma'
       sensacao.comecarLuta(
-        areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao', parada: paradaDoCavalo ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao' }),
+        areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao', parada: paradaDoCavalo ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', salto: lutaDeMaos }),
         peso,
         tomDaTroca(andamento.capturasSeguidas),
       )
@@ -705,27 +706,21 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         const golpe: GolpeSemArma = golpePedido === 'socos' || golpePedido === 'chute' ? golpePedido : sortearGolpeSemArma()
         voltarAoDescanso(atacante)
         armaPrasCostas()
-        // só outro jogo entrando no meio para a luta: um gesto que cai na peça não pode deixar a captura sem fim
-        embainharAntes(atacante, () => vigente() && chegarPerto(distanciaDaLuta(golpe, atacante, vitima), () => {
+        // só outro jogo entrando no meio para a luta: um gesto que cai na peça não pode deixar a captura sem fim. Quem
+        // está longe anda até o começo da corrida; dali corre, pula e acerta (lutaSemArma.ts)
+        embainharAntes(atacante, () => vigente() && chegarPerto(inicioDaCorrida(golpe, atacante, vitima), () => {
           if (!vigente()) return
           pararRPG(atacante)
           const direcaoGolpe = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }
-          // o corpo recua um palmo antes do golpe
-          antecipar(atacante, direcaoGolpe, () => lutarSemArma(atacante, vitima, golpe, vigente, {
-            antes: () => {
-              tocarSom(golpe === 'socos' ? 'soco:jab' : 'chute:ar')
-              if (golpe !== 'socos') return
-              // o jab pega no queixo: a cabeça vai pra trás e a vítima recua meio passo, tonta (não cai ainda)
-              sacudir(vitima, direcaoGolpe, 1)
-              faisca(scene, vitima.position.clone().add(new THREE.Vector3(0, 0.6 * vitima.scale.y, 0)), 0xffffff, 0.3 * vitima.scale.x, 180)
-              congelar(35)
-            },
+          lutarSemArma(atacante, vitima, golpe, vigente, {
+            antes: () => tocarSom('chute:ar'),
+            aoPisar: () => tocarUmPasso(tipoAtacante, true),
             aoAcertar: () => {
               tocarSom(golpe === 'socos' ? 'soco' : 'chute')
-              // o direto no queixo; o chute na barriga, mais forte, dobra o corpo
-              acertar(direcaoGolpe, golpe === 'chute' ? 1.3 : 1.05, golpe === 'chute' ? 0.42 : 0.6, false)
+              // o soco de cima, com o corpo todo, na cabeça; a voadora, com as duas pernas no peito: os dois jogam longe
+              acertar(direcaoGolpe, golpe === 'chute' ? 2.1 : 1.9, golpe === 'chute' ? 0.5 : 0.68, false)
             },
-          }))
+          })
         }))
         return
       }

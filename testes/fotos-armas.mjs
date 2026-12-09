@@ -133,8 +133,8 @@ try {
   })
   // os golpes simples, fortes de verdade, e a vítima jogada pela força (nocaute.ts): o jab que sacode, o direto que
   // arremessa, o voo e a peça estirada; o chute na barriga; e peão contra peão, que joga bem mais perto
-  await fotografar('golpe', { pgn: '1. e4 e5 2. Qh5 a6', de: 'h5', para: 'e5', alvo: 'd5', golpe: 'socos', camera: [4, -30, 72], vestir: {}, momentos: [['soco:jab', 40, 'golpe-jab.png'], ['soco', 0, 'golpe-direto.png'], ['soco', 220, 'golpe-voando.png'], ['soco', 650, 'golpe-no-chao.png']] })
-  await fotografar('chute-rainha', { pgn: '1. e4 e5 2. Qh5 a6', de: 'h5', para: 'e5', alvo: 'd5', golpe: 'chute', camera: [4, -30, 72], vestir: {}, momentos: [['chute:ar', 110, 'chute-rainha-perna.png'], ['chute', 0, 'chute-rainha-acerto.png'], ['chute', 220, 'chute-rainha-voando.png'], ['chute', 650, 'chute-rainha-no-chao.png']] })
+  await fotografar('golpe', { pgn: '1. e4 e5 2. Qh5 a6', de: 'h5', para: 'e5', alvo: 'd5', golpe: 'socos', camera: [4, -30, 72], vestir: {}, momentos: [['chute:ar', 120, 'golpe-pulo.png'], ['soco', 0, 'golpe-direto.png'], ['soco', 220, 'golpe-voando.png'], ['soco', 650, 'golpe-no-chao.png']] })
+  await fotografar('chute-rainha', { pgn: '1. e4 e5 2. Qh5 a6', de: 'h5', para: 'e5', alvo: 'd5', golpe: 'chute', camera: [4, -30, 72], vestir: {}, momentos: [['chute:ar', 200, 'chute-rainha-voadora.png'], ['chute', 0, 'chute-rainha-acerto.png'], ['chute', 220, 'chute-rainha-voando.png'], ['chute', 650, 'chute-rainha-no-chao.png']] })
   await fotografar('golpe-peao', { pgn: '1. e4 d5', de: 'e4', para: 'd5', alvo: 'd5', golpe: 'socos', camera: [3.4, -30, 72], vestir: {}, momentos: [['soco', 160, 'peao-voando.png'], ['soco', 520, 'peao-no-chao.png']] })
   // o Puxão em poses-chave (a mecânica do anime): a base de luta, o impulso, o voo, a pegada, a hélice, o alto, a pancada,
   // o quadro de impacto (em negativo), a pose depois do golpe e a peça afundando
@@ -181,8 +181,8 @@ try {
   await fotografar('empurrao-de-lado', { ...EMPURRAO, alvo: 'g6', camera: [3.4, 10, 80], momentos: [['empurrao:carrega', 700, 'empurrao-de-lado-carga.png'], ['empurrao:solta', 40, 'empurrao-de-lado-palmas.png'], ['empurrao:estouro', 60, 'empurrao-de-lado-estouro.png'], ['empurrao:estouro', 350, 'empurrao-de-lado-voando.png']] })
   // sem arma: os socos e o chute
   const DE_LADO = [3, -40, 74]
-  await fotografar('socos', { ...PEAO, camera: DE_LADO, vestir: {}, golpe: 'socos', momentos: [['soco:jab', 0, 'socos-jab.png'], ['soco', 0, 'socos-direto.png'], ['soco', 350, 'socos-queda.png']] })
-  await fotografar('chute', { ...PEAO, camera: DE_LADO, vestir: {}, golpe: 'chute', momentos: [['chute:ar', 0, 'chute-camara.png'], ['chute', 0, 'chute-acerto.png'], ['chute', 350, 'chute-queda.png']] })
+  await fotografar('socos', { ...PEAO, camera: DE_LADO, vestir: {}, golpe: 'socos', momentos: [['chute:ar', 120, 'socos-pulo.png'], ['soco', 0, 'socos-direto.png'], ['soco', 350, 'socos-queda.png']] })
+  await fotografar('chute', { ...PEAO, camera: DE_LADO, vestir: {}, golpe: 'chute', momentos: [['chute:ar', 150, 'chute-recolhe.png'], ['chute', 0, 'chute-acerto.png'], ['chute', 350, 'chute-queda.png']] })
   await fotografar('chute-torre', { ...TORRE, camera: [3.4, -90, 74], vestir: {}, golpe: 'chute', momentos: [['chute', 0, 'chute-torre.png']] })
   await fotografar('socos-rainha', { pgn: '1. e4 e5 2. Qh5 Nc6', de: 'h5', para: 'f7', camera: [3.4, 100, 74], vestir: {}, golpe: 'socos', momentos: [['soco', 0, 'socos-rainha.png']] })
   // a promoção com equipamentos: eles surgem em volta da peça nova e se prendem nela; no cavalo, o peão recebe o do

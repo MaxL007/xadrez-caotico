@@ -1,6 +1,7 @@
-import { Chess } from 'chess.js'
+import { Chess, type Square } from 'chess.js'
 import { buscarNoLivro, chavePosicao, type LivroDeAberturas } from './pgnBook'
 import { buscarAprendizado, type LanceAprendido } from '../dados/xadrezAprendizadoRepo'
+import { lanceDoMestre } from './mestre'
 
 // valores em centésimos de peão (centipawns) — convenção padrão, casa com as tabelas de posição abaixo
 const VALOR_PECA: Record<string, number> = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 }
@@ -133,8 +134,10 @@ function avaliarNaProfundidade(chess: Chess, profundidade: number, orcamento: Or
 const ORCAMENTO_BUSCA_MS = 900
 const PROFUNDIDADE_MAXIMA = 6
 
-export type Dificuldade = 'facil' | 'intermediario' | 'dificil'
-export const DIFICULDADES: Dificuldade[] = ['facil', 'intermediario', 'dificil']
+export type Dificuldade = 'facil' | 'intermediario' | 'dificil' | 'mestre'
+export const DIFICULDADES: Dificuldade[] = ['facil', 'intermediario', 'dificil', 'mestre']
+/** O tempo de pensar do Mestre, fora da blitz. */
+const TEMPO_DO_MESTRE_MS = 1200
 
 /** Como a máquina joga em cada dificuldade. */
 interface Nivel {
@@ -156,6 +159,8 @@ const NIVEIS: Record<Dificuldade, Nivel> = {
   intermediario: { livro: true, aprendizado: false, profundidade: 3, tempoMs: 450, descuido: 0.2, entre: 3 },
   // tudo o que ela tem: o livro, o que aprendeu e a busca mais funda
   dificil: { livro: true, aprendizado: true, profundidade: PROFUNDIDADE_MAXIMA, tempoMs: ORCAMENTO_BUSCA_MS, descuido: 0, entre: 1 },
+  // o Stockfish (mestre.ts); este nível é só o de reserva, quando o motor não carrega: a busca do difícil, sem o livro
+  mestre: { livro: false, aprendizado: false, profundidade: PROFUNDIDADE_MAXIMA, tempoMs: ORCAMENTO_BUSCA_MS, descuido: 0, entre: 1 },
 }
 
 /** Quanto (em centésimos de peão) a busca desconta, na raiz, de um lance com que a máquina já perdeu mais do que ganhou
@@ -236,6 +241,10 @@ function lerAprendizado(lances: LanceAprendido[] | undefined): { lance: string |
  * `limiteMs`: o tempo máximo da busca, quando o relógio da blitz pede menos que o do nível.
  */
 export async function escolherJogadaDaMaquina(chess: Chess, livro: LivroDeAberturas, dificuldade: Dificuldade = 'dificil', limiteMs?: number): Promise<string | null> {
+  if (dificuldade === 'mestre') {
+    const lance = await lanceDoMestreEmSan(chess, limiteMs ?? TEMPO_DO_MESTRE_MS)
+    if (lance) return lance
+  }
   // na blitz, com o relógio apertado, pensa menos
   const nivel = limiteMs === undefined ? NIVEIS[dificuldade] : { ...NIVEIS[dificuldade], tempoMs: Math.min(NIVEIS[dificuldade].tempoMs, limiteMs) }
   const entradasLivro = nivel.livro ? buscarNoLivro(chess, livro) : null
@@ -253,8 +262,19 @@ export async function escolherJogadaDaMaquina(chess: Chess, livro: LivroDeAbertu
   return jogadaPorBusca(chess, nivel, evitar)
 }
 
+/** O lance do Stockfish, na notação do resto do jogo; null se ele não respondeu ou deu um lance que não vale aqui. */
+async function lanceDoMestreEmSan(chess: Chess, ms: number): Promise<string | null> {
+  const uci = await lanceDoMestre(chess.fen(), ms)
+  if (!uci) return null
+  try {
+    return new Chess(chess.fen()).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san
+  } catch {
+    return null
+  }
+}
+
 /** Até quantos centésimos de peão de vantagem a máquina aceita empatar: quanto mais fácil, mais boazinha. */
-const VANTAGEM_PRA_EMPATAR: Record<Dificuldade, number> = { facil: 300, intermediario: 150, dificil: 50 }
+const VANTAGEM_PRA_EMPATAR: Record<Dificuldade, number> = { facil: 300, intermediario: 150, dificil: 50, mestre: 0 }
 /** Partida longa: depois de 50 lances de cada lado, a máquina aceita o empate com mais folga. */
 const LANCES_DE_PARTIDA_LONGA = 100
 
@@ -273,3 +293,30 @@ export function maquinaAceitaEmpate(chess: Chess, corDaMaquina: 'w' | 'b', dific
 
 /** A máquina dessa dificuldade abre pelo livro (e responde mais rápido enquanto está nele). */
 export const usaLivro = (dificuldade: Dificuldade) => NIVEIS[dificuldade].livro
+
+// --- as ajudas de quem está aprendendo (pedido do usuário, 9/12) ------------------------------------------------------
+
+/** O lance da Dica: a busca do intermediário, sem livro nem descuido. Com menos de um segundo, no celular a busca
+ * parava na primeira profundidade e sugeria lances ruins (g4 na abertura). */
+export function lanceDaDica(chess: Chess): string | null {
+  return jogadaPorBusca(new Chess(chess.fen()), { livro: false, aprendizado: false, profundidade: 3, tempoMs: 900, descuido: 0, entre: 1 })
+}
+
+/**
+ * As peças de `cor` que o adversário pode capturar com lucro agora: atacadas e sem defesa, ou atacadas por uma peça
+ * mais barata. O rei fica de fora (o xeque tem o aviso dele).
+ */
+export function pecasEmPerigo(chess: Chess, cor: 'w' | 'b'): Square[] {
+  const adversario = cor === 'w' ? 'b' : 'w'
+  const emPerigo: Square[] = []
+  for (const linha of chess.board()) {
+    for (const casa of linha) {
+      if (!casa || casa.color !== cor || casa.type === 'k') continue
+      const atacantes = chess.attackers(casa.square, adversario)
+      if (atacantes.length === 0) continue
+      const maisBarato = Math.min(...atacantes.map((de) => VALOR_PECA[chess.get(de)?.type ?? 'k'] || 10_000))
+      if (chess.attackers(casa.square, cor).length === 0 || maisBarato < VALOR_PECA[casa.type]) emPerigo.push(casa.square)
+    }
+  }
+  return emPerigo
+}

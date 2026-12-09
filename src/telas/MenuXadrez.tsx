@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { leveAutomaticamente, type ConfigXadrez, type QualidadeXadrez } from '../jogo/configXadrez'
+import { leveAutomaticamente, NIVEIS, PADROES_DO_NIVEL, type ConfigXadrez, type Nivel, type QualidadeXadrez } from '../jogo/configXadrez'
 import { IDIOMAS, type ChaveTexto, type Idioma, type Traduzir } from '../textos/idiomas'
 import { useResumoDaNuvem } from '../dados/db'
 import { useAmigos, useSessao } from '../dados/servidor'
@@ -18,6 +18,7 @@ import { carregarPersonalizacao } from '../conta/personalizacao'
 import { PainelLoja } from './PainelLoja'
 import { PainelPrivacidade } from './PainelPrivacidade'
 import { marcarPasseioVisto, PasseioInicial, passeioJaVisto, passeioNaAutomacao } from './PasseioInicial'
+import { BONUS_DO_TUTORIAL, receberBonusDasAulas } from '../conta/tutorial'
 import { instalarAplicativo, useAplicativo } from '../app/aplicativo'
 import { avisosJaPerguntados, avisosSuportados, desligarAvisos, ligarAvisos, manterAvisos, marcarAvisosPerguntados, situacaoDosAvisos, type SituacaoDosAvisos } from '../app/notificacoes'
 import { aceitesAvisados, dispensarAvisoDoConvite, guardarAceitesAvisados, guardarPedidosAvisados, marcaDoAceite, pedidosAvisados, useConviteDeAmizade } from '../conta/conviteDeAmizade'
@@ -74,7 +75,8 @@ function Opcoes<T extends string>({
   onMudar,
 }: {
   rotulo: string
-  valor: T
+  /** Null: nenhuma marcada (o nível de quem jogava antes da pergunta existir). */
+  valor: T | null
   opcoes: { id: T; nome: string }[]
   onMudar: (v: T) => void
 }) {
@@ -233,6 +235,44 @@ function PerguntaDosAvisos({ t, idioma }: { t: Traduzir; idioma: Idioma }) {
   )
 }
 
+/** Os testes automáticos não veem a pergunta do nível (o navegador deles avisa que é automático), a não ser que peçam. */
+const perguntaNaAutomacao = () => !navigator.webdriver || !!(window as unknown as { __comPerguntaDoNivel?: boolean }).__comPerguntaDoNivel
+
+/** A pergunta da primeira vez (pedido do usuário, 9/12): quanto a pessoa sabe de xadrez. Vem antes do passeio. */
+function PerguntaDoNivel({ t, onEscolher }: { t: Traduzir; onEscolher: (nivel: Nivel) => void }) {
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(10,6,3,0.72)] p-4" role="dialog" aria-modal="true" aria-labelledby="pergunta-do-nivel" data-pergunta-do-nivel>
+      <div className="w-full max-w-sm rounded-2xl border border-[#e6c675] bg-[#1c120a] p-5 text-[#f5e6c8] shadow-2xl">
+        <h3 id="pergunta-do-nivel" className="font-display text-lg font-semibold text-[#e6c675]">
+          {t('nivel.titulo')}
+        </h3>
+        <p className="mt-1 text-sm text-[#c9b48a]">{t('nivel.texto')}</p>
+        <div className="mt-4 flex flex-col gap-2">
+          {NIVEIS.map((nivel, i) => (
+            <button
+              key={nivel}
+              type="button"
+              autoFocus={i === 0}
+              onClick={() => onEscolher(nivel)}
+              className="rounded-xl border border-[#c9a24a]/60 px-4 py-2.5 text-left transition hover:border-[#e6c675] hover:bg-[#3a2614] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675]"
+              data-escolher-nivel={nivel}
+            >
+              <span className="block font-display text-base font-semibold">{t(`nivel.${nivel}`)}</span>
+              <span className="block text-xs text-[#c9b48a]">{t(`nivel.${nivel}Dica`)}</span>
+              {nivel === 'iniciante' && (
+                <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-[#e6c675]">
+                  <Oticoin tamanho={14} />
+                  {t('nivel.bonus', { n: BONUS_DO_TUTORIAL })}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Configuracoes({
   t,
   config,
@@ -240,6 +280,7 @@ function Configuracoes({
   onImportou,
   onPrivacidade,
   onPasseio,
+  onAulas,
   onConta,
 }: {
   t: Traduzir
@@ -248,6 +289,7 @@ function Configuracoes({
   onImportou: () => void
   onPrivacidade: () => void
   onPasseio: () => void
+  onAulas: () => void
   /** A conta: entrar, ou sair, trocar a senha e excluir (antes era o botão do nome, no canto da tela inicial). */
   onConta: () => void
 }) {
@@ -263,6 +305,17 @@ function Configuracoes({
         <button type="button" className={botaoPequeno} onClick={onConta} data-abrir-conta>
           {t(sessao ? 'menu.gerenciar' : 'menu.entrar')}
         </button>
+      </Linha>
+      <Linha titulo={t('nivel.config')} dica={t('nivel.configDica')}>
+        <Opcoes<Nivel>
+          rotulo={t('nivel.config')}
+          valor={config.nivel ?? null}
+          opcoes={NIVEIS.map((id) => ({ id, nome: t(`nivel.${id}`) }))}
+          onMudar={(nivel) => onConfig({ nivel, ...PADROES_DO_NIVEL[nivel] })}
+        />
+      </Linha>
+      <Linha titulo={t('ajudas.titulo')} dica={t('ajudas.configDica')}>
+        <Alternador rotulo={t('ajudas.titulo')} ligado={config.ajudas} onMudar={(ajudas) => onConfig({ ajudas })} />
       </Linha>
       <Linha titulo={t('config.qualidade')} dica={!config.qualidadeEscolhida && leveAutomaticamente() ? t('config.qualidadeAutomatica') : t(`config.qualidadeDica.${config.qualidade}`)}>
         <Opcoes rotulo={t('config.qualidade')} valor={config.qualidade} opcoes={qualidades} onMudar={(qualidade) => onConfig({ qualidade })} />
@@ -326,6 +379,11 @@ function Configuracoes({
       <Linha titulo={t('passeio.rever')}>
         <button type="button" className={botaoPequeno} onClick={onPasseio} data-rever-passeio>
           {t('passeio.ver')}
+        </button>
+      </Linha>
+      <Linha titulo={t('aulas.rever')}>
+        <button type="button" className={botaoPequeno} onClick={onAulas} data-rever-aulas>
+          {t('aulas.ver')}
         </button>
       </Linha>
       <Linha titulo={t('privacidade.titulo')}>
@@ -518,6 +576,7 @@ export function MenuXadrez({
   voltandoAoPerfil = false,
   onVerDoPerfil,
   onAbrirSalaDoPerfil,
+  onAulas,
 }: {
   t: Traduzir
   config: ConfigXadrez
@@ -544,6 +603,8 @@ export function MenuXadrez({
   /** A partida aberta pelo Perfil: o botão de cima dela vira "Voltar", que volta pra cá. */
   onVerDoPerfil: (partida: PartidaXadrez) => void
   onAbrirSalaDoPerfil: (codigo: string) => void
+  /** As aulas no tabuleiro (a primeira, ou a escolhida). */
+  onAulas: () => void
 }) {
   const sessao = useSessao()
   const { amigos, atualizar: atualizarAmigos } = useAmigos()
@@ -671,19 +732,56 @@ export function MenuXadrez({
               : null
 
   // o passeio da primeira vez: espera o menu aparecer, e quem já jogou não vê (pode rever nas Configurações)
+  // Antes do passeio, a pergunta do nível (só pra quem ainda não respondeu); quem escolhe Iniciante vai direto pras
+  // aulas, e o passeio aparece na volta pro menu
   const [passeio, setPasseio] = useState(false)
+  const [perguntandoNivel, setPerguntandoNivel] = useState(false)
   const jaJogou = temPartida || partidasTerminadas.length > 0 || partidasContraMaquina.length > 0
   useEffect(() => {
-    if (passeioJaVisto() || !passeioNaAutomacao()) return
-    const prazo = window.setTimeout(() => setPasseio(!passeioJaVisto()), 1200)
+    if (passeioJaVisto()) return
+    const perguntar = !config.nivel && perguntaNaAutomacao()
+    if (!perguntar && !passeioNaAutomacao()) return
+    const prazo = window.setTimeout(() => {
+      if (passeioJaVisto()) return
+      if (perguntar) setPerguntandoNivel(true)
+      else setPasseio(true)
+    }, 1200)
     return () => window.clearTimeout(prazo)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só na abertura do menu
   }, [])
   useEffect(() => {
     if (jaJogou && !passeioJaVisto()) {
       marcarPasseioVisto()
       setPasseio(false)
+      setPerguntandoNivel(false)
     }
   }, [jaJogou])
+  function escolherNivel(nivel: Nivel) {
+    onConfig({ nivel, ...PADROES_DO_NIVEL[nivel] })
+    setPerguntandoNivel(false)
+    if (nivel === 'iniciante') onAulas()
+    else if (passeioNaAutomacao()) setPasseio(true)
+  }
+
+  // o bônus das aulas (pedido do usuário, 9/12): quem concluiu sem conta, ou sem internet, recebe aqui quando der
+  const [bonusDasAulas, setBonusDasAulas] = useState(0)
+  useEffect(() => {
+    if (!sessao) return
+    let cancelado = false
+    void receberBonusDasAulas().then((bonus) => {
+      if (cancelado || bonus?.tipo !== 'pago') return
+      setBonusDasAulas(BONUS_DO_TUTORIAL)
+      setConquistas((atual) => atual && { ...atual, oticoins: bonus.oticoins })
+    })
+    return () => {
+      cancelado = true
+    }
+  }, [sessao, sincronizado])
+  useEffect(() => {
+    if (bonusDasAulas === 0) return
+    const prazo = window.setTimeout(() => setBonusDasAulas(0), 7000)
+    return () => window.clearTimeout(prazo)
+  }, [bonusDasAulas])
 
   // o código de recuperação só aparece uma vez: nem Esc nem Voltar fecham essa tela sem querer
   const [mostrandoCodigo, setMostrandoCodigo] = useState(false)
@@ -707,6 +805,7 @@ export function MenuXadrez({
         setPainel('inicio')
         setPasseio(true)
       }}
+      onAulas={onAulas}
     />
   )
   useFecharComEsc(voltar, painel !== 'inicio' && !mostrandoCodigo)
@@ -838,8 +937,14 @@ export function MenuXadrez({
       )}
 
 
-      {painel === 'inicio' && (conquistasNovas.length > 0 || premioDasVitorias > 0 || vitoriasSemPremio > 0 || pedidoNovo || aceiteNovo || textoDoLink) && (
+      {painel === 'inicio' && (conquistasNovas.length > 0 || bonusDasAulas > 0 || premioDasVitorias > 0 || vitoriasSemPremio > 0 || pedidoNovo || aceiteNovo || textoDoLink) && (
         <div className="absolute left-1/2 top-[5.5rem] z-20 flex w-max max-w-[90%] -translate-x-1/2 flex-col items-center gap-2">
+          {bonusDasAulas > 0 && (
+            <div role="status" className={`${avisoFlutuante} px-4 py-2`} data-aviso-bonus-das-aulas>
+              <Oticoin tamanho={34} girando />
+              <span>{t('aula.bonusMenu', { n: bonusDasAulas })}</span>
+            </div>
+          )}
           {premioDasVitorias > 0 && (
             <div role="status" className={`${avisoFlutuante} px-4 py-2`} data-aviso-vitoria>
               <Oticoin tamanho={34} girando />
@@ -907,9 +1012,10 @@ export function MenuXadrez({
         </div>
       )}
 
+      {painel === 'inicio' && perguntandoNivel && <PerguntaDoNivel t={t} onEscolher={escolherNivel} />}
       {painel === 'inicio' && passeio && <PasseioInicial t={t} onFim={() => setPasseio(false)} />}
-      {/* depois de entrar na conta: ativar os avisos? (uma vez só; não por cima do passeio) */}
-      {painel === 'inicio' && !passeio && !mostrandoCodigo && <PerguntaDosAvisos t={t} idioma={config.idioma} />}
+      {/* depois de entrar na conta: ativar os avisos? (uma vez só; não por cima do passeio nem da pergunta do nível) */}
+      {painel === 'inicio' && !passeio && !perguntandoNivel && !mostrandoCodigo && <PerguntaDosAvisos t={t} idioma={config.idioma} />}
 
       {painel !== 'inicio' && (
         <section role="dialog" aria-label={t(TITULOS[painel])} className={painelMenu}>

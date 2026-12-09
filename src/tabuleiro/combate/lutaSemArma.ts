@@ -1,15 +1,19 @@
 import * as THREE from 'three'
 import { girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
+import { fecharPunhos } from '../pecas/punhos'
+import { cabecaDoCavalo } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 
-// A luta de quem não tem arma. Toda peça começa assim (as armas saem pela Loja e pelas conquistas): em vez de brandir
-// uma espada que não está na mão ou de lançar um poder, ela vai até a vítima e bate com o corpo, num jab seguido de um
-// direto ou num chute de frente. A pose vai por cima do clipe da peça, osso por osso, como a marreta da torre: o clipe
-// cuida do resto do corpo (a respiração do Parado) e a luta põe os braços, a perna e o tronco onde o golpe pede.
-// Os golpes são fortes de verdade (pedido do usuário: a queda tem de fazer sentido): o direto vem com o punho puxado pra
-// trás e o tronco torcido, e sai com o corpo todo, um passo pra dentro do soco e o punho passando do ponto; o chute sobe
-// o joelho alto, joga o corpo pra trás e empurra atravessando a vítima, com um pulinho pra frente. A vítima é jogada pela
-// força (nocaute.ts).
+// A luta de quem não tem arma (ou escolheu os socos ou o chute na captura). A pose vai por cima do clipe da peça, osso
+// por osso, como a marreta da torre, e o lugar e o giro da peça inteira também são da luta enquanto ela dura.
+// Os dois golpes começam com uma corrida até a vítima e acabam num pulo (pedido do usuário, 9/12), de punho fechado
+// (punhos.ts):
+// - o soco: no fim da corrida a peça pula com o joelho de trás subindo, a mão da frente apontando e o punho de trás
+//   puxado com o tronco torcido; no ar o tronco gira de uma vez e o punho sai com o corpo todo, de cima pra baixo, e
+//   joga a vítima longe. Ela pousa um pouco adiante, agachada, e volta à guarda;
+// - o chute é uma voadora: no pulo os joelhos recolhem, o corpo deita pra trás e as duas pernas esticam juntas no peito
+//   da vítima. Do peito, a peça quica pra trás, vira de pé no ar e pousa agachada.
+// A vítima é jogada pela força (nocaute.ts), e o lance a manda bem mais longe que antes.
 
 export type GolpeSemArma = 'socos' | 'chute'
 
@@ -21,8 +25,19 @@ export function forcarGolpeSemArma(golpe: GolpeSemArma | null) {
 
 export const sortearGolpeSemArma = (): GolpeSemArma => golpeForcado ?? (Math.random() < 0.5 ? 'socos' : 'chute')
 
-/** Até onde o golpe chega, do centro de quem bate (no tamanho do modelo): o braço é curto, a perna vai mais longe. */
+/** Até onde o golpe chega, do centro de quem bate (no tamanho do modelo): o braço é curto, a perna vai mais longe. A
+ * Dempsey Roll para no alcance dos socos. */
 const ALCANCE: Record<GolpeSemArma, number> = { socos: 0.27, chute: 0.4 }
+/** A corrida antes do golpe (no tamanho do modelo): quem está mais longe anda até o começo dela e corre o resto. */
+const CORRIDA = 1.1
+/** O quanto o pulo cobre, se der (no tamanho do modelo); o resto é corrida. */
+const PULO: Record<GolpeSemArma, number> = { socos: 0.42, chute: 0.5 }
+/** A velocidade no fim da corrida, em tamanhos do modelo por segundo: sai parada e acelera até ela. */
+const VELOCIDADE = 2.6
+/** A peça se agacha e inclina antes de sair correndo. */
+const PREPARO_MS = 120
+/** Os passos da corrida por segundo. */
+const PASSOS_POR_S = 3.4
 /** O cavalo visto de cima (no tamanho do modelo): a cabeça vai até 0,45 na frente, o rabo até 0,32 atrás, e de lado ele
  * tem 0,2. */
 const CAVALO_FRENTE = 0.45
@@ -42,56 +57,100 @@ export function bordaDaVitima(vitima: THREE.Object3D, atacante: THREE.Object3D):
   return 1 / Math.hypot(rumo.z / comprido, rumo.x / CAVALO_LADO)
 }
 
-/** A que distância do centro da vítima quem bate para, pro golpe chegar nela esticado. */
+/** A que distância do centro da vítima quem bate fica no golpe, pra ele chegar nela esticado. */
 export function distanciaDaLuta(golpe: GolpeSemArma, atacante: THREE.Object3D, vitima: THREE.Object3D): number {
   return ALCANCE[golpe] * atacante.scale.x + bordaDaVitima(vitima, atacante) * vitima.scale.x
 }
 
-/** Os instantes de cada golpe, em ms desde o começo: o jab (ou a perna começando a esticar), o acerto e o fim. */
-const TEMPOS: Record<GolpeSemArma, { antes: number; acerto: number; fim: number }> = {
-  socos: { antes: 250, acerto: 560, fim: 1050 },
-  chute: { antes: 330, acerto: 470, fim: 1050 },
+/** Onde a corrida começa: quem está mais longe que isso anda até aqui antes. */
+export function inicioDaCorrida(golpe: GolpeSemArma, atacante: THREE.Object3D, vitima: THREE.Object3D): number {
+  return distanciaDaLuta(golpe, atacante, vitima) + CORRIDA * atacante.scale.x
 }
 
-const OSSOS = ['Spine', 'Spine1', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'RightUpLeg', 'RightLeg']
+/** Os instantes de cada luta, em ms desde o começo: o pulo, o acerto, o pouso e o fim. A corrida dura o que a distância
+ * pede. */
+interface Tempos {
+  pulo: number
+  acerto: number
+  pouso: number
+  fim: number
+}
 
-// as poses, no espaço da peça (ela olha pra +z, e o lado direito fica em -x)
+function temposDoGolpe(golpe: GolpeSemArma, corrida: number): Tempos {
+  const pulo = PREPARO_MS + corrida
+  if (golpe === 'socos') return { pulo, acerto: pulo + 250, pouso: pulo + 360, fim: pulo + 840 }
+  return { pulo, acerto: pulo + 300, pouso: pulo + 680, fim: pulo + 1130 }
+}
+
+const OSSOS = ['Spine', 'Spine1', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg']
+
+// as poses, no espaço da peça (ela olha pra +z, o lado esquerdo fica em +x, e o modelo tem uns 0,75 de altura)
 const CIMA = new THREE.Vector3(0, 1, 0)
 const LADO = new THREE.Vector3(1, 0, 0)
 /** Os punhos na frente do queixo. */
 const GUARDA_ESQ = new THREE.Vector3(0.06, 0.55, 0.12)
 const GUARDA_DIR = new THREE.Vector3(-0.06, 0.53, 0.1)
-/** No chute, o braço direito desce pra trás, pra equilibrar. */
-const EQUILIBRIO_DIR = new THREE.Vector3(-0.17, 0.42, -0.06)
-/** O joelho recolhido no alto, antes de a perna esticar. */
-const CAMARA = new THREE.Vector3(-0.08, 0.3, 0.16)
-/** O punho direito puxado pra trás, carregando o direto. */
-const CARGA_DIR = new THREE.Vector3(-0.13, 0.52, -0.08)
-/** O golpe passa do ponto de contato: atravessa a vítima. */
-const ATRAVESSA = new THREE.Vector3(0, 0, 0.08)
+/** O cotovelo de quem corre vai pra trás. */
+const COTOVELO_ESQ = new THREE.Vector3(0.3, -0.5, -1)
+const COTOVELO_DIR = new THREE.Vector3(-0.3, -0.5, -1)
+/** No soco: a mão da frente apontando pra vítima no pulo, e depois recolhida no peito. */
+const MIRA_ESQ = new THREE.Vector3(0.07, 0.6, 0.24)
+const RECOLHE_ESQ = new THREE.Vector3(0.09, 0.5, 0.05)
+/** O punho direito puxado pra trás, carregando o soco. */
+const CARGA_DIR = new THREE.Vector3(-0.15, 0.57, -0.1)
+/** O soco passa do ponto de contato: atravessa a vítima (no tamanho do modelo). */
+const ATRAVESSA = 0.07
+/** No pulo do soco, o joelho de trás sobe na frente e a outra perna fica pra trás. */
+const JOELHO_NO_PULO = new THREE.Vector3(-0.06, 0.2, 0.1)
+const PERNA_DE_TRAS = new THREE.Vector3(0.06, 0.07, -0.16)
+/** Pousando: um pé na frente do outro. */
+const POUSO_DIR = new THREE.Vector3(-0.06, 0, 0.1)
+const POUSO_ESQ = new THREE.Vector3(0.06, 0, -0.1)
+/** Na voadora: os joelhos recolhidos no começo do pulo, e as pernas esticadas juntas (no corpo deitado, pra frente). */
+const RECOLHIDO = 0.2
+const ESTICADA = new THREE.Vector3(0.045, 0.0, 0.06)
+/** Na voadora, os braços abertos pra trás e pra cima, pra equilibrar. */
+const BRACO_ABERTO = new THREE.Vector3(0.21, 0.6, -0.1)
+/** O quanto o corpo deita pra trás na voadora (rad). */
+const DEITA = 1.3
+/** A volta da voadora: do peito da vítima, a peça quica pra trás isso (no tamanho do modelo). */
+const QUICA = 0.2
+/** A altura do pulo do soco (no tamanho do modelo). */
+const ALTURA_DO_PULO = 0.16
 
 export interface AvisosDaLuta {
-  /** Nos socos, o jab: o primeiro, que não derruba. No chute, a perna começando a esticar. */
+  /** A peça saiu do chão (o pulo do fim da corrida). */
   antes?: () => void
   /** O golpe chegou na vítima. */
   aoAcertar: () => void
+  /** Um pé pisou: os passos da corrida e o pouso. */
+  aoPisar?: () => void
 }
 
 interface Luta {
   peca: THREE.Object3D
   golpe: GolpeSemArma
   inicio: number
+  tempos: Tempos
   /** Os ossos como o clipe deixou neste quadro: a pose da luta é desfeita pra eles antes do quadro seguinte. */
   ossos: OssoSalvo[]
-  /** Onde a peça estava: o passo pra dentro do golpe parte daqui e volta pra cá. */
+  /** Onde a peça estava e pra onde olhava: a corrida parte daqui, e o giro volta pra cá no fim. */
   base: THREE.Vector3
+  giro: THREE.Quaternion
   frente: THREE.Vector3
-  /** Onde cada golpe mira, no espaço da peça. */
-  jab: THREE.Vector3
-  direto: THREE.Vector3
-  chute: THREE.Vector3
+  /** O ponto do mundo onde o golpe acerta: a cabeça no soco, o peito na voadora. */
+  alvo: THREE.Vector3
+  /** O quanto a peça anda até o pulo, e até o acerto (no soco, o centro dela; na voadora, os pés). */
+  corrida: number
+  noAcerto: number
+  /** A duração da corrida, em ms. */
+  correndo: number
+  pisadas: number
   avisou: boolean
   acertou: boolean
+  pousou: boolean
+  /** A peça já estava em pose de habilidade antes: não é a luta que tira a marca no fim. */
+  jaEmPose: boolean
   continua: () => boolean
   avisos: AvisosDaLuta
 }
@@ -104,27 +163,56 @@ const sobe = (t: number, de: number, ate: number) => suave(Math.min(1, Math.max(
 const entre = (a: THREE.Vector3, b: THREE.Vector3, t: number) => a.clone().lerp(b, t)
 /** Sai de uma vez e assenta no fim (o golpe estalando), entre `de` e `ate`. */
 const estala = (t: number, de: number, ate: number) => 1 - (1 - Math.min(1, Math.max(0, (t - de) / (ate - de)))) ** 3
+/** De 0 a 1 entre `de` e `ate`, sem curva. */
+const fracao = (t: number, de: number, ate: number) => Math.min(1, Math.max(0, (t - de) / Math.max(1, ate - de)))
 
-/** Começa o golpe, com quem bate já virado pra vítima e perto dela (`distanciaDaLuta`). `continua` falso (outro lance
+/** Começa o golpe, com quem bate já virado pra vítima (a até `inicioDaCorrida` dela). `continua` falso (outro lance
  * entrou no meio) larga a pose sem acertar. */
 export function lutarSemArma(peca: THREE.Object3D, vitima: THREE.Object3D, golpe: GolpeSemArma, continua: () => boolean, avisos: AvisosDaLuta) {
   peca.updateWorldMatrix(true, true)
-  // o peito da vítima, visto de quem bate; muito alto ou muito baixo, o golpe fica onde um corpo alcança
-  const peito = peca.worldToLocal(vitima.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.48 * vitima.scale.y, 0)))
-  const altura = THREE.MathUtils.clamp(peito.y, 0.42, 0.62)
-  const frente = Math.max(peito.z, 0.3)
+  vitima.updateWorldMatrix(true, true)
+  const daPeca = peca.getWorldPosition(new THREE.Vector3())
+  const daVitima = vitima.getWorldPosition(new THREE.Vector3())
+  const frente = daVitima.clone().sub(daPeca).setY(0)
+  const distancia = frente.length()
+  if (distancia > 1e-4) frente.divideScalar(distancia)
+  else frente.set(0, 0, 1).transformDirection(peca.matrixWorld).setY(0).normalize()
+  const escala = peca.scale.x
+  const tamanho = vitima.scale.y
+  // no cavalo, o golpe pega na cabeça dele, que vem na frente; nos outros, o soco vai na cabeça e a voadora no peito
+  const cabecaDoCavaloAqui = cabecaDoCavalo(vitima)
+  const cabeca = ossoRPG(vitima, 'Head')
+  const alvo =
+    golpe === 'socos'
+      ? (cabecaDoCavaloAqui ?? (cabeca ? cabeca.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.03 * tamanho, 0)) : daVitima.clone().add(new THREE.Vector3(0, 0.66 * tamanho, 0))))
+      : (cabecaDoCavaloAqui?.sub(new THREE.Vector3(0, 0.1 * tamanho, 0)) ?? daVitima.clone().add(new THREE.Vector3(0, 0.42 * tamanho, 0)))
+  const borda = bordaDaVitima(vitima, peca) * vitima.scale.x
+  const noAcerto = golpe === 'socos' ? Math.max(0, distancia - distanciaDaLuta('socos', peca, vitima)) : Math.max(0.1 * escala, distancia - borda - 0.02 * tamanho)
+  const corrida = Math.max(0, noAcerto - PULO[golpe] * escala)
+  // sai parada e acelera até a velocidade do fim: o tempo de andar `corrida` assim
+  const correndo = corrida > 0.01 * escala ? THREE.MathUtils.clamp(((2 * corrida) / (VELOCIDADE * escala)) * 1000, 150, 1000) : 0
+  const jaEmPose = Boolean(peca.userData.poseDeHabilidade)
+  // a inércia de quem anda não mexe na peça que corre e pula aqui
+  peca.userData.poseDeHabilidade = true
+  fecharPunhos(peca, true)
   lutas.add({
     peca,
     golpe,
     inicio: agoraDoJogo(),
+    tempos: temposDoGolpe(golpe, correndo),
     ossos: salvarOssos(peca, OSSOS),
     base: peca.position.clone(),
-    frente: new THREE.Vector3(0, 0, 1).transformDirection(peca.matrixWorld).setY(0).normalize(),
-    jab: new THREE.Vector3(0.03, altura + 0.02, frente),
-    direto: new THREE.Vector3(-0.02, altura, frente),
-    chute: new THREE.Vector3(-0.04, THREE.MathUtils.clamp(peito.y * 0.62, 0.22, 0.36), frente),
+    giro: peca.quaternion.clone(),
+    frente,
+    alvo,
+    corrida,
+    noAcerto,
+    correndo,
+    pisadas: 0,
     avisou: false,
     acertou: false,
+    pousou: false,
+    jaEmPose,
     continua,
     avisos,
   })
@@ -140,39 +228,175 @@ function girarTronco(peca: THREE.Object3D, eixoNaPeca: THREE.Vector3, angulo: nu
   }
 }
 
-/** O corpo pra frente (o passo pra dentro do golpe) ou pra trás (o peso carregando), a partir de onde estava. */
-function avancar(l: Luta, quanto: number) {
-  l.peca.position.copy(l.base).addScaledVector(l.frente, quanto * l.peca.scale.x)
+/** Onde a peça está: `anda` pra frente desde a base, `sobe` do chão (no mundo) e `deita` pra trás em volta dos pés. */
+function porNoLugar(l: Luta, anda: number, sobe: number, deita = 0) {
+  l.peca.position.copy(l.base).addScaledVector(l.frente, anda)
+  l.peca.position.y += sobe
+  l.peca.quaternion.copy(l.giro)
+  if (deita) l.peca.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(LADO, -deita))
   l.peca.updateWorldMatrix(true, true)
 }
 
-function posar(l: Luta, t: number) {
-  const { peca } = l
-  const noMundo = (v: THREE.Vector3) => peca.localToWorld(v.clone())
-  if (l.golpe === 'socos') {
-    const guarda = sobe(t, 0, 140) * (1 - sobe(t, 780, 1050))
-    const jab = sobe(t, 140, 250) * (1 - sobe(t, 265, 350))
-    // o direto: o punho vai pra trás e o tronco torce (a carga), e sai de uma vez com o corpo todo, passando do ponto
-    const carga = sobe(t, 300, 440) * (1 - sobe(t, 440, 520))
-    const direto = estala(t, 440, 560) * (1 - sobe(t, 700, 880))
-    avancar(l, 0.08 * direto - 0.03 * carga)
-    girarTronco(peca, CIMA, (0.85 * direto - 0.4 * carga - 0.2 * jab) * guarda)
-    girarTronco(peca, LADO, (0.3 * direto - 0.08 * carga) * guarda)
-    levarBracoAte(peca, 'Left', noMundo(entre(GUARDA_ESQ, l.jab, jab)), guarda)
-    levarBracoAte(peca, 'Right', noMundo(entre(entre(GUARDA_DIR, CARGA_DIR, carga), l.direto.clone().add(ATRAVESSA), direto)), guarda)
-    return
+/** Os pés correndo: cada um vai pra frente no ar e volta pelo chão; `agacha` desce o corpo (os pés ficam no chão). */
+function pernasCorrendo(l: Luta, fase: number, peso: number, agacha: number) {
+  const noMundo = (v: THREE.Vector3) => l.peca.localToWorld(v)
+  for (const [lado, x, desvio] of [
+    ['Left', 0.06, 0],
+    ['Right', -0.06, Math.PI],
+  ] as const) {
+    const f = fase + desvio
+    levarPernaAte(l.peca, lado, noMundo(new THREE.Vector3(x, agacha + 0.1 * Math.max(0, Math.cos(f)), 0.13 * Math.sin(f))), peso)
   }
-  const guarda = sobe(t, 0, 160) * (1 - sobe(t, 780, 1050))
-  // o joelho sobe alto (a carga), a perna estica de uma vez e empurra atravessando a vítima
-  const perna = sobe(t, 60, 300) * (1 - sobe(t, 700, 900))
-  const estica = estala(t, 330, 470) * (1 - sobe(t, 600, 760))
-  avancar(l, 0.07 * estica - 0.02 * perna * (1 - estica))
-  // o tronco vai pra trás pra perna ir alto, e o quadril gira um pouco pra empurrar
-  girarTronco(peca, LADO, -(0.12 * perna + 0.38 * estica))
-  girarTronco(peca, CIMA, -0.15 * estica)
-  levarPernaAte(peca, 'Right', noMundo(entre(CAMARA, l.chute.clone().add(ATRAVESSA), estica)), perna)
-  levarBracoAte(peca, 'Left', noMundo(GUARDA_ESQ), guarda)
-  levarBracoAte(peca, 'Right', noMundo(entre(GUARDA_DIR, EQUILIBRIO_DIR, estica)), guarda)
+}
+
+/** Os braços de quem corre: cotovelo dobrado, cada mão indo com a perna do outro lado. */
+function bracosCorrendo(l: Luta, fase: number, peso: number) {
+  const noMundo = (v: THREE.Vector3) => l.peca.localToWorld(v)
+  levarBracoAte(l.peca, 'Left', noMundo(new THREE.Vector3(0.13, 0.44 + 0.03 * Math.sin(fase + Math.PI), 0.02 + 0.11 * Math.sin(fase + Math.PI))), peso, COTOVELO_ESQ)
+  levarBracoAte(l.peca, 'Right', noMundo(new THREE.Vector3(-0.13, 0.44 + 0.03 * Math.sin(fase), 0.02 + 0.11 * Math.sin(fase))), peso, COTOVELO_DIR)
+}
+
+/** Os dois pés no chão, com o corpo `agacha` mais baixo. */
+function pernasNoChao(l: Luta, esquerdo: THREE.Vector3, direito: THREE.Vector3, agacha: number, peso: number) {
+  levarPernaAte(l.peca, 'Left', l.peca.localToWorld(esquerdo.clone().setY(esquerdo.y + agacha)), peso)
+  levarPernaAte(l.peca, 'Right', l.peca.localToWorld(direito.clone().setY(direito.y + agacha)), peso)
+}
+
+/** O preparo e a corrida, iguais nos dois golpes: devolve a fase dos passos. */
+function correr(l: Luta, t: number): number {
+  const escala = l.peca.scale.x
+  const preparo = sobe(t, 0, PREPARO_MS)
+  const u = fracao(t, PREPARO_MS, PREPARO_MS + l.correndo)
+  // os passos começam no fim do preparo; a fase segue no pulo, pra a pose do pulo sair da passada
+  const fase = Math.max(0, t - PREPARO_MS) * 0.001 * PASSOS_POR_S * 2 * Math.PI
+  const agacha = 0.035 * preparo
+  porNoLugar(l, l.corrida * u * u, -agacha * escala)
+  return fase
+}
+
+function avisarPisadas(l: Luta, fase: number) {
+  // um pé pisa a cada meia volta da fase (quando ele para de subir e começa a voltar pelo chão)
+  const pisadas = fase < Math.PI / 2 ? 0 : Math.floor((fase - Math.PI / 2) / Math.PI) + 1
+  if (pisadas > l.pisadas) {
+    l.pisadas = pisadas
+    l.avisos.aoPisar?.()
+  }
+}
+
+/** O quanto a pose do pulo já entrou (no lugar da corrida) e o quanto a luta ainda segura a pose (solta no fim, pro
+ * clipe assumir sem tranco). */
+function pesos(l: Luta, t: number) {
+  const noPulo = sobe(t, l.tempos.pulo - 60, l.tempos.pulo + 40)
+  const fica = 1 - sobe(t, l.tempos.fim - 170, l.tempos.fim)
+  return { noPulo, corre: sobe(t, 0, PREPARO_MS) * (1 - noPulo), fica }
+}
+
+function posarSoco(l: Luta, t: number) {
+  const { peca, tempos } = l
+  const escala = peca.scale.x
+  const noMundo = (v: THREE.Vector3) => peca.localToWorld(v.clone())
+  const fase = correr(l, t)
+  const { noPulo, corre, fica } = pesos(l, t)
+  if (t < tempos.pulo) avisarPisadas(l, fase)
+
+  // o pulo: o corpo sobe e desce num arco, e anda do fim da corrida até o acerto; depois do acerto, só um pouco mais.
+  // Pousando, o corpo desce dobrando os joelhos e volta a subir
+  const agacha = 0.075 * estala(t, tempos.pouso, tempos.pouso + 80) * (1 - sobe(t, tempos.pouso + 130, tempos.fim - 60))
+  if (t >= tempos.pulo) {
+    const u = fracao(t, tempos.pulo, tempos.pouso)
+    const anda = t < tempos.acerto ? l.corrida + (l.noAcerto - l.corrida) * fracao(t, tempos.pulo, tempos.acerto) : l.noAcerto + 0.05 * escala * sobe(t, tempos.acerto, tempos.pouso)
+    porNoLugar(l, anda, (t < tempos.pouso ? 4 * ALTURA_DO_PULO * u * (1 - u) : -agacha) * escala)
+  }
+  // as pernas: correndo; no pulo, o joelho de trás sobe na frente e a outra fica pra trás; pousando, um pé na frente
+  if (corre > 0.01) pernasCorrendo(l, fase, corre, 0.035 * sobe(t, 0, PREPARO_MS))
+  const recolhe = noPulo * (1 - sobe(t, tempos.pouso - 110, tempos.pouso))
+  if (recolhe > 0.01) {
+    levarPernaAte(peca, 'Right', noMundo(JOELHO_NO_PULO), recolhe)
+    levarPernaAte(peca, 'Left', noMundo(PERNA_DE_TRAS), recolhe)
+  }
+  const pousado = sobe(t, tempos.pouso - 110, tempos.pouso) * fica
+  if (pousado > 0.01) pernasNoChao(l, POUSO_ESQ, POUSO_DIR, agacha, pousado)
+
+  // o tronco: inclinado pra frente correndo; no pulo torce pra trás (o ombro direito carregando) e gira de uma vez no soco
+  const carga = sobe(t, tempos.pulo - 30, tempos.pulo + 140) * (1 - sobe(t, tempos.acerto - 75, tempos.acerto - 20))
+  const soco = estala(t, tempos.acerto - 75, tempos.acerto) * (1 - sobe(t, tempos.pouso + 180, tempos.fim))
+  const guarda = sobe(t, tempos.pouso + 120, tempos.fim - 120)
+  girarTronco(peca, LADO, 0.28 * corre + 0.12 * carga + 0.32 * soco)
+  girarTronco(peca, CIMA, -0.75 * carga + 1.05 * soco)
+
+  // os braços: correndo; no pulo, a esquerda aponta e a direita puxa; no soco, a direita sai e a esquerda recolhe
+  if (corre > 0.01) bracosCorrendo(l, fase, corre)
+  const pulo = noPulo * fica
+  if (pulo > 0.01) {
+    const alvoDoSoco = l.alvo.clone().addScaledVector(l.frente, ATRAVESSA * escala)
+    const esquerda = entre(entre(entre(GUARDA_ESQ, MIRA_ESQ, sobe(t, tempos.pulo - 40, tempos.pulo + 120)), RECOLHE_ESQ, soco), GUARDA_ESQ, guarda)
+    const direita = noMundo(entre(CARGA_DIR, GUARDA_DIR, guarda)).lerp(alvoDoSoco, soco * (1 - guarda))
+    levarBracoAte(peca, 'Left', noMundo(esquerda), pulo)
+    levarBracoAte(peca, 'Right', direita, pulo)
+  }
+}
+
+function posarVoadora(l: Luta, t: number) {
+  const { peca, tempos } = l
+  const escala = peca.scale.x
+  const noMundo = (v: THREE.Vector3) => peca.localToWorld(v.clone())
+  const fase = correr(l, t)
+  const { noPulo, corre, fica } = pesos(l, t)
+  if (t < tempos.pulo) avisarPisadas(l, fase)
+  // a altura dos pés no acerto: o peito da vítima
+  const noPeito = l.alvo.y - l.base.y
+  let anda = l.corrida
+  let altura = 0
+  let deita = 0
+  let estica = 0
+  let pousa = 0
+  if (t >= tempos.pulo && t < tempos.acerto) {
+    // subindo: os pés vão do chão ao peito, o corpo deita pra trás, os joelhos recolhem e esticam juntos no fim
+    const u = fracao(t, tempos.pulo, tempos.acerto)
+    anda = l.corrida + (l.noAcerto - l.corrida) * u
+    altura = noPeito * (1 - (1 - u) * (1 - u))
+    deita = DEITA * sobe(u, 0.05, 0.8)
+    estica = estala(t, tempos.pulo + 0.45 * (tempos.acerto - tempos.pulo), tempos.acerto)
+  } else if (t >= tempos.acerto) {
+    // a volta: do peito, quica pra trás e cai, virando de pé no ar; pousa agachada e se levanta
+    const v = fracao(t, tempos.acerto, tempos.pouso)
+    anda = l.noAcerto - QUICA * escala * (1 - (1 - v) * (1 - v))
+    altura = noPeito * (1 - v * v)
+    deita = DEITA * (1 - sobe(v, 0, 0.85))
+    estica = 1 - sobe(v, 0.05, 0.5)
+    pousa = sobe(v, 0.35, 0.95)
+  }
+  const agacha = 0.09 * estala(t, tempos.pouso, tempos.pouso + 80) * (1 - sobe(t, tempos.pouso + 150, tempos.fim - 60))
+  if (t >= tempos.pulo) porNoLugar(l, anda, t >= tempos.pouso ? -agacha * escala : altura, deita)
+  // as pernas: correndo; recolhidas no pulo, esticadas juntas pra frente do corpo e, pousando, com os pés no chão
+  if (corre > 0.01) pernasCorrendo(l, fase, corre, 0.035 * sobe(t, 0, PREPARO_MS))
+  const noAr = noPulo * (1 - pousa)
+  if (noAr > 0.01) {
+    for (const [lado, x] of [
+      ['Left', 1],
+      ['Right', -1],
+    ] as const) {
+      const joelho = new THREE.Vector3(0.06 * x, RECOLHIDO, 0.1)
+      levarPernaAte(peca, lado, noMundo(entre(joelho, new THREE.Vector3(ESTICADA.x * x, ESTICADA.y, ESTICADA.z), estica)), noAr)
+    }
+  }
+  if (pousa * fica > 0.01) pernasNoChao(l, new THREE.Vector3(0.07, 0, -0.02), new THREE.Vector3(-0.07, 0, 0.04), agacha, pousa * fica)
+  // o tronco: inclinado correndo; no ar dobra pra frente (a cabeça olha a vítima) e, pousando, segue um pouco curvado
+  const curvado = sobe(t, tempos.pouso - 60, tempos.pouso) * (1 - sobe(t, tempos.pouso, tempos.fim))
+  girarTronco(peca, LADO, 0.28 * corre + 0.32 * (deita / DEITA) + 0.18 * curvado)
+  // os braços: correndo; abertos pra trás no ar; na guarda no pouso
+  if (corre > 0.01) bracosCorrendo(l, fase, corre)
+  const abertos = noPulo * (1 - sobe(t, tempos.pouso - 40, tempos.pouso + 200))
+  const pulo = noPulo * fica
+  if (pulo > 0.01) {
+    for (const [lado, x] of [
+      ['Left', 1],
+      ['Right', -1],
+    ] as const) {
+      const guarda = lado === 'Left' ? GUARDA_ESQ : GUARDA_DIR
+      levarBracoAte(peca, lado, noMundo(entre(guarda, new THREE.Vector3(BRACO_ABERTO.x * x, BRACO_ABERTO.y, BRACO_ABERTO.z), abertos)), pulo)
+    }
+  }
 }
 
 /** A peça está no meio de um golpe: nessa hora não começa um gesto. */
@@ -186,17 +410,25 @@ export function desfazerPosesDasLutas() {
   for (const l of lutas) restaurarOssos(l.ossos)
 }
 
+/** O fim da luta (ou ela cortada no meio): a peça fica onde chegou, no chão, virada como estava, de mãos abertas. */
+function terminar(l: Luta) {
+  l.peca.position.y = l.base.y
+  l.peca.quaternion.copy(l.giro)
+  if (!l.jaEmPose) delete l.peca.userData.poseDeHabilidade
+  fecharPunhos(l.peca, false)
+  lutas.delete(l)
+}
+
 /** Depois dos clipes, a cada quadro: a pose da luta precisa ser a última a mexer nos ossos. */
 export function atualizarLutas(agora: number) {
   for (const l of lutas) {
     if (!l.continua() || !l.peca.parent) {
-      l.peca.position.copy(l.base)
-      lutas.delete(l)
+      terminar(l)
       continue
     }
     const t = agora - l.inicio
-    const tempos = TEMPOS[l.golpe]
-    if (!l.avisou && t >= tempos.antes) {
+    const { tempos } = l
+    if (!l.avisou && t >= tempos.pulo) {
       l.avisou = true
       l.avisos.antes?.()
     }
@@ -204,12 +436,16 @@ export function atualizarLutas(agora: number) {
       l.acertou = true
       l.avisos.aoAcertar()
     }
+    if (!l.pousou && t >= tempos.pouso) {
+      l.pousou = true
+      l.avisos.aoPisar?.()
+    }
     if (t >= tempos.fim) {
-      l.peca.position.copy(l.base)
-      lutas.delete(l)
+      terminar(l)
       continue
     }
     l.ossos = salvarOssos(l.peca, OSSOS)
-    posar(l, t)
+    if (l.golpe === 'socos') posarSoco(l, t)
+    else posarVoadora(l, t)
   }
 }

@@ -62,10 +62,10 @@ try {
   await page.waitForTimeout(2500)
 
   await page.locator('main').getByRole('button', { name: /^Amigos/ }).click()
-  await page.getByRole('button', { name: 'Criar uma conta' }).click()
-  await page.getByLabel('Nome de jogador').fill(nomeTela)
+  await page.getByRole('button', { name: 'Criar Uma Conta' }).click()
+  await page.getByLabel('Nome De Jogador').fill(nomeTela)
   await page.getByLabel('Senha', { exact: true }).fill(SENHA)
-  await page.getByLabel('Repita a senha').fill(SENHA)
+  await page.getByLabel('Repita A Senha').fill(SENHA)
   await botao('Criar conta').click()
   await page.locator('[data-codigo-recuperacao]').waitFor()
   conferir('cria a conta pela tela do site publicado', true)
@@ -117,7 +117,7 @@ try {
   conferir('o lance do adversário chega ao tabuleiro e a vez volta', true)
 
   ws.send(JSON.stringify({ t: 'desistir' }))
-  await page.getByText(`${nomeRival} desistiu. Você venceu!`).first().waitFor({ timeout: 60000 })
+  await page.getByText(`${nomeRival} Desistiu. Você Venceu!`).first().waitFor({ timeout: 60000 })
   conferir('o adversário desiste e a tela mostra a vitória', true)
   await page.screenshot({ path: path.join(FOTOS, 'publicado-fim.png'), timeout: 150000 }).catch(() => console.log('  (sem foto)'))
   const reais = erros.filter((e) => !/status of 401|status of 404/.test(e))

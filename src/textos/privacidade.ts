@@ -2,6 +2,7 @@
 // de `atualizado` nos três idiomas.
 
 import type { Idioma } from './idiomas'
+import { comMaiusculas } from './maiusculas'
 
 export const PAGINA_DO_PROJETO = 'https://github.com/MaxL007/xadrez-caotico/issues'
 
@@ -240,4 +241,15 @@ const ES: TextoDePrivacidade = {
   linkContato: 'Página del proyecto',
 }
 
-export const PRIVACIDADE: Record<Idioma, TextoDePrivacidade> = { 'pt-BR': PT, en: EN, es: ES }
+/** Com as maiúsculas no começo das palavras, como todo texto do jogo. */
+function comoNoJogo(texto: TextoDePrivacidade): TextoDePrivacidade {
+  return {
+    atualizado: comMaiusculas(texto.atualizado),
+    introducao: comMaiusculas(texto.introducao),
+    secoes: texto.secoes.map((secao) => ({ titulo: comMaiusculas(secao.titulo), paragrafos: secao.paragrafos.map(comMaiusculas) })),
+    contato: comMaiusculas(texto.contato),
+    linkContato: comMaiusculas(texto.linkContato),
+  }
+}
+
+export const PRIVACIDADE: Record<Idioma, TextoDePrivacidade> = { 'pt-BR': comoNoJogo(PT), en: comoNoJogo(EN), es: comoNoJogo(ES) }

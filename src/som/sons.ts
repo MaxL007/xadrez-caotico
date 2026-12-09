@@ -998,13 +998,6 @@ export const SONS: Record<string, (s: Saida) => number> = {
     return 1.7
   },
   // --- a luta sem arma
-  // o jab: o braço cortando o ar e o punho estalando leve
-  'soco:jab': (s) => {
-    sopro(s, { ataque: 0.01, dur: 0.07, vol: 0.13, freq: 900, ate: 2600, q: 1.2 })
-    pancada(s, 230, 130, 0.05, 0.24, 0.05)
-    sopro(s, { inicio: 0.05, dur: 0.02, vol: 0.08, freq: 2200, q: 2 })
-    return 0.2
-  },
   // o direto: o ar mais grosso e o punho batendo seco e pesado
   soco: (s) => {
     sopro(s, { ataque: 0.02, dur: 0.09, vol: 0.18, freq: 650, ate: 2300, q: 1 })
@@ -1012,7 +1005,7 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sopro(s, { inicio: 0.06, dur: 0.05, vol: 0.12, filtro: 'lowpass', freq: 1500 })
     return 0.35
   },
-  // a perna esticando: um arrasto de pano no ar
+  // o pulo do fim da corrida, no soco e na voadora: um arrasto de pano no ar
   'chute:ar': (s) => {
     sopro(s, { ataque: 0.05, dur: 0.12, vol: 0.16, freq: 420, ate: 1700, q: 0.9 })
     return 0.2

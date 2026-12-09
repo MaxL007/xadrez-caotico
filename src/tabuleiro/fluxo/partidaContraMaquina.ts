@@ -139,7 +139,8 @@ export function criarPartidaContraMaquina(dependencias: DependenciasDaPartida) {
   }
 
   function jogarLanceDaMaquina() {
-    if (partidaDesistida() || salaRef.current) return
+    // sem partida (a tela inicial, a prévia da Loja, as aulas), a máquina não joga
+    if (!partidaAtualRef.current || partidaDesistida() || salaRef.current) return
     const chess = chessRef.current
     // vezDaMaquinaRef.current já true = já tem um cálculo de lance em andamento — chamar de
     // novo nesse meio-tempo (ex: efeito remontado em dev) faria duas buscas concorrentes brigando

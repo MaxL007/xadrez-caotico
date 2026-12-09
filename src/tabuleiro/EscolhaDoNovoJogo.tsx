@@ -39,7 +39,7 @@ export function EscolhaDoNovoJogo({
         {adversario === null && (
           <div className="mb-4" data-dificuldade>
             <p className="mb-1.5 text-xs font-semibold text-ink-700">{t('dificuldade.titulo')}</p>
-            <div role="radiogroup" aria-label={t('dificuldade.titulo')} className="grid grid-cols-3 gap-1.5">
+            <div role="radiogroup" aria-label={t('dificuldade.titulo')} className="grid grid-cols-2 gap-1.5">
               {DIFICULDADES.map((nivel) => (
                 <button
                   key={nivel}

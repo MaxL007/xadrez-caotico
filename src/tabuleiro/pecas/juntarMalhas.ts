@@ -10,6 +10,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // Ficam de fora as que acendem e apagam no jogo: a arma na mão, na bainha e nas costas da torre (as camadas `naMao`,
 // `naBainha` e `nasCostas` dos equipamentos), a katana do modelo e a peça da promoção, vestida parte por parte (cada
 // parte aparece sozinha).
+//
+// As mãos abertas e os punhos fechados (punhos.ts) entram juntos, mesmo os punhos escondidos: as abertas no começo da
+// malha junta e os punhos no fim, e o trecho desenhado (`drawRange`) troca uma pela outra sem desenho a mais.
 
 /** As malhas do modelo que acendem e apagam (a katana do modelo e a bainha dela). */
 const DO_MODELO_QUE_ALTERNAM = new Set(['EspadaLamina', 'EspadaCabo', 'CaboBainha', 'BainhaKatana'])
@@ -40,6 +43,18 @@ function prepararGeometria(geometria: THREE.BufferGeometry, nomes: string[]): TH
   return copia
 }
 
+const MAOS_ABERTAS = 'vestimenta:maoAberta:'
+const PUNHOS = 'vestimenta:maoFechada:'
+/** As mãos abertas primeiro e os punhos por último. */
+const ordemDasMaos = (malha: THREE.Object3D) => (malha.name.startsWith(MAOS_ABERTAS) ? 0 : malha.name.startsWith(PUNHOS) ? 2 : 1)
+
+/** Na malha junta, quantos índices do começo são das mãos abertas e quantos do fim, dos punhos. */
+export interface TrechosDasMaos {
+  abertas: number
+  fechadas: number
+  total: number
+}
+
 const quase = (a: THREE.Matrix4, b: THREE.Matrix4) => a.elements.every((x, i) => Math.abs(x - b.elements[i]) < 1e-5)
 
 /** Deformam igual: os mesmos ossos, na mesma ordem e com a mesma pose de ligação. A cópia do modelo dá a cada malha um
@@ -53,7 +68,7 @@ function mesmoEsqueleto(a: THREE.Skeleton, b: THREE.Skeleton): boolean {
 export function juntarMalhasPorMaterial(peca: THREE.Object3D) {
   const porMaterial = new Map<THREE.Material, THREE.SkinnedMesh[]>()
   peca.traverse((objeto) => {
-    if (!(objeto instanceof THREE.SkinnedMesh) || !objeto.visible || Array.isArray(objeto.material)) return
+    if (!(objeto instanceof THREE.SkinnedMesh) || (!objeto.visible && !objeto.name.startsWith(PUNHOS)) || Array.isArray(objeto.material)) return
     if (/^vestimenta:(naMao|naBainha|nasCostas|suporte):/.test(objeto.name) || DO_MODELO_QUE_ALTERNAM.has(objeto.userData.material as string)) return
     const lista = porMaterial.get(objeto.material) ?? []
     lista.push(objeto)
@@ -62,7 +77,9 @@ export function juntarMalhasPorMaterial(peca: THREE.Object3D) {
   for (const [material, todas] of porMaterial) {
     const base = todas[0]
     // só as que deformam igual: o mesmo pai, o mesmo esqueleto, a mesma pose de ligação e o mesmo lugar
-    const malhas = todas.filter((m) => m.parent === base.parent && mesmoEsqueleto(m.skeleton, base.skeleton) && quase(m.bindMatrix, base.bindMatrix) && quase(m.matrix, base.matrix))
+    const malhas = todas
+      .filter((m) => m.parent === base.parent && mesmoEsqueleto(m.skeleton, base.skeleton) && quase(m.bindMatrix, base.bindMatrix) && quase(m.matrix, base.matrix))
+      .sort((a, b) => ordemDasMaos(a) - ordemDasMaos(b))
     if (malhas.length < 2 || !base.parent) continue
     const nomes = ['position', 'normal', 'skinIndex', 'skinWeight', ...(usaTextura(material) ? ['uv'] : [])]
     const geometrias = malhas.map((m) => prepararGeometria(m.geometry, nomes))
@@ -70,6 +87,13 @@ export function juntarMalhasPorMaterial(peca: THREE.Object3D) {
     const geometria = mergeGeometries(geometrias as THREE.BufferGeometry[])
     if (!geometria) continue
     const junta = new THREE.SkinnedMesh(geometria, material)
+    const indices = (i: number) => (geometrias[i] as THREE.BufferGeometry).getIndex()?.count ?? 0
+    const abertas = malhas[0].name.startsWith(MAOS_ABERTAS) ? indices(0) : 0
+    const fechadas = malhas[malhas.length - 1].name.startsWith(PUNHOS) ? indices(malhas.length - 1) : 0
+    if (abertas && fechadas) {
+      junta.userData.punhos = { abertas, fechadas, total: geometria.getIndex()?.count ?? 0 } satisfies TrechosDasMaos
+      geometria.setDrawRange(0, junta.userData.punhos.total - fechadas)
+    }
     junta.name = `juntas:${malhas.map((m) => m.name || String(m.userData.material ?? '')).join('+')}`
     // a marca do corpo fica (a promoção mede a escala do modelo por ela)
     const doCorpo = malhas.find((m) => m.userData.material === 'Corpo')

@@ -59,12 +59,12 @@ try {
   // =================== a escolha no "Novo jogo" ===================
   // sem partida em andamento, o botão grande da tela inicial ("Jogar") é o novo jogo
   await page.locator('[data-novo-jogo]').click()
-  await page.getByRole('heading', { name: 'Com qual peça você quer jogar?' }).waitFor()
+  await page.getByRole('heading', { name: 'Com Qual Peça Você Quer Jogar?' }).waitFor()
   const opcoes = await page.locator('[data-dificuldade] [role=radio]').allInnerTexts()
-  conferir('o novo jogo pergunta a dificuldade: fácil, intermediário e difícil', opcoes.join('|') === 'Fácil|Intermediário|Difícil', opcoes.join('|'))
+  conferir('o novo jogo pergunta a dificuldade: fácil, intermediário, difícil e mestre', opcoes.join('|') === 'Fácil|Intermediário|Difícil|Mestre', opcoes.join('|'))
   conferir('começa marcado no intermediário', (await page.getByRole('radio', { name: 'Intermediário' }).getAttribute('aria-checked')) === 'true')
   await page.getByRole('radio', { name: 'Fácil' }).click()
-  conferir('a explicação muda com a escolha', (await page.locator('[data-dificuldade]').innerText()).includes('bom para aprender'))
+  conferir('a explicação muda com a escolha', (await page.locator('[data-dificuldade]').innerText()).includes('Bom Para Aprender'))
   await page.getByRole('button', { name: /Brancas/ }).first().click()
   await page.waitForFunction(() => !window.__xadrez.cena().menu && !window.__xadrez.ocupado() && window.__xadrez.lancesDoJogador().length === 20, null, { timeout: 120000, polling: 300 })
   conferir('a partida guarda a dificuldade escolhida', (await h('dificuldadeDaPartida')) === 'facil')
@@ -81,7 +81,7 @@ try {
   // não existe mais tela normal: com a partida em andamento, o novo jogo sai do Menu
   await botao('Menu').click()
   await botao('Novo jogo').first().click()
-  await page.getByRole('heading', { name: 'Com qual peça você quer jogar?' }).waitFor()
+  await page.getByRole('heading', { name: 'Com Qual Peça Você Quer Jogar?' }).waitFor()
   conferir('o próximo novo jogo lembra a última dificuldade', (await page.getByRole('radio', { name: 'Fácil' }).getAttribute('aria-checked')) === 'true')
   conferir('sem erros de JavaScript', erros.length === 0, erros.join(' | '))
 } catch (e) {

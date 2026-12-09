@@ -1,3 +1,4 @@
+import { aquecerMestre } from '../jogo/mestre'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ouvirAvisosTocados } from '../app/notificacoes'
 import { sessaoAtual } from '../dados/servidor'
@@ -6,7 +7,10 @@ import { Chess, type Square } from 'chess.js'
 import { Button } from '../telas/ui/Basics'
 import { useFecharComEsc } from '../app/teclaEsc'
 import { carregarLivroDeAberturas, type LivroDeAberturas } from '../jogo/pgnBook'
-import { maquinaAceitaEmpate } from '../jogo/engine'
+import { lanceDaDica, maquinaAceitaEmpate, pecasEmPerigo } from '../jogo/engine'
+import { AULAS, conferirAula, passarAVezDeVolta } from './fluxo/aulas'
+import { CartaoDaAula, type EstadoDaAula } from './CartaoDaAula'
+import { marcarTutorialConcluido, receberBonusDasAulas } from '../conta/tutorial'
 import { PREMIO_DA_VITORIA, recompensaDaVitoria, RECOMPENSAS_POR_HORA, type RecompensaDaVitoria, verificarConquistas } from '../conta/conquistas'
 import { type FimDaPartida, ResultadoDaPartida } from './ResultadoDaPartida'
 import { type MostradorDoRelogio, RelogioDaPartida } from './RelogioDaPartida'
@@ -156,6 +160,9 @@ const TEMPO = '(tempo'
 
 /** O pedido de empate na tela: a máquina pensando, a recusa, o pedido enviado ao amigo ou o pedido dele. */
 
+/** As ajudas da vez (ver `atualizarStatusTexto`): os botões Dica e Desfazer e quantas peças estão em perigo. */
+const SEM_AJUDAS = { dica: false, desfazer: false, perigo: 0 }
+
 export function ChessBoard3D() {
   const containerRef = useRef<HTMLDivElement>(null)
   const chessRef = useRef(new Chess())
@@ -183,7 +190,18 @@ export function ChessBoard3D() {
     pularPrevia: () => void
     /** A imagem parada (fluxo/vigiaDaTela.ts): grava o tempo da blitz e recarrega a página; a partida volta pelo Continuar. */
     recarregar: () => void
+    /** As aulas de quem está começando (fluxo/aulas.ts): abre a aula `indice` no tabuleiro. */
+    comecarAula: (indice: number) => void
+    /** As ajudas contra a máquina: o melhor lance marcado no tabuleiro, e voltar o seu último lance e o da máquina. */
+    darDica: () => void
+    desfazer: () => void
   } | null>(null)
+  // a aula aberta no tabuleiro (null fora delas); o tabuleiro lê a ref nos lances
+  const [aula, setAula] = useState<EstadoDaAula | null>(null)
+  const aulaRef = useRef<EstadoDaAula | null>(null)
+  // as ajudas de quem está aprendendo (pedido do usuário, 9/12), só contra a máquina e com elas ligadas
+  const [ajudas, setAjudas] = useState(SEM_AJUDAS)
+  const [dicaNaTela, setDicaNaTela] = useState<'pensando' | 'marcada' | null>(null)
   // o relógio da partida blitz contra a máquina; null nas partidas sem relógio
   const relogioRef = useRef<RelogioDeXadrez | null>(null)
   const [ritmoNaTela, setRitmoNaTela] = useState<Ritmo | null>(null)
@@ -410,7 +428,14 @@ export function ChessBoard3D() {
     definirDensidadeDosEfeitos(configRef.current.qualidade === 'baixa' ? 0.5 : 1)
     let janela = { quadros: 0, tempo: 0 }
     let janelasFolgadas = 0
+    function mudarAula(nova: EstadoDaAula | null) {
+      aulaRef.current = nova
+      setAula(nova)
+    }
     function novoTabuleiro() {
+      // outra posição no tabuleiro: a aula que estava aberta acabou
+      mudarAula(null)
+      setDicaNaTela(null)
       resolverPromocaoRef.current?.(null)
       resolverHabilidadeRef.current?.(null)
       andamento.geracao++
@@ -431,6 +456,21 @@ export function ChessBoard3D() {
       resolucao: (largura, altura) => resolucaoDoJogo(largura, altura),
     })
     const { scene, camera, renderer, controls, dirLight, squareMeshes, piecesGroup, highlightGroup, xequeMesh, xequeMat, gerarReflexoDoAmbiente } = cena
+    // as peças em perigo de quem joga, com as ajudas ligadas: um anel vermelho na casa
+    const grupoDoPerigo = new THREE.Group()
+    scene.add(grupoDoPerigo)
+    const anelDoPerigo = new THREE.RingGeometry(0.3, 0.4, 32)
+    const corDoPerigo = new THREE.MeshBasicMaterial({ color: 0xd9412b, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    function marcarPerigo(casas: Square[]) {
+      grupoDoPerigo.clear()
+      for (const casa of casas) {
+        const anel = new THREE.Mesh(anelDoPerigo, corDoPerigo)
+        anel.rotation.x = -Math.PI / 2
+        const { x, z } = squareToPos(casa)
+        anel.position.set(x, 0.018, z)
+        grupoDoPerigo.add(anel)
+      }
+    }
     // "o golpe que pesa": durante a captura a câmera chega perto, a borda escurece, o ambiente abaixa e os golpes saem
     // no tom da troca (ver sensacao/golpeQuePesa.ts)
     const sensacao: SensacaoDaPartida = {
@@ -631,6 +671,7 @@ export function ChessBoard3D() {
     function limparDestaques() {
       auraSelecaoAtiva = false
       descartarFilhos(highlightGroup)
+      setDicaNaTela(null)
     }
 
     function destacarSelecao(square: Square, destinos: Square[]) {
@@ -788,6 +829,13 @@ export function ChessBoard3D() {
       setPodeEmpatar(
         jogando && andamento.ultimoPedidoDeEmpate !== chess.history().length && (salaAtual ? !salaAtual.empate : chess.turn() === corHumano && !vezDaMaquinaRef.current),
       )
+      // as ajudas: a peça em perigo em qualquer partida contra a máquina; a Dica e o Desfazer só no Fácil e no
+      // Intermediário sem relógio (a vitória paga óticoins: no Difícil e no Mestre, quem ganha ganhou sozinho)
+      const ajudando = jogando && !salaAtual && configRef.current.ajudas && chess.turn() === corHumano && !vezDaMaquinaRef.current
+      const emPerigo = ajudando ? pecasEmPerigo(chess, corHumano) : []
+      marcarPerigo(emPerigo)
+      const comBotoes = ajudando && ajudaPossivel()
+      setAjudas(ajudando ? { dica: comBotoes, desfazer: comBotoes && chess.history().length >= 2, perigo: emPerigo.length } : SEM_AJUDAS)
       const t = tRef.current
       const nomeCor = (c: 'w' | 'b') => t(c === 'w' ? 'status.brancas' : 'status.pretas')
       const venciASala = !!salaAtual?.resultado && (salaAtual.resultado === 'brancas') === (salaAtual.minhaCor === 'w')
@@ -911,11 +959,13 @@ export function ChessBoard3D() {
     }
 
     function tentarSelecionar(square: Square) {
-      if (!partidaAtualRef.current || maquina.partidaDesistida()) return
+      // na aula não há partida, e a posição sem rei conta como fim de jogo pro chess.js (material insuficiente)
+      const naAula = aulaRef.current
+      if (naAula ? naAula.situacao !== 'jogando' : !partidaAtualRef.current || maquina.partidaDesistida()) return
       const salaSemJogo = salaRef.current && salaRef.current.estado?.status !== 'andamento'
       if (salaSemJogo) return
       const chess = chessRef.current
-      if (chess.isGameOver()) return
+      if (!naAula && chess.isGameOver()) return
       if (chess.turn() !== corHumanoRef.current || vezDaMaquinaRef.current) {
         // clicou numa peça do próprio time fora da vez — ela reage em vez de simplesmente ignorar
         const pecaClicada = chess.get(square)
@@ -970,9 +1020,13 @@ export function ChessBoard3D() {
       const jogar = (promotion?: PecaPromocao, habilidade?: string) => {
         const conexaoDaSala = salaRef.current?.conexao
         const numeroDoLance = chess.history().length
+        // as ajudas eram da posição de antes
+        marcarPerigo([])
+        setAjudas(SEM_AJUDAS)
         executarLanceComAnimacao({ from: origem, to: destino, promotion, habilidade }, () => {
           atualizarStatusTexto()
-          if (salaRef.current) online.processarFilaDaSala()
+          if (aulaRef.current) seguirAula()
+          else if (salaRef.current) online.processarFilaDaSala()
           else if (!chess.isGameOver()) maquina.jogarLanceDaMaquina()
         })
         conexaoDaSala?.enviarLance(numeroDoLance, origem, destino, promotion, habilidade)
@@ -989,7 +1043,8 @@ export function ChessBoard3D() {
         const peca = lance?.piece ?? 'p'
         const arma = (mesh?.userData.arma as string | undefined) ?? 'nenhuma'
         const habilidades = minha ? habilidadesQuePodem(vestimenta.escolhas[peca] ?? {}, peca, arma) : []
-        const perguntar = minha && configRef.current.escolherGolpe && !semPerguntarGolpe
+        // nas aulas, a peça escolhe o golpe sozinha: quem está aprendendo xadrez não precisa de mais uma pergunta
+        const perguntar = minha && configRef.current.escolherGolpe && !semPerguntarGolpe && !aulaRef.current
         const opcoes = perguntar ? [...habilidades, ...golpesQuePodem(peca, arma)] : habilidades
         if (opcoes.length < 2) {
           // com uma só, ela vai no lance do mesmo jeito: o adversário vê a habilidade mesmo que esta conta a tenha
@@ -1019,6 +1074,66 @@ export function ChessBoard3D() {
         if (peca) escolherHabilidadeEJogar(peca)
       }
       setPromocaoPendente(chess.turn())
+    }
+
+    /** A Dica e o Desfazer valem agora: a vez de quem joga, contra a máquina, no Fácil ou no Intermediário, sem relógio e
+     * sem lance andando. */
+    function ajudaPossivel(): boolean {
+      const partida = partidaAtualRef.current
+      const chess = chessRef.current
+      return (
+        !!partida &&
+        configRef.current.ajudas &&
+        (partida.dificuldade === 'facil' || partida.dificuldade === 'intermediario') &&
+        !salaRef.current &&
+        !relogioRef.current &&
+        partida.status !== 'FINALIZADA' &&
+        !chess.isGameOver() &&
+        chess.turn() === corHumanoRef.current &&
+        !vezDaMaquinaRef.current &&
+        andamento.lancesEmAndamento === 0
+      )
+    }
+
+    /** O lance da aula terminou: confere o objetivo. Sem ele, a vez volta pras brancas, ou a aula falhou (acabaram os
+     * lances); cumprido, as brancas comemoram, e a última aula paga o bônus. */
+    function seguirAula() {
+      const atual = aulaRef.current
+      const chess = chessRef.current
+      const feitosNoMotor = chess.history({ verbose: true })
+      const lance = feitosNoMotor[feitosNoMotor.length - 1]
+      if (!atual || !lance) return
+      const feitos = atual.feitos + 1
+      const resultado = conferirAula(AULAS[atual.indice], chess, lance, feitos)
+      if (resultado === 'continua') {
+        passarAVezDeVolta(chess)
+        sincronizarPecas()
+        mudarAula({ ...atual, feitos })
+        return
+      }
+      if (resultado === 'falhou') {
+        tocarSom('recusa')
+        mudarAula({ ...atual, feitos, situacao: 'falhou' })
+        return
+      }
+      let atraso = 0
+      for (const linha of chess.board()) {
+        for (const casa of linha) {
+          const mesh = casa?.color === 'w' ? pieceMeshBySquare.get(casa.square) : undefined
+          if (!mesh) continue
+          animarComemoracao(mesh, atraso)
+          atraso += 60
+        }
+      }
+      tocarSom('vitoria')
+      const ultima = atual.indice === AULAS.length - 1
+      mudarAula({ ...atual, feitos, situacao: 'concluida', ...(ultima ? { bonus: null } : {}) })
+      if (!ultima) return
+      marcarTutorialConcluido()
+      const geracao = andamento.geracao
+      void receberBonusDasAulas().then((bonus) => {
+        if (geracao === andamento.geracao && aulaRef.current) mudarAula({ ...aulaRef.current, bonus })
+      })
     }
 
     function onClick(event: MouseEvent) {
@@ -1121,6 +1236,67 @@ export function ChessBoard3D() {
         }, chega + 150)
       },
       pularPrevia: () => encerrarPrevia(),
+      comecarAula(indice) {
+        const definicao = AULAS[indice]
+        if (!definicao) return
+        relogioRef.current = null
+        setRitmoNaTela(null)
+        partidaAtualRef.current = null
+        corHumanoRef.current = 'w'
+        setCorDoJogador('w')
+        andamento.comemoracaoDisparada = false
+        setResultadoOverlay(null)
+        setTela('jogo')
+        // a posição da aula pode não ter rei: o chess.js aceita assim, e os lances valem do mesmo jeito
+        chessRef.current.load(definicao.fen, { skipValidation: true })
+        selecionadaRef.current = null
+        destinosRef.current = []
+        vezDaMaquinaRef.current = false
+        novoTabuleiro()
+        sincronizarPecas(true)
+        limparDestaques()
+        atualizarStatusTexto()
+        vista.virarCameraPara(1)
+        tocarSom('inicio')
+        mudarAula({ indice, feitos: 0, situacao: 'jogando' })
+      },
+      darDica() {
+        if (!ajudaPossivel()) return
+        const chess = chessRef.current
+        const geracao = andamento.geracao
+        const noLance = chess.history().length
+        setDicaNaTela('pensando')
+        // um instante pro "pensando" aparecer: a busca segura a tela por quase um segundo
+        window.setTimeout(() => {
+          const lance = geracao === andamento.geracao && chess.history().length === noLance && ajudaPossivel() ? lanceDaDica(chess) : null
+          const jogada = lance ? chess.moves({ verbose: true }).find((m) => m.san === lance) : undefined
+          if (!jogada) {
+            setDicaNaTela(null)
+            return
+          }
+          // a peça da dica fica escolhida, com só a casa da dica marcada; tocar em outra peça escolhe a outra
+          selecionadaRef.current = jogada.from
+          destinosRef.current = [jogada.to]
+          destacarSelecao(jogada.from, [jogada.to])
+          setDicaNaTela('marcada')
+        }, 60)
+      },
+      desfazer() {
+        const chess = chessRef.current
+        if (!ajudaPossivel() || chess.history().length < 2) return
+        // o lance da máquina e o seu antes dele: a vez volta pra quem joga
+        chess.undo()
+        chess.undo()
+        andamento.capturasSeguidas = 0
+        selecionadaRef.current = null
+        destinosRef.current = []
+        novoTabuleiro()
+        sincronizarPecas()
+        limparDestaques()
+        salvarProgresso()
+        atualizarStatusTexto()
+        tocarSom('giro')
+      },
       recarregar() {
         void maquina.guardarRelogio().finally(() => location.reload())
       },
@@ -1542,6 +1718,8 @@ export function ChessBoard3D() {
       renderer.domElement.removeEventListener('webglcontextrestored', voltouAPlaca)
       document.removeEventListener('visibilitychange', voltouAVista)
       cancelAnimationFrame(frameId)
+      anelDoPerigo.dispose()
+      corDoPerigo.dispose()
       controls.dispose()
       sombrasDeContato.descartar()
       cena.descartarReflexo()
@@ -1631,6 +1809,8 @@ export function ChessBoard3D() {
       // sem servidor — segue mesmo assim, só não fica persistido até a conexão voltar
     }
     partidaAtualRef.current = nova
+    // o Mestre (o Stockfish) desce e carrega enquanto a pessoa pensa no primeiro lance
+    if (nova.dificuldade === 'mestre') aquecerMestre()
     // o servidor anota o começo da partida: é o que deixa a vitória pagar óticoins
     garantirBilhete(nova, 0)
     setPartidasEmAndamento((prev) => [nova, ...prev])
@@ -1642,6 +1822,7 @@ export function ChessBoard3D() {
   function handleRetomarPartida(partida: PartidaXadrez) {
     fecharSala()
     partidaAtualRef.current = partida
+    if (partida.dificuldade === 'mestre' && partida.status !== 'FINALIZADA') aquecerMestre()
     acoesRef.current?.carregarPgn(partida.pgn, partida.corJogador)
   }
 
@@ -1724,11 +1905,12 @@ export function ChessBoard3D() {
             montarVitrine={montarVitrine}
             montarExpositor={montarExpositor}
             onImportou={atualizarListaDePartidas}
+            onAulas={() => acoesRef.current?.comecarAula(0)}
           />
         )}
 
         {tela === 'jogo' && <Vinheta luta={vinhetaDaLuta} xeque={emXeque} calma={config.menosMovimento || menosMovimento()} />}
-        {tela === 'jogo' && config.registro && <PainelDeLances t={t} lances={historico} brancas={nomeDoLado('w')} pretas={nomeDoLado('b')} />}
+        {tela === 'jogo' && config.registro && !aula && <PainelDeLances t={t} lances={historico} brancas={nomeDoLado('w')} pretas={nomeDoLado('b')} />}
 
         {tela === 'jogo' && (
           // por cima do tabuleiro, no alto: o menu no canto, com as ações da partida logo abaixo. A situação da partida
@@ -1748,7 +1930,17 @@ export function ChessBoard3D() {
             <div className="pointer-events-auto flex flex-wrap items-center gap-2">
               {podeDesistir && <BotaoDesistir t={t} confirmando={confirmandoDesistencia} onPedir={setConfirmandoDesistencia} onConfirmar={handleDesistir} sobreTabuleiro />}
               {podeEmpatar && <BotaoEmpate t={t} onPedir={handlePedirEmpate} sobreTabuleiro />}
-              {!podeDesistir && !resultadoOverlay && sala?.status !== 'aguardando' && (
+              {ajudas.dica && (
+                <button type="button" onClick={() => acoesRef.current?.darDica()} disabled={dicaNaTela === 'pensando'} className="rounded-lg bg-[#1c120a]/85 px-3 py-1.5 text-sm font-semibold text-[#f5e6c8] shadow disabled:opacity-60" data-dica>
+                  {t('ajuda.dica')}
+                </button>
+              )}
+              {ajudas.desfazer && (
+                <button type="button" onClick={() => acoesRef.current?.desfazer()} className="rounded-lg bg-[#1c120a]/85 px-3 py-1.5 text-sm font-semibold text-[#f5e6c8] shadow" data-desfazer>
+                  ↶ {t('ajuda.desfazer')}
+                </button>
+              )}
+              {!podeDesistir && !resultadoOverlay && !aula && sala?.status !== 'aguardando' && (
                 <button type="button" onClick={handleNovoJogo} className="rounded-lg bg-white/90 px-3 py-1.5 text-sm font-semibold text-[#3a2a1a] shadow">
                   {t('menu.novoJogo')}
                 </button>
@@ -1774,6 +1966,23 @@ export function ChessBoard3D() {
         {tela === 'jogo' && (
           // embaixo: o convite esperando o amigo, o pedido de empate, a revanche e a situação da partida
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 p-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+            {aula && (
+              <CartaoDaAula
+                t={t}
+                aula={aula}
+                onRecomecar={() => acoesRef.current?.comecarAula(aula.indice)}
+                onProxima={() => acoesRef.current?.comecarAula(aula.indice + 1)}
+                onJogar={handleNovoJogo}
+                onMenu={handleMenu}
+              />
+            )}
+            {!resultadoOverlay && (dicaNaTela || ajudas.perigo > 0) && (
+              <p className="pointer-events-auto max-w-md rounded-lg bg-[#1c120a]/85 px-3 py-1 text-center text-xs font-medium text-[#f5e6c8] shadow" role="status" data-aviso-ajuda>
+                {dicaNaTela
+                  ? t(dicaNaTela === 'pensando' ? 'ajuda.pensando' : 'ajuda.dicaMarcada')
+                  : t(ajudas.perigo === 1 ? 'ajuda.perigoUma' : 'ajuda.perigoVarias', { n: ajudas.perigo })}
+              </p>
+            )}
             {avisoDoRecebimento && (
               <div className="pointer-events-auto max-w-md rounded-xl border border-[#c9a24a]/60 bg-[#1c120a]/90 px-4 py-2 text-center text-sm font-semibold text-[#f2c94c] shadow-lg" role="status" data-aviso-reconexao>
                 {avisoDoRecebimento}

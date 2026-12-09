@@ -1,0 +1,10 @@
+Stockfish 19 (Stockfish.js 19.0.1, a versão "lite single-threaded"), o motor de xadrez da dificuldade Mestre.
+
+Copiado sem mudanças do pacote stockfish@19.0.1 do npm (bin/stockfish-19-lite-single.js e .wasm). É software livre,
+sob a GNU General Public License versão 3 (o texto inteiro está em COPYING.txt, nesta pasta).
+
+O código-fonte:
+- Stockfish.js 19.0.1 (Nathan Rugg e Chess.com): https://github.com/nmrugg/stockfish.js/tree/v19.0.1
+- Stockfish (os desenvolvedores do Stockfish): https://github.com/official-stockfish/Stockfish
+
+O jogo roda o motor à parte, num Web Worker, e conversa com ele pelo protocolo UCI (src/jogo/mestre.ts).
