@@ -21,6 +21,7 @@ import { habilidadesIncompletas } from './combate/habilidades'
 import { quantosCongelamentos } from './sensacao/relogioDoJogo'
 import { estadoDoClimaDoSom } from '../som/sons'
 import { efeitosAquecidos } from './cena/aquecerEfeitos'
+import { chaoSemBeira } from './cena/arenaDaHabilidade'
 
 /** Só nos testes: veste as peças de quem joga sem passar pela conta (as habilidades também). */
 export let vestimentaDeTeste: Record<string, Record<string, string>> | null = null
@@ -114,6 +115,8 @@ export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
     /** A vez já é da máquina: da peça da pessoa parar até o fim do lance dela. */
     vezDaMaquina: () => vezDaMaquinaRef.current,
     sala: () => salaRef.current?.estado ?? null,
+    /** A arena da habilidade: aberta agora, e se o tabuleiro (as coordenadas e todas as peças) está à vista. */
+    arena: () => ({ aberta: chaoSemBeira(), tabuleiroAVista: labelsGroup.visible && piecesGroup.children.every((peca) => peca.visible) }),
     /** Cada peça do motor tem a sua peça 3D, do tipo/cor certos, na cena e no centro da casa — e nada sobrando. */
     problemasDoTabuleiro: () => {
       const problemas: string[] = []

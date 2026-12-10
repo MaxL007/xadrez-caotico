@@ -95,6 +95,10 @@
       "dempsey",
       "espiral"
     ],
+    "r": [
+      "nenhuma",
+      "coliseu"
+    ],
     "q": [
       "nenhuma",
       "puxao",
@@ -148,7 +152,8 @@
       "botas:ferro": 30,
       "arma:marreta": 35,
       "arma:machado": 35,
-      "arma:maca": 40
+      "arma:maca": 40,
+      "golpe:coliseu": 1000
     },
     "n": {
       "cabeca:elmo": 40,

@@ -954,6 +954,118 @@ export const SONS: Record<string, (s: Saida) => number> = {
     tom(s, { tipo: 'triangle', freq: 330, ate: 660, ataque: 0.6, dur: 0.25, vol: 0.018 })
     return 0.95
   },
+  // a arena da habilidade (cena/arenaDaHabilidade.ts): a esfera crescendo (o grave subindo, o vento sugado e o brilho)
+  // até a passagem (o baque e o ar abrindo); na volta, o contrário, e o baque pequeno do tabuleiro voltando
+  'arena:abre': (s) => {
+    tom(s, { freq: 48, ate: 92, ataque: 0.75, dur: 0.15, vol: 0.12 })
+    sopro(s, { ataque: 0.75, dur: 0.15, vol: 0.2, freq: 280, ate: 2200, q: 1.4, sustenta: 0.8 })
+    tom(s, { tipo: 'triangle', freq: 587, ate: 880, ataque: 0.7, dur: 0.2, vol: 0.016 })
+    pancada(s, 84, 36, 0.5, 0.42, 0.82)
+    sopro(s, { inicio: 0.82, ataque: 0.01, dur: 0.5, vol: 0.18, filtro: 'lowpass', freq: 2400, ate: 300, q: 0.7 })
+    return 1.4
+  },
+  'arena:fecha': (s) => {
+    sopro(s, { ataque: 0.35, dur: 0.1, vol: 0.16, freq: 2200, ate: 320, q: 1.4 })
+    tom(s, { freq: 92, ate: 46, ataque: 0.3, dur: 0.15, vol: 0.1 })
+    pancada(s, 70, 34, 0.3, 0.26, 0.42)
+    sopro(s, { inicio: 0.45, ataque: 0.2, dur: 0.45, vol: 0.12, freq: 900, ate: 260, q: 1 })
+    return 1.1
+  },
+  // o Coliseu (torre): o impulso do pulo; o martelo pesado cortando o ar por baixo; o acerto no peito (o tranco do
+  // ferro e o ar saindo); a torre pousando com o martelo no chão; a muralha subindo (a pedra roçando e a multidão que
+  // cresce); as colunas subindo (o ronco da pedra) e assentando; as correntes (o tilintar dos elos, o arrancar do chão e
+  // o estalo de esticar); o rangido da pedra a cada puxão; o tombo (a pedra cedendo); o esmagamento (o estrondo, a pedra
+  // quebrando, o chão cedendo e a multidão) e as colunas afundando
+  'coliseu:salta': (s) => {
+    pancada(s, 130, 60, 0.12, 0.3)
+    sopro(s, { inicio: 0.02, ataque: 0.05, dur: 0.3, vol: 0.2, freq: 400, ate: 1500, q: 1.2 })
+    return 0.4
+  },
+  'coliseu:balanca': (s) => {
+    sopro(s, { ataque: 0.12, dur: 0.16, vol: 0.34, freq: 240, ate: 900, q: 1.6 })
+    tom(s, { tipo: 'sawtooth', freq: 70, ate: 110, ataque: 0.1, dur: 0.18, vol: 0.05, corte: 380 })
+    return 0.35
+  },
+  'coliseu:acerta': (s) => {
+    pancada(s, 120, 38, 0.45, 0.7)
+    sino(s, 820, 0.5, 0.05, 0.01)
+    sopro(s, { dur: 0.06, vol: 0.4, freq: 1600, q: 0.6 })
+    sopro(s, { inicio: 0.03, ataque: 0.03, dur: 0.5, vol: 0.22, freq: 1800, ate: 420, q: 1.2 })
+    return 0.9
+  },
+  'coliseu:pousa': (s) => {
+    pancada(s, 90, 34, 0.4, 0.6)
+    pancada(s, 160, 80, 0.12, 0.3, 0.02)
+    sopro(s, { inicio: 0.02, ataque: 0.02, dur: 0.6, vol: 0.2, filtro: 'lowpass', freq: 1300, ate: 220, q: 0.7 })
+    for (let i = 0; i < 5; i++) sopro(s, { inicio: 0.04 + i * 0.05 + Math.random() * 0.02, dur: 0.02, vol: 0.08 - i * 0.01, freq: 1400 + Math.random() * 1800, q: 5 })
+    return 0.8
+  },
+  'coliseu:muralha': (s) => {
+    sopro(s, { ataque: 0.5, dur: 1.4, vol: 0.22, filtro: 'lowpass', freq: 160, ate: 260, q: 0.8, sustenta: 0.8 })
+    tom(s, { freq: 40, ate: 52, ataque: 0.4, dur: 1.5, vol: 0.08 })
+    // a multidão: o murmúrio largo que cresce até o grito
+    sopro(s, { inicio: 0.4, ataque: 0.9, dur: 1.3, vol: 0.12, freq: 900, ate: 1300, q: 0.9, sustenta: 0.8 })
+    sopro(s, { inicio: 0.6, ataque: 0.8, dur: 1.1, vol: 0.06, freq: 2300, ate: 2800, q: 1.4, sustenta: 0.7 })
+    return 2.4
+  },
+  'coliseu:ergue': (s) => {
+    sopro(s, { ataque: 0.15, dur: 1.1, vol: 0.26, filtro: 'lowpass', freq: 240, ate: 340, q: 0.9, sustenta: 0.8 })
+    tom(s, { tipo: 'sawtooth', freq: 46, ate: 58, ataque: 0.15, dur: 1.1, vol: 0.06, corte: 260 })
+    for (let i = 0; i < 10; i++) sopro(s, { inicio: 0.05 + i * 0.1 + Math.random() * 0.05, dur: 0.04, vol: 0.05, freq: 900 + Math.random() * 1500, q: 4 })
+    return 1.3
+  },
+  'coliseu:assenta': (s) => {
+    pancada(s, 70, 30, 0.5, 0.55)
+    sopro(s, { inicio: 0.01, ataque: 0.02, dur: 0.5, vol: 0.16, filtro: 'lowpass', freq: 900, ate: 200, q: 0.7 })
+    return 0.7
+  },
+  'coliseu:corrente': (s) => {
+    for (let i = 0; i < 9; i++) sino(s, 2600 + Math.random() * 2400, 0.08, 0.025, i * 0.035 + Math.random() * 0.02)
+    sopro(s, { dur: 0.3, vol: 0.06, freq: 4200, q: 2 })
+    return 0.45
+  },
+  'coliseu:arranca': (s) => {
+    sopro(s, { ataque: 0.05, dur: 0.55, vol: 0.22, freq: 600, ate: 1700, q: 0.9 })
+    for (let i = 0; i < 12; i++) sino(s, 2400 + Math.random() * 2600, 0.06, 0.022, i * 0.045 + Math.random() * 0.02)
+    for (let i = 0; i < 6; i++) sopro(s, { inicio: i * 0.08 + Math.random() * 0.03, dur: 0.03, vol: 0.08, freq: 700 + Math.random() * 900, q: 3 })
+    return 0.7
+  },
+  'coliseu:estica': (s) => {
+    pancada(s, 210, 140, 0.06, 0.3)
+    sino(s, 1240, 0.6, 0.06, 0.005)
+    sino(s, 1870, 0.4, 0.04, 0.005)
+    for (let i = 0; i < 5; i++) sino(s, 3000 + Math.random() * 2000, 0.05, 0.02, 0.01 + i * 0.02)
+    return 0.7
+  },
+  'coliseu:range': (s) => {
+    tom(s, { tipo: 'sawtooth', freq: 62, ate: 48, ataque: 0.05, dur: 0.45, vol: 0.08, corte: 480 })
+    for (let i = 0; i < 7; i++) sopro(s, { inicio: i * 0.05 + Math.random() * 0.02, dur: 0.035, vol: 0.06, freq: 500 + Math.random() * 700, q: 6 })
+    sopro(s, { ataque: 0.06, dur: 0.4, vol: 0.12, filtro: 'lowpass', freq: 300, q: 0.8 })
+    return 0.55
+  },
+  'coliseu:tomba': (s) => {
+    for (let i = 0; i < 6; i++) sopro(s, { inicio: i * 0.04 + Math.random() * 0.02, dur: 0.03, vol: 0.14, freq: 600 + Math.random() * 1400, q: 5 })
+    tom(s, { tipo: 'sawtooth', freq: 70, ate: 40, ataque: 0.05, dur: 0.6, vol: 0.09, corte: 420 })
+    // o ar empurrado pelas duas colunas, cada vez mais rápido
+    sopro(s, { inicio: 0.15, ataque: 0.45, dur: 0.12, vol: 0.28, freq: 220, ate: 900, q: 1.3 })
+    return 0.8
+  },
+  'coliseu:esmaga': (s) => {
+    pancada(s, 55, 20, 1.1, 0.85)
+    pancada(s, 100, 40, 0.4, 0.45, 0.04)
+    sopro(s, { dur: 0.1, vol: 0.55, freq: 1500, q: 0.45 })
+    for (let i = 0; i < 12; i++) sopro(s, { inicio: 0.02 + i * 0.04 + Math.random() * 0.03, dur: 0.03, vol: 0.16 - i * 0.011, freq: 700 + Math.random() * 2400, q: 5 })
+    sopro(s, { inicio: 0.05, ataque: 0.2, dur: 2, vol: 0.32, filtro: 'lowpass', freq: 220, ate: 70, q: 0.7, sustenta: 0.5 })
+    // a multidão explode
+    sopro(s, { inicio: 0.3, ataque: 0.25, dur: 1.6, vol: 0.14, freq: 1000, ate: 1400, q: 0.9, sustenta: 0.7 })
+    sopro(s, { inicio: 0.35, ataque: 0.25, dur: 1.4, vol: 0.07, freq: 2500, ate: 3000, q: 1.4, sustenta: 0.6 })
+    return 2.3
+  },
+  'coliseu:afunda': (s) => {
+    sopro(s, { ataque: 0.2, dur: 0.9, vol: 0.22, filtro: 'lowpass', freq: 300, ate: 120, q: 0.8, sustenta: 0.6 })
+    tom(s, { freq: 52, ate: 36, ataque: 0.2, dur: 0.9, vol: 0.07 })
+    return 1.1
+  },
   // as palmas saindo: o ar inteiro empurrado de uma vez
   'empurrao:solta': (s) => {
     sopro(s, { ataque: 0.015, dur: 0.22, vol: 0.5, freq: 520, ate: 2600, q: 1 })

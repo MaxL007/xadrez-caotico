@@ -1053,14 +1053,17 @@ try {
   // com o Espiral Absoluto o peão tem três habilidades: o 3º bloco dele está à venda, mas pede o 2º antes
   const terceiroDoPeao = await comprar('p:bloco:3')
   conferir('o 3º bloco do peão é vendido, mas pede o 2º antes', terceiroDoPeao.status === 409 && terceiroDoPeao.json?.erro === 'falta-o-bloco-anterior', JSON.stringify(terceiroDoPeao.json))
-  // toda peça com alguma habilidade tem os três blocos, como o peão (29/11); a que não tem nenhuma, nenhum
+  // toda peça com alguma habilidade tem os três blocos, como o peão (29/11); a que não tivesse nenhuma, nenhum
   const terceiroDaRainha = await comprar('q:bloco:3')
   conferir('a rainha também tem o 3º bloco à venda (pede o 2º antes)', terceiroDaRainha.status === 409 && terceiroDaRainha.json?.erro === 'falta-o-bloco-anterior', JSON.stringify(terceiroDaRainha.json))
   conferir('o 2º bloco da rainha é vendido', (await comprar('q:bloco:2')).status === 402)
   conferir('com uma habilidade só, o bispo também tem o 2º bloco à venda', (await comprar('b:bloco:2')).status === 402)
   conferir('com o Trovão Divino, o cavalo também tem o 2º bloco à venda', (await comprar('n:bloco:2')).status === 402)
   conferir('com a Presença do Rei, o rei também tem o 2º bloco à venda', (await comprar('k:bloco:2')).status === 402)
-  conferir('sem nenhuma habilidade, a torre não tem bloco à venda', (await comprar('r:bloco:2')).status === 422)
+  // o Coliseu (9/12): agora toda peça tem alguma habilidade, e a torre também tem os blocos à venda
+  conferir('com o Coliseu, a torre também tem o 2º bloco à venda', (await comprar('r:bloco:2')).status === 402)
+  conferir('o Coliseu está à venda (sem saldo, não compra)', (await comprar('r:golpe:coliseu')).status === 402)
+  conferir('o Coliseu é só da torre', (await personalizar({ peca: 'q', parte: 'golpe', opcao: 'coliseu' }, bia.token)).status === 422)
   conferir('o 2º bloco só se usa comprado', (await personalizar({ peca: 'p', parte: 'golpe2', opcao: 'dempsey' }, bia.token)).status === 403)
   const doPerfil = (await api('GET', '/perfil', { token: bia.token })).json
   conferir('o perfil traz os itens comprados e as conquistas', doPerfil.itens?.includes('p:ombros:placas') && doPerfil.conquistas?.includes('torres-30'), JSON.stringify({ itens: doPerfil.itens, conquistas: doPerfil.conquistas }))

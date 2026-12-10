@@ -96,6 +96,31 @@ try {
   conferir('quem bate grunhe e quem apanha geme', luta.tocados.includes('voz:q') && luta.tocados.includes('dor:p'), luta.tocados.join(' '))
   conferir('o tom dos golpes volta ao normal no fim', luta.depois.golpe.tomDosGolpes === 1)
 
+  // =================== a arena da habilidade ===================
+  // com a arena ligada pra teste (o ?arena=1), a mesma captura: a arena abre (o tabuleiro e as outras peças somem), a
+  // luta acontece nela, a arena fecha, o tabuleiro volta e a rainha chega na casa
+  await page.evaluate(() => (window.__comArena = true))
+  await h(page, 'vestirParaTeste', {})
+  await h(page, 'forcarGolpeSemArma', 'socos')
+  await h(page, 'carregarTeste', RAINHA_TOMA_PEAO.pgn, 'w', 'facil')
+  await esperarParar(page)
+  await page.waitForTimeout(1500)
+  await page.evaluate(() => (window.__sonsTocados.length = 0))
+  await h(page, 'jogar', RAINHA_TOMA_PEAO.de, RAINHA_TOMA_PEAO.para)
+  const abriuArena = await page
+    .waitForFunction(() => window.__xadrez.arena().aberta && !window.__xadrez.arena().tabuleiroAVista, null, { timeout: 20000, polling: 50 })
+    .then(() => true, () => false)
+  conferir('a captura abre a arena e o tabuleiro some', abriuArena)
+  const fechouArena = await page.waitForFunction(() => !window.__xadrez.arena().aberta, null, { timeout: 60000, polling: 100 }).then(() => true, () => false)
+  await esperarParar(page)
+  const naVolta = await h(page, 'arena')
+  conferir('a arena fecha e o tabuleiro volta', fechouArena && !naVolta.aberta && naVolta.tabuleiroAVista, JSON.stringify(naVolta))
+  const sonsDaArena = await page.evaluate(() => [...window.__sonsTocados])
+  conferir('a arena soa ao abrir e ao fechar', sonsDaArena.includes('arena:abre') && sonsDaArena.includes('arena:fecha'), sonsDaArena.join(' '))
+  const problemasDaArena = await h(page, 'problemasDoTabuleiro')
+  conferir('depois da arena, o tabuleiro em ordem (a rainha na casa)', problemasDaArena.length === 0, problemasDaArena.join('; '))
+  await page.evaluate(() => (window.__comArena = false))
+
   // =================== o tabuleiro volta pro centro ===================
   // no celular todo toque conta como pegar a câmera: pegando no meio da aproximação da luta, o centro ficava perto da
   // luta, e o tabuleiro aparecia torto até na tela inicial

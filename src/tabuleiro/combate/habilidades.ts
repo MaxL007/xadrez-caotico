@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { habilidadesDoCatalogo, HABILIDADES, textoDoNome, textoDoQueFaz } from '../../conta/habilidades'
 import { NA_LOJA } from '../../conta/personalizacao'
-import { tocarSom } from '../../som/sons'
+import { tocarSom, tocarUmPasso } from '../../som/sons'
 import { existeTexto } from '../../textos/idiomas'
 import { materiaisPorFaccao } from '../pecas/materiais'
 import { clipesRPGComPrefixo, guardarEspadaRPG, imobilizar, mostrarEspadaRPG, novaSequenciaRPG, sequenciaRPGValida, tocarClipeRPGUmaVez } from '../pecas/modelosRPG'
@@ -18,11 +18,13 @@ import { espiralAbsoluto } from './espiralAbsoluto'
 import { caixaoDeAreia } from './caixaoDeAreia'
 import { eletrizar, trovaoDivino } from './trovaoDivino'
 import { presencaDoRei } from './presencaDoRei'
+import { coliseu as coliseuDaTorre, lascasDePedra, poeirinha } from './coliseu'
 import { nocautear, sacudir } from './nocaute'
 import { congelar } from '../sensacao/relogioDoJogo'
 import { animarImpacto } from './golpes'
 import { ondaDaMarretada, poeiraDaPancada } from './marreta'
 import { puxaoUniversal } from './puxaoUniversal'
+import type { ArenaAberta } from '../cena/arenaDaHabilidade'
 
 // A animação de cada habilidade especial na captura. O lance animado acha a habilidade de quem captura (equipada,
 // comprada, com a arma certa na mão) e entrega aqui tudo o que a cena oferece; a habilidade chama `fim` quando a
@@ -49,6 +51,8 @@ export interface CapturaComHabilidade {
   sentirImpacto: (fator?: number, tremer?: boolean, grunhido?: boolean) => number
   /** A câmera, o som e os efeitos de tela da partida (as linhas de foco, o quadro de impacto, o soco da câmera). */
   sensacao: SensacaoDaPartida
+  /** A arena da habilidade, quando a luta é nela (`arena: true` no cadastro): o cenário da habilidade vai pra ela. */
+  arena?: ArenaAberta
 }
 
 // --- o padrão de anime de toda habilidade (pedido do usuário: seguir um padrão) ---------------------------------------
@@ -545,8 +549,150 @@ function presenca(c: CapturaComHabilidade) {
   })
 }
 
+/** O Coliseu (torre, com a arma dela ou, sem nenhuma, uma marreta; a ideia, a descrição, o desenho e o preço são do
+ * usuário, 9/12), na arena da habilidade: a torre corre sacando o martelo, num pulo acerta o peito da peça e a joga
+ * longe; a arena vira um coliseu, duas colunas antigas sobem dos lados de onde ela caiu, e a torre arranca do chão as
+ * correntes delas e puxa até tombarem em cima da peça (ver coliseu.ts). */
+function coliseu(c: CapturaComHabilidade) {
+  const cor = corDoBrilho(c)
+  const tamanho = c.vitima.scale.x
+  const daTorre = c.atacante.scale.x
+  const tipoVitima = String(c.vitima.userData.tipo ?? 'p')
+  const massa = massaDaPeca(tipoVitima)
+  const AREIA = 0xd8c08c
+  const PEDRA = 0xd6d0c4
+  let arrancando = false
+  coliseuDaTorre(c.atacante, c.vitima, c.cena, c.corAtacante, c.arena, c.vigente, {
+    aoBrilhar: (olhos) => brilhoDeAnime(c, olhos, 0.3),
+    aoSurgirOMartelo: (onde) => {
+      tocarSom('marreta:saca')
+      faisca(c.cena, onde, cor, 0.34 * daTorre, 260)
+    },
+    aoSacar: () => tocarSom('marreta:saca'),
+    aoPisar: () => tocarUmPasso('r', true),
+    // o pulo com o impulso da corrida: o golpe saindo
+    aoSaltar: (pes) => {
+      tocarSom('coliseu:salta')
+      tocarSom('voz:r', 0.03)
+      impulsoDeAnime(c, pes.clone().setY(0.4 * daTorre))
+      poeiraDaPancada(c.cena, pes.x, pes.z)
+      anelDeImpacto(c.cena, pes.clone().setY(0.05), new THREE.Vector3(0, 1, 0), cor, 0.4 * daTorre, 260)
+    },
+    // o ar do martelo vindo por baixo, no plano do balanço
+    aoBalancar: (ponto, eixo, forca) => {
+      if (forca < 0.6) tocarSom('coliseu:balanca')
+      redemoinhoDeAr(c.cena, ponto, 0.32 * daTorre, Math.random() * Math.PI, 1, forca, cor, 240, eixo)
+    },
+    // o martelo no peito: a peça sai voando
+    aoAcertar: (peito, rumo) => {
+      tocarSom('coliseu:acerta')
+      tocarSom(`dor:${tipoVitima}`, 0.02)
+      congelar(70)
+      c.sensacao.linhasDeFoco(peito, 260)
+      c.sensacao.socoNaCamera(3, 320)
+      faisca(c.cena, peito, 0xffffff, 0.55 * tamanho, 220)
+      estouroDeRiscos(c.cena, peito, 12, 0.24 * tamanho, cor, 220)
+      anelDeImpacto(c.cena, peito, rumo, cor, 0.5 * tamanho, 280)
+      tremerTabuleiro(c.cena, 0.05, 260)
+    },
+    aoVoo: (voo) => c.sensacao.acompanharVoo(voo),
+    aoRastro: (ponto, velocidade) => linhasDeVelocidade(c.cena, ponto, velocidade, 0.3 * tamanho, 0xffffff, 1),
+    aoErguerAMuralha: () => tocarSom('coliseu:muralha'),
+    // a torre pousa batendo o martelo no chão
+    aoPousarATorre: (onde) => {
+      tocarSom('coliseu:pousa')
+      poeiraDaPancada(c.cena, onde.x, onde.z)
+      ondaDaMarretada(c.cena, onde.x, onde.z, cor)
+      rachadurasNoTabuleiro(c.cena, onde.x, onde.z, 0.9, 2600, 0.004)
+      tremerTabuleiro(c.cena, 0.06, 300)
+      c.sensacao.socoNaCamera(2, 260)
+    },
+    aoPousarAVitima: (onde) => {
+      tocarSom(`queda:${tipoVitima}`)
+      tocarSom(`dor:${tipoVitima}`, 0.12)
+      poeiraDaPancada(c.cena, onde.x, onde.z)
+      tremerTabuleiro(c.cena, 0.03 + 0.004 * massa, 220)
+    },
+    aoGuardar: () => tocarSom('marreta:guarda'),
+    aoSumirOMartelo: (onde) => faisca(c.cena, onde, cor, 0.3 * daTorre, 240),
+    // as colunas subindo do chão dos dois lados da peça
+    aoErguerColunas: (bases) => {
+      tocarSom('coliseu:ergue')
+      for (const base of bases) {
+        poeiraDaPancada(c.cena, base.x, base.z)
+        rachadurasNoTabuleiro(c.cena, base.x, base.z, 1.2, 5200, 0.004)
+      }
+      tremerTabuleiro(c.cena, 0.035, 1100)
+    },
+    aoEnquadrar: (pontos, rumo) => c.sensacao.enquadrar(pontos, rumo),
+    aoColunasDePe: (bases) => {
+      tocarSom('coliseu:assenta')
+      for (const base of bases) poeiraDaPancada(c.cena, base.x, base.z)
+      tremerTabuleiro(c.cena, 0.05, 240)
+    },
+    aoAgarrar: (maos) => {
+      tocarSom('coliseu:corrente')
+      for (const mao of maos) poeirinha(c.cena, mao, AREIA)
+    },
+    // a corrente saindo do chão, da mão até a argola
+    aoArrancar: (ponto) => {
+      if (!arrancando) tocarSom('coliseu:arranca')
+      arrancando = true
+      poeirinha(c.cena, ponto, AREIA)
+    },
+    aoEsticar: () => {
+      tocarSom('coliseu:estica')
+      c.sensacao.socoNaCamera(-1.5, 200)
+    },
+    // cada puxão: a torre faz força, as correntes tilintam e as colunas rangem e inclinam
+    aoPuxar: (numero, topos, bases) => {
+      tocarSom('coliseu:range', 0.04, 1 - 0.06 * numero)
+      tocarSom('coliseu:corrente', 0, 0.9 + 0.1 * numero)
+      tocarSom('voz:r', 0.02, 0.95 - 0.04 * numero)
+      for (const base of bases) poeirinha(c.cena, base.clone().setY(0.05), AREIA)
+      // e do alto delas cai um pouco de pó
+      if (numero > 0) for (const topo of topos) poeirinha(c.cena, topo, PEDRA)
+      tremerTabuleiro(c.cena, 0.015 + 0.01 * numero, 220)
+    },
+    // o último puxão: as colunas passam do ponto
+    aoTombar: (topos) => {
+      tocarSom('coliseu:tomba')
+      tocarSom('voz:r', 0, 0.85)
+      tocarSom(`dor:${tipoVitima}`, 0.2)
+      impulsoDeAnime(c, topos[0].clone().lerp(topos[1], 0.5), 0.85)
+    },
+    aoVentoDaQueda: (centro, raio, eixo, forca) => redemoinhoDeAr(c.cena, centro, raio, Math.random() * Math.PI, 1, forca, PEDRA, 320, eixo),
+    // as duas colunas em cima da peça: o golpe que decide
+    aoEsmagar: (meio, pontos) => {
+      tocarSom('coliseu:esmaga')
+      tocarSom(`dor:${tipoVitima}`, 0.01)
+      impactoDeAnime(c, meio)
+      estouroDeRiscos(c.cena, meio, 18, 0.34 * tamanho, PEDRA, 280)
+      anelDeImpacto(c.cena, meio.clone().setY(0.06), new THREE.Vector3(0, 1, 0), cor, 1.1 * tamanho, 420)
+      for (const ponto of [meio, ...pontos]) {
+        poeiraDaPancada(c.cena, ponto.x, ponto.z)
+        animarImpacto(c.cena, ponto.x, ponto.z)
+      }
+      ondaDaMarretada(c.cena, meio.x, meio.z, cor)
+      rachadurasNoTabuleiro(c.cena, meio.x, meio.z, 2.6 + 0.1 * massa, 3200, 0.004)
+      lascasDePedra(c.cena, [meio, ...pontos], c.corAtacante)
+      tremerTabuleiro(c.cena, 0.16 + 0.012 * massa)
+      c.sentirImpacto(1.5, false)
+      c.comemorarAliadas()
+    },
+    aoAfundar: (pontos) => {
+      tocarSom('coliseu:afunda')
+      for (const ponto of pontos) poeiraDaPancada(c.cena, ponto.x, ponto.z)
+      tremerTabuleiro(c.cena, 0.03, 700)
+    },
+    aoTerminar: () => {
+      if (c.vigente()) c.fim()
+    },
+  })
+}
+
 /** A captura de cada habilidade, pelo nome dela no catálogo. */
-export const CAPTURAS: Record<string, (c: CapturaComHabilidade) => void> = { retalhamento: retalhar, puxao: puxar, dempsey, empurrao: empurrar, espiral, caixao, trovao, presenca }
+export const CAPTURAS: Record<string, (c: CapturaComHabilidade) => void> = { retalhamento: retalhar, puxao: puxar, dempsey, empurrao: empurrar, espiral, caixao, trovao, presenca, coliseu }
 
 /** O que falta em cada habilidade do catálogo: o cadastro, a peça certa, a animação, o símbolo, o preço na Loja e os
  * textos nos três idiomas. Vazio quando está tudo certo (o teste das armas confere). */

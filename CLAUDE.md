@@ -500,6 +500,52 @@ As pastas de `src` são por função:
   Fica em `combate/presencaDoRei.ts`. Os sons são `presenca:pesa`, `presenca:range` e `presenca:esmaga`. O símbolo é o
   desenho do usuário (1/12): a coroa com a cruz e o losango, sobre os anéis da gravidade, com os riscos caindo, traçado
   da imagem pixel a pixel (`pecas/desenhos/presenca.json`, bisel fino como o da Dempsey). Fotos: `SO=presenca node testes/fotos-armas.mjs`.
+- A torre tem o Coliseu (`r:golpe:coliseu`, 1000 óticoins; a ideia, a descrição, o desenho e o preço são do usuário,
+  9/12), a primeira habilidade na arena (`arena: true`). De longe (`aDistancia`: o lance só a vira pra peça; a corrida é
+  da habilidade), com a arma da torre ou, sem nenhuma, uma marreta que surge nas costas num brilho e some no fim. As
+  duas peças por cima do clipe, no relógio do jogo (`combate/coliseu.ts`, desfeito e refeito no laço):
+  - O brilho nos olhos; a torre sai correndo (a corrida da luta sem arma: acelera em 0,4 s até 2,6 do tamanho por
+    segundo) e, correndo, saca a arma das costas por cima do ombro direito e a leva atravessada nas duas mãos
+    (`CARREGA`). Perto demais (a peça vizinha), ela antes recua num pulinho pra tomar distância (`recuo`).
+  - O pulo com o impulso (`PULO`, 0,75 do tamanho antes do acerto): o martelo vai pra trás (`ATRAS`), passa por baixo
+    (`EMBAIXO`) acelerando e sobe no peito da peça (`NO_PEITO`, a 0,64 da altura dela, `ALTURA_DO_PEITO`). A altura do pulo
+    sai dessa conta: os pés quase na altura do peito dela. O martelo segue pro alto (`NO_ALTO`) e a torre voa no embalo até
+    pousar perto de onde a peça cai, batendo o martelo no chão (`NO_CHAO`, a onda e as rachaduras). As poses do martelo
+    são a ponta do cabo, o rumo dele e o tronco, no espaço da torre; as mãos vão às pegadas do cabo por IK, como na
+    marretada.
+  - A peça, que vira pra torre e se encolhe com os braços na frente do rosto ao ver o pulo, voa 3,3 casas girando uma
+    volta e um quarto pra trás (`GIRO_NO_AR`), com o rastro e a câmera acompanhando o voo, e cai de costas, quica e
+    desliza (`DESLIZA`).
+  - A arena vira coliseu: a areia cobre o chão (por cima do sigilo) e a muralha de arcos sobe em volta (raio 19, a câmera
+    fica dentro; a textura de quatro vãos em canvas, com os arcos vazados e o alto quebrado), as duas na cor da peça
+    (a areia na palha). Entram pela `arena.adicionar`, que as tira e descarta ao fechar.
+  - Duas colunas antigas sobem do chão dos dois lados de onde a peça parou, à mesma distância (`AO_LADO`), tremendo e
+    assentando num tranco: a base de molduras e o capitel redondo no torno (`LatheGeometry`), o fuste com vinte
+    caneluras e as rachaduras do desenho na textura (a pedra na cor da armadura da peça), os frisos dourados e o
+    colarinho de ferro com o olhal. Cada uma fica numa faixa (`FAIXA`, à frente e atrás da peça), pra caírem lado a lado
+    sem se atravessar: a da esquerda da torre pega o peito e a cabeça, a da direita as pernas. A torre guarda a arma e
+    olha as colunas subirem; a peça tenta se erguer, olhando pra uma e pra outra. A câmera passa a olhar as colunas de
+    frente (`sensacao.enquadrar`, pela linha da frente), com a torre, a peça e onde elas caem.
+  - As correntes (elos instanciados, cada um virado 90° do anterior, na cor da armadura): do olhal de cada coluna até
+    uma argola no chão ao pé da outra (as duas cruzam em X, como no desenho do usuário) e dali enterradas até a frente
+    da torre. A torre se abaixa, agarra as duas pontas e as arranca do chão (a poeira corre da mão até a argola), recua um
+    passo até esticá-las e puxa três vezes, uma mão por vez: a cada puxão as colunas rangem e inclinam um pouco mais
+    (`INCLINACAO`), e a peça treme. No último, com o corpo todo pra trás e as mãos nos quadris, as colunas passam do ponto
+    e tombam (acelerando), cruzando no ar, e caem em cima da peça (o golpe que decide: `impactoDeAnime`, as lascas de
+    pedra, a onda, as rachaduras, o tremor). A corrente de cima mantém o comprimento na queda (a folga da parábola de mesmo
+    arco, `folgaDoArco`) e a torre larga as pontas.
+  - A peça achata deitada na pose em que estava (como na Presença), fica um segundo e afunda no chão com as colunas e as
+    correntes; a torre fica. A arena fecha e devolve as duas peças ao lugar de onde entraram (`lugaresDeAntes`), e o
+    lance leva a torre pra casa.
+
+  Os sons são `coliseu:salta`, `coliseu:balanca`, `coliseu:acerta`, `coliseu:pousa`, `coliseu:muralha` (com a multidão
+  crescendo), `coliseu:ergue`, `coliseu:assenta`, `coliseu:corrente`, `coliseu:arranca`, `coliseu:estica`,
+  `coliseu:range`, `coliseu:tomba`, `coliseu:esmaga` (com a multidão) e `coliseu:afunda`, além de `marreta:saca` e
+  `marreta:guarda`. As geometrias, as texturas e a pedra de cada cor são feitas uma vez; os materiais entram no
+  aquecimento (`objetosDoColiseuParaAquecer`). O símbolo é o desenho do usuário (9/12): as duas colunas caneladas, as
+  correntes cruzadas, os brilhos de quatro pontas e os arcos, traçado da imagem (`pecas/desenhos/coliseu.json`, com
+  `tracado` em emblemas.ts). Conferido fora do navegador em quadros desenhados (a corrida, o pulo, o acerto no peito, as
+  colunas, os puxões e a queda), com a peça a 1, 2, 3, 5 e 7 casas. Fotos: `SO=coliseu node testes/fotos-armas.mjs`.
 - Nas outras habilidades a vítima também reage: no Puxão, vê a rainha carregando, vira pra ela e se inclina pra trás com
   os braços na frente; puxada, resiste inclinada pra trás e arrastando os pés, se debatendo, até ser arrancada do chão
   (`ARRASTA_ATE`, `ARRANCA_ATE`). No Retalhamento, recua e cambaleia a cada corte, um pra cada lado (`sacudir`).
@@ -509,6 +555,14 @@ As pastas de `src` são por função:
   habilidade "se distorcia vindo de certos ângulos" (visto pelo usuário). Conferido fora do navegador: cada habilidade
   rodada vindo de frente e na diagonal de trás (0° e 135°) dá as mesmas posições dos ossos no rumo do ataque (até o
   voo, que depende de onde fica a borda do tabuleiro).
+- A peça capturada fica parada desde o começo do lance (pedido do usuário, 9/12: ela se mexia e a habilidade saía
+  distorcida): `pararParaACaptura` (gestos.ts), chamado em lanceAnimado, a devolve ao descanso (o lugar e o giro da
+  casa), corta as sequências e os clipes (só o Parado, inteiro, sem mistura) e marca `capturada`, que barra o gesto de
+  vez em quando, o gesto amigável (também o que já estava marcado com atraso), a recusa, a comemoração e a inércia.
+  Antes, só a pose da habilidade a protegia, e até ela começar (quem ataca guardando a katana, virando, andando) a
+  vítima podia gesticular (o peão sacava a katana), seguir num mortal, fazer a recusa ao toque ou balançar na mola. A
+  recusa também não sai com um lance andando (tocar na própria peça correndo pra capturar a tirava do caminho).
+  `sincronizarPecas` tira a marca da peça que continua na casa. Conferido fora do navegador, com o mixer de verdade.
 - A peça derrotada fica imóvel (`imobilizar`, em modelosRPG.ts; bug visto pelo usuário, 4/12: a esmagada continuava se
   mexendo): no golpe que decide (`impactoDeAnime`), no nocaute (`nocautear`) e na marretada (`esmagarPeca`), o clipe
   dela para onde está, sem gestos nem inércia; só a pose da habilidade (ou do voo) mexe nela até sumir. O tabuleiro tira
@@ -585,8 +639,8 @@ As pastas de `src` são por função:
   - O 1º bloco é grátis; o 2º custa 50 e o 3º, 70 óticoins, uma vez por peça (`peça:bloco:2`, `peça:bloco:3`, preços em
     `blocosDeHabilidade` no catálogo).
   - Toda peça com alguma habilidade tem os três blocos, como o peão (pedido do usuário, 29/11; antes, um bloco só era
-    vendido quando a peça tinha habilidades pra ele): hoje o peão, o cavalo, o bispo e a rainha. A peça sem nenhuma (torre e
-    rei) não tem bloco à venda até ganhar a primeira. O 3º pede o 2º antes (`falta-o-bloco-anterior`). O aparelho
+    vendido quando a peça tinha habilidades pra ele): hoje as seis (o rei desde a Presença, a torre desde o Coliseu, 9/12).
+    Uma peça sem nenhuma não teria bloco à venda até ganhar a primeira. O 3º pede o 2º antes (`falta-o-bloco-anterior`). O aparelho
     (`NA_LOJA`) e o servidor (`precoNaLoja`) seguem a mesma regra.
   - Cada bloco é uma parte da peça: `golpe`, `golpe2` e `golpe3`, com as mesmas opções. O servidor confere o bloco
     comprado (`bloco-bloqueado`) e a habilidade comprada (a parte `golpe` do catálogo vale pros três). A mesma
@@ -597,11 +651,15 @@ As pastas de `src` são por função:
     captura, com a opção de desligar): as habilidades que podem sair (`habilidadesQuePodem`: a peça certa e a arma na
     mão) e os golpes de sempre (`golpesQuePodem`, `GOLPES_DA_CAPTURA` em conta/habilidades.ts): o "Golpe normal" (o
     da arma, só com uma na mão), os Socos e o Chute; o cavalo tem as Patas (o salto) no lugar das mãos. Pergunta com
-    duas opções ou mais, com o último golpe daquela peça marcado (`jogo/ultimoGolpe.ts`, no aparelho; `data-marcada`).
+    duas opções ou mais, com o último golpe daquela peça marcado (`jogo/ultimoGolpe.ts`, no aparelho; `data-marcada`),
+    só pela borda: o texto "último" embaixo saiu (pedido do usuário, 9/12).
     Os símbolos são os da Loja (pedido do usuário, 9/12): a habilidade, o símbolo dela no pedestal; o golpe normal, a
-    arma na mão, de três quartos (`pecas/retratoDoExpositor.ts`: o expositor desenhado num renderizador à parte, que é
-    desligado logo depois, e guardado como imagem; `data-retrato-do-golpe`). Saem logo depois de a pergunta aparecer.
-    Os socos, o chute e as patas, que a Loja não vende, ficam com o sinal; sem WebGL (e nos testes sem desenho), todos.
+    arma na mão, de três quartos (`pecas/retratoDoExpositor.ts`: o expositor desenhado num renderizador à parte, que
+    fecha logo depois, e guardado como imagem; `data-retrato-do-golpe`). Os da vestimenta de quem joga são desenhados
+    com antecedência (`agendarRetratos`, chamado em `sincronizarPecas`): 2,5 s depois, com o jogo parado, um por vez em
+    tempo livre. Desenhados só na hora da pergunta, demoravam a aparecer (visto pelo usuário, 9/12). O que ainda faltar
+    é desenhado logo depois de a pergunta aparecer. Os socos, o chute e as patas, que a Loja não vende, ficam com o
+    sinal; sem WebGL (e nos testes sem desenho), todos.
     Desligado nas Configurações ("Escolher o golpe na captura", `config.escolherGolpe`), volta ao de antes: só
     pergunta com duas habilidades ou mais. Os socos, o chute e as patas deixam a habilidade e a arma de lado
     (`armaNoGolpe`, em lanceAnimado): a peça luta como quem não tem arma. O `jogar` dos testes joga como desligado;
@@ -639,12 +697,47 @@ As pastas de `src` são por função:
   animado acha a habilidade de quem captura (`habilidadeDaCaptura`) e chama a captura dela. A Personalização e a Loja
   leem o cadastro: a explicação, o aviso da arma e o complemento "com a katana".
 
+### A arena da habilidade
+
+- Pedido do usuário, 9/12: as habilidades que pedem um campo maior que o tabuleiro lutam num campo próprio
+  (`cena/arenaDaHabilidade.ts`). Das que havia, nenhuma passou pra ela (o usuário não viu necessidade); a primeira é o
+  Coliseu da torre (9/12). Na mesma cena e no mesmo renderizador (outro contexto gráfico pesaria no celular de 4 GB), e as peças
+  ficam onde estavam: a luta usa as coordenadas do tabuleiro, só ganha espaço em volta (o chão vai a 44 de raio, o céu a
+  46).
+- A passagem: a esfera de energia na cor da facção (`brilho` de `materiaisPorFaccao`) sai do peito de quem ataca e
+  cresce engolindo o tabuleiro (opaca: o que fica dentro dela some); quando a borda passa da câmera, o clarão e a
+  arena. O tabuleiro, a mesa, as coordenadas, os destaques e as outras peças ficam escondidos (só os que estavam à
+  vista, e voltam no fim); ficam as luzes, as duas peças e as sombras de contato. A névoa e o fundo viram os da arena
+  (o horizonte) e voltam. Na arena: o chão escuro com a grade das casas (as linhas caem nas do tabuleiro escondido e
+  seguem até o horizonte), o sigilo aceso girando embaixo da luta (anéis, marcas, o octograma e oito círculos), o céu
+  com o horizonte na cor da facção e as estrelas, e os brilhos subindo. Na volta, o céu se fecha num clarão, a esfera
+  reaparece em volta da câmera e encolhe até quem atacou. Com "menos movimento", só o clarão, mais fraco.
+- No lance (`lanceAnimado`), a luta inteira virou `lutar()`: na hora, ou depois de a arena abrir (`aoAbrir`, uns
+  0,85 s depois do lance, com a câmera da luta começando ali). A arena fecha em `seguirParaDestino` (a vítima já saiu)
+  e a peça anda pra casa com o tabuleiro de volta. Outro tabuleiro no meio (`vigente`) desfaz tudo na hora. As peças
+  da arena não começam gesto (`userData.naArena`), o voo da vítima não cai na mesa (`chaoSemBeira`, em nocaute.ts) e
+  a câmera não conta as peças escondidas como obstáculo. Os sons são `arena:abre` e `arena:fecha` (sem a medição do
+  `medir-som`, que pede o Playwright; volumes na faixa dos outros). Os materiais entram na preparação dos programas
+  (`objetosDaArenaParaAquecer`, em aquecerEfeitos).
+- Pra ver a passagem sem habilidade de arena: `?arena=1` no endereço faz toda captura das peças de modelo passar por
+  ela (`arenaDeTeste`; nos testes, `window.__comArena`). `testar-golpe-que-pesa` confere a captura na arena: abre, o
+  tabuleiro some, fecha, volta e as peças terminam em ordem; a lógica (o que some e volta, a névoa, a desistência e a
+  passagem calma) foi conferida também fora do navegador.
+- A habilidade de arena: `arena: true` no cadastro (`conta/habilidades.ts`). A animação recebe a arena aberta
+  (`c.arena`) e pode usar o espaço em volta à vontade: o cenário dela (a muralha e a areia do Coliseu) entra por
+  `arena.adicionar`, que o tira e descarta (geometrias e materiais, não as texturas) quando a arena fecha. O que mexe no
+  tampo (a cratera) é do tabuleiro, não da arena: cada uma cuida do chão dela; as rachaduras na arena vão a 0,004, por
+  cima da areia. A luta pode ir longe (o Coliseu termina a casas da vítima): na volta, as peças que continuam no
+  tabuleiro saem da arena no lugar em que entraram (`lugaresDeAntes`) e o lance as leva dali pra casa. A câmera pode
+  reenquadrar no meio da luta (`sensacao.enquadrar(pontos, rumo)`, o `enquadrarLuta` com outros pontos).
+
 ### Como adicionar uma habilidade
 
 1. **Catálogo** (`src/catalogos/personalizacao.json`): o nome em `habilidades.<peça>` e o preço em
    `loja.<peça>["golpe:<nome>"]`. O servidor lê o catálogo, então publica o servidor junto (`wrangler deploy`). A 2ª e a
    3ª habilidade de uma peça abrem sozinhas a venda do 2º e do 3º bloco dela.
-2. **Cadastro** em `src/conta/habilidades.ts`: a peça, o alcance e a arma exigida. Uma arma nova exigida pede dois
+2. **Cadastro** em `src/conta/habilidades.ts`: a peça, o alcance, a arma exigida e, se precisa de um campo maior que o
+   tabuleiro, `arena: true` (ver "A arena da habilidade"). Uma arma nova exigida pede dois
    textos: o aviso na Personalização e o complemento na Loja.
 3. **Animação** em `CAPTURAS` (`combate/habilidades.ts`): o padrão de anime (`brilhoDeAnime` no começo,
    `impulsoDeAnime` quando o golpe sai, `impactoDeAnime` no golpe que decide; `redemoinhoDeAr` em todo giro ou arco

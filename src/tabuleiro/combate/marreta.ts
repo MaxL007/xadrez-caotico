@@ -23,14 +23,14 @@ export { ARMAS_DA_TORRE }
 // direita). A da mão é outra malha, igual à das costas, que some enquanto a da mão aparece.
 // ---------------------------------------------------------------------------
 /** Onde cada mão segura, a partir da ponta do cabo. */
-const PEGADA_MAO_ESQUERDA = 0.03
-const PEGADA_MAO_DIREITA = 0.12
+export const PEGADA_MAO_ESQUERDA = 0.03
+export const PEGADA_MAO_DIREITA = 0.12
 /** O machado vai numa mão só (pedido do usuário, 5/12): a direita, perto da ponta do cabo, com a arma do lado dela (o
  * lado direito da peça é o -X do modelo). A marreta e a maça vão nas duas mãos, no meio do corpo. */
 const PEGADA_DO_MACHADO = 0.07
 const LADO_DO_MACHADO = -0.13
 /** Onde a mão direita pega o cabo nas costas: acima da ponta, que fica atrás do quadril, longe do ombro. */
-const PEGADA_NAS_COSTAS = 0.26
+export const PEGADA_NAS_COSTAS = 0.26
 const numaMaoSo = (torre: THREE.Object3D) => torre.userData.arma === 'machado'
 
 /** A arma é da peça: os pedaços de pecas/armasDaTorre.ts nos materiais dela (o corpo, os detalhes, o dourado da coroa,
@@ -110,7 +110,7 @@ function poseDoGolpe(decorrido: number, pancada: PoseMarreta): PoseMarreta {
 }
 
 /** A arma no espaço da torre: a ponta do cabo e o giro dela. */
-interface LugarDaArma {
+export interface LugarDaArma {
   pos: THREE.Vector3
   giro: THREE.Quaternion
 }
@@ -122,7 +122,7 @@ function lugarDaPose(torre: THREE.Object3D, pose: PoseMarreta): LugarDaArma {
 
 /** A arma das costas agora, no espaço da torre: vai presa ao peito, que o clipe mexe, na conta da pele (osso no mundo ×
  * inverso da ligação × matriz de ligação). Sem ela vestida (a vitrine), o lugar dela no modelo parado. */
-function lugarNasCostas(torre: THREE.Object3D): LugarDaArma {
+export function lugarNasCostas(torre: THREE.Object3D): LugarDaArma {
   const costas = torre.userData.armaDaTorreNasCostas as ArmaDaTorreNasCostas | undefined
   const noModelo = costas?.noModelo ?? matrizNasCostasDaTorre()
   let local = noModelo
@@ -139,7 +139,7 @@ function lugarNasCostas(torre: THREE.Object3D): LugarDaArma {
 
 /** De um lugar a outro; `porFora` faz a ponta do cabo passar por fora do ombro direito (o -X da torre) e por cima,
  * entre as costas e a frente, em vez de atravessar o corpo. */
-function entreLugares(a: LugarDaArma, b: LugarDaArma, t: number, porFora = false): LugarDaArma {
+export function entreLugares(a: LugarDaArma, b: LugarDaArma, t: number, porFora = false): LugarDaArma {
   const curva = porFora ? Math.sin(Math.PI * t) : 0
   return { pos: a.pos.clone().lerp(b.pos, t).add(new THREE.Vector3(-0.15 * curva, 0.1 * curva, 0)), giro: a.giro.clone().slerp(b.giro, t) }
 }

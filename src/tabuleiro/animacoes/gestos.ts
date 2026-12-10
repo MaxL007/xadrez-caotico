@@ -16,6 +16,9 @@ export function atualizarGestoRPG(mesh: THREE.Object3D, agora: number) {
   const ocupada =
     meshesEmGesto.has(mesh) ||
     estaLutando(mesh) ||
+    // a peça que vai ser capturada fica parada até o fim (pararParaACaptura), e as da arena também
+    Boolean(mesh.userData.capturada) ||
+    Boolean(mesh.userData.naArena) ||
     // no meio de uma habilidade (quem faz e quem apanha) ou de um nocaute
     Boolean(mesh.userData.poseDeHabilidade) ||
     Boolean((mesh.userData.espadaRPG as EspadaRPG | undefined)?.fora) ||
@@ -51,12 +54,13 @@ const DURACAO_COMEMORACAO_MS = 2400
  * captura de um companheiro de time.
  */
 export function animarComemoracao(mesh: THREE.Object3D, atraso: number, duracaoMs: number = DURACAO_COMEMORACAO_MS) {
+  if (mesh.userData.capturada) return
   voltarAoDescanso(mesh)
   // peça RPG: o clipe "Comemorar" (pulos de verdade com os braços erguidos — no cavalo, ele empina
   // com o cavaleiro de punho erguido), em vez de quicar a peça inteira rígida
   if ((mesh.userData.acoesRPG as Record<string, THREE.AnimationAction> | undefined)?.Comemorar) {
     window.setTimeout(() => {
-      if (meshesEmGesto.has(mesh)) return
+      if (meshesEmGesto.has(mesh) || mesh.userData.capturada) return
       novaSequenciaRPG(mesh)
       mostrarEspadaRPG(mesh, false)
       tocarClipeRPGUmaVez(mesh, 'Comemorar', { entrada: 0.15, saida: 0.3 })
@@ -165,6 +169,31 @@ export function voltarAoDescanso(mesh: THREE.Object3D) {
   mesh.userData.corpoEmGesto = false
 }
 
+/**
+ * A peça que vai ser capturada fica parada desde o começo do lance (pedido do usuário, 9/12: ela se mexia e a
+ * habilidade saía distorcida). Antes, só a pose da habilidade a protegia, e até ela começar (quem ataca guardando a
+ * katana, virando, andando) a vítima podia começar um gesto de vez em quando (o peão sacava a katana), continuar um
+ * gesto amigável ou um mortal que já vinha, fazer a recusa no toque de quem joga, ou balançar na mola da inércia. Agora
+ * ela volta ao descanso (o lugar e o giro da casa), as sequências e os clipes param (só o Parado, inteiro) e a marca
+ * `capturada` barra gestos, recusa, comemoração e inércia até ela sair do tabuleiro. A habilidade ainda a vira e posa
+ * como sempre. Uma captura cortada no meio (tabuleiro novo) tira a marca em `sincronizarPecas`.
+ */
+export function pararParaACaptura(mesh: THREE.Object3D) {
+  mesh.userData.capturada = true
+  voltarAoDescanso(mesh)
+  meshesEmGesto.delete(mesh)
+  novaSequenciaRPG(mesh)
+  mostrarEspadaRPG(mesh, false)
+  const acoes = mesh.userData.acoesRPG as Record<string, THREE.AnimationAction> | undefined
+  if (!acoes) return
+  // de uma vez, sem misturar: um gesto ainda saindo por baixo da pose da habilidade é o que a distorce
+  for (const [nome, acao] of Object.entries(acoes)) if (nome !== 'Parado') acao.stop()
+  const parado = acoes.Parado
+  if (!parado) return
+  parado.enabled = true
+  parado.setEffectiveTimeScale(1).setEffectiveWeight(1).play()
+}
+
 /** Pool de gestos possíveis nas interações entre peças aliadas — sorteado a cada interação, pra
  * não ser sempre o mesmo movimento. Mesmo sendo peças de formas geométricas simples, os gestos
  * imitam movimentos humanos de verdade. */
@@ -183,6 +212,7 @@ export function animarGestoAmigavel(
   tipo: TipoGesto = POOL_GESTOS[Math.floor(Math.random() * POOL_GESTOS.length)],
   atraso = 0,
 ) {
+  if (mesh.userData.capturada) return
   const membros = mesh.userData.membros as MembrosPersonagem | undefined
   const base = (mesh.userData.poseBase as PoseBaseMembros | undefined) ?? POSE_BASE_NEUTRA
   const anguloAlvo = Math.atan2(direcao.x, direcao.z)
@@ -196,6 +226,10 @@ export function animarGestoAmigavel(
     meshesEmGesto.add(mesh)
     const clipe = Math.random() < CHANCE_TOMBO_NO_MORTAL ? 'MortalTombo' : 'Mortal'
     window.setTimeout(() => {
+      if (mesh.userData.capturada) {
+        meshesEmGesto.delete(mesh)
+        return
+      }
       novaSequenciaRPG(mesh)
       mostrarEspadaRPG(mesh, false)
       const tocou = tocarClipeRPGUmaVez(mesh, clipe, { entrada: 0.15, saida: 0.3, aoTerminar: () => meshesEmGesto.delete(mesh) })
@@ -210,7 +244,7 @@ export function animarGestoAmigavel(
     window.setTimeout(() => {
       // as guardas de samurai do peão são com a katana na mão — no gesto amigável ele não desembainha
       const gestos = clipesRPGComPrefixo(mesh, 'Gesto').filter((g) => g !== 'GestoKamae' && g !== 'GestoHasso')
-      if (!gestos.length) return
+      if (!gestos.length || mesh.userData.capturada) return
       novaSequenciaRPG(mesh)
       mostrarEspadaRPG(mesh, false)
       tocarClipeRPGUmaVez(mesh, gestos[Math.floor(Math.random() * gestos.length)], { entrada: 0.4, saida: 0.5 })
@@ -221,6 +255,10 @@ export function animarGestoAmigavel(
   function passo(agora: number) {
     if (agora < inicio) {
       requestAnimationFrame(passo)
+      return
+    }
+    if (!corpo && mesh.userData.capturada) {
+      meshesEmGesto.delete(mesh)
       return
     }
     corpo ??= comecarAnimacaoDoCorpo(mesh, true)
@@ -304,6 +342,7 @@ const DISTANCIA_RECUSA = 0.16
  * calma", e volta exatamente pra posição, rotação e pose que tinha antes.
  */
 export function animarRecusa(mesh: THREE.Object3D, direcaoCamera: { x: number; z: number }) {
+  if (mesh.userData.capturada) return
   const membros = mesh.userData.membros as MembrosPersonagem | undefined
   const base = (mesh.userData.poseBase as PoseBaseMembros | undefined) ?? POSE_BASE_NEUTRA
   const corpo = comecarAnimacaoDoCorpo(mesh)

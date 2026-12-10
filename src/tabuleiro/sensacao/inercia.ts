@@ -43,8 +43,9 @@ export function desfazerInercia() {
 export function aplicarInercia(pecas: THREE.Object3D[], dt: number) {
   if (dt <= 0 || menosMovimento()) return
   for (const peca of pecas) {
-    // a peça no meio de uma habilidade (o Puxão: quem puxa e quem é puxada) tem o corpo cuidado por ela
-    if (!peca.userData.acoesRPG || peca.userData.poseDeHabilidade || peca.userData.imovel) continue
+    // a peça no meio de uma habilidade (o Puxão: quem puxa e quem é puxada) tem o corpo cuidado por ela, e a que vai ser
+    // capturada fica parada desde o começo do lance (pararParaACaptura, em gestos.ts)
+    if (!peca.userData.acoesRPG || peca.userData.poseDeHabilidade || peca.userData.imovel || peca.userData.capturada) continue
     let estado = estados.get(peca)
     if (!estado) {
       estado = { x: peca.position.x, z: peca.position.z, inclinacao: 0, giro: 0, ossos: [] }

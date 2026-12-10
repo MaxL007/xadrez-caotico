@@ -4,6 +4,7 @@ import desenhoDoEspiral from './desenhos/espiral.json'
 import desenhoDoCaixao from './desenhos/caixao.json'
 import desenhoDoTrovao from './desenhos/trovao.json'
 import desenhoDaPresenca from './desenhos/presenca.json'
+import desenhoDoColiseu from './desenhos/coliseu.json'
 
 // O símbolo de cada habilidade especial, pro expositor da Personalização e da Loja (no lugar da arma, que não é o que
 // se compra). Todos vêm de desenhos do usuário: o do Puxão Universal (dois elos cercados de arcos), o do Espiral Absoluto
@@ -340,10 +341,14 @@ function espiral(): THREE.Group {
 // desenhos/caixao.json, com o bisel fino da Dempsey (as linhas entre as facetas são finas).
 const QUADRO_DO_CAIXAO: Quadro = { centro: new THREE.Vector2(desenhoDoCaixao.centro[0], desenhoDoCaixao.centro[1]), escala: 1 / 790 }
 
-function caixao(): THREE.Group {
+type DesenhoTracado = { formas: unknown[] }
+
+/** O emblema de um desenho traçado (scripts/ferramentas/tracar-desenho.mjs): cada parte preta com os vãos de dentro, no
+ * bisel fino da Dempsey. */
+function tracado(desenho: DesenhoTracado, quadro: Quadro): THREE.Group {
   const emblema = new THREE.Group()
-  const ponto = doDesenho(QUADRO_DO_CAIXAO)
-  for (const { contorno, buracos } of desenhoDoCaixao.formas as { contorno: [number, number][]; buracos: [number, number][][] }[]) {
+  const ponto = doDesenho(quadro)
+  for (const { contorno, buracos } of desenho.formas as { contorno: [number, number][]; buracos: [number, number][][] }[]) {
     const forma = new THREE.Shape(contorno.map(ponto))
     for (const buraco of buracos) forma.holes.push(new THREE.Path(buraco.map(ponto)))
     const parte = new THREE.Mesh(extrudarFino(forma), acoEscuro)
@@ -352,46 +357,30 @@ function caixao(): THREE.Group {
   }
   return emblema
 }
+
+const caixao = () => tracado(desenhoDoCaixao, QUADRO_DO_CAIXAO)
 
 // --- o Trovão Divino (cavalo), do desenho do usuário (30/11): o relâmpago descendo em zigue-zague, com o vão branco
 // correndo por dentro do tronco (que o divide em faixas) e os galhos finos se abrindo pros lados, de ponta fina. Cada
 // parte preta sai da imagem como ela é: o contorno, seguido pixel a pixel e simplificado, e os vãos de dentro. Os pontos
 // (1254 px de lado) ficam em desenhos/trovao.json, com o bisel fino da Dempsey (os galhos são finos).
 const QUADRO_DO_TROVAO: Quadro = { centro: new THREE.Vector2(desenhoDoTrovao.centro[0], desenhoDoTrovao.centro[1]), escala: 1 / 820 }
-
-function trovao(): THREE.Group {
-  const emblema = new THREE.Group()
-  const ponto = doDesenho(QUADRO_DO_TROVAO)
-  for (const { contorno, buracos } of desenhoDoTrovao.formas as { contorno: [number, number][]; buracos: [number, number][][] }[]) {
-    const forma = new THREE.Shape(contorno.map(ponto))
-    for (const buraco of buracos) forma.holes.push(new THREE.Path(buraco.map(ponto)))
-    const parte = new THREE.Mesh(extrudarFino(forma), acoEscuro)
-    parte.castShadow = true
-    emblema.add(parte)
-  }
-  return emblema
-}
+const trovao = () => tracado(desenhoDoTrovao, QUADRO_DO_TROVAO)
 
 // --- a Presença do Rei (rei), do desenho do usuário (1/12): a coroa de cinco pontas com a cruz no meio e o losango na
 // faixa, pousada sobre os anéis da gravidade, com os riscos caindo acima e abaixo. Cada parte preta sai da imagem como
 // ela é: o contorno, seguido pixel a pixel e simplificado, e os vãos de dentro. Os pontos (1254 px de lado) ficam em
 // desenhos/presenca.json, com o bisel fino da Dempsey (os anéis e os riscos são finos).
 const QUADRO_DA_PRESENCA: Quadro = { centro: new THREE.Vector2(desenhoDaPresenca.centro[0], desenhoDaPresenca.centro[1]), escala: 1 / 820 }
+const presenca = () => tracado(desenhoDaPresenca, QUADRO_DA_PRESENCA)
 
-function presenca(): THREE.Group {
-  const emblema = new THREE.Group()
-  const ponto = doDesenho(QUADRO_DA_PRESENCA)
-  for (const { contorno, buracos } of desenhoDaPresenca.formas as { contorno: [number, number][]; buracos: [number, number][][] }[]) {
-    const forma = new THREE.Shape(contorno.map(ponto))
-    for (const buraco of buracos) forma.holes.push(new THREE.Path(buraco.map(ponto)))
-    const parte = new THREE.Mesh(extrudarFino(forma), acoEscuro)
-    parte.castShadow = true
-    emblema.add(parte)
-  }
-  return emblema
-}
+// --- o Coliseu (torre), do desenho do usuário (9/12): as duas colunas antigas, caneladas e rachadas, com as correntes
+// cruzadas em X (do alto de uma ao pé da outra), as estrelas de quatro pontas e os arcos em volta. Os pontos (1254 px de
+// lado) ficam em desenhos/coliseu.json, com o bisel fino da Dempsey (os elos e as caneluras são finos).
+const QUADRO_DO_COLISEU: Quadro = { centro: new THREE.Vector2(desenhoDoColiseu.centro[0], desenhoDoColiseu.centro[1]), escala: 1 / 820 }
+const coliseu = () => tracado(desenhoDoColiseu, QUADRO_DO_COLISEU)
 
-const EMBLEMAS: Record<string, () => THREE.Group> = { retalhamento, puxao, dempsey, empurrao, espiral, caixao, trovao, presenca }
+const EMBLEMAS: Record<string, () => THREE.Group> = { retalhamento, puxao, dempsey, empurrao, espiral, caixao, trovao, presenca, coliseu }
 
 /** O bloco de habilidade na Loja: `numero` placas lado a lado, a última dourada (a que o bloco libera). */
 export function emblemaDoBloco(numero: number): THREE.Group {

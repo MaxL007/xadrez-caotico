@@ -131,6 +131,24 @@ try {
       ['presenca:esmaga', 60, 'presenca-esmaga.png'],
     ],
   })
+  // o Coliseu (9/12), na arena: o pulo com o martelo, o acerto no peito, as colunas de pé com as correntes em X, o puxão,
+  // as colunas caindo e o esmagamento
+  await fotografar('coliseu', {
+    pgn: '1. a4 h5 2. a5 h4 3. a6 bxa6',
+    de: 'a1',
+    para: 'a6',
+    camera: null,
+    vestir: { r: { arma: 'marreta', golpe: 'coliseu' } },
+    momentos: [
+      ['coliseu:salta', 300, 'coliseu-pulo.png'],
+      ['coliseu:acerta', 0, 'coliseu-acerto.png'],
+      ['coliseu:acerta', 420, 'coliseu-voo.png'],
+      ['coliseu:ergue', 900, 'coliseu-colunas.png'],
+      ['coliseu:estica', 700, 'coliseu-puxao.png'],
+      ['coliseu:tomba', 420, 'coliseu-caindo.png'],
+      ['coliseu:esmaga', 60, 'coliseu-esmaga.png'],
+    ],
+  })
   // os golpes simples, fortes de verdade, e a vítima jogada pela força (nocaute.ts): o jab que sacode, o direto que
   // arremessa, o voo e a peça estirada; o chute na barriga; e peão contra peão, que joga bem mais perto
   await fotografar('golpe', { pgn: '1. e4 e5 2. Qh5 a6', de: 'h5', para: 'e5', alvo: 'd5', golpe: 'socos', camera: [4, -30, 72], vestir: {}, momentos: [['chute:ar', 120, 'golpe-pulo.png'], ['soco', 0, 'golpe-direto.png'], ['soco', 220, 'golpe-voando.png'], ['soco', 650, 'golpe-no-chao.png']] })

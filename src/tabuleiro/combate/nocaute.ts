@@ -3,6 +3,7 @@ import { voltarAoDescanso } from '../animacoes/gestos'
 import { prepararParaSumir } from '../animacoes/queda'
 import { girarOssoNoMundo, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
 import { imobilizar, mostrarEspadaRPG, novaSequenciaRPG } from '../pecas/modelosRPG'
+import { chaoSemBeira } from '../cena/arenaDaHabilidade'
 import { corpoLargado, ehCavalo, OSSOS_DO_CORPO_LARGADO, realismo, type PoseLargada } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { linhasDeVelocidade } from './efeitosDeAnime'
@@ -164,7 +165,8 @@ export function nocautear(cena: THREE.Object3D, vitima: THREE.Object3D, golpe: F
     if (adiante > 0.2 && deLado < 0.38) distancia = Math.min(distancia, Math.max(0.15, adiante - altura - 0.12))
   }
   const pouso = de.clone().addScaledVector(rumo, distancia)
-  const foraDoTabuleiro = Math.abs(pouso.x) > BEIRA_DO_TABULEIRO || Math.abs(pouso.z) > BEIRA_DO_TABULEIRO
+  // na arena da habilidade não há beira: o chão vai até o horizonte
+  const foraDoTabuleiro = !chaoSemBeira() && (Math.abs(pouso.x) > BEIRA_DO_TABULEIRO || Math.abs(pouso.z) > BEIRA_DO_TABULEIRO)
   const chao = foraDoTabuleiro ? CHAO_DA_MESA : CHAO
   const meiaGrossura = MEIA_GROSSURA * vitima.scale.y
   // o golpe acima do meio do corpo faz girar pra trás; os mais fortes dão uma cambalhota inteira antes de cair

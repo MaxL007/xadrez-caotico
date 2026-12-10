@@ -1,5 +1,7 @@
 import * as THREE from 'three'
+import { objetosDoColiseuParaAquecer } from '../combate/coliseu'
 import { materialDaBolha } from '../combate/empurraoUniversal'
+import { objetosDaArenaParaAquecer } from './arenaDaHabilidade'
 
 // Os efeitos prontos antes da primeira vez (pedido do usuário, 4/12: o jogo leve no celular fraco sem perder a
 // jogabilidade). Na primeira vez que aparece uma combinação nova de objeto e material, a placa de vídeo monta um
@@ -113,6 +115,11 @@ export async function aquecerEfeitos(renderer: THREE.WebGLRenderer, cena: THREE.
     guardados = new THREE.Group()
     const geometria = geometriaMinima()
     for (const [objeto, material] of COMBINACOES) guardados.add(montar(objeto, material(), geometria))
+    // a arena da habilidade: a esfera, o céu, o chão, o sigilo e os brilhos (os materiais de verdade, divididos)
+    guardados.add(...objetosDaArenaParaAquecer())
+    // o Coliseu: a pedra das colunas (inteira e nas lascas), os elos das correntes, a muralha vazada e a areia (os
+    // materiais de verdade: as texturas dele também ficam prontas antes)
+    guardados.add(...objetosDoColiseuParaAquecer())
     guardados.updateMatrixWorld(true)
   }
   // o cristal da rainha e a cerimônia da promoção acendem uma luz: o número de luzes faz parte do programa de todo

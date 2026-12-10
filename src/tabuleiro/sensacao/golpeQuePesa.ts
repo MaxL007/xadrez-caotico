@@ -51,7 +51,7 @@ export function areaDaLuta(
   vitima: THREE.Object3D,
   deLonge: boolean,
   joga: boolean,
-  jeito: { alto?: boolean; parada?: number; praFora?: boolean; espiral?: boolean; caixao?: boolean; trovao?: boolean; salto?: boolean } = {},
+  jeito: { alto?: boolean; parada?: number; praFora?: boolean; espiral?: boolean; caixao?: boolean; trovao?: boolean; salto?: boolean; coliseu?: boolean } = {},
 ): AreaDaLuta {
   const distanciaDaParada = jeito.parada ?? 0.45
   const alturaDe = (peca: THREE.Object3D) => Math.max(0.5, new THREE.Box3().setFromObject(peca).max.y)
@@ -86,6 +86,9 @@ export function areaDaLuta(
   // o Trovão Divino: a nuvem escura em cima da vítima (o cavalo sobe pra fora da tela, como no anime, e desce dela) e
   // a cratera em volta
   if (jeito.trovao) pontos.push(v.clone().setY(alturaV * 2.1 + 0.95), v.clone().addScaledVector(rumo, 0.7).setY(alturaV * 2.1 + 0.55), v.clone().addScaledVector(rumo, -0.7).setY(alturaV * 2.1 + 0.55))
+  // o Coliseu: a torre pula com o martelo e acerta o peito da vítima de cima (os pés na altura do peito dela); o voo
+  // depois e as colunas a câmera acompanha à parte (acompanharVoo e enquadrar)
+  if (jeito.coliseu) pontos.push(v.clone().addScaledVector(rumo, -1).setY(alturaA + 0.6), v.clone().addScaledVector(rumo, -1.6).setY(0.02))
   // o Empurrão: a barreira em volta de quem ataca (a bolha cobre o corpo inteiro e abre pros lados) e o começo do voo,
   // alto, pra fora do tabuleiro (o resto do voo sai da tela, como no anime)
   if (jeito.praFora) {
@@ -133,6 +136,9 @@ export interface SensacaoDaPartida {
   soltarFoco: () => void
   /** O rumo (giro em volta do eixo vertical) de uma peça em `ponto` olhando pra câmera. */
   rumoDaCamera: (ponto: THREE.Vector3) => number
+  /** No meio da luta, outro enquadramento: `pontos` à vista, olhando de lado pra linha `rumo` (o Coliseu mostra as
+   * duas colunas de frente, com as correntes em X). */
+  enquadrar: (pontos: THREE.Vector3[], rumo: THREE.Vector3) => void
 }
 
 // --- o peso -------------------------------------------------------------------------------------------------------
@@ -154,6 +160,7 @@ const PESO_DA_ARMA: Record<string, number> = {
   empurrao: 1.25,
   trovao: 1.35,
   presenca: 1.35,
+  coliseu: 1.45,
 }
 
 /** De 0 a 1: o peso do golpe pela importância da peça capturada (peão leve, dama forte) e pela arma de quem golpeia. */

@@ -24,6 +24,7 @@ import { atualizarEspirais, desfazerPosesDosEspirais } from './combate/espiralAb
 import { atualizarCaixoes, desfazerPosesDosCaixoes } from './combate/caixaoDeAreia'
 import { atualizarTrovoes, desfazerPosesDosTrovoes } from './combate/trovaoDivino'
 import { atualizarPresencas, desfazerPosesDasPresencas } from './combate/presencaDoRei'
+import { atualizarColiseus, desfazerPosesDosColiseus } from './combate/coliseu'
 import { atualizarEmpurroes, desfazerPosesDosEmpurroes } from './combate/empurraoUniversal'
 import { atualizarLancas, desfazerPosesDasLancas } from './combate/lancaDoCavalo'
 import { desesmaecer, esmaecer } from './cena/esmaecer'
@@ -54,7 +55,7 @@ import { assinaturaDaVestimenta, definirVestimenta, vestimenta } from './pecas/v
 import { ehGolpeDaCaptura, golpesQuePodem, habilidadesQuePodem, textoDoNome } from '../conta/habilidades'
 import { guardarUltimoGolpe, ultimoGolpe } from '../jogo/ultimoGolpe'
 import { montarExpositor, montarVitrine } from './pecas/vitrine'
-import { retratosDoExpositor, retratosGuardados, type ItemDoRetrato } from './pecas/retratoDoExpositor'
+import { agendarRetratos, retratosDoExpositor, retratosGuardados, type ItemDoRetrato } from './pecas/retratoDoExpositor'
 import { montarCena, QUALIDADES } from './cena/montarCena'
 import { aquecerEfeitos } from './cena/aquecerEfeitos'
 import { criarSombrasDeContato } from './cena/sombraDeContato'
@@ -103,6 +104,14 @@ function itensDosRetratos(opcoes: string[], peca: string, arma: string, cor: 'w'
   return opcoes.flatMap((id): ItemDoRetrato[] =>
     !ehGolpeDaCaptura(id) ? [{ id, tipo: peca, parte: 'golpe', opcao: id, cor }] : id === 'normal' && arma !== 'nenhuma' ? [{ id, tipo: peca, parte: 'arma', opcao: arma, cor }] : [],
   )
+}
+
+/** Os retratos que a escolha do golpe pode pedir nas peças de quem joga: as habilidades equipadas e a arma de cada uma. */
+function retratosDaVestimenta(): ItemDoRetrato[] {
+  return Object.entries(vestimenta.escolhas).flatMap(([tipo, partes]) => {
+    const arma = partes.arma ?? 'nenhuma'
+    return itensDosRetratos([...habilidadesQuePodem(partes, tipo, arma), ...golpesQuePodem(tipo, arma)], tipo, arma, vestimenta.cor)
+  })
 }
 
 /** Nos testes sem placa de vídeo, nada de renderizador à parte: as opções ficam com os sinais. */
@@ -515,7 +524,7 @@ export function ChessBoard3D() {
       comecarLuta: (area, peso, tom) => {
         // o golpe inteiro à vista: a câmera olha de lado pras duas peças, e as outras que ainda ficarem no caminho
         // esmaecem até a luta acabar
-        esmaecer(vista.enquadrarLuta(area.pontos, area.rumo, piecesGroup.children.filter((peca) => !area.envolvidas.includes(peca)), area.comeco))
+        esmaecer(vista.enquadrarLuta(area.pontos, area.rumo, piecesGroup.children.filter((peca) => peca.visible && !area.envolvidas.includes(peca)), area.comeco))
         abafarAmbiente('luta', true)
         definirTomDosGolpes(tom)
         setVinhetaDaLuta(peso)
@@ -549,6 +558,9 @@ export function ChessBoard3D() {
         setVinhetaDaLuta(null)
       },
       rumoDaCamera: (ponto) => Math.atan2(camera.position.x - ponto.x, camera.position.z - ponto.z),
+      enquadrar: (pontos, rumo) => {
+        vista.enquadrarLuta(pontos, rumo, [])
+      },
     }
     // as linhas de foco do anime: riscos escuros vindo das bordas da tela pro ponto do golpe, redesenhados em dois (a cada
     // 83 ms, outros riscos), sumindo no fim
@@ -641,6 +653,8 @@ export function ChessBoard3D() {
       const contraAMaquina = salaRef.current ? undefined : partidaAtualRef.current?.vestimentaDaMaquina
       const adversario = escolhasDaPrevia ? {} : (salaRef.current?.estado?.vestimentaDoAdversario ?? contraAMaquina ?? {})
       definirVestimenta({ cor: corHumanoRef.current, escolhas: escolhasDaPrevia ?? vestimentaDeTeste ?? personalizacaoAtual().escolhas, adversario })
+      // os símbolos da escolha do golpe ficam prontos antes da primeira captura (desenhados com o jogo parado)
+      if (!semDesenho3D()) agendarRetratos(retratosDaVestimenta())
       if (recriar) {
         // inclusive as que estavam caindo/sumindo de uma captura em andamento
         piecesGroup.clear()
@@ -668,6 +682,7 @@ export function ChessBoard3D() {
           ) {
             // a peça continua na casa: viva (uma captura cortada no meio não a deixa parada)
             delete existente.userData.imovel
+            delete existente.userData.capturada
             pieceMeshBySquare.set(casa.square, existente)
             meshesAntigos.delete(casa.square)
             continue
@@ -1005,10 +1020,11 @@ export function ChessBoard3D() {
       const chess = chessRef.current
       if (!naAula && chess.isGameOver()) return
       if (chess.turn() !== corHumanoRef.current || vezDaMaquinaRef.current) {
-        // clicou numa peça do próprio time fora da vez — ela reage em vez de simplesmente ignorar
+        // clicou numa peça do próprio time fora da vez — ela reage em vez de simplesmente ignorar. Com um lance andando,
+        // não: a recusa mexe no lugar e no giro da peça, e a que corre pra capturar (ou a capturada) saía distorcida
         const pecaClicada = chess.get(square)
         const mesh = pieceMeshBySquare.get(square)
-        if (pecaClicada && pecaClicada.color === corHumanoRef.current && mesh) {
+        if (pecaClicada && pecaClicada.color === corHumanoRef.current && mesh && andamento.lancesEmAndamento === 0) {
           const dx = camera.position.x - mesh.position.x
           const dz = camera.position.z - mesh.position.z
           const dist = Math.hypot(dx, dz) || 1
@@ -1611,6 +1627,7 @@ export function ChessBoard3D() {
       desfazerInercia()
       desfazerPosturas()
       desfazerPosesDosNocautes()
+      desfazerPosesDosColiseus()
       desfazerPosesDasPresencas()
       desfazerPosesDosTrovoes()
       desfazerPosesDosCaixoes()
@@ -1636,6 +1653,7 @@ export function ChessBoard3D() {
       atualizarCaixoes(agoraDoCorpo)
       atualizarTrovoes(agoraDoCorpo)
       atualizarPresencas(agoraDoCorpo)
+      atualizarColiseus(agoraDoCorpo)
       atualizarNocautes(agoraDoCorpo)
       atualizarPosturas(agora)
       // a inércia é a última pose: o tronco inclinando ao andar e balançando ao parar
@@ -2186,7 +2204,7 @@ export function ChessBoard3D() {
                       <SimboloDoGolpe id={id} escolha={habilidadesNaEscolha} />
                       <span className="text-xs font-semibold">{t(golpe ? `golpe.${id}` : textoDoNome(id))}</span>
                       <span className="text-[0.6rem] text-[#c9b48a]">
-                        {marcada && habilidadesNaEscolha.opcoes.length > 2 ? t('golpe.ultimo') : golpe ? t(`golpe.${id}Dica`) : t('habilidade.bloco', { n: i + 1 })}
+                        {golpe ? t(`golpe.${id}Dica`) : t('habilidade.bloco', { n: i + 1 })}
                       </span>
                     </button>
                   )

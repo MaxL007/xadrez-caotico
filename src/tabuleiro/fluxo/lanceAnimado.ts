@@ -13,7 +13,7 @@ import { type Peca } from '../../conta/personalizacao'
 import { animarAscensao, virarSuave } from '../animacoes/cerimonias'
 import { estocarComLanca, paradaDaLanca } from '../combate/lancaDoCavalo'
 import { cavaloChegaEMontam, daMontaria, desfazerEquipamentos, doCavaleiro, encaixarEquipamentos, esconderPartes, partesVestidas, peaoCavaleiro } from '../animacoes/promocao'
-import { animarComemoracao, voltarAoDescanso } from '../animacoes/gestos'
+import { animarComemoracao, pararParaACaptura, voltarAoDescanso } from '../animacoes/gestos'
 import { animarPosicao, animarPosicaoRPG, deslocarRPG, pararRPG, pecaSaltaRPG, rumoEntre, virarRPG } from '../animacoes/movimento'
 import { anelDeImpacto, estouroDeRiscos, faisca, respingos } from '../combate/efeitosDeAnime'
 import { nocautear, sacudir } from '../combate/nocaute'
@@ -25,6 +25,7 @@ import { ALCANCE_GOLPE, animarAtaqueEspada, animarImpacto, type EstiloAtaque } f
 import { alcanceDaMaca, ARMAS_DA_TORRE, baterComMarreta, cairDaMaca, depoisDeGuardarAArma, esmagarPeca, MACA_ERGUIDA_ATE_MS, MARRETA_PANCADA_MS, ondaDaMarretada, pancadaNoPeito, poeiraDaPancada, prenderPeloPeito, soltarDaMaca } from '../combate/marreta'
 import { lancarOndaDoRei, lancarPoderDoBispo, lancarRaioDaDama } from '../combate/poderes'
 import { CAPTURAS, type CapturaComHabilidade } from '../combate/habilidades'
+import { abrirArena, arenaDeTeste, type ArenaAberta } from '../cena/arenaDaHabilidade'
 import { ehGolpeDaCaptura, HABILIDADES, habilidadesQuePodem } from '../../conta/habilidades'
 import { pendurarArmaNasCostas } from '../pecas/armaNasCostas'
 import { antecipar, areaDaLuta, continuarDoGolpe, depoisDoCongelamento, pesoDoGolpe, sentirImpacto, type SensacaoDaPartida, tomDaTroca } from '../sensacao/golpeQuePesa'
@@ -35,7 +36,7 @@ import type { Andamento } from './andamento'
 import type { CenaDoTabuleiro } from '../cena/montarCena'
 
 export interface DependenciasDoLance {
-  cena: Pick<CenaDoTabuleiro, 'scene' | 'piecesGroup'>
+  cena: Pick<CenaDoTabuleiro, 'scene' | 'piecesGroup' | 'camera'>
   pieceMeshBySquare: Map<string, THREE.Group>
   chessRef: { current: Chess }
   partidaAtualRef: { current: PartidaXadrez | null }
@@ -102,7 +103,7 @@ function embainharAntes(peca: THREE.Object3D, depois: () => void) {
 
 export function criarLanceAnimado(dependencias: DependenciasDoLance) {
   const { cena, pieceMeshBySquare, chessRef, partidaAtualRef, relogioRef, andamento, sincronizarPecas, salvarProgresso, pecasAliadasProximas, andarRelogioDaPartida, setHistorico, sensacao } = dependencias
-  const { scene, piecesGroup } = cena
+  const { scene, piecesGroup, camera } = cena
 
   /**
    * Aplica um lance (SAN da máquina, ou {from,to} do clique do jogador) já animando a peça da
@@ -190,6 +191,8 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
 
     /** A arma de quem capturou foi pras costas na luta de mãos: volta pra mão quando ela chega na casa. */
     let devolverArma: (() => void) | null = null
+    /** A captura foi na arena da habilidade: ela fecha antes de a peça seguir pra casa. */
+    let arenaAberta: ArenaAberta | null = null
 
     /** A peça chegou: o mapa casa → peça passa a apontar pra ela na casa nova — ela é
      * reaproveitada no fim do lance (ver sincronizarPecas), não recriada. */
@@ -218,6 +221,12 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
      * tabuleiro se ajusta reaproveitando as peças. */
     function seguirParaDestino() {
       if (!vigente()) return
+      if (arenaAberta) {
+        const arena = arenaAberta
+        arenaAberta = null
+        arena.fechar(seguirParaDestino)
+        return
+      }
       if (!meshMovendo || !casaOrigem || !casaDestino) {
         sincronizarPecas()
         terminar()
@@ -395,8 +404,9 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       | undefined
     const vitima = casaDaVitima ? pieceMeshBySquare.get(casaDaVitima) : undefined
     const golpeia = resultado.piece === 'p' || Boolean(meshMovendo?.userData.acoesRPG)
-    // quem vai ser capturado não segura a katana (um gesto dele cortado pela captura)
-    if (vitima) mostrarEspadaRPG(vitima, false)
+    // quem vai ser capturado fica parado desde já, no descanso e sem a katana na mão: um gesto, a recusa ou a inércia
+    // por baixo da pose da habilidade a distorciam (pararParaACaptura)
+    if (vitima) pararParaACaptura(vitima)
 
     if (vitima && golpeia && meshMovendo && casaOrigem && casaDestino) {
       const atacante = meshMovendo
@@ -426,494 +436,519 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       const comLanca = tipoAtacante === 'n' && ehRPG && armaNoGolpe === 'lanca' && !habilidade
       const paradaDoCavalo = comLanca ? paradaDaLanca(atacante, vitima) : undefined
       const comEfeitoProprio =
-        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaNoGolpe) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || comLanca
+        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaNoGolpe) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || habilidade === 'coliseu' || comLanca
       // os socos e o chute (sem arma, ou escolhidos na captura): o cavalo luta com as patas
       const lutaDeMaos = ehRPG && tipoAtacante !== 'n' && !habilidade && armaNoGolpe === 'nenhuma'
-      sensacao.comecarLuta(
-        areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao', parada: paradaDoCavalo ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', salto: lutaDeMaos }),
-        peso,
-        tomDaTroca(andamento.capturasSeguidas),
-      )
-      let lutaAcabou = false
-      /** O golpe acertou: congela um instante, treme e solta as vozes (`fator` multiplica o peso). Devolve os ms do
-       * congelamento, que a queda da vítima espera. */
-      const impacto = (fator = 1, tremer = true, grunhido = true) => sentirImpacto(scene, tipoAtacante, tipoVitima, peso * fator, tremer, grunhido)
+      // a arena da habilidade (cena/arenaDaHabilidade.ts): a que pede um campo maior que o tabuleiro luta num campo próprio
+      // (o Coliseu). Com ?arena=1 no endereço, toda captura das peças de modelo passa por ela (pra ver a passagem)
+      const naArena = ehRPG && ((habilidade ? Boolean(HABILIDADES[habilidade].arena) : false) || arenaDeTeste())
+      // a luta, do jeito de sempre: na hora, ou com a arena já aberta (as peças ficam onde estão, só o resto some)
+      const lutar = () => {
+        sensacao.comecarLuta(
+          areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao', parada: paradaDoCavalo ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', coliseu: habilidade === 'coliseu', salto: lutaDeMaos }),
+          peso,
+          tomDaTroca(andamento.capturasSeguidas),
+        )
+        let lutaAcabou = false
+        /** O golpe acertou: congela um instante, treme e solta as vozes (`fator` multiplica o peso). Devolve os ms do
+         * congelamento, que a queda da vítima espera. */
+        const impacto = (fator = 1, tremer = true, grunhido = true) => sentirImpacto(scene, tipoAtacante, tipoVitima, peso * fator, tremer, grunhido)
 
-      const removerVitima = () => {
-        if (!vigente()) return
-        if (!lutaAcabou) {
-          lutaAcabou = true
-          sensacao.terminarLuta()
-        }
-        vitima.removeFromParent()
-        if (casaDaVitima && pieceMeshBySquare.get(casaDaVitima) === vitima) pieceMeshBySquare.delete(casaDaVitima)
-      }
-      // peças aliadas da atacante que estejam por perto comemoram junto, numa versão curta da
-      // comemoração de xeque-mate
-      const comemorarAliadas = () => {
-        let atraso = 0
-        for (const aliada of pecasAliadasProximas(casaDestino, corAtacante, 2.2)) {
-          if (aliada.mesh === atacante) continue
-          animarComemoracao(aliada.mesh, atraso, 900)
-          atraso += 80
-        }
-      }
-
-      // o cavalo de lança: a vítima vê o cavalo vindo e vira pra ele; ele vem a galope até o alcance da lança, mira e
-      // investe, a ponta entra no peito, ela fica presa tremendo, ele puxa a lança, e ela desaba pra frente e some
-      // (lancaDoCavalo.ts e nocaute.ts)
-      if (comLanca) {
-        voltarAoDescanso(atacante)
-        novaSequenciaRPG(atacante)
-        const de = { x: atacante.position.x, z: atacante.position.z }
-        const distancia = Math.hypot(posVitima.x - de.x, posVitima.z - de.z)
-        const fracao = Math.max(0, (distancia - (paradaDoCavalo ?? 0.9)) / distancia)
-        const ate = { x: de.x + (posVitima.x - de.x) * fracao, z: de.z + (posVitima.z - de.z) * fracao }
-        virarSuave(vitima, rumoEntre(posVitima, de), 450)
-        virarRPG(atacante, rumoEntre(de, posVitima), () => {
+        const removerVitima = () => {
           if (!vigente()) return
-          deslocarRPG(
+          if (!lutaAcabou) {
+            lutaAcabou = true
+            sensacao.terminarLuta()
+          }
+          vitima.removeFromParent()
+          if (casaDaVitima && pieceMeshBySquare.get(casaDaVitima) === vitima) pieceMeshBySquare.delete(casaDaVitima)
+        }
+        // peças aliadas da atacante que estejam por perto comemoram junto, numa versão curta da
+        // comemoração de xeque-mate
+        const comemorarAliadas = () => {
+          let atraso = 0
+          for (const aliada of pecasAliadasProximas(casaDestino, corAtacante, 2.2)) {
+            if (aliada.mesh === atacante) continue
+            animarComemoracao(aliada.mesh, atraso, 900)
+            atraso += 80
+          }
+        }
+
+        // o cavalo de lança: a vítima vê o cavalo vindo e vira pra ele; ele vem a galope até o alcance da lança, mira e
+        // investe, a ponta entra no peito, ela fica presa tremendo, ele puxa a lança, e ela desaba pra frente e some
+        // (lancaDoCavalo.ts e nocaute.ts)
+        if (comLanca) {
+          voltarAoDescanso(atacante)
+          novaSequenciaRPG(atacante)
+          const de = { x: atacante.position.x, z: atacante.position.z }
+          const distancia = Math.hypot(posVitima.x - de.x, posVitima.z - de.z)
+          const fracao = Math.max(0, (distancia - (paradaDoCavalo ?? 0.9)) / distancia)
+          const ate = { x: de.x + (posVitima.x - de.x) * fracao, z: de.z + (posVitima.z - de.z) * fracao }
+          virarSuave(vitima, rumoEntre(posVitima, de), 450)
+          virarRPG(atacante, rumoEntre(de, posVitima), () => {
+            if (!vigente()) return
+            deslocarRPG(
+              atacante,
+              de,
+              ate,
+              () => {
+                if (!vigente()) return
+                pararRPG(atacante)
+                const cor = materiaisPorFaccao[corAtacante].brilho.color
+                estocarComLanca(atacante, vitima, vigente, {
+                  aoPerfurar: (ponta, rumo) => {
+                    tocarSom('golpe:lanca')
+                    tocarSom('lanca:perfura')
+                    faisca(scene, ponta, 0xffffff, 0.4 * vitima.scale.x, 200)
+                    anelDeImpacto(scene, ponta, rumo, cor, 0.22 * vitima.scale.x)
+                    estouroDeRiscos(scene, ponta, 9, 0.14 * vitima.scale.x, cor)
+                    respingos(scene, ponta, rumo, 0.009 * vitima.scale.x)
+                    sensacao.linhasDeFoco(ponta, 260)
+                    impacto()
+                    comemorarAliadas()
+                  },
+                  aoPuxar: () => {
+                    tocarSom('lanca:puxa')
+                    // sem a lança segurando, o corpo desaba pra frente, pro lado do cavalo (que segura o tombo: cai ali)
+                    sensacao.acompanharVoo(nocautear(
+                      scene,
+                      vitima,
+                      {
+                        direcao: { x: atacante.position.x - vitima.position.x, z: atacante.position.z - vitima.position.z },
+                        forca: 0.3,
+                        massaDeQuemBate: massaDaPeca('n'),
+                        massaDaVitima: massaDaPeca(tipoVitima),
+                        altura: 0.5,
+                      },
+                      piecesGroup.children,
+                      vigente,
+                      {
+                        aoPousar: (onde, massa) => {
+                          tocarSom(`queda:${tipoVitima}`)
+                          animarImpacto(scene, onde.x, onde.z)
+                          tremerTabuleiro(scene, 0.012 + 0.005 * massa, 200)
+                        },
+                        aoTerminar: () => {
+                          removerVitima()
+                          seguirParaDestino()
+                        },
+                      },
+                    ))
+                  },
+                })
+              },
+              true,
+            )
+          })
+          return
+        }
+
+        // cavalo: salta até a casa e, ainda no ar, as patas da frente acertam o peito da vítima (que vira pra ele ao ver o
+        // salto): a força do cavalo a joga longe, pela física das massas (nocaute.ts), e ele pousa na casa dela. Com uma
+        // habilidade, é ela que vale (bug visto pelo usuário, 30/11: o Trovão Divino nunca saía, o cavalo saltava sempre)
+        if (tipoAtacante === 'n' && ehRPG && pecaSaltaRPG(atacante) && !habilidade) {
+          const de = { x: atacante.position.x, z: atacante.position.z }
+          // o lance só termina com o cavalo pousado E a vítima já fora de cena — antes a vez passava
+          // com ela ainda voando, e ficava uma peça a mais no tabuleiro até ela sumir
+          let faltam = 2
+          const umaParte = () => {
+            if (!vigente()) return
+            faltam--
+            if (faltam === 0) {
+              sincronizarPecas()
+              terminar()
+            }
+          }
+          const direcaoDoSalto = { x: posVitima.x - de.x, z: posVitima.z - de.z }
+          virarSuave(vitima, rumoEntre(posVitima, de), 450)
+          animarPosicaoRPG(
             atacante,
             de,
-            ate,
+            squareToPosPeca(casaDestino),
             () => {
               if (!vigente()) return
-              pararRPG(atacante)
-              const cor = materiaisPorFaccao[corAtacante].brilho.color
-              estocarComLanca(atacante, vitima, vigente, {
-                aoPerfurar: (ponta, rumo) => {
-                  tocarSom('golpe:lanca')
-                  tocarSom('lanca:perfura')
-                  faisca(scene, ponta, 0xffffff, 0.4 * vitima.scale.x, 200)
-                  anelDeImpacto(scene, ponta, rumo, cor, 0.22 * vitima.scale.x)
-                  estouroDeRiscos(scene, ponta, 9, 0.14 * vitima.scale.x, cor)
-                  respingos(scene, ponta, rumo, 0.009 * vitima.scale.x)
-                  sensacao.linhasDeFoco(ponta, 260)
-                  impacto()
-                  comemorarAliadas()
-                },
-                aoPuxar: () => {
-                  tocarSom('lanca:puxa')
-                  // sem a lança segurando, o corpo desaba pra frente, pro lado do cavalo (que segura o tombo: cai ali)
-                  sensacao.acompanharVoo(nocautear(
-                    scene,
-                    vitima,
-                    {
-                      direcao: { x: atacante.position.x - vitima.position.x, z: atacante.position.z - vitima.position.z },
-                      forca: 0.3,
-                      massaDeQuemBate: massaDaPeca('n'),
-                      massaDaVitima: massaDaPeca(tipoVitima),
-                      altura: 0.5,
-                    },
-                    piecesGroup.children,
-                    vigente,
-                    {
-                      aoPousar: (onde, massa) => {
-                        tocarSom(`queda:${tipoVitima}`)
-                        animarImpacto(scene, onde.x, onde.z)
-                        tremerTabuleiro(scene, 0.012 + 0.005 * massa, 200)
-                      },
-                      aoTerminar: () => {
-                        removerVitima()
-                        seguirParaDestino()
-                      },
-                    },
-                  ))
-                },
-              })
+              chegou(atacante, casaOrigem, casaDestino)
+              umaParte()
             },
-            true,
+            undefined,
+            {
+              // a frente do cavalo (o peito e as patas dianteiras) encostando na frente da vítima
+              distancia: 0.38 * atacante.scale.x + 0.1 * vitima.scale.x,
+              aoAlcancar: () => {
+                if (!vigente()) return
+                tocarSom('golpe:n')
+                tocarSom('voo:vitima')
+                const rumo = new THREE.Vector3(direcaoDoSalto.x, 0, direcaoDoSalto.z).normalize()
+                const peito = vitima.position.clone().add(new THREE.Vector3(0, 0.55 * vitima.scale.y, 0)).addScaledVector(rumo, -0.08 * vitima.scale.x)
+                const praOndeVai = rumo.clone().setY(0.3).normalize()
+                faisca(scene, peito, 0xffffff, 0.5 * vitima.scale.x)
+                anelDeImpacto(scene, peito, praOndeVai, materiaisPorFaccao[corAtacante].brilho.color, 0.3 * vitima.scale.x, 260)
+                animarImpacto(scene, posVitima.x, posVitima.z)
+                impacto()
+                const massaDaVitima = massaDaPeca(tipoVitima)
+                sensacao.acompanharVoo(nocautear(
+                  scene,
+                  vitima,
+                  { direcao: direcaoDoSalto, forca: 1.9, massaDeQuemBate: massaDaPeca('n'), massaDaVitima, altura: 0.55 },
+                  piecesGroup.children,
+                  vigente,
+                  {
+                    aoPousar: (onde, massa) => {
+                      tocarSom(`queda:${tipoVitima}`)
+                      animarImpacto(scene, onde.x, onde.z)
+                      tremerTabuleiro(scene, 0.015 + 0.006 * massa, 220)
+                    },
+                    aoTerminar: () => {
+                      removerVitima()
+                      umaParte()
+                    },
+                  },
+                ))
+                if (1.9 * Math.pow(massaDaPeca('n') / massaDaVitima, 0.35) > 1.2) sensacao.socoNaCamera(2.5, 280)
+                comemorarAliadas()
+              },
+            },
           )
-        })
-        return
-      }
-
-      // cavalo: salta até a casa e, ainda no ar, as patas da frente acertam o peito da vítima (que vira pra ele ao ver o
-      // salto): a força do cavalo a joga longe, pela física das massas (nocaute.ts), e ele pousa na casa dela. Com uma
-      // habilidade, é ela que vale (bug visto pelo usuário, 30/11: o Trovão Divino nunca saía, o cavalo saltava sempre)
-      if (tipoAtacante === 'n' && ehRPG && pecaSaltaRPG(atacante) && !habilidade) {
-        const de = { x: atacante.position.x, z: atacante.position.z }
-        // o lance só termina com o cavalo pousado E a vítima já fora de cena — antes a vez passava
-        // com ela ainda voando, e ficava uma peça a mais no tabuleiro até ela sumir
-        let faltam = 2
-        const umaParte = () => {
-          if (!vigente()) return
-          faltam--
-          if (faltam === 0) {
-            sincronizarPecas()
-            terminar()
-          }
+          return
         }
-        const direcaoDoSalto = { x: posVitima.x - de.x, z: posVitima.z - de.z }
-        virarSuave(vitima, rumoEntre(posVitima, de), 450)
-        animarPosicaoRPG(
-          atacante,
-          de,
-          squareToPosPeca(casaDestino),
-          () => {
-            if (!vigente()) return
-            chegou(atacante, casaOrigem, casaDestino)
-            umaParte()
-          },
-          undefined,
-          {
-            // a frente do cavalo (o peito e as patas dianteiras) encostando na frente da vítima
-            distancia: 0.38 * atacante.scale.x + 0.1 * vitima.scale.x,
-            aoAlcancar: () => {
-              if (!vigente()) return
-              tocarSom('golpe:n')
-              tocarSom('voo:vitima')
-              const rumo = new THREE.Vector3(direcaoDoSalto.x, 0, direcaoDoSalto.z).normalize()
-              const peito = vitima.position.clone().add(new THREE.Vector3(0, 0.55 * vitima.scale.y, 0)).addScaledVector(rumo, -0.08 * vitima.scale.x)
-              const praOndeVai = rumo.clone().setY(0.3).normalize()
-              faisca(scene, peito, 0xffffff, 0.5 * vitima.scale.x)
-              anelDeImpacto(scene, peito, praOndeVai, materiaisPorFaccao[corAtacante].brilho.color, 0.3 * vitima.scale.x, 260)
-              animarImpacto(scene, posVitima.x, posVitima.z)
-              impacto()
-              const massaDaVitima = massaDaPeca(tipoVitima)
-              sensacao.acompanharVoo(nocautear(
-                scene,
-                vitima,
-                { direcao: direcaoDoSalto, forca: 1.9, massaDeQuemBate: massaDaPeca('n'), massaDaVitima, altura: 0.55 },
-                piecesGroup.children,
-                vigente,
-                {
-                  aoPousar: (onde, massa) => {
-                    tocarSom(`queda:${tipoVitima}`)
-                    animarImpacto(scene, onde.x, onde.z)
-                    tremerTabuleiro(scene, 0.015 + 0.006 * massa, 220)
-                  },
-                  aoTerminar: () => {
-                    removerVitima()
-                    umaParte()
-                  },
-                },
-              ))
-              if (1.9 * Math.pow(massaDaPeca('n') / massaDaVitima, 0.35) > 1.2) sensacao.socoNaCamera(2.5, 280)
-              comemorarAliadas()
+
+        // sorteia o estilo do golpe a cada captura, pra não ser sempre a mesma animação
+        const estilo: EstiloAtaque = Math.random() < 0.5 ? 'corte' : 'derrubada'
+        const senha = novaSequenciaRPG(atacante)
+        // sem arma (toda peça começa assim), luta com o corpo: socos ou chute. O cavalo continua com as patas. Uma
+        // habilidade equipada vem antes
+        const semArma = ehRPG && tipoAtacante !== 'n' && armaNoGolpe === 'nenhuma' && !habilidade
+        // com arma, rei, dama e bispo atacam à distância (cada arma com o seu poder); peão e torre vão até a
+        // vítima e golpeiam com a arma
+        // (a habilidade que chega aqui é de perto, o retalhamento: com as kunais, ele vai até a vítima e corta com elas)
+        const aDistancia = ehRPG && !semArma && !habilidade && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k' || (tipoAtacante === 'p' && armaNoGolpe === 'kunai'))
+        /** A luta de mãos com uma arma na mão: a do bispo, da rainha e do rei vai pras costas até a peça chegar na casa
+         * (as do peão vão pra bainha e pras bolsas, embainharAntes; a da torre já mora nas costas e só sai no golpe). */
+        const armaPrasCostas = () => {
+          if (armaDoAtacante !== 'nenhuma') devolverArma = pendurarArmaNasCostas(atacante)
+        }
+
+        /** Vira pra vítima e vai até ficar a `alcance` dela; `depois` roda ao chegar. */
+        const chegarPerto = (alcance: number, depois: () => void) => {
+          const de = { x: atacante.position.x, z: atacante.position.z }
+          const distancia = Math.hypot(posVitima.x - de.x, posVitima.z - de.z)
+          virarRPG(atacante, rumoEntre(atacante.position, posVitima), () => {
+            if (distancia <= alcance + 0.05) {
+              depois()
+              return
+            }
+            const fracao = (distancia - alcance) / distancia
+            deslocarRPG(atacante, de, { x: de.x + (posVitima.x - de.x) * fracao, z: de.z + (posVitima.z - de.z) * fracao }, depois)
+          })
+        }
+
+        // no instante em que o golpe acerta, a força joga a vítima (nocaute.ts: voa, gira, cai deitada e some) e as aliadas
+        // por perto comemoram. `forca` 1 é um direto forte (a derrubada da espada passa disso, o corte fica abaixo);
+        // `altura` é onde o golpe pega, de 0 (os pés) a 1 (a cabeça); `passoDepois`: quem bateu de perto dá um passo pra
+        // trás depois do congelamento (a luta sem arma já tem o dela)
+        const massaDeQuemBate = massaDaPeca(tipoAtacante)
+        const massaDaVitima = massaDaPeca(tipoVitima)
+        const acertar = (direcaoGolpe: { x: number; z: number }, forca = estilo === 'derrubada' ? 1.2 : 0.9, altura = 0.55, passoDepois = !aDistancia) => {
+          animarImpacto(scene, posVitima.x, posVitima.z)
+          faisca(scene, vitima.position.clone().add(new THREE.Vector3(0, altura * 0.85 * vitima.scale.y, 0)), 0xffffff, 0.5 * vitima.scale.x)
+          // o corpo congela no instante do acerto, já na pose da pancada, e sai voando quando o tempo volta
+          const ms = impacto()
+          sensacao.acompanharVoo(nocautear(scene, vitima, { direcao: direcaoGolpe, forca, massaDeQuemBate, massaDaVitima, altura }, piecesGroup.children, vigente, {
+            aoPousar: (onde, massa) => {
+              tocarSom(`queda:${tipoVitima}`)
+              animarImpacto(scene, onde.x, onde.z)
+              tremerTabuleiro(scene, 0.015 + 0.006 * massa, 220)
             },
-          },
-        )
-        return
-      }
+            aoTerminar: () => {
+              removerVitima()
+              seguirParaDestino()
+            },
+          }))
+          if (passoDepois) depoisDoCongelamento(ms, () => vigente() && continuarDoGolpe(atacante, direcaoGolpe))
+          // o golpe que arremessa longe: a câmera sente
+          if (forca * Math.pow(massaDeQuemBate / massaDaVitima, 0.35) > 1.2) sensacao.socoNaCamera(2.5, 280)
+          comemorarAliadas()
+        }
 
-      // sorteia o estilo do golpe a cada captura, pra não ser sempre a mesma animação
-      const estilo: EstiloAtaque = Math.random() < 0.5 ? 'corte' : 'derrubada'
-      const senha = novaSequenciaRPG(atacante)
-      // sem arma (toda peça começa assim), luta com o corpo: socos ou chute. O cavalo continua com as patas. Uma
-      // habilidade equipada vem antes
-      const semArma = ehRPG && tipoAtacante !== 'n' && armaNoGolpe === 'nenhuma' && !habilidade
-      // com arma, rei, dama e bispo atacam à distância (cada arma com o seu poder); peão e torre vão até a
-      // vítima e golpeiam com a arma
-      // (a habilidade que chega aqui é de perto, o retalhamento: com as kunais, ele vai até a vítima e corta com elas)
-      const aDistancia = ehRPG && !semArma && !habilidade && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k' || (tipoAtacante === 'p' && armaNoGolpe === 'kunai'))
-      /** A luta de mãos com uma arma na mão: a do bispo, da rainha e do rei vai pras costas até a peça chegar na casa
-       * (as do peão vão pra bainha e pras bolsas, embainharAntes; a da torre já mora nas costas e só sai no golpe). */
-      const armaPrasCostas = () => {
-        if (armaDoAtacante !== 'nenhuma') devolverArma = pendurarArmaNasCostas(atacante)
-      }
-
-      /** Vira pra vítima e vai até ficar a `alcance` dela; `depois` roda ao chegar. */
-      const chegarPerto = (alcance: number, depois: () => void) => {
-        const de = { x: atacante.position.x, z: atacante.position.z }
-        const distancia = Math.hypot(posVitima.x - de.x, posVitima.z - de.z)
-        virarRPG(atacante, rumoEntre(atacante.position, posVitima), () => {
-          if (distancia <= alcance + 0.05) {
-            depois()
-            return
-          }
-          const fracao = (distancia - alcance) / distancia
-          deslocarRPG(atacante, de, { x: de.x + (posVitima.x - de.x) * fracao, z: de.z + (posVitima.z - de.z) * fracao }, depois)
-        })
-      }
-
-      // no instante em que o golpe acerta, a força joga a vítima (nocaute.ts: voa, gira, cai deitada e some) e as aliadas
-      // por perto comemoram. `forca` 1 é um direto forte (a derrubada da espada passa disso, o corte fica abaixo);
-      // `altura` é onde o golpe pega, de 0 (os pés) a 1 (a cabeça); `passoDepois`: quem bateu de perto dá um passo pra
-      // trás depois do congelamento (a luta sem arma já tem o dela)
-      const massaDeQuemBate = massaDaPeca(tipoAtacante)
-      const massaDaVitima = massaDaPeca(tipoVitima)
-      const acertar = (direcaoGolpe: { x: number; z: number }, forca = estilo === 'derrubada' ? 1.2 : 0.9, altura = 0.55, passoDepois = !aDistancia) => {
-        animarImpacto(scene, posVitima.x, posVitima.z)
-        faisca(scene, vitima.position.clone().add(new THREE.Vector3(0, altura * 0.85 * vitima.scale.y, 0)), 0xffffff, 0.5 * vitima.scale.x)
-        // o corpo congela no instante do acerto, já na pose da pancada, e sai voando quando o tempo volta
-        const ms = impacto()
-        sensacao.acompanharVoo(nocautear(scene, vitima, { direcao: direcaoGolpe, forca, massaDeQuemBate, massaDaVitima, altura }, piecesGroup.children, vigente, {
-          aoPousar: (onde, massa) => {
-            tocarSom(`queda:${tipoVitima}`)
-            animarImpacto(scene, onde.x, onde.z)
-            tremerTabuleiro(scene, 0.015 + 0.006 * massa, 220)
-          },
-          aoTerminar: () => {
+        // a habilidade especial de quem equipou (o servidor só deixa equipar quem comprou; ver src/conta/habilidades.ts e
+        // combate/habilidades.ts): a de longe não vai até a vítima, só vira pra ela; a de perto vai, como o golpe de sempre
+        const comHabilidade = (): CapturaComHabilidade => ({
+          cena: scene,
+          atacante,
+          vitima,
+          corAtacante,
+          posVitima,
+          senha,
+          vigente,
+          fim: () => {
             removerVitima()
             seguirParaDestino()
           },
-        }))
-        if (passoDepois) depoisDoCongelamento(ms, () => vigente() && continuarDoGolpe(atacante, direcaoGolpe))
-        // o golpe que arremessa longe: a câmera sente
-        if (forca * Math.pow(massaDeQuemBate / massaDaVitima, 0.35) > 1.2) sensacao.socoNaCamera(2.5, 280)
-        comemorarAliadas()
-      }
-
-      // a habilidade especial de quem equipou (o servidor só deixa equipar quem comprou; ver src/conta/habilidades.ts e
-      // combate/habilidades.ts): a de longe não vai até a vítima, só vira pra ela; a de perto vai, como o golpe de sempre
-      const comHabilidade = (): CapturaComHabilidade => ({
-        cena: scene,
-        atacante,
-        vitima,
-        corAtacante,
-        posVitima,
-        senha,
-        vigente,
-        fim: () => {
-          removerVitima()
-          seguirParaDestino()
-        },
-        comemorarAliadas,
-        sentirImpacto: impacto,
-        sensacao,
-      })
-      // as habilidades que não usam a katana (as de longe e as de mãos livres) e os socos começam com ela na bainha
-      if (habilidade && HABILIDADES[habilidade].alcance === 'aDistancia') {
-        voltarAoDescanso(atacante)
-        embainharAntes(atacante, () =>
-          vigente() &&
-          virarRPG(atacante, rumoEntre(atacante.position, posVitima), () => {
-            if (!vigente()) return
-            pararRPG(atacante)
-            CAPTURAS[habilidade](comHabilidade())
-          }),
-        )
-        return
-      }
-
-      // a habilidade de mãos livres (a Dempsey Roll, o Espiral Absoluto): vai até a vítima sem sacar a arma, no alcance dos socos
-      if (habilidade && HABILIDADES[habilidade].maosLivres) {
-        voltarAoDescanso(atacante)
-        armaPrasCostas()
-        embainharAntes(atacante, () =>
-          vigente() &&
-          chegarPerto(distanciaDaLuta('socos', atacante, vitima), () => {
-            if (!vigente()) return
-            pararRPG(atacante)
-            antecipar(atacante, { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }, () => CAPTURAS[habilidade](comHabilidade()))
-          }),
-        )
-        return
-      }
-
-      if (semArma) {
-        const golpe: GolpeSemArma = golpePedido === 'socos' || golpePedido === 'chute' ? golpePedido : sortearGolpeSemArma()
-        voltarAoDescanso(atacante)
-        armaPrasCostas()
-        // só outro jogo entrando no meio para a luta: um gesto que cai na peça não pode deixar a captura sem fim. Virada
-        // pra vítima, a peça corre da casa dela até a vítima, pula e acerta (lutaSemArma.ts)
-        embainharAntes(atacante, () => vigente() && virarRPG(atacante, rumoEntre(atacante.position, posVitima), () => {
-          if (!vigente()) return
-          pararRPG(atacante)
-          const direcaoGolpe = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }
-          lutarSemArma(atacante, vitima, golpe, vigente, {
-            antes: () => tocarSom('chute:ar'),
-            aoPisar: () => tocarUmPasso(tipoAtacante, true),
-            aoAcertar: () => {
-              tocarSom(golpe === 'socos' ? 'soco' : 'chute')
-              // o soco de cima, com o corpo todo, na cabeça; a voadora, com as duas pernas no peito: os dois jogam longe
-              acertar(direcaoGolpe, golpe === 'chute' ? 2.1 : 1.9, golpe === 'chute' ? 0.5 : 0.68, false)
-            },
-          })
-        }))
-        return
-      }
-
-      const golpear = () => {
-        // a habilidade de perto: o atacante já chegou na vítima com a arma na mão
-        if (habilidade) {
-          CAPTURAS[habilidade](comHabilidade())
+          comemorarAliadas,
+          sentirImpacto: impacto,
+          sensacao,
+          arena: arenaAberta ?? undefined,
+        })
+        // as habilidades que não usam a katana (as de longe e as de mãos livres) e os socos começam com ela na bainha
+        if (habilidade && HABILIDADES[habilidade].alcance === 'aDistancia') {
+          voltarAoDescanso(atacante)
+          embainharAntes(atacante, () =>
+            vigente() &&
+            virarRPG(atacante, rumoEntre(atacante.position, posVitima), () => {
+              if (!vigente()) return
+              pararRPG(atacante)
+              CAPTURAS[habilidade](comHabilidade())
+            }),
+          )
           return
         }
-        // a torre só bate de marreta (ou machado, ou maça) se tiver uma na mão; sem arma, golpeia como as outras
-        if (tipoAtacante === 'r' && ehRPG && ARMAS_DA_TORRE.includes(armaNoGolpe)) {
-          pararRPG(atacante)
-          // a arma sai das costas (combate/marreta.ts): a força de erguer casa com o tempo de chegar no alto
-          tocarSom('marreta:ergue', 0.06)
-          const armaDaTorre = armaNoGolpe
-          const continua = () => vigente() && sequenciaRPGValida(atacante, senha)
-          // a vítima some e a torre só anda pra casa depois de pôr a arma de volta nas costas
-          const fim = () => {
-            removerVitima()
-            depoisDeGuardarAArma(atacante, seguirParaDestino)
+
+        // a habilidade de mãos livres (a Dempsey Roll, o Espiral Absoluto): vai até a vítima sem sacar a arma, no alcance dos socos
+        if (habilidade && HABILIDADES[habilidade].maosLivres) {
+          voltarAoDescanso(atacante)
+          armaPrasCostas()
+          embainharAntes(atacante, () =>
+            vigente() &&
+            chegarPerto(distanciaDaLuta('socos', atacante, vitima), () => {
+              if (!vigente()) return
+              pararRPG(atacante)
+              antecipar(atacante, { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }, () => CAPTURAS[habilidade](comHabilidade()))
+            }),
+          )
+          return
+        }
+
+        if (semArma) {
+          const golpe: GolpeSemArma = golpePedido === 'socos' || golpePedido === 'chute' ? golpePedido : sortearGolpeSemArma()
+          voltarAoDescanso(atacante)
+          armaPrasCostas()
+          // só outro jogo entrando no meio para a luta: um gesto que cai na peça não pode deixar a captura sem fim. Virada
+          // pra vítima, a peça corre da casa dela até a vítima, pula e acerta (lutaSemArma.ts)
+          embainharAntes(atacante, () => vigente() && virarRPG(atacante, rumoEntre(atacante.position, posVitima), () => {
+            if (!vigente()) return
+            pararRPG(atacante)
+            const direcaoGolpe = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }
+            lutarSemArma(atacante, vitima, golpe, vigente, {
+              antes: () => tocarSom('chute:ar'),
+              aoPisar: () => tocarUmPasso(tipoAtacante, true),
+              aoAcertar: () => {
+                tocarSom(golpe === 'socos' ? 'soco' : 'chute')
+                // o soco de cima, com o corpo todo, na cabeça; a voadora, com as duas pernas no peito: os dois jogam longe
+                acertar(direcaoGolpe, golpe === 'chute' ? 2.1 : 1.9, golpe === 'chute' ? 0.5 : 0.68, false)
+              },
+            })
+          }))
+          return
+        }
+
+        const golpear = () => {
+          // a habilidade de perto: o atacante já chegou na vítima com a arma na mão
+          if (habilidade) {
+            CAPTURAS[habilidade](comHabilidade())
+            return
           }
-          if (armaDaTorre === 'machado') {
-            // o machado corta a peça ao meio
+          // a torre só bate de marreta (ou machado, ou maça) se tiver uma na mão; sem arma, golpeia como as outras
+          if (tipoAtacante === 'r' && ehRPG && ARMAS_DA_TORRE.includes(armaNoGolpe)) {
+            pararRPG(atacante)
+            // a arma sai das costas (combate/marreta.ts): a força de erguer casa com o tempo de chegar no alto
+            tocarSom('marreta:ergue', 0.06)
+            const armaDaTorre = armaNoGolpe
+            const continua = () => vigente() && sequenciaRPGValida(atacante, senha)
+            // a vítima some e a torre só anda pra casa depois de pôr a arma de volta nas costas
+            const fim = () => {
+              removerVitima()
+              depoisDeGuardarAArma(atacante, seguirParaDestino)
+            }
+            if (armaDaTorre === 'machado') {
+              // o machado corta a peça ao meio
+              baterComMarreta(atacante, corAtacante, continua, () => {
+                tocarSom('machado:corte')
+                animarImpacto(scene, posVitima.x, posVitima.z)
+                rachadurasNoTabuleiro(scene, posVitima.x, posVitima.z, 0.9, 1300)
+                tremerTabuleiro(scene, 0.06, 300)
+                const direcaoDoCorte = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }
+                depoisDoCongelamento(impacto(1, false), () => {
+                  if (vigente()) cortarAoMeio(scene, vitima, direcaoDoCorte, fim)
+                })
+                comemorarAliadas()
+              })
+              return
+            }
+            if (armaDaTorre === 'maca') {
+              // a maça: a peça fica presa nos espinhos pelo peito, a torre sacode e ela cai no tabuleiro. No cavalo, a
+              // maça pega o cavaleiro, e o cavalo, solto, foge a galope pra fora do tabuleiro
+              const acoesDaVitima = vitima.userData.acoesRPG as Record<string, THREE.AnimationAction> | undefined
+              const galope = vitima.userData.tipo === 'n' ? acoesDaVitima?.Walk?.getClip() : undefined
+              const maca = baterComMarreta(
+                atacante,
+                corAtacante,
+                continua,
+                () => {
+                  tocarSom('maca:espinhos')
+                  tocarSom('maca:sacode', (MACA_ERGUIDA_ATE_MS - MARRETA_PANCADA_MS) / 1000)
+                  animarImpacto(scene, posVitima.x, posVitima.z)
+                  tremerTabuleiro(scene, 0.08, 360)
+                  if (galope) {
+                    tocarSom('fuga:n')
+                    soltarOCavalo(scene, vitima, atacante.position, galope)
+                  }
+                  if (acoesDaVitima?.Morte) {
+                    novaSequenciaRPG(vitima)
+                    mostrarEspadaRPG(vitima, false)
+                    tocarClipeRPGUmaVez(vitima, 'Morte', { entrada: 0.1, voltarAoParado: false })
+                  }
+                  // presa nos espinhos: vai junto com a cabeça da maça
+                  prenderPeloPeito(maca, vitima, atacante)
+                  impacto(1, false)
+                  comemorarAliadas()
+                },
+                () => {
+                  tocarSom('maca:solta')
+                  soltarDaMaca(maca)
+                  cairDaMaca(piecesGroup, vitima, fim)
+                },
+                pancadaNoPeito(atacante, vitima),
+              )
+              return
+            }
             baterComMarreta(atacante, corAtacante, continua, () => {
-              tocarSom('machado:corte')
+              tocarSom('marreta:impacto')
+              tocarSom('esmagado', 0.05)
               animarImpacto(scene, posVitima.x, posVitima.z)
-              rachadurasNoTabuleiro(scene, posVitima.x, posVitima.z, 0.9, 1300)
-              tremerTabuleiro(scene, 0.06, 300)
-              const direcaoDoCorte = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }
+              ondaDaMarretada(scene, posVitima.x, posVitima.z, materiaisPorFaccao[corAtacante].detalhe.color)
+              // rachaduras de verdade na madeira e o tabuleiro inteiro tremendo
+              rachadurasNoTabuleiro(scene, posVitima.x, posVitima.z)
+              poeiraDaPancada(scene, posVitima.x, posVitima.z)
+              tremerTabuleiro(scene)
               depoisDoCongelamento(impacto(1, false), () => {
-                if (vigente()) cortarAoMeio(scene, vitima, direcaoDoCorte, fim)
+                if (vigente()) esmagarPeca(vitima, fim)
               })
               comemorarAliadas()
             })
             return
           }
-          if (armaDaTorre === 'maca') {
-            // a maça: a peça fica presa nos espinhos pelo peito, a torre sacode e ela cai no tabuleiro. No cavalo, a
-            // maça pega o cavaleiro, e o cavalo, solto, foge a galope pra fora do tabuleiro
-            const acoesDaVitima = vitima.userData.acoesRPG as Record<string, THREE.AnimationAction> | undefined
-            const galope = vitima.userData.tipo === 'n' ? acoesDaVitima?.Walk?.getClip() : undefined
-            const maca = baterComMarreta(
-              atacante,
-              corAtacante,
-              continua,
-              () => {
-                tocarSom('maca:espinhos')
-                tocarSom('maca:sacode', (MACA_ERGUIDA_ATE_MS - MARRETA_PANCADA_MS) / 1000)
-                animarImpacto(scene, posVitima.x, posVitima.z)
-                tremerTabuleiro(scene, 0.08, 360)
-                if (galope) {
-                  tocarSom('fuga:n')
-                  soltarOCavalo(scene, vitima, atacante.position, galope)
-                }
-                if (acoesDaVitima?.Morte) {
-                  novaSequenciaRPG(vitima)
-                  mostrarEspadaRPG(vitima, false)
-                  tocarClipeRPGUmaVez(vitima, 'Morte', { entrada: 0.1, voltarAoParado: false })
-                }
-                // presa nos espinhos: vai junto com a cabeça da maça
-                prenderPeloPeito(maca, vitima, atacante)
-                impacto(1, false)
-                comemorarAliadas()
-              },
-              () => {
-                tocarSom('maca:solta')
-                soltarDaMaca(maca)
-                cairDaMaca(piecesGroup, vitima, fim)
-              },
-              pancadaNoPeito(atacante, vitima),
-            )
+          const direcaoGolpe = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }
+          const alvo = vitima.position.clone().add(new THREE.Vector3(0, 0.45 * vitima.scale.y, 0))
+          const corPoder = materiaisPorFaccao[corAtacante].brilho.color
+          const acerto = () => acertar(direcaoGolpe)
+          // o poder sai no instante do golpe; o acerto (a queda da vítima) só quando ele chega nela
+          const armaAtacante = atacante.userData.arma as string | undefined
+          const fimDoPoder = () => {
+            removerVitima()
+            seguirParaDestino()
+          }
+          const noGolpe = () => {
+            if (!aDistancia) {
+              tocarSom(`golpe:${tipoAtacante}`)
+              acerto()
+            } else if (armaAtacante === 'kunai') {
+              // as duas kunais arremessadas, uma de cada mão: a primeira faz a vítima cambalear, a segunda derruba
+              arremessarKunais(scene, atacante, vitima, alvo, corPoder, {
+                aoArremessar: (numero) => {
+                  tocarSom('kunai:arremessa', 0, numero === 0 ? 1 : 1.12)
+                  // as da mão saíram: o peão fica com as das bolsas
+                  if (numero === 1) mostrarEspadaRPG(atacante, false)
+                },
+                aoCravar: (numero, ponto, rumo) => {
+                  tocarSom('kunai:crava', 0, numero === 0 ? 1 : 0.9)
+                  if (numero === 0) sacudir(vitima, { x: rumo.x, z: rumo.z }, 0.6)
+                },
+                aoAcertar: acerto,
+              }, vigente)
+            } else if (armaAtacante === 'cajado') {
+              // o raio, como era o da rainha, saindo da mão do cajado
+              tocarSom('raio:q')
+              lancarRaioDaDama(scene, atacante, alvo, corPoder, acerto, tipoAtacante === 'b' ? 'LeftHand' : 'RightHand')
+            } else if (armaAtacante === 'cristal') {
+              convocarCristal(scene, vitima, atacante.position.clone(), corPoder, () => tocarSom('cristal:convoca'), () => {
+                tocarSom('cristal:quebra')
+                acerto()
+              })
+            } else if (armaAtacante === 'cetro') {
+              // o cetro do rei lança a bola de fogo da ponta (pedido do usuário, 1/12: a gravidade virou a Presença do Rei)
+              tocarSom('magia:b')
+              const mao = atacante.getObjectByName('mixamorigRightHand') ?? atacante.getObjectByName('mixamorig:RightHand')
+              lancarPoderDoBispo(scene, atacante, alvo, COR_DO_FOGO, () => {
+                tocarSom('explosao:b')
+                acerto()
+              }, mao?.getWorldPosition(new THREE.Vector3()))
+            } else if (armaAtacante === 'lua') {
+              tocarSom('tornado')
+              tornadoDaLua(scene, vitima, direcaoGolpe, corPoder, fimDoPoder)
+              comemorarAliadas()
+            } else if (armaAtacante === 'livro') {
+              // o livro de magia: voa pra frente do bispo, abre, as folhas viram e o feitiço sai das páginas
+              const lancou = lancarFeiticoDoLivro(scene, atacante, alvo, corPoder, {
+                aoAbrir: () => tocarSom('livro:abre'),
+                aoFolhear: () => tocarSom('livro:folheia'),
+                aoLancar: () => tocarSom('livro:feitico'),
+              }, () => {
+                tocarSom('explosao:b')
+                acerto()
+              })
+              if (!lancou) lancarPoderDoBispo(scene, atacante, alvo, corPoder, acerto)
+            } else if (tipoAtacante === 'b') {
+              tocarSom('magia:b')
+              lancarPoderDoBispo(scene, atacante, alvo, corPoder, () => {
+                tocarSom('explosao:b')
+                acerto()
+              })
+            } else if (tipoAtacante === 'q') {
+              tocarSom('raio:q')
+              lancarRaioDaDama(scene, atacante, alvo, corPoder, acerto)
+            } else {
+              tocarSom('onda:k')
+              lancarOndaDoRei(scene, atacante, alvo, materialCoroa.color, acerto)
+            }
+          }
+          tocarGolpeRPG(atacante)
+          animarAtaqueEspada(atacante, direcaoGolpe, estilo, noGolpe, () => {
+            if (sequenciaRPGValida(atacante, senha)) guardarEspadaRPG(atacante, senha)
+          })
+        }
+        // o peão RPG desembainha a espada primeiro (e vai até a vítima com ela na mão), golpeia e
+        // guarda de volta — a espada entra na bainha antes de a vítima terminar de sumir
+        // o som do saque cai no instante em que a lâmina deixa a bainha: o da katana, agudo; o da espada, mais grave
+        const espadaDoPeao = atacante.userData.espadaRPG as EspadaRPG | undefined
+        const armaDoPeao = atacante.userData.arma as string | undefined
+        if (espadaDoPeao && !espadaDoPeao.fora && (armaDoPeao === 'katana' || armaDoPeao === 'espada' || armaDoPeao === 'kunai')) {
+          tocarSom(armaDoPeao === 'katana' ? 'katana:saca' : armaDoPeao === 'kunai' ? 'kunai:saca' : 'espada:saca', espadaDoPeao.segundoSaque)
+        }
+        sacarEspadaRPG(atacante, senha, () => {
+          if (!ehRPG) {
+            golpear()
             return
           }
-          baterComMarreta(atacante, corAtacante, continua, () => {
-            tocarSom('marreta:impacto')
-            tocarSom('esmagado', 0.05)
-            animarImpacto(scene, posVitima.x, posVitima.z)
-            ondaDaMarretada(scene, posVitima.x, posVitima.z, materiaisPorFaccao[corAtacante].detalhe.color)
-            // rachaduras de verdade na madeira e o tabuleiro inteiro tremendo
-            rachadurasNoTabuleiro(scene, posVitima.x, posVitima.z)
-            poeiraDaPancada(scene, posVitima.x, posVitima.z)
-            tremerTabuleiro(scene)
-            depoisDoCongelamento(impacto(1, false), () => {
-              if (vigente()) esmagarPeca(vitima, fim)
-            })
-            comemorarAliadas()
-          })
-          return
-        }
-        const direcaoGolpe = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }
-        const alvo = vitima.position.clone().add(new THREE.Vector3(0, 0.45 * vitima.scale.y, 0))
-        const corPoder = materiaisPorFaccao[corAtacante].brilho.color
-        const acerto = () => acertar(direcaoGolpe)
-        // o poder sai no instante do golpe; o acerto (a queda da vítima) só quando ele chega nela
-        const armaAtacante = atacante.userData.arma as string | undefined
-        const fimDoPoder = () => {
-          removerVitima()
-          seguirParaDestino()
-        }
-        const noGolpe = () => {
-          if (!aDistancia) {
-            tocarSom(`golpe:${tipoAtacante}`)
-            acerto()
-          } else if (armaAtacante === 'kunai') {
-            // as duas kunais arremessadas, uma de cada mão: a primeira faz a vítima cambalear, a segunda derruba
-            arremessarKunais(scene, atacante, vitima, alvo, corPoder, {
-              aoArremessar: (numero) => {
-                tocarSom('kunai:arremessa', 0, numero === 0 ? 1 : 1.12)
-                // as da mão saíram: o peão fica com as das bolsas
-                if (numero === 1) mostrarEspadaRPG(atacante, false)
-              },
-              aoCravar: (numero, ponto, rumo) => {
-                tocarSom('kunai:crava', 0, numero === 0 ? 1 : 0.9)
-                if (numero === 0) sacudir(vitima, { x: rumo.x, z: rumo.z }, 0.6)
-              },
-              aoAcertar: acerto,
-            }, vigente)
-          } else if (armaAtacante === 'cajado') {
-            // o raio, como era o da rainha, saindo da mão do cajado
-            tocarSom('raio:q')
-            lancarRaioDaDama(scene, atacante, alvo, corPoder, acerto, tipoAtacante === 'b' ? 'LeftHand' : 'RightHand')
-          } else if (armaAtacante === 'cristal') {
-            convocarCristal(scene, vitima, atacante.position.clone(), corPoder, () => tocarSom('cristal:convoca'), () => {
-              tocarSom('cristal:quebra')
-              acerto()
-            })
-          } else if (armaAtacante === 'cetro') {
-            // o cetro do rei lança a bola de fogo da ponta (pedido do usuário, 1/12: a gravidade virou a Presença do Rei)
-            tocarSom('magia:b')
-            const mao = atacante.getObjectByName('mixamorigRightHand') ?? atacante.getObjectByName('mixamorig:RightHand')
-            lancarPoderDoBispo(scene, atacante, alvo, COR_DO_FOGO, () => {
-              tocarSom('explosao:b')
-              acerto()
-            }, mao?.getWorldPosition(new THREE.Vector3()))
-          } else if (armaAtacante === 'lua') {
-            tocarSom('tornado')
-            tornadoDaLua(scene, vitima, direcaoGolpe, corPoder, fimDoPoder)
-            comemorarAliadas()
-          } else if (armaAtacante === 'livro') {
-            // o livro de magia: voa pra frente do bispo, abre, as folhas viram e o feitiço sai das páginas
-            const lancou = lancarFeiticoDoLivro(scene, atacante, alvo, corPoder, {
-              aoAbrir: () => tocarSom('livro:abre'),
-              aoFolhear: () => tocarSom('livro:folheia'),
-              aoLancar: () => tocarSom('livro:feitico'),
-            }, () => {
-              tocarSom('explosao:b')
-              acerto()
-            })
-            if (!lancou) lancarPoderDoBispo(scene, atacante, alvo, corPoder, acerto)
-          } else if (tipoAtacante === 'b') {
-            tocarSom('magia:b')
-            lancarPoderDoBispo(scene, atacante, alvo, corPoder, () => {
-              tocarSom('explosao:b')
-              acerto()
-            })
-          } else if (tipoAtacante === 'q') {
-            tocarSom('raio:q')
-            lancarRaioDaDama(scene, atacante, alvo, corPoder, acerto)
-          } else {
-            tocarSom('onda:k')
-            lancarOndaDoRei(scene, atacante, alvo, materialCoroa.color, acerto)
+          if (aDistancia) {
+            virarRPG(atacante, rumoEntre(atacante.position, posVitima), golpear)
+            return
           }
-        }
-        tocarGolpeRPG(atacante)
-        animarAtaqueEspada(atacante, direcaoGolpe, estilo, noGolpe, () => {
-          if (sequenciaRPGValida(atacante, senha)) guardarEspadaRPG(atacante, senha)
+          // corpo a corpo: vira, vai até a vítima (para no alcance do golpe) e golpeia. A maça alcança mais longe: o cabo
+          // e a bola inteiros ficam entre a torre e a vítima
+          const comMaca = tipoAtacante === 'r' && armaNoGolpe === 'maca'
+          chegarPerto(comMaca ? alcanceDaMaca(atacante, vitima) : (ALCANCE_GOLPE[tipoAtacante] ?? 0.55) * atacante.scale.x, () =>
+            // o corpo recua um palmo antes do golpe
+            antecipar(atacante, { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }, golpear),
+          )
         })
       }
-      // o peão RPG desembainha a espada primeiro (e vai até a vítima com ela na mão), golpeia e
-      // guarda de volta — a espada entra na bainha antes de a vítima terminar de sumir
-      // o som do saque cai no instante em que a lâmina deixa a bainha: o da katana, agudo; o da espada, mais grave
-      const espadaDoPeao = atacante.userData.espadaRPG as EspadaRPG | undefined
-      const armaDoPeao = atacante.userData.arma as string | undefined
-      if (espadaDoPeao && !espadaDoPeao.fora && (armaDoPeao === 'katana' || armaDoPeao === 'espada' || armaDoPeao === 'kunai')) {
-        tocarSom(armaDoPeao === 'katana' ? 'katana:saca' : armaDoPeao === 'kunai' ? 'kunai:saca' : 'espada:saca', espadaDoPeao.segundoSaque)
+      if (!naArena) {
+        lutar()
+        return
       }
-      sacarEspadaRPG(atacante, senha, () => {
-        if (!ehRPG) {
-          golpear()
-          return
-        }
-        if (aDistancia) {
-          virarRPG(atacante, rumoEntre(atacante.position, posVitima), golpear)
-          return
-        }
-        // corpo a corpo: vira, vai até a vítima (para no alcance do golpe) e golpeia. A maça alcança mais longe: o cabo
-        // e a bola inteiros ficam entre a torre e a vítima
-        const comMaca = tipoAtacante === 'r' && armaNoGolpe === 'maca'
-        chegarPerto(comMaca ? alcanceDaMaca(atacante, vitima) : (ALCANCE_GOLPE[tipoAtacante] ?? 0.55) * atacante.scale.x, () =>
-          // o corpo recua um palmo antes do golpe
-          antecipar(atacante, { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }, golpear),
-        )
+      abrirArena({
+        cena: scene,
+        camera,
+        pecas: piecesGroup,
+        quem: atacante,
+        ficam: [atacante, vitima],
+        cor: corAtacante,
+        vigente,
+        aoAbrir: (arena) => {
+          if (!vigente()) return
+          arenaAberta = arena
+          lutar()
+        },
       })
       return
     }
