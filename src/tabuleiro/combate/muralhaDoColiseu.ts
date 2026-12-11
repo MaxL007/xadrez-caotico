@@ -292,12 +292,12 @@ export function geometriaDaParteDaMuralha(k: number): THREE.BufferGeometry {
 let preparando = false
 
 /** Monta as partes aos poucos, uma de cada vez, quando o navegador está à toa (umas dezenas de ms cada, no celular):
- * quando um coliseu sobe, já estão prontas. Chamada ao preparar o jogo. */
+ * quando um coliseu sobe, já estão prontas. Chamada no fim da preparação dos efeitos (aquecerEfeitos.ts). */
 export function prepararMuralhaAosPoucos() {
   if (preparando) return
   preparando = true
   let k = 0
-  const agendar = (passo: () => void) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(passo, { timeout: 5000 }) : setTimeout(passo, 300))
+  const agendar = (passo: () => void) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(passo, { timeout: 15000 }) : setTimeout(passo, 1000))
   const proxima = () => {
     if (k >= PARTES_DA_MURALHA) return
     geometriaDaParteDaMuralha(k++)

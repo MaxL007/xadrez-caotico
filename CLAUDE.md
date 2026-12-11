@@ -554,8 +554,9 @@ As pastas de `src` são por função:
     no todo, 56 mil triângulos desenhados, 2 MB). A cor é a da armadura (o material); a dos vértices só escurece o que
     fica de lado e embaixo (os vãos dos arcos, a parte de baixo das cornijas), e a textura é o travertino em canvas
     (as fiadas, os buracos dos grampos arrancados e o escorrido da chuva). Montar tudo leva uns 110 ms: as partes são
-    montadas aos poucos, uma por vez quando o navegador está à toa, depois do aquecimento
-    (`prepararMuralhaAosPoucos`), pra o coliseu não travar ao começar.
+    montadas aos poucos, uma por vez quando o navegador está à toa, depois que o aquecimento termina
+    (`prepararMuralhaAosPoucos`, chamada no fim de `aquecerEfeitos`), pra o coliseu não travar ao começar. Começando
+    junto com o aquecimento, ela o atrasava (no CI, de 45 s pra 67 s e até passar dos 120 s do teste).
   - O pulo com o impulso (`PULO`, 0,75 do tamanho antes do acerto): o martelo vai pra trás (`ATRAS`), passa por baixo
     (`EMBAIXO`) acelerando e sobe no peito da peça (`NO_PEITO`, a 0,64 da altura dela, `ALTURA_DO_PEITO`). A altura do pulo
     sai dessa conta: os pés quase na altura do peito dela. O martelo segue pro alto (`NO_ALTO`) e a torre voa no embalo até

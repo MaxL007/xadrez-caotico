@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { objetosDoColiseuParaAquecer } from '../combate/coliseu'
 import { materialDaBolha } from '../combate/empurraoUniversal'
+import { prepararMuralhaAosPoucos } from '../combate/muralhaDoColiseu'
 import { objetosDaArenaParaAquecer } from './arenaDaHabilidade'
 
 // Os efeitos prontos antes da primeira vez (pedido do usuário, 4/12: o jogo leve no celular fraco sem perder a
@@ -118,7 +119,7 @@ export async function aquecerEfeitos(renderer: THREE.WebGLRenderer, cena: THREE.
     // a arena da habilidade: a esfera, o céu, o chão, o sigilo e os brilhos (os materiais de verdade, divididos)
     guardados.add(...objetosDaArenaParaAquecer())
     // o Coliseu: a pedra das colunas (inteira e nas lascas), os elos das correntes, a muralha e a areia (os materiais de
-    // verdade: as texturas dele também ficam prontas antes; a pedra da muralha é montada aos poucos, depois)
+    // verdade: as texturas dele também ficam prontas antes; a pedra da muralha é montada aos poucos, no fim)
     guardados.add(...objetosDoColiseuParaAquecer())
     guardados.updateMatrixWorld(true)
   }
@@ -134,6 +135,8 @@ export async function aquecerEfeitos(renderer: THREE.WebGLRenderer, cena: THREE.
     await renderer.compileAsync(cena, camera)
     await renderer.compileAsync(guardados, camera, cena)
     aquecidos = true
+    // só depois dos programas: montada no meio deles, a muralha atrasava a preparação
+    prepararMuralhaAosPoucos()
   } catch {
     // sem placa de vídeo agora (perdida): prepara quando ela voltar
   } finally {

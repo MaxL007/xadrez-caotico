@@ -212,7 +212,9 @@ try {
   // novo na placa de vídeo (no celular fraco, montar travava a tela na primeira vez de cada efeito). O Empurrão da rainha
   // no mate do pastor: a partida acaba ali, sem a resposta da máquina no meio
   const desenhando = await abrir({}, { desenhar: true })
+  const comecouAPreparar = Date.now()
   await desenhando.waitForFunction(() => window.__xadrez.programasDaPlaca().aquecidos, null, { timeout: 120000, polling: 500 })
+  const preparou = ((Date.now() - comecouAPreparar) / 1000).toFixed(0)
   await h(desenhando, 'vestirParaTeste', { q: { golpe: 'empurrao' } })
   await h(desenhando, 'carregarTeste', '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6', 'w', 'facil')
   await esperarParar(desenhando)
@@ -223,7 +225,7 @@ try {
   await desenhando.waitForTimeout(1500)
   const depoisDaLuta = (await h(desenhando, 'programasDaPlaca')).programas
   const novos = depoisDaLuta.filter((p) => !antesDaLuta.includes(p))
-  conferir('a primeira luta com habilidade não monta programa novo na placa de vídeo (os efeitos já estavam prontos)', antesDaLuta.length > 5 && novos.length === 0, `${antesDaLuta.length} antes; novos: ${novos.join(' | ')}`)
+  conferir('a primeira luta com habilidade não monta programa novo na placa de vídeo (os efeitos já estavam prontos)', antesDaLuta.length > 5 && novos.length === 0, `${antesDaLuta.length} antes (preparados em ${preparou} s); novos: ${novos.join(' | ')}`)
   await desenhando.context().close()
 
   conferir('nenhum erro na página', erros.length === 0, erros.join(' | '))

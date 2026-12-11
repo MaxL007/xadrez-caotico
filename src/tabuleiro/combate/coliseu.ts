@@ -13,7 +13,7 @@ import { corpoLargado, OSSOS_DO_CORPO_LARGADO } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
 import { bordaDaVitima } from './lutaSemArma'
-import { ALTURA_DA_MURALHA, geometriaDaParteDaMuralha, materialDaMuralha as materialDaMuralhaNaCor, PARTES_DA_MURALHA, prepararMuralhaAosPoucos, RAIO_DA_MURALHA } from './muralhaDoColiseu'
+import { ALTURA_DA_MURALHA, geometriaDaParteDaMuralha, materialDaMuralha as materialDaMuralhaNaCor, PARTES_DA_MURALHA, RAIO_DA_MURALHA } from './muralhaDoColiseu'
 import { ARMAS_DA_TORRE, criarMarreta, entreLugares, lugarNasCostas, PEGADA_MAO_DIREITA, PEGADA_MAO_ESQUERDA, PEGADA_NAS_COSTAS, type LugarDaArma } from './marreta'
 import type { VooDoNocaute } from './nocaute'
 import { animarParticulas, texturaBrilho, type Particula } from './poderes'
@@ -326,8 +326,6 @@ const materialDaMuralha = (cor: 'w' | 'b') => materialDaMuralhaNaCor(corDoPapel(
 
 /** Um objeto de cada material do Coliseu, pra `aquecerEfeitos` preparar os programas antes. */
 export function objetosDoColiseuParaAquecer(): THREE.Object3D[] {
-  // a pedra da muralha, montada aos poucos depois (é muita: na hora, o coliseu travaria ao começar)
-  prepararMuralhaAosPoucos()
   const minima = new THREE.PlaneGeometry(0.01, 0.01)
   return [
     new THREE.Mesh(minima, materialDaPedra('w')),
