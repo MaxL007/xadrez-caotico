@@ -131,6 +131,19 @@ try {
       ['presenca:esmaga', 60, 'presenca-esmaga.png'],
     ],
   })
+  // no cavalo (11/12): as pernas da frente dobram, depois as de trás, e ele vai achatando com o cavaleiro apertado nele
+  await fotografar('presenca-cavalo', {
+    pgn: '1. e4 Nf6 2. Ke2 Nxe4 3. Kd3 a6',
+    de: 'd3',
+    para: 'e4',
+    camera: null,
+    vestir: { k: { golpe: 'presenca' } },
+    momentos: [
+      ['presenca:pesa', 1500, 'presenca-cavalo-joelhos.png'],
+      ['presenca:pesa', 2500, 'presenca-cavalo-deitando.png'],
+      ['presenca:pesa', 2950, 'presenca-cavalo-achatado.png'],
+    ],
+  })
   // o Coliseu (9/12), no próprio tabuleiro (10/12): a corrida com a muralha e as colunas subindo, o pulo com o martelo, o
   // acerto no peito, as colunas de pé com as correntes em X, o puxão, as colunas caindo e o esmagamento
   await fotografar('coliseu', {

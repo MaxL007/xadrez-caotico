@@ -216,9 +216,17 @@ export const trocarConvite = () => pedir<{ meuConvite: string }>('POST', '/amigo
 /** O que cada peça veste: `{ p: { cabeca: 'elmo' } }`, só o que foge do padrão. */
 export type EscolhasDasPecas = Record<string, Record<string, string>>
 
-/** `tudoLiberado`: a conta pode usar o que ainda não está aberto pra todos, como as molduras e a personalização. */
-export const lerMeuPerfil = () =>
-  pedir<Omit<Perfil, 'entreVoces'> & { tudoLiberado: boolean; personalizacao: EscolhasDasPecas; itens: string[]; pagos?: Record<string, number>; conquistas: string[]; titulo: string | null }>('GET', '/perfil')
+type MeuPerfil = Omit<Perfil, 'entreVoces'> & { tudoLiberado: boolean; personalizacao: EscolhasDasPecas; itens: string[]; pagos?: Record<string, number>; conquistas: string[]; titulo: string | null }
+let perfilEmCurso: Promise<MeuPerfil> | null = null
+/** `tudoLiberado`: a conta pode usar o que ainda não está aberto pra todos, como as molduras e a personalização. Quem
+ * pede enquanto um pedido está a caminho recebe a mesma resposta: ao abrir o jogo, o que as peças vestem e o título
+ * pediam o perfil juntos, duas vezes (pedido do usuário, 11/12: aliviar o servidor). */
+export function lerMeuPerfil(): Promise<MeuPerfil> {
+  perfilEmCurso ??= pedir<MeuPerfil>('GET', '/perfil').finally(() => {
+    perfilEmCurso = null
+  })
+  return perfilEmCurso
+}
 /** Compra um equipamento com óticoins; devolve o saldo e os itens comprados. */
 export const comprarNaLoja = (item: string) => pedir<{ oticoins: number; itens: string[]; pagos?: Record<string, number> }>('POST', '/loja/comprar', { item })
 export const salvarEscolhaDaPeca = (peca: string, parte: string, opcao: string) =>

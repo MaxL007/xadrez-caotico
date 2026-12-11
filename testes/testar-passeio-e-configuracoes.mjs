@@ -89,7 +89,7 @@ try {
     const config = await page.evaluate(() => JSON.parse(localStorage.getItem('xadrez:config')))
     conferir('o volume dos passos fica guardado', config.volumePassos === 0.3, String(config.volumePassos))
     // a escolha do golpe na captura (5/12): ligada de começo, e desligar fica guardado
-    const escolherGolpe = page.getByRole('switch', { name: 'Escolher O Golpe Na Captura', exact: true })
+    const escolherGolpe = page.getByRole('switch', { name: 'Escolher o golpe na captura', exact: true })
     conferir('a escolha do golpe na captura vem ligada', (await escolherGolpe.getAttribute('aria-checked')) === 'true')
     await escolherGolpe.click()
     conferir('desligada, fica guardada', (await page.evaluate(() => JSON.parse(localStorage.getItem('xadrez:config')).escolherGolpe)) === false)
@@ -130,10 +130,10 @@ try {
     // a engrenagem abre as Configurações direto, e a conta mora nelas
     await page.locator('[data-atalho="configuracoes"]').click()
     await page.locator('[data-configuracoes] [data-abrir-conta]').click()
-    await page.getByRole('button', { name: 'Criar Uma Conta' }).waitFor()
+    await page.getByRole('button', { name: 'Criar uma conta' }).waitFor()
     await page.getByRole('button', { name: 'Voltar', exact: true }).click()
     conferir('a conta abre pelas Configurações e volta pra elas', (await page.locator('[data-configuracoes] [data-abrir-conta]').count()) === 1)
-    await page.getByRole('switch', { name: 'Menos Movimento', exact: true }).click()
+    await page.getByRole('switch', { name: 'Menos movimento', exact: true }).click()
     await page.getByRole('button', { name: 'Voltar', exact: true }).click()
     await page.locator('[data-barra-do-menu]').waitFor()
     const parada = await giro(1500)
@@ -150,13 +150,13 @@ try {
   {
     const { contexto, page } = await abrir({ comPasseio: false })
     await page.getByRole('button', { name: 'Entrar', exact: true }).first().click()
-    await page.getByRole('button', { name: 'Criar Uma Conta' }).click()
-    await page.getByLabel('Nome De Jogador').fill('Leitor')
+    await page.getByRole('button', { name: 'Criar uma conta' }).click()
+    await page.getByLabel('Nome de jogador').fill('Leitor')
     await page.locator('[data-aceite-privacidade] [data-abrir-privacidade]').click()
     await page.locator('[data-privacidade]').waitFor()
     conferir('a criação de conta abre a privacidade ali mesmo', true)
     await page.locator('[data-voltar-conta]').click()
-    conferir('volta com o nome digitado', (await page.getByLabel('Nome De Jogador').inputValue()) === 'Leitor')
+    conferir('volta com o nome digitado', (await page.getByLabel('Nome de jogador').inputValue()) === 'Leitor')
     conferir('e ainda criando conta', (await page.locator('[data-aceite-privacidade]').count()) === 1)
     await contexto.close()
   }
@@ -168,10 +168,10 @@ try {
     await page.locator('[data-passeio="novoJogo"]').click()
     await page.getByRole('button', { name: /Brancas/ }).first().click()
     await page.getByRole('button', { name: 'Menu', exact: true }).click()
-    await page.getByRole('button', { name: 'Continuar Partida' }).waitFor()
+    await page.getByRole('button', { name: 'Continuar partida' }).waitFor()
     const resumo = await page.locator('[data-resumo-da-partida]').innerText()
     conferir('com partida, o botão grande é o Continuar, com o lance e a máquina', /^Lance 1 · (Fácil|Intermediário|Difícil)$/.test(resumo), resumo)
-    conferir('e o Novo jogo fica embaixo dele', (await page.locator('main').getByRole('button', { name: 'Novo Jogo', exact: true }).count()) === 1)
+    conferir('e o Novo jogo fica embaixo dele', (await page.locator('main').getByRole('button', { name: 'Novo jogo', exact: true }).count()) === 1)
     await page.evaluate(() => localStorage.removeItem('xadrez:passeioVisto'))
     await page.addInitScript(() => (window.__comPasseio = true))
     await page.reload({ waitUntil: 'load' })
@@ -211,7 +211,7 @@ try {
     conferir('aula 2: sem capturar tudo em 5 lances, a aula falha', true)
     await page.locator('[data-aula-recomecar]').click()
     await page.locator('[data-aula="torre"][data-situacao-da-aula="jogando"]').waitFor()
-    conferir('e o Tentar De Novo volta a posição', (await page.evaluate(() => window.__xadrez.fen())).startsWith('8/8/p4p2/8/8/8/5p2/R7 w'))
+    conferir('e o Tentar de novo volta a posição', (await page.evaluate(() => window.__xadrez.fen())).startsWith('8/8/p4p2/8/8/8/5p2/R7 w'))
     const caminhos = {
       torre: [['a1', 'a6'], ['a6', 'f6'], ['f6', 'f2']],
       bispo: [['c1', 'e3'], ['e3', 'g5'], ['g5', 'd8']],
@@ -246,10 +246,10 @@ try {
     // as ajudas contra a máquina fácil: o peão de e4 atacado pelo de d5 e sem defesa
     await page.evaluate(() => window.__xadrez.carregarTeste('1. e4 d5', 'w', 'facil'))
     await page.locator('[data-aviso-ajuda]').waitFor()
-    conferir('a peça em perigo é avisada', /Pode Ser Capturada/.test(await page.locator('[data-aviso-ajuda]').innerText()))
+    conferir('a peça em perigo é avisada', /pode ser capturada/.test(await page.locator('[data-aviso-ajuda]').innerText()))
     conferir('a Dica e o Desfazer aparecem no Fácil', (await page.locator('[data-dica]').count()) === 1 && (await page.locator('[data-desfazer]').count()) === 1)
     await page.locator('[data-dica]').click()
-    await page.locator('[data-aviso-ajuda]', { hasText: 'Leve A Peça Marcada' }).waitFor()
+    await page.locator('[data-aviso-ajuda]', { hasText: 'leve a peça marcada' }).waitFor()
     conferir('a Dica marca um lance no tabuleiro', true)
     await page.locator('[data-desfazer]').click()
     await page.waitForFunction(() => window.__xadrez.fen().startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w'))

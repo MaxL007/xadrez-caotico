@@ -99,7 +99,7 @@ export function PasseioInicial({ t, onFim }: { t: Traduzir; onFim: () => void })
         style={{ width: largura, ...posicao }}
         aria-live="polite"
       >
-        <p className="text-[0.7rem] font-semibold uppercase tracking-wide text-[#c9b48a]">{t('passeio.passo', { n: passo + 1, total: PASSOS.length })}</p>
+        <p className="text-[0.7rem] font-semibold text-[#c9b48a]">{t('passeio.passo', { n: passo + 1, total: PASSOS.length })}</p>
         <h3 className="mt-1 font-display text-base font-semibold text-[#e6c675]">{t(atual.titulo)}</h3>
         <p className="mt-1.5 text-sm leading-relaxed">{t(atual.texto)}</p>
         <div className="mt-3 flex items-center justify-between gap-2">

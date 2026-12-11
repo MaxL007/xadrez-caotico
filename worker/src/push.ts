@@ -176,9 +176,11 @@ const MOTIVOS: Record<Idioma, Record<string, string>> = {
   es: { 'xeque-mate': 'jaque mate', tempo: 'por tiempo', desistencia: 'por abandono', afogamento: 'ahogado', repeticao: 'repetición', material: 'material insuficiente', 'cinquenta-lances': '50 jugadas', acordo: 'acuerdo' },
 }
 
-/** O texto com as maiúsculas no começo das palavras, como todo texto do jogo; o que entra (os nomes) fica como veio. */
+/** O texto com a maiúscula no começo e em cada frase, como todo texto do jogo; o que entra (os nomes) fica como veio. */
 function m(partes: TemplateStringsArray, ...valores: unknown[]): string {
-  return partes.reduce((texto, parte, i) => texto + comMaiusculas(parte) + (i < valores.length ? String(valores[i]) : ''), '')
+  // as partes juntas, com uma marca no lugar dos valores: "{nome} chamou você" não ganha maiúscula no "chamou"
+  const pronto = comMaiusculas(partes.join('\u0000')).split('\u0000')
+  return pronto.reduce((texto, parte, i) => texto + parte + (i < valores.length ? String(valores[i]) : ''), '')
 }
 
 /** O texto do aviso no idioma do aparelho. `url` é relativa ao site do jogo. */

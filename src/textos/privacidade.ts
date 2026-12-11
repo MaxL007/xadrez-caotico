@@ -241,7 +241,7 @@ const ES: TextoDePrivacidade = {
   linkContato: 'Página del proyecto',
 }
 
-/** Com as maiúsculas no começo das palavras, como todo texto do jogo. */
+/** Com a maiúscula no começo de cada texto e de cada frase, como todo texto do jogo. */
 function comoNoJogo(texto: TextoDePrivacidade): TextoDePrivacidade {
   return {
     atualizado: comMaiusculas(texto.atualizado),

@@ -4,7 +4,7 @@ import { lerMeuPerfil, mudarTitulo, ouvirSessao, sessaoAtual } from '../dados/se
 import { guardarMinhaAparencia } from './minhaAparencia'
 
 // Os títulos (pedido do usuário, 26/11): cada um sai de uma conquista com patamares, como no Mobile Legends: a conquista
-// sobe de patamar e, no último, dá o título. O METAMORFO pede as três de ascensões (50,
+// sobe de patamar e, no último, dá o título. O Metamorfo pede as três de ascensões (50,
 // 200 e 500). A pessoa escolhe um no Perfil, e ele aparece embaixo do nome dela na partida, contra a máquina ou contra
 // um amigo (que também vê). O servidor guarda a escolha e confere as conquistas; o aparelho guarda uma cópia, pra mostrar
 // na partida sem perguntar ao servidor.

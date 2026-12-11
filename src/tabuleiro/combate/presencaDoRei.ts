@@ -19,7 +19,11 @@ import { naDensidade } from '../sensacao/densidade'
 //     cratera, e a gravidade a engole (o golpe que decide).
 //
 // As poses vão por cima do clipe, desfeitas antes dos clipes e refeitas depois, no relógio do jogo (no congelamento do
-// impacto, tudo para). O cavalo, que não tem joelhos de gente, só se curva e afunda.
+// impacto, tudo para).
+//
+// No cavalo (pedido do usuário, 11/12), o peso dobra as pernas: primeiro as da frente (os joelhos vão ao chão e ele
+// fica de focinho pra baixo), depois as de trás, até deitar; e o corpo vai sendo achatado aos poucos, com o cavaleiro
+// apertado contra o pescoço do cavalo, abraçado a ele. O esmagamento vem por cima disso.
 
 const BRILHO = 260
 const PESA_DE = 380
@@ -64,9 +68,33 @@ const ALCANCE = 0.93
 /** O quanto o cavaleiro se deita sobre o pescoço do cavalo (radianos, além da curva). */
 const CAVALEIRO_DEITA = 0.45
 
+// As pernas do cavalo dobrando (ângulos no mundo, a partir da vertical): a de cima com o joelho pra frente (as da frente)
+// ou pra trás (as de trás), e a canela deitando pro outro lado, até o casco passar da altura do joelho
+const JOELHO_DO_CAVALO = 0.8
+const CANELA_DO_CAVALO = 1.75
+/** O quanto as da frente já cedem na curva, antes de dobrar. */
+const CEDE_NA_CURVA = 0.12
+/** A grossura da canela deitada (na fração do comprimento dela): o joelho fica a essa altura do chão. */
+const CANELA_DEITADA = 0.21
+/** Meio casco (na fração da canela): com a canela inclinada, a ponta dele é que desce mais. */
+const PONTA_DO_CASCO = 0.14
+/** Achatado aos poucos, antes do esmagamento: o quanto baixa e o quanto se espalha pros lados. */
+const AMASSA = 0.24
+const ESPALHA = 0.1
+/** O pescoço do cavalo baixando com o peso, e o rabo entre as pernas. */
+const PESCOCO_DO_CAVALO = 0.45
+/** Inclinado pra frente, ele ergue a cabeça (o quanto da inclinação), como o cavalo de verdade ao ajoelhar: senão o
+ * focinho entrava no chão. */
+const CABECA_ERGUIDA = 0.8
+const RABO_DO_CAVALO = 0.6
+/** O cavaleiro apertado: o quanto as costas se curvam mais, e a cabeça deitada de lado no pescoço do cavalo. */
+const CAVALEIRO_CURVA = 0.18
+const CAVALEIRO_DE_LADO = 0.45
+
 const CIMA = new THREE.Vector3(0, 1, 0)
 const LADO = new THREE.Vector3(1, 0, 0)
 const OSSOS_DA_VITIMA = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot']
+const OSSOS_DO_CAVALO = ['Pata_DD', 'Canela_DD', 'Pata_DE', 'Canela_DE', 'Pata_TD', 'Canela_TD', 'Pata_TE', 'Canela_TE', 'Pescoco', 'Cauda']
 const OSSOS_DO_REI = ['RightArm', 'RightForeArm', 'RightHand']
 
 const suave = (t: number) => t * t * (3 - 2 * t)
@@ -109,6 +137,10 @@ interface Presenca {
   /** O comprimento do braço esticado (do ombro ao pulso), no mundo. */
   braco: number
   cavalo: boolean
+  /** As medidas das pernas do cavalo (só nele). */
+  pernas: PernasDoCavalo | null
+  /** A escala da peça antes de ser achatada. */
+  escala: THREE.Vector3
   campo: CampoDeGravidade
   marcos: Set<string>
   ventos: number
@@ -119,6 +151,30 @@ interface Presenca {
   sumiu: boolean
   continua: () => boolean
   avisos: AvisosDaPresenca
+}
+
+/** As pernas do cavalo no espaço da peça (sem a escala dela): o comprimento dos dois pedaços e onde ficam as juntas de
+ * cima, as da frente e as de trás. */
+interface PernasDoCavalo {
+  /** Da junta de cima (a Pata) à do meio (a Canela). */
+  cima: number
+  /** Da junta do meio ao casco, no chão. */
+  baixo: number
+  /** A altura das juntas de cima. */
+  altura: number
+  /** O quanto as juntas de cima ficam pra frente do centro da peça (as de trás, negativo). */
+  naFrente: number
+  atras: number
+}
+
+function medirPernasDoCavalo(vitima: THREE.Object3D): PernasDoCavalo | null {
+  const naPeca = (nome: string) => {
+    const osso = ossoRPG(vitima, nome)
+    return osso ? vitima.worldToLocal(osso.getWorldPosition(new THREE.Vector3())) : null
+  }
+  const [pata, canela, pataDeTras] = ['Pata_DE', 'Canela_DE', 'Pata_TE'].map(naPeca)
+  if (!pata || !canela || !pataDeTras) return null
+  return { cima: pata.distanceTo(canela), baixo: canela.y, altura: (pata.y + pataDeTras.y) / 2, naFrente: pata.z, atras: pataDeTras.z }
 }
 
 const presencas = new Set<Presenca>()
@@ -232,6 +288,7 @@ export function presencaDoRei(rei: THREE.Object3D, vitima: THREE.Object3D, cena:
   const coxa = coxaDe && joelho ? coxaDe.getWorldPosition(new THREE.Vector3()).distanceTo(joelho.getWorldPosition(new THREE.Vector3())) : alturaDaVitima * 0.2
   const [ombro, cotovelo, pulso] = ['LeftArm', 'LeftForeArm', 'LeftHand'].map((nome) => ossoRPG(vitima, nome)?.getWorldPosition(new THREE.Vector3()))
   const braco = ombro && cotovelo && pulso ? ombro.distanceTo(cotovelo) + cotovelo.distanceTo(pulso) : alturaDaVitima * 0.22
+  const cavalo = vitima.userData.tipo === 'n'
   rei.userData.poseDeHabilidade = true
   vitima.userData.poseDeHabilidade = true
   presencas.add({
@@ -249,7 +306,9 @@ export function presencaDoRei(rei: THREE.Object3D, vitima: THREE.Object3D, cena:
     canela,
     coxa,
     braco,
-    cavalo: vitima.userData.tipo === 'n',
+    cavalo,
+    pernas: cavalo ? medirPernasDoCavalo(vitima) : null,
+    escala: vitima.scale.clone(),
     campo: criarCampo(cena, base, cor),
     marcos: new Set(),
     ventos: 0,
@@ -328,6 +387,13 @@ function posarVitima(p: Presenca, t: number, agora: number) {
   const { vitima } = p
   if (!vitima.visible) return
   vitima.rotation.y = p.giroDaVitima.de + (p.giroDaVitima.ate - p.giroDaVitima.de) * sobe(t, 0, 450)
+  if (p.pernas) {
+    // a inclinação do quadro anterior fica nos outros ângulos: o cavalo inclina de novo a cada quadro, a partir do giro
+    vitima.rotation.x = 0
+    vitima.rotation.z = 0
+    posarCavalo(p, p.pernas, t, agora)
+    return
+  }
   const reage = reacao(t)
   // de pé, curvando pro rei; ajoelhando; e curvando até a cabeça no chão. Cada tentativa de reagir desfaz um pouco
   const curva = sobe(t, PESA_DE, CURVA_ATE) * (1 - 0.45 * reage)
@@ -391,7 +457,7 @@ function posarVitima(p: Presenca, t: number, agora: number) {
   let giroDoTronco = 0.12 * curva
   girar('Spine', giroDoTronco)
   if (p.cavalo) {
-    // no cavalo, o cavaleiro não alcança o chão: deita sobre o pescoço do cavalo, a cabeça erguida, sem atravessá-lo
+    // um cavalo sem as pernas do modelo: o cavaleiro deita sobre o pescoço, a cabeça erguida, sem atravessá-lo
     girar('Spine', CAVALEIRO_DEITA * encosta)
     girar('Neck', -0.2 * encosta)
     return
@@ -450,6 +516,85 @@ function posarVitima(p: Presenca, t: number, agora: number) {
   }
 }
 
+/** O cavalo sob o peso: as pernas da frente dobram (os joelhos no chão, o focinho pra baixo), depois as de trás, até
+ * deitar; o corpo vai achatando aos poucos e o cavaleiro, apertado contra o pescoço do cavalo, se agarra nele. A cada
+ * tentativa de reagir, ele se ergue um pouco nas pernas. */
+function posarCavalo(p: Presenca, pernas: PernasDoCavalo, t: number, agora: number) {
+  const { vitima } = p
+  const reage = reacao(t)
+  const curva = sobe(t, PESA_DE, CURVA_ATE) * (1 - 0.45 * reage)
+  const frente = (CEDE_NA_CURVA * curva + (1 - CEDE_NA_CURVA) * sobe(t, AJOELHA_DE, AJOELHA_ATE)) * (1 - 0.3 * reage)
+  const tras = sobe(t, AJOELHA_ATE - 150, ENCOSTA_ATE) * (1 - 0.3 * reage)
+  const amassa = sobe(t, AJOELHA_ATE - 300, ESMAGA) * (1 - 0.5 * reage)
+  const aperta = sobe(t, PESA_DE, ESMAGA) * (1 - 0.4 * reage)
+  const desenho = Math.floor(agora / QUADRO_EM_DOIS)
+  const treme = (acaso(desenho + 31) - 0.5) * (0.04 + 0.08 * reage) * Math.min(1, forcaDaGravidade(t))
+
+  // a altura das juntas de cima: o pedaço de cima inclinado, mais a canela (de pé) ou a grossura dela (deitada)
+  const joelhoNaFrente = JOELHO_DO_CAVALO * frente
+  const canelaNaFrente = CANELA_DO_CAVALO * frente
+  const joelhoAtras = JOELHO_DO_CAVALO * tras
+  const canelaAtras = CANELA_DO_CAVALO * tras
+  const deitada = CANELA_DEITADA * pernas.baixo
+  const alturaDaPerna = (joelho: number, canela: number) => pernas.cima * Math.cos(joelho) + Math.max(pernas.baixo * (Math.cos(canela) + PONTA_DO_CASCO * Math.sin(canela)), deitada)
+  const alturaNaFrente = alturaDaPerna(joelhoNaFrente, canelaNaFrente)
+  const alturaAtras = alturaDaPerna(joelhoAtras, canelaAtras)
+  // o corpo inclina (de focinho pra baixo, com as da frente mais baixas) e desce até as juntas ficarem nessas alturas
+  const inclina = Math.asin(THREE.MathUtils.clamp((alturaAtras - alturaNaFrente) / (pernas.naFrente - pernas.atras), -1, 1))
+  const desce = pernas.altura * Math.cos(inclina) - pernas.naFrente * Math.sin(inclina) - alturaNaFrente
+
+  const e = p.escala
+  const baixa = 1 - AMASSA * amassa
+  const largo = 1 + ESPALHA * amassa
+  vitima.scale.set(e.x * largo, e.y * baixa, e.z * largo)
+  vitima.position.copy(p.base).setY(p.base.y - desce * e.y * baixa)
+  vitima.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(LADO, inclina))
+  vitima.updateWorldMatrix(true, true)
+
+  const lado = LADO.clone().transformDirection(vitima.matrixWorld)
+  const praFrente = new THREE.Vector3().crossVectors(lado, CIMA).normalize()
+  if (praFrente.dot(p.praORei) < 0) praFrente.negate()
+  const girarEm = (nome: string, eixo: THREE.Vector3, angulo: number) => {
+    const osso = ossoRPG(vitima, nome)
+    if (osso && Math.abs(angulo) > 1e-4) girarOssoNoMundo(osso, new THREE.Quaternion().setFromAxisAngle(eixo, angulo))
+  }
+  const girar = (nome: string, angulo: number) => girarEm(nome, lado, angulo)
+
+  // girar em volta do lado leva o que aponta pra baixo pra trás: as pernas saem do rumo que a inclinação deu a elas
+  for (const qual of ['D', 'E']) {
+    girar(`Pata_D${qual}`, -(joelhoNaFrente + inclina) + treme)
+    girar(`Canela_D${qual}`, joelhoNaFrente + canelaNaFrente)
+    girar(`Pata_T${qual}`, joelhoAtras - inclina)
+    girar(`Canela_T${qual}`, -(joelhoAtras + canelaAtras))
+  }
+  // o pescoço baixa pro rei (na reação, ergue a cabeça) e o rabo vai pra entre as pernas
+  girar('Pescoco', PESCOCO_DO_CAVALO * (0.5 * curva + 0.5 * amassa) - CABECA_ERGUIDA * inclina - 0.3 * reage)
+  girar('Cauda', -RABO_DO_CAVALO * Math.max(0.4 * curva, tras))
+
+  // o cavaleiro: curvado pro rei, depois deitado e apertado contra o pescoço do cavalo, a cabeça de lado em cima dele
+  const praEsquerda = Math.sign(new THREE.Vector3(0, -1, 0).applyAxisAngle(praFrente, 0.5).dot(lado)) || 1
+  girar('Spine', 0.12 * curva + CAVALEIRO_DEITA * aperta)
+  girar('Spine1', 0.22 * curva + CAVALEIRO_CURVA * aperta + treme)
+  girar('Spine2', 0.2 * curva + CAVALEIRO_CURVA * aperta)
+  girar('Neck', 0.25 * curva * (1 - aperta) - 0.35 * aperta)
+  girarEm('Head', praFrente, CAVALEIRO_DE_LADO * aperta * praEsquerda)
+  // os braços abraçam o pescoço do cavalo: as mãos dos dois lados dele, os cotovelos pra fora
+  const pescoco = ossoRPG(vitima, 'Pescoco')
+  if (pescoco && aperta > 0.01) {
+    const s = e.y * baixa
+    const noPescoco = pescoco.getWorldPosition(new THREE.Vector3()).addScaledVector(praFrente, 0.05 * s)
+    for (const [ladoDoCorpo, sinal] of [
+      ['Left', 1],
+      ['Right', -1],
+    ] as const) {
+      const alvo = noPescoco.clone().addScaledVector(lado, sinal * praEsquerda * 0.06 * s)
+      const ombro = ossoRPG(vitima, `${ladoDoCorpo}Arm`)?.getWorldPosition(new THREE.Vector3())
+      if (ombro && alvo.distanceTo(ombro) > ALCANCE * p.braco) alvo.sub(ombro).setLength(ALCANCE * p.braco).add(ombro)
+      levarBracoAte(vitima, ladoDoCorpo, alvo, aperta, new THREE.Vector3(sinal, 0.2, -0.6))
+    }
+  }
+}
+
 /** A peça esmagada: achata de uma vez, fica no buraco um instante e a gravidade a puxa pra dentro do chão. */
 function esmagar(p: Presenca, t: number) {
   const { vitima } = p
@@ -480,7 +625,11 @@ function avisar(p: Presenca, t: number) {
   REAGE.forEach((de, i) => {
     if (primeiraVez(p, `reage${i}`, t, de)) p.avisos.aoReagir(i)
   })
-  if (!p.cavalo && primeiraVez(p, 'ajoelha', t, AJOELHA_ATE - 120)) p.avisos.aoAjoelhar(p.base.clone())
+  // no cavalo, são os joelhos da frente que batem no chão
+  if (primeiraVez(p, 'ajoelha', t, AJOELHA_ATE - 120)) {
+    const ondeBate = p.pernas ? p.base.clone().addScaledVector(p.praORei, p.pernas.naFrente * p.escala.z) : p.base.clone()
+    p.avisos.aoAjoelhar(ondeBate)
+  }
   // o ar puxado pra baixo, girando em volta da peça, cada vez mais forte
   if (t >= PESA_DE && t < ESMAGA) {
     const vez = Math.floor((t - PESA_DE) / 300)
@@ -493,10 +642,14 @@ function avisar(p: Presenca, t: number) {
   if (primeiraVez(p, 'esmaga', t, ESMAGA)) {
     // o peito de agora (curvada, ele fica entre o quadril e a cabeça, perto do chão)
     const peito = ossoRPG(p.vitima, 'Spine2')?.getWorldPosition(new THREE.Vector3()) ?? p.vitima.position.clone().setY(p.base.y + p.alturaDaVitima * 0.25)
-    p.esmagada = { desde: t, escala: p.vitima.scale.clone(), pose: salvarOssos(p.vitima, OSSOS_DA_VITIMA), abaixo: p.base.y - p.vitima.position.y }
+    p.esmagada = { desde: t, escala: p.vitima.scale.clone(), pose: salvarOssos(p.vitima, ossosDaVitima(p)), abaixo: p.base.y - p.vitima.position.y }
     p.cratera = abrirCratera(p.cena, p.vitima, p.base, p.praORei, p.alturaDaVitima * 0.8, 6)
     p.avisos.aoEsmagar(peito, p.base.clone())
   }
+}
+
+function ossosDaVitima(p: Presenca): string[] {
+  return p.cavalo ? [...OSSOS_DA_VITIMA, ...OSSOS_DO_CAVALO] : OSSOS_DA_VITIMA
 }
 
 function encerrar(p: Presenca) {
@@ -530,7 +683,7 @@ export function atualizarPresencas(agora: number) {
     }
     const t = agora - p.inicio
     p.ossosDoRei = salvarOssos(p.rei, OSSOS_DO_REI)
-    p.ossosDaVitima = p.vitima.visible ? salvarOssos(p.vitima, OSSOS_DA_VITIMA) : []
+    p.ossosDaVitima = p.vitima.visible ? salvarOssos(p.vitima, ossosDaVitima(p)) : []
     p.rei.updateWorldMatrix(true, true)
     posarRei(p, t, agora)
     // esmagada, fica na pose em que a gravidade a pegou (achatada com ela), não volta pra do clipe

@@ -91,7 +91,7 @@ try {
   foraDoAr = true
   await page.reload({ waitUntil: 'load' })
   await page.locator('[data-novo-jogo]').waitFor()
-  await page.waitForFunction(() => !document.body.textContent.includes('Carregando O Tabuleiro'), null, { timeout: 150000, polling: 500 })
+  await page.waitForFunction(() => !document.body.textContent.includes('Carregando o tabuleiro'), null, { timeout: 150000, polling: 500 })
   conferir('sem internet, o jogo abre com o tabuleiro', true)
   conferir('sem internet, o livro de aberturas vem do aparelho', await page.evaluate(() => fetch('chess/livro.json').then((r) => r.ok)))
   await contexto.setOffline(false)
@@ -132,7 +132,7 @@ try {
     await page.screenshot({ path: path.join(AQUI, 'saidas', 'aplicativo-erro.png') })
     throw new Error(`não abriu depois de atualizar: ${erros.join(' | ')} | ${(await page.evaluate(() => document.body.innerText)).slice(0, 200)}`)
   }
-  await page.waitForFunction(() => !document.body.textContent.includes('Carregando O Tabuleiro'), null, { timeout: 150000, polling: 500 })
+  await page.waitForFunction(() => !document.body.textContent.includes('Carregando o tabuleiro'), null, { timeout: 150000, polling: 500 })
   const estiloDaPagina = await page.evaluate(() => document.querySelector('link[rel=stylesheet][href*="/assets/"]').getAttribute('href'))
   conferir('atualizar abre a versão nova e o aviso some', estiloDaPagina.endsWith('-nova.css') && (await page.locator('[data-versao-nova]').count()) === 0, estiloDaPagina)
 
@@ -175,7 +175,7 @@ try {
     throw new Error(`iPhone sem botão: ${errosDoIphone.join(' | ')} | ${(await telaDoIphone.evaluate(() => document.body.innerText)).slice(0, 300)}`)
   }
   await telaDoIphone.locator('[data-instalar]').click()
-  conferir('no iPhone, o botão explica o Adicionar à Tela de Início', (await telaDoIphone.getByText('Adicionar À Tela De Início').count()) === 1)
+  conferir('no iPhone, o botão explica o Adicionar à Tela de Início', (await telaDoIphone.getByText('Adicionar à Tela de Início').count()) === 1)
   await iphone.close()
 } catch (e) {
   falhas++

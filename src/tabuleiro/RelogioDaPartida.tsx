@@ -86,7 +86,7 @@ export function RelogioDaPartida({
   }
   return (
     <div className="flex min-w-[8.5rem] flex-col gap-1 rounded-lg bg-[#1c120a]/55 p-1 shadow backdrop-blur" role="timer" aria-label={t('blitz.relogio', { ritmo })} data-relogio={ritmo}>
-      <p className="px-1 text-center text-[0.65rem] font-semibold uppercase tracking-wider text-[#e6c675]">{t('blitz.titulo', { ritmo })}</p>
+      <p className="px-1 text-center text-[0.65rem] font-semibold text-[#e6c675]">{t('blitz.titulo', { ritmo })}</p>
       {linha(maquina, adversario || t('lances.maquina'))}
       {linha(corDoJogador, t('lances.voce'))}
     </div>

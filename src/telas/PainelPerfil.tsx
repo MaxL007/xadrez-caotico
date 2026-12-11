@@ -449,7 +449,7 @@ export function PainelPerfil({
       </div>
       {proxima ? (
         <div className="space-y-1.5 rounded-lg bg-[#2a1c10] p-2.5" data-mais-perto>
-          <p className="text-[0.7rem] font-semibold uppercase tracking-wide text-[#c9b48a]">{t('perfil.maisPerto')}</p>
+          <p className="text-[0.7rem] font-semibold text-[#c9b48a]">{t('perfil.maisPerto')}</p>
           {/* sem conta, as conquistas não pagam: sem o prêmio */}
           <BarraDaConquista
             t={t}
@@ -474,7 +474,7 @@ export function PainelPerfil({
             <div className="min-w-0">
               <p className="truncate font-display text-xl font-semibold">{perfil.nome}</p>
               {/* o título em uso, como no cartão da tela inicial */}
-              {meuTitulo && <p className="truncate text-xs font-semibold uppercase tracking-wide text-[#e6c675]" data-titulo-do-perfil>{t(`titulo.${meuTitulo}` as ChaveTexto)}</p>}
+              {meuTitulo && <p className="truncate text-xs font-semibold text-[#e6c675]" data-titulo-do-perfil>{t(`titulo.${meuTitulo}` as ChaveTexto)}</p>}
               <p className="text-xs text-[#c9b48a]">{t('amigos.perfilDesde', { data: new Date(perfil.desde).toLocaleDateString(idioma) })}</p>
               <button type="button" className={`${botaoLink} mt-1`} onClick={() => setEditando((v) => !v)}>
                 {t(editando ? 'perfil.concluir' : 'perfil.mudarAparencia')}

@@ -34,12 +34,19 @@ function prepararGeometria(geometria: THREE.BufferGeometry, nomes: string[]): TH
     if (!original) return null
     const tamanho = original.itemSize
     const valores = nome === 'skinIndex' ? new Uint16Array(vertices * tamanho) : new Float32Array(vertices * tamanho)
-    for (let i = 0; i < vertices; i++) for (let k = 0; k < tamanho; k++) valores[i * tamanho + k] = original.getComponent(i, k)
+    // o atributo simples (nem intercalado nem normalizado) vai de uma vez; os outros, valor por valor (o getComponent
+    // desfaz a normalização)
+    if (original instanceof THREE.BufferAttribute && !original.normalized) valores.set(original.array.subarray(0, vertices * tamanho))
+    else for (let i = 0; i < vertices; i++) for (let k = 0; k < tamanho; k++) valores[i * tamanho + k] = original.getComponent(i, k)
     copia.setAttribute(nome, new THREE.BufferAttribute(valores, tamanho))
   }
+  // o índice num array tipado, de uma vez (a lista comum, número por número, pesava ao juntar no celular)
   const indice = geometria.getIndex()
-  const lista = indice ? Array.from({ length: indice.count }, (_, i) => indice.getX(i)) : Array.from({ length: vertices }, (_, i) => i)
-  copia.setIndex(lista)
+  const total = indice ? indice.count : vertices
+  const lista = vertices > 65535 ? new Uint32Array(total) : new Uint16Array(total)
+  if (indice) lista.set(indice.array.subarray(0, total))
+  else for (let i = 0; i < total; i++) lista[i] = i
+  copia.setIndex(new THREE.BufferAttribute(lista, 1))
   return copia
 }
 

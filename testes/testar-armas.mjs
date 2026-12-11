@@ -358,6 +358,13 @@ try {
   const presenca = await capturar('presença do rei', { ...COM_REI, vestir: { k: { golpe: 'presenca' } }, vigiar: true })
   conferir('presença do rei: o brilho, a gravidade crescendo, a peça tentando reagir e esmagada', naOrdem(presenca.tocados, PRESENCA) && presenca.problemas.length === 0, `${presenca.tocados.join(' ')} | ${presenca.problemas.join('; ')}`)
   conferir('na presença do rei, a peça é esmagada pra dentro do chão, na casa dela', presenca.caminho.andou < 0.3 && presenca.caminho.baixo < -0.05, JSON.stringify(presenca.caminho))
+  // no cavalo (11/12), as pernas dobram: os joelhos da frente batem no chão antes do esmagamento
+  const presencaNoCavalo = await capturar('presença no cavalo', { pgn: '1. e4 Nf6 2. Ke2 Nxe4 3. Kd3 a6', de: 'd3', para: 'e4', vestir: { k: { golpe: 'presenca' } }, vigiar: true })
+  conferir(
+    'presença no cavalo: os joelhos batem no chão, e ele é esmagado na casa dele',
+    naOrdem(presencaNoCavalo.tocados, ['presenca:pesa', 'queda:n', 'presenca:esmaga']) && presencaNoCavalo.problemas.length === 0 && presencaNoCavalo.caminho.andou < 0.3 && presencaNoCavalo.caminho.baixo < -0.05,
+    `${presencaNoCavalo.tocados.join(' ')} | ${presencaNoCavalo.problemas.join('; ')} | ${JSON.stringify(presencaNoCavalo.caminho)}`,
+  )
   const presencaComCetro = await capturar('presença com o cetro', { ...COM_REI, vestir: { k: { arma: 'cetro', golpe: 'presenca' } } })
   conferir('com o cetro, a presença do rei continua valendo (sem a bola de fogo)', naOrdem(presencaComCetro.tocados, PRESENCA) && !presencaComCetro.tocados.includes('magia:b') && presencaComCetro.problemas.length === 0, presencaComCetro.tocados.join(' '))
 

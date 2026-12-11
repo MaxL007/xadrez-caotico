@@ -117,8 +117,8 @@ export async function aquecerEfeitos(renderer: THREE.WebGLRenderer, cena: THREE.
     for (const [objeto, material] of COMBINACOES) guardados.add(montar(objeto, material(), geometria))
     // a arena da habilidade: a esfera, o céu, o chão, o sigilo e os brilhos (os materiais de verdade, divididos)
     guardados.add(...objetosDaArenaParaAquecer())
-    // o Coliseu: a pedra das colunas (inteira e nas lascas), os elos das correntes, a muralha vazada e a areia (os
-    // materiais de verdade: as texturas dele também ficam prontas antes)
+    // o Coliseu: a pedra das colunas (inteira e nas lascas), os elos das correntes, a muralha e a areia (os materiais de
+    // verdade: as texturas dele também ficam prontas antes; a pedra da muralha é montada aos poucos, depois)
     guardados.add(...objetosDoColiseuParaAquecer())
     guardados.updateMatrixWorld(true)
   }

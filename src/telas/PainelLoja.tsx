@@ -364,7 +364,7 @@ export function PainelLoja({
         )}
         {!liberado && conquistaDaArma && (
           <div className="space-y-1.5 rounded-lg bg-[#2a1c10] p-2.5">
-            <p className="text-[0.7rem] font-semibold uppercase tracking-wide text-[#c9b48a]">{t('loja.deGraca')}</p>
+            <p className="text-[0.7rem] font-semibold text-[#c9b48a]">{t('loja.deGraca')}</p>
             <BarraDaConquista t={t} nome={nomeDaConquista(t, conquistaDaArma)} atual={situacao?.contagem[conquistaDaArma.medida] ?? 0} meta={conquistaDaArma.meta} />
           </div>
         )}

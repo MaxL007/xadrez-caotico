@@ -106,10 +106,25 @@ const LADOS: [1 | -1, Lado][] = [
 ]
 const porLado = (montar: (s: 1 | -1, lado: Lado) => Parte[]) => LADOS.flatMap(([s, lado]) => montar(s, lado))
 
-const caixa = (x: number, y: number, z: number, raio = 0.006) => new RoundedBoxGeometry(x, y, z, 2, Math.min(raio, x / 2, y / 2, z / 2) * 0.99)
-const cilindro = (cima: number, baixo: number, altura: number, lados = 12) => new THREE.CylinderGeometry(cima, baixo, altura, lados)
-const esfera = (raio: number, largura = 10, altura = 8) => new THREE.SphereGeometry(raio, largura, altura)
-const cone = (raio: number, altura: number, lados = 8) => new THREE.ConeGeometry(raio, altura, lados)
+/**
+ * As formas básicas dos equipamentos, feitas uma vez por medida: cada peça leva uma cópia (pedido do usuário, 11/12:
+ * carregar mais rápido no celular). Montar de novo a caixa arredondada, o cilindro e a esfera em cada uma das 32 peças
+ * era boa parte do tempo de vestir. A cópia é uma BufferGeometry simples (o `clone` da caixa arredondada montava uma
+ * caixa padrão inteira antes de copiar por cima) e pode ser mexida à vontade: a guardada não muda.
+ */
+const formasProntas = new Map<string, THREE.BufferGeometry>()
+function forma(chave: string, montar: () => THREE.BufferGeometry): THREE.BufferGeometry {
+  let pronta = formasProntas.get(chave)
+  if (!pronta) {
+    pronta = montar()
+    formasProntas.set(chave, pronta)
+  }
+  return new THREE.BufferGeometry().copy(pronta)
+}
+const caixa = (x: number, y: number, z: number, raio = 0.006) => forma(`caixa:${x}:${y}:${z}:${raio}`, () => new RoundedBoxGeometry(x, y, z, 2, Math.min(raio, x / 2, y / 2, z / 2) * 0.99))
+const cilindro = (cima: number, baixo: number, altura: number, lados = 12) => forma(`cilindro:${cima}:${baixo}:${altura}:${lados}`, () => new THREE.CylinderGeometry(cima, baixo, altura, lados))
+const esfera = (raio: number, largura = 10, altura = 8) => forma(`esfera:${raio}:${largura}:${altura}`, () => new THREE.SphereGeometry(raio, largura, altura))
+const cone = (raio: number, altura: number, lados = 8) => forma(`cone:${raio}:${altura}:${lados}`, () => new THREE.ConeGeometry(raio, altura, lados))
 const TRONCO: Osso = { baixo: 'Hips', alto: 'Spine2', y0: 0.31, y1: 0.61 }
 
 // --- cabeça: o elmo fica por baixo do chapéu, da coroa ou da mitra, que dizem qual peça é ----------
@@ -1028,6 +1043,17 @@ const COBREM_O_ROSTO = new Set(['serpente', 'lunar'])
 // --- montagem ------------------------------------------------------------------------------------
 const nomeDoOsso = (osso: THREE.Bone) => osso.name.replace(/^mixamorig:?/, '')
 
+/** O índice de cada osso pelo nome, feito uma vez por peça (procurar o nome em todos os ossos a cada vértice era o que
+ * mais pesava ao vestir no celular). Com nomes repetidos, vale o primeiro, como no `findIndex`. */
+function indicesDosOssos(corpo: THREE.SkinnedMesh): (nome: string) => number {
+  const indices = new Map<string, number>()
+  corpo.skeleton.bones.forEach((osso, i) => {
+    const nome = nomeDoOsso(osso)
+    if (!indices.has(nome)) indices.set(nome, i)
+  })
+  return (nome) => indices.get(nome) ?? -1
+}
+
 function matrizDaParte(parte: Parte): THREE.Matrix4 {
   if (parte.matriz) return parte.matriz
   const [rx, ry, rz] = parte.rot ?? [0, 0, 0]
@@ -1037,25 +1063,24 @@ function matrizDaParte(parte: Parte): THREE.Matrix4 {
 
 /** Geometria da parte no espaço do modelo, com os ossos que cada vértice segue. */
 function geometriaComOssos(parte: Parte, indiceDoOsso: (nome: string) => number): THREE.BufferGeometry | null {
-  const geo = parte.geo.clone()
+  // os ossos da parte, procurados uma vez (e não a cada vértice)
+  const osso = parte.osso
+  const a = indiceDoOsso(typeof osso === 'string' ? osso : osso.baixo)
+  const b = typeof osso === 'string' ? -1 : indiceDoOsso(osso.alto)
+  if (a < 0 || (typeof osso !== 'string' && b < 0)) return null
+  // a cópia simples (ver `forma`): o `clone` de uma forma do three.js montaria uma forma padrão antes
+  const geo = new THREE.BufferGeometry().copy(parte.geo)
   geo.applyMatrix4(matrizDaParte(parte))
   geo.deleteAttribute('uv')
   const posicoes = geo.attributes.position
   const indices = new Uint16Array(posicoes.count * 4)
   const pesos = new Float32Array(posicoes.count * 4)
   for (let i = 0; i < posicoes.count; i++) {
-    if (typeof parte.osso === 'string') {
-      const osso = indiceDoOsso(parte.osso)
-      if (osso < 0) return null
-      indices[i * 4] = osso
+    indices[i * 4] = a
+    if (typeof osso === 'string') {
       pesos[i * 4] = 1
     } else {
-      const { baixo, alto, y0, y1 } = parte.osso
-      const a = indiceDoOsso(baixo)
-      const b = indiceDoOsso(alto)
-      if (a < 0 || b < 0) return null
-      const t = THREE.MathUtils.clamp((posicoes.getY(i) - y0) / (y1 - y0), 0, 1)
-      indices[i * 4] = a
+      const t = THREE.MathUtils.clamp((posicoes.getY(i) - osso.y0) / (osso.y1 - osso.y0), 0, 1)
       indices[i * 4 + 1] = b
       pesos[i * 4] = 1 - t
       pesos[i * 4 + 1] = t
@@ -1281,7 +1306,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   if (regras.length) for (const malha of malhas) esconderNaMalha(malha, regras)
 
   // as partes novas, juntas por material e por camada (e por parte da personalização, com `porParte`)
-  const indiceDoOsso = (nome: string) => corpo.skeleton.bones.findIndex((osso) => nomeDoOsso(osso) === nome)
+  const indiceDoOsso = indicesDosOssos(corpo)
   const porGrupo = new Map<string, { papel: Papel; camada: Camada; parte?: string; geos: THREE.BufferGeometry[] }>()
   for (const parte of partes) {
     const geo = geometriaComOssos(parte, indiceDoOsso)
@@ -1410,7 +1435,7 @@ export function laminaDeEnergia(grupo: THREE.Object3D, cor: THREE.ColorRepresent
   const corpo = malhas.find((m) => m.userData.material === 'Corpo')
   const base = baseDaKatanaNaMao(malhas)
   if (!corpo || !base) return null
-  const indiceDoOsso = (nome: string) => corpo.skeleton.bones.findIndex((osso) => nomeDoOsso(osso) === nome)
+  const indiceDoOsso = indicesDosOssos(corpo)
   const geo = geometriaComOssos(naBase([{ geo: geometriaDaLamina(), papel: 'lamina' }], 'RightHand', base)[0], indiceDoOsso)
   if (!geo) return null
   const material = new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })

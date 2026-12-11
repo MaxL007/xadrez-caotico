@@ -89,7 +89,7 @@ async function abrir(viewport, sessao, avisados) {
 }
 
 try {
-  // a conta de exemplo: moldura de ouro, o título METAMORFO, 1250 óticoins, uma amiga online e um pedido de amizade
+  // a conta de exemplo: moldura de ouro, o título Metamorfo, 1250 óticoins, uma amiga online e um pedido de amizade
   const ana = await novaConta(`Ana ${sufixo}`)
   noBanco(`UPDATE usuarios SET tudo_liberado = 1, oticoins = 1250 WHERE nome_busca = 'Ana ${sufixo}'`)
   await api('POST', '/perfil/aparencia', { token: ana.token, corpo: { avatar: 'dama-pretas', moldura: 'ouro' } })

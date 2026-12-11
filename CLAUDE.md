@@ -59,11 +59,14 @@ As pastas de `src` são por função:
   (`aplicativo.ts`, o jogo instalado como aplicativo: service worker, instalar, versão nova; `registroDeErros.ts`; e
   utilidades).
 - `worker/src/index.ts` (rotas), `conta.ts` (senhas e limites), `sala.ts` (Durable Object, o árbitro).
-- Toda palavra dos textos começa com maiúscula (pedido do usuário, 9/12): `comMaiusculas` (`textos/maiusculas.ts`) entra
-  no `tradutor` antes dos valores (o nome de quem joga, o ID e o link ficam como foram escritos), nos textos da
-  privacidade e nos avisos do servidor (`worker/src/push.ts`, só a parte fixa). Ficam como estão as casas (e4), as
-  unidades depois de número (3 s, 5 min) e o que vem grudado (o resto de "lê-los", `{nome}`, ".json", "https://"). Os
-  textos novos se escrevem normalmente, em minúscula: a maiúscula é posta na hora.
+- A maiúscula vai no começo de cada texto e de cada frase; o resto segue as regras normais (pedido do usuário, 11/12, no
+  lugar da maiúscula em toda palavra de 9/12): "Novo jogo", "Criar uma conta", "Metamorfo". `comMaiusculas`
+  (`textos/maiusculas.ts`) entra no `tradutor` antes dos valores (o nome de quem joga, o ID e o link ficam como foram
+  escritos), nos textos da privacidade e nos avisos do servidor (`worker/src/push.ts`, o texto inteiro com uma marca no
+  lugar dos nomes). Não ganha maiúscula o texto que começa com número ou campo ("{nome} chamou você"), as casas (e4) nem
+  os pedaços que entram no meio de outra frase (`MEIO_DE_FRASE` no `tradutor`: "brancas", "e mais {n}"). Os textos se
+  escrevem já como devem aparecer: nomes próprios (Loja, Xadrez Caótico, as habilidades e os títulos) com maiúscula, o
+  resto em minúscula. Nada de `uppercase` nas classes: os títulos também seguem a regra.
 
 ## Nomes das contas
 
@@ -491,8 +494,22 @@ As pastas de `src` são por função:
     O tronco gira em volta do quadril até o pescoço chegar à altura certa (a conta, `giroAteAAltura`, com o corpo de
     agora). Os braços pendem pro chão antes da IK (o tronco passa de 90° e, do clipe, o braço ficaria quase do lado
     oposto ao alvo: o giro mais curto desvirava o braço de um quadro pro outro) e a mão não passa de `ALCANCE` do braço
-    esticado (no fim do alcance, a IK jogava o cotovelo longe). O cavalo, sem joelhos de gente, só afunda, e o
-    cavaleiro se deita sobre o pescoço do cavalo (`CAVALEIRO_DEITA`; antes a cabeça dele atravessava o cavalo).
+    esticado (no fim do alcance, a IK jogava o cotovelo longe).
+  - No cavalo, as pernas dobram (pedido do usuário, 11/12; antes ele só afundava): `posarCavalo`. Primeiro as da frente
+    (já cedem um pouco na curva, `CEDE_NA_CURVA`): o pedaço de cima com o joelho pra frente e a canela deitando pra
+    trás (`JOELHO_DO_CAVALO`, `CANELA_DO_CAVALO`), até os joelhos baterem no chão (`aoAjoelhar`, agora no cavalo
+    também, no lugar dos joelhos da frente) com ele de focinho pra baixo; depois as de trás, ao contrário (joelho pra
+    trás, canela pra frente), até deitar. A conta: cada junta de cima fica à altura do pedaço de cima inclinado mais a
+    canela em pé (com a ponta do casco, `PONTA_DO_CASCO`) ou a grossura dela deitada (`CANELA_DEITADA`); a peça inclina
+    em volta do lado (`asin` da diferença entre a frente e a de trás, sobre a distância entre elas) e desce até as
+    juntas ficarem nessas alturas; as pernas giram no mundo descontando a inclinação. As medidas saem dos ossos no
+    começo (`medirPernasDoCavalo`, no espaço da peça). Inclinado, ele ergue a cabeça (`CABECA_ERGUIDA`: senão o focinho
+    entrava no chão); o pescoço baixa com o peso e o rabo vai pra entre as pernas. O corpo vai achatando aos poucos
+    (`AMASSA`, `ESPALHA`, desde os joelhos no chão até o esmagamento; a cada reação ele se ergue um pouco), e o
+    cavaleiro, curvado pro rei, deita e é apertado contra o pescoço do cavalo (`CAVALEIRO_DEITA`, `CAVALEIRO_CURVA`),
+    com a cabeça de lado sobre ele (`CAVALEIRO_DE_LADO`) e os braços abraçando o pescoço. O giro da peça é refeito a
+    cada quadro (`rotation.x` e `z` zerados antes de inclinar). Os ossos do cavalo entram nos guardados
+    (`OSSOS_DO_CAVALO`), e a pose achatada é a de que o esmagamento parte. Fotos: `SO=presenca-cavalo`.
   - A gravidade aumenta de uma vez (3,4 s): a peça achata na pose em que estava (a pose fica guardada em `esmagada`; antes
     voltava pra do clipe, de pé, já achatada), o que encostava no chão vai pro fundo da cratera, e a gravidade a engole
     (o golpe que decide: `impactoDeAnime` no peito de agora, o anel, a onda, as rachaduras, o tremor).
@@ -520,12 +537,25 @@ As pastas de `src` são por função:
     corpo passa por cima, sai atrás e volta pelo alto com o joelho subindo; o corpo desce no meio do passo e sobe no voo
     (`passadaEm`). Correndo, saca a arma das costas por cima do ombro direito e a leva atravessada nas duas mãos
     (`CARREGA`). Perto demais (a peça vizinha), ela antes recua num pulinho pra tomar distância (`recuo`).
-  - Enquanto ela corre, o tabuleiro vira coliseu: as outras peças afundam, a muralha de arcos sobe da mesa em volta dele (raio 6,9, em 12 partes
-    de dois vãos, uma depois da outra a partir do lado da torre, tremendo e assentando; a textura de quatro vãos em
-    canvas, com os arcos vazados e o alto quebrado, na cor da armadura), e as duas colunas sobem do chão onde a peça vai
-    cair (depois de as outras peças saírem), terminando logo depois do pulo. A parte da muralha entre a câmera e a luta esmaece (`partesNoCaminho`, com a
-    câmera passada por `atualizarColiseus`): o material fica sempre transparente e o `alphaTest` acompanha a opacidade
-    (trocar `transparent` recompilaria o programa).
+  - Enquanto ela corre, o tabuleiro vira coliseu: as outras peças afundam, a muralha sobe da mesa em volta dele (raio
+    6,9, em 12 partes, uma depois da outra a partir do lado da torre, tremendo e assentando), e as duas colunas sobem do
+    chão onde a peça vai cair (depois de as outras peças saírem), terminando logo depois do pulo. A parte da muralha
+    entre a câmera e a luta esmaece (`partesNoCaminho`, com a câmera passada por `atualizarColiseus`): o material fica
+    sempre transparente (trocar `transparent` recompilaria o programa).
+  - A muralha é a fachada do Coliseu de Roma em pedra de verdade (pedido do usuário, 11/12; antes era um cilindro com a
+    textura dos arcos), em `combate/muralhaDoColiseu.ts`: 72 vãos (seis por parte), três andares de arcos com a
+    meia-coluna da ordem de cada um (toscana, jônica, coríntia: o capitel muda), a arquivolta com a pedra de fecho, as
+    impostas, o entablamento com a cornija, os pedestais e o parapeito nos andares de cima; o ático com pilastras,
+    janelinhas em vãos alternados, mísulas e a cornija grande (2,76 de altura). As colunas e as molduras saem das duas
+    faces (a muralha é vista de dentro, do outro lado, e de fora, na frente). De um lado, a ruína (`RUINA`: quanto resta
+    de cada vão, em andares), descendo em degraus com os pilares quebrados de alto irregular, e nas pontas o contraforte
+    inclinado (`contraforte`). Cada vão é montado reto uma vez e curvado no raio (`curvar`: o ângulo é x/raio, as
+    normais giram junto e a textura vai pela face que o vértice mostra); as partes inteiras dividem uma geometria (quatro
+    no todo, 56 mil triângulos desenhados, 2 MB). A cor é a da armadura (o material); a dos vértices só escurece o que
+    fica de lado e embaixo (os vãos dos arcos, a parte de baixo das cornijas), e a textura é o travertino em canvas
+    (as fiadas, os buracos dos grampos arrancados e o escorrido da chuva). Montar tudo leva uns 110 ms: as partes são
+    montadas aos poucos, uma por vez quando o navegador está à toa, depois do aquecimento
+    (`prepararMuralhaAosPoucos`), pra o coliseu não travar ao começar.
   - O pulo com o impulso (`PULO`, 0,75 do tamanho antes do acerto): o martelo vai pra trás (`ATRAS`), passa por baixo
     (`EMBAIXO`) acelerando e sobe no peito da peça (`NO_PEITO`, a 0,64 da altura dela, `ALTURA_DO_PEITO`). A altura do pulo
     sai dessa conta: os pés quase na altura do peito dela. O martelo segue pro alto (`NO_ALTO`) e a torre voa no embalo até
@@ -1010,20 +1040,20 @@ As pastas de `src` são por função:
 - Catálogo em `src/catalogos/conquistas.json`, também lido pelo Worker. Só contam partidas contra a máquina; as com amigos
   ficam de fora. Capturas, xeques, roques, ascensões (as promoções de quem joga, pelo `p` nas flags do lance) e vitórias
   saem das partidas salvas (`contarPartidas`); convites aceitos, o servidor conta. Ascensões: 20 pagam 10, 50 pagam 25,
-  200 pagam 100 e 500 pagam 250 (pedido do usuário; as três últimas são a série do título METAMORFO). Uma medida nova entra no progresso guardado (`POST /conquistas/progresso` exige
+  200 pagam 100 e 500 pagam 250 (pedido do usuário; as três últimas são a série do título Metamorfo). Uma medida nova entra no progresso guardado (`POST /conquistas/progresso` exige
   todas as medidas do catálogo): o site antigo em cache tem o progresso recusado em silêncio até atualizar.
 - Títulos (pedido do usuário, 26/11): cada um sai de uma conquista com patamares, no modelo do Mobile Legends (27/11):
   a conquista sobe de patamar e o último dá o título. No catálogo (`titulos` em `conquistas.json`), `serie` é o nome da
   conquista e `conquistas`, os patamares em ordem, cada um uma conquista de sempre (paga e é recebida igual). O primeiro
-  é a Ascensão, que dá o METAMORFO: `ascensoes-50`, `ascensoes-200` e `ascensoes-500`. A segunda, Peões (27/11), dá o SOBERANO
-  DOS PEÕES: `peoes-50` (5), `peoes-150` (15), `peoes-400` (40) e `peoes-1000` (100 óticoins). Os valores subiram
-  (eram 2, 5, 15 e 50). Torres dá a TORRE SUPREMA e Bispos, o MAGO ANCESTRAL: 30, 100 e 300 capturas, pagando 6, 50 e
+  é a Ascensão, que dá o Metamorfo: `ascensoes-50`, `ascensoes-200` e `ascensoes-500`. A segunda, Peões (27/11), dá o Soberano
+  dos Peões: `peoes-50` (5), `peoes-150` (15), `peoes-400` (40) e `peoes-1000` (100 óticoins). Os valores subiram
+  (eram 2, 5, 15 e 50). Torres dá a Torre Suprema e Bispos, o Mago Ancestral: 30, 100 e 300 capturas, pagando 6, 50 e
   190 (eram 30, 60 e 180, pagando 4, 8 e 24). Quem já tinha recebido algum patamar das três
-  séries recebeu a diferença uma vez, pela migração 0016 (pedido do usuário). Cavalos dá o CAVALEIRO REAL (50, 200
-  e 250: 10, 50 e 100) e Rainhas, A ÚLTIMA PALAVRA (25, 70, 200 e 600: 20, 60, 180 e 530). Xeques dá o ESTRATEGISTA (100,
+  séries recebeu a diferença uma vez, pela migração 0016 (pedido do usuário). Cavalos dá o Cavaleiro Real (50, 200
+  e 250: 10, 50 e 100) e Rainhas, A Última Palavra (25, 70, 200 e 600: 20, 60, 180 e 530). Xeques dá o Estrategista (100,
   300, 500 e 1000: 40, 150, 250 e 600) e Vitórias, o REI (100, 250, 600 e 1000: 70, 200, 480 e 800; a de 200 vitórias
-  saiu). Amigos dá o CORAÇÃO DE FERRO (convidar 1, 5 e 10: 10, 50 e 100; o primeiro pagava 5 e a diferença
-  entrou na 0016; a de 50 convites saiu) e Roques, o ASTUTO (1, 15 e 50: 5, 100 e 300). A `ascensoes-20`, que sobrou
+  saiu). Amigos dá o Coração de Ferro (convidar 1, 5 e 10: 10, 50 e 100; o primeiro pagava 5 e a diferença
+  entrou na 0016; a de 50 convites saiu) e Roques, o Astuto (1, 15 e 50: 5, 100 e 300). A `ascensoes-20`, que sobrou
   solta, saiu (27/11: aparecia a Ascensão duas vezes, bug visto pelo usuário); quem a recebeu ficou com as óticoins.
   Hoje toda conquista é patamar de uma série, e o nível sem conquistas soltas não aparece no painel. As metas que mudaram viraram
   conquistas novas (`torres-60`/`-180` e `bispos-60`/`-180` → `-100`/`-300`; `cavalos-100` → `cavalos-200`; `rainhas-50`, `-150` e `-500` → `-70`, `-200` e `-600`): quem recebeu
@@ -1157,8 +1187,8 @@ Ver README. Armadilhas:
 - O passeio da primeira vez não aparece pro navegador automático (`navigator.webdriver`), a não ser com
   `window.__comPasseio`: senão cobriria os botões de todos os testes. A pergunta do nível, do mesmo jeito, com
   `window.__comPerguntaDoNivel`.
-- Os textos de tela estão com a primeira letra de cada palavra maiúscula: os testes procuram "Novo Jogo", "Continuar
-  Partida" e assim por diante.
+- Os textos de tela têm maiúscula só no começo (11/12): os testes procuram "Novo jogo", "Continuar partida" e assim por
+  diante.
 - Entrar em tela cheia leva segundos sem GPU e o canvas fica 12 px menor nesse meio-tempo: medir em laço.
 - O build de produção não tem `__semDesenho`: no teste do aplicativo, uma tela 3D por vez e o iPhone simulado em 1x,
   senão passa do tempo.
@@ -1427,6 +1457,19 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
     (claras e escuras): o pedaço da textura de cada uma (o deslocamento e o giro do veio, que iam num material por
     casa) fica gravado nas coordenadas de textura, com a mesma conta da textura (`setUvTransform`). As casas continuam
     no tabuleiro, invisíveis, pro clique (o raio acerta o que não aparece).
+  - Vestir as peças rápido (pedido do usuário, 11/12: carregar os equipamentos mais rápido no celular). O site já fica
+    todo no aparelho (o service worker), e o que pesava era o processador: montar as 32 peças levava ~3,1 s no celular
+    (medido nele, fora do navegador), quase tudo em `vestirPeca`. Agora ~0,3 s, com a geometria idêntica (conferida em
+    630 montagens: cada peça, cor, opção e tudo vestido, juntas, parte por parte e revestidas). O que mudou:
+    - o osso de cada parte é achado uma vez (`indicesDosOssos`), e não procurado pelo nome em todos os ossos a cada
+      vértice;
+    - as formas básicas (`caixa`, `cilindro`, `esfera`, `cone`) são feitas uma vez por medida e cada peça leva uma cópia
+      (`forma`);
+    - a cópia de geometria é `new THREE.BufferGeometry().copy(...)`, nunca o `clone` de uma forma do three.js (o da caixa
+      arredondada monta uma caixa padrão inteira antes de copiar por cima);
+    - ao juntar as malhas (`prepararGeometria`), os atributos simples e o índice vão de uma vez, em arrays tipados.
+  - O perfil pedido duas vezes juntas ao abrir o jogo (o que as peças vestem e o título) vira um pedido só
+    (`lerMeuPerfil` divide o pedido a caminho), pra aliviar o servidor.
   - Os efeitos prontos antes da primeira luta (`cena/aquecerEfeitos.ts`): a primeira vez de cada combinação de objeto e
     material faz a placa de vídeo montar um programa, e no celular fraco a tela travava (a primeira habilidade, o
     esmaecer da primeira luta). Com o jogo parado, depois de as peças chegarem, monta-se um objeto de cada combinação

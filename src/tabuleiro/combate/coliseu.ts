@@ -13,6 +13,7 @@ import { corpoLargado, OSSOS_DO_CORPO_LARGADO } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
 import { bordaDaVitima } from './lutaSemArma'
+import { ALTURA_DA_MURALHA, geometriaDaParteDaMuralha, materialDaMuralha as materialDaMuralhaNaCor, PARTES_DA_MURALHA, prepararMuralhaAosPoucos, RAIO_DA_MURALHA } from './muralhaDoColiseu'
 import { ARMAS_DA_TORRE, criarMarreta, entreLugares, lugarNasCostas, PEGADA_MAO_DIREITA, PEGADA_MAO_ESQUERDA, PEGADA_NAS_COSTAS, type LugarDaArma } from './marreta'
 import type { VooDoNocaute } from './nocaute'
 import { animarParticulas, texturaBrilho, type Particula } from './poderes'
@@ -131,11 +132,8 @@ const PE_SOBE = 0.17
 const AGACHA_NO_PISO = 0.065
 const AGACHA_NO_MEIO = 0.09
 const AGACHA_NO_AR = 0.025
-/** A muralha em volta do tabuleiro, de pé na mesa: em partes de dois vãos (o vão da textura tem 0,8 de largura pra 1
- * de altura). A parte que fica entre a câmera e a luta esmaece. */
-const RAIO_DA_MURALHA = 6.9
-const PARTES_DA_MURALHA = 12
-const ALTURA_DA_MURALHA = (2 * Math.PI * RAIO_DA_MURALHA) / (2 * PARTES_DA_MURALHA) / 0.8
+/** A muralha em volta do tabuleiro, de pé na mesa (ver muralhaDoColiseu.ts): a parte que fica entre a câmera e a luta
+ * esmaece até aqui. */
 const ESMAECIDA = 0.2
 /** As correntes: a distância de um elo ao outro e quantos cabem em cada uma. */
 const PASSO_DO_ELO = 0.085
@@ -239,90 +237,13 @@ function texturaDaPedra(): THREE.CanvasTexture {
   return textura
 }
 
-/** A muralha do coliseu: quatro vãos, cada um com o arco de baixo, a cornija, o arco de cima e o ático; o alto de dois
- * deles quebrado. Os arcos são vazados (o que está atrás aparece por eles). Cada parte da muralha pega dois vãos. */
-function texturaDaMuralha(): THREE.CanvasTexture {
-  const [canvas, ctx] = tela(1024, 320)
-  ctx.fillStyle = '#cfcfcf'
-  ctx.fillRect(0, 0, 1024, 320)
-  // as juntas dos blocos
-  ctx.strokeStyle = 'rgba(90,90,90,0.35)'
-  ctx.lineWidth = 1.5
-  for (let y = 12; y < 320; y += 18) {
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.lineTo(1024, y)
-    ctx.stroke()
-    for (let x = (y / 18) % 2 ? 0 : 20; x < 1024; x += 40) {
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.lineTo(x, y + 18)
-      ctx.stroke()
-    }
-  }
-  for (let vao = 0; vao < 4; vao++) {
-    const meio = vao * 256 + 128
-    // as pilastras e a cornija, mais escuras
-    ctx.fillStyle = 'rgba(70,70,70,0.25)'
-    ctx.fillRect(vao * 256, 0, 14, 320)
-    ctx.fillRect(vao * 256 + 242, 0, 14, 320)
-    ctx.fillRect(vao * 256, 150, 256, 14)
-    ctx.fillRect(vao * 256, 36, 256, 8)
-    // a sombra em volta dos arcos
-    ctx.strokeStyle = 'rgba(40,40,40,0.55)'
-    ctx.lineWidth = 10
-    for (const [raio, centro, embaixo] of [
-      [70, 245, 320],
-      [50, 105, 150],
-    ]) {
-      ctx.beginPath()
-      ctx.moveTo(meio - raio, embaixo)
-      ctx.lineTo(meio - raio, centro)
-      ctx.arc(meio, centro, raio, Math.PI, 0)
-      ctx.lineTo(meio + raio, embaixo)
-      ctx.stroke()
-    }
-    // os vãos
-    ctx.globalCompositeOperation = 'destination-out'
-    for (const [raio, centro, embaixo] of [
-      [64, 245, 320],
-      [45, 105, 146],
-    ]) {
-      ctx.beginPath()
-      ctx.moveTo(meio - raio, embaixo)
-      ctx.lineTo(meio - raio, centro)
-      ctx.arc(meio, centro, raio, Math.PI, 0)
-      ctx.lineTo(meio + raio, embaixo)
-      ctx.closePath()
-      ctx.fill()
-    }
-    // as janelinhas do ático e, em dois vãos, o alto quebrado
-    for (const x of [-60, 0, 60]) ctx.fillRect(meio + x - 9, 10, 18, 18)
-    if (vao % 2 === 1) {
-      ctx.beginPath()
-      ctx.moveTo(vao * 256, 0)
-      for (let i = 0; i <= 8; i++) ctx.lineTo(vao * 256 + i * 32, (vao === 1 ? 30 : 60) * (0.4 + acaso(vao * 9 + i) * 0.9))
-      ctx.lineTo(vao * 256 + 256, 0)
-      ctx.closePath()
-      ctx.fill()
-    }
-    ctx.globalCompositeOperation = 'source-over'
-  }
-  const textura = new THREE.CanvasTexture(canvas)
-  textura.colorSpace = THREE.SRGBColorSpace
-  return textura
-}
-
 interface Recursos {
   coluna: THREE.BufferGeometry
   aneis: THREE.BufferGeometry
   argola: THREE.BufferGeometry
   elo: THREE.BufferGeometry
   lasca: THREE.BufferGeometry
-  /** As partes da muralha: a dos dois primeiros vãos da textura e a dos dois últimos (vão alternando em volta). */
-  partesDaMuralha: [THREE.BufferGeometry, THREE.BufferGeometry]
   pedra: THREE.CanvasTexture
-  muralha: THREE.CanvasTexture
   materialDaPedra: Partial<Record<'w' | 'b', THREE.MeshStandardMaterial>>
 }
 let recursos: Recursos | null = null
@@ -362,14 +283,6 @@ const PERFIL_DO_CAPITEL: [number, number][] = [
   [0, 3.36],
 ]
 
-/** Uma parte da muralha (um arco de cilindro, aberto), com a textura de dois vãos: `metade` 0 pega os dois primeiros. */
-function parteDaMuralha(metade: number): THREE.BufferGeometry {
-  const geometria = new THREE.CylinderGeometry(RAIO_DA_MURALHA, RAIO_DA_MURALHA, ALTURA_DA_MURALHA, 8, 1, true, 0, (2 * Math.PI) / PARTES_DA_MURALHA).translate(0, ALTURA_DA_MURALHA / 2, 0)
-  const uv = geometria.attributes.uv as THREE.BufferAttribute
-  for (let i = 0; i < uv.count; i++) uv.setX(i, 0.5 * metade + 0.5 * uv.getX(i))
-  return geometria
-}
-
 function osRecursos(): Recursos {
   if (recursos) return recursos
   // o fuste canelado: vinte caneluras de aresta viva, afinando um pouco pra cima
@@ -397,9 +310,7 @@ function osRecursos(): Recursos {
     argola,
     elo: new THREE.TorusGeometry(0.034, 0.011, 6, 12).scale(1, 1.6, 1),
     lasca: new THREE.DodecahedronGeometry(0.09, 0),
-    partesDaMuralha: [parteDaMuralha(0), parteDaMuralha(1)],
     pedra: texturaDaPedra(),
-    muralha: texturaDaMuralha(),
     materialDaPedra: {},
   })
 }
@@ -410,12 +321,13 @@ function materialDaPedra(cor: 'w' | 'b'): THREE.MeshStandardMaterial {
   return (r.materialDaPedra[cor] ??= new THREE.MeshStandardMaterial({ color: corDoPapel(materiaisDaPeca(cor).armadura), map: r.pedra, roughness: 0.82, metalness: 0.06 }))
 }
 
-/** A muralha: vazada nos arcos (`alphaTest`) e transparente sempre, pra esmaecer sem trocar de programa. */
-const materialDaMuralha = (cor: 'w' | 'b') =>
-  new THREE.MeshStandardMaterial({ color: corDoPapel(materiaisDaPeca(cor).armadura), map: osRecursos().muralha, alphaTest: 0.5, transparent: true, side: THREE.DoubleSide, roughness: 0.92, metalness: 0 })
+/** A muralha, na cor da armadura da peça (um material por parte: cada uma esmaece sozinha). */
+const materialDaMuralha = (cor: 'w' | 'b') => materialDaMuralhaNaCor(corDoPapel(materiaisDaPeca(cor).armadura))
 
 /** Um objeto de cada material do Coliseu, pra `aquecerEfeitos` preparar os programas antes. */
 export function objetosDoColiseuParaAquecer(): THREE.Object3D[] {
+  // a pedra da muralha, montada aos poucos depois (é muita: na hora, o coliseu travaria ao começar)
+  prepararMuralhaAosPoucos()
   const minima = new THREE.PlaneGeometry(0.01, 0.01)
   return [
     new THREE.Mesh(minima, materialDaPedra('w')),
@@ -604,10 +516,9 @@ interface ParteDaMuralha {
 }
 
 function criarMuralha(cena: THREE.Object3D, cor: 'w' | 'b', deOnde: number): ParteDaMuralha[] {
-  const r = osRecursos()
   return Array.from({ length: PARTES_DA_MURALHA }, (_, k) => {
     const material = materialDaMuralha(cor)
-    const malha = new THREE.Mesh(r.partesDaMuralha[k % 2], material)
+    const malha = new THREE.Mesh(geometriaDaParteDaMuralha(k), material)
     malha.rotation.y = (k * 2 * Math.PI) / PARTES_DA_MURALHA
     malha.position.y = MESA - ALTURA_DA_MURALHA - 0.05
     malha.receiveShadow = true
@@ -1600,8 +1511,6 @@ function moverMuralha(c: Coliseu, t: number, agora: number, camera?: THREE.Camer
     parte.malha.visible = u > 0 && desce < 1
     parte.opacidade += ((noCaminho.has(k) ? ESMAECIDA : 1) - parte.opacidade) * passo
     parte.material.opacity = parte.opacidade
-    // o vão dos arcos continua vazado (o alpha da textura é 0 neles), o resto passa
-    parte.material.alphaTest = 0.5 * parte.opacidade
   }
 }
 

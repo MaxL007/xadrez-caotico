@@ -78,7 +78,7 @@ try {
   await botaoDeEmpate().click()
   await page.locator('[data-resultado="empate"]').waitFor({ timeout: 30000 })
   conferir('a máquina perdendo aceita o empate', (await page.locator('[data-resultado="empate"]').innerText()).includes('Empate'))
-  conferir('a partida fica empatada por acordo', (await page.locator('[data-resultado="empate"]').innerText()).includes('Empate Por Acordo.'))
+  conferir('a partida fica empatada por acordo', (await page.locator('[data-resultado="empate"]').innerText()).includes('Empate por acordo.'))
   conferir('e não dá mais pra pedir empate nem desistir', (await page.locator('[data-pedir-empate]').count()) === 0 && (await page.locator('main').getByRole('button', { name: 'Desistir', exact: true }).count()) === 0)
 
   // =================== a máquina ganhando recusa ===================
@@ -87,7 +87,7 @@ try {
   await esperarParar()
   await botaoDeEmpate().click()
   const aviso = page.locator('[data-aviso-empate]').last()
-  await aviso.getByText('A Máquina Recusou O Empate').waitFor({ timeout: 30000 })
+  await aviso.getByText('A máquina recusou o empate').waitFor({ timeout: 30000 })
   conferir('a máquina ganhando recusa o empate', (await page.locator('[data-resultado]').count()) === 0)
   conferir('no mesmo lance, não dá pra pedir de novo', (await page.locator('[data-pedir-empate]').count()) === 0)
   await h('jogar', 'g1', 'f3')
@@ -104,19 +104,19 @@ try {
   conferir('xeque-mate: a vitória aparece no centro, com a taça e "Vitória" embaixo', (await vitoria.locator('[data-taca]').count()) === 1 && (await vitoria.innerText()).includes('Vitória'))
   const caixa = await vitoria.locator('[data-taca]').boundingBox()
   conferir('no meio da tela', caixa && Math.abs(caixa.x + caixa.width / 2 - 550) < 60 && caixa.y > 150 && caixa.y < 450, JSON.stringify(caixa))
-  conferir('o aviso do canto não existe mais', (await page.getByText('Você Venceu!', { exact: true }).count()) === 0)
+  conferir('o aviso do canto não existe mais', (await page.getByText('Você venceu!', { exact: true }).count()) === 0)
   // o "Novo jogo" da taça (na tela cheia, é o que aparece): a escolha de cor não pode ficar embaixo dela
-  await vitoria.getByRole('button', { name: 'Novo Jogo', exact: true }).click()
-  await page.getByRole('heading', { name: 'Com Qual Peça Você Quer Jogar?' }).waitFor()
+  await vitoria.getByRole('button', { name: 'Novo jogo', exact: true }).click()
+  await page.getByRole('heading', { name: 'Com qual peça você quer jogar?' }).waitFor()
   await page.getByRole('button', { name: /Brancas/ }).first().click({ trial: true, timeout: 10000 })
   conferir('o novo jogo tira a taça e deixa escolher a cor', (await vitoria.count()) === 0)
-  await page.getByRole('button', { name: 'Cancelar E Voltar Pra Partida Atual' }).click()
+  await page.getByRole('button', { name: 'Cancelar e voltar pra partida atual' }).click()
   await h('carregarTeste', '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6', 'w')
   await esperarParar()
   await h('jogar', 'h5', 'f7')
   await vitoria.waitFor({ timeout: 60000 })
   await vitoria.getByRole('button', { name: 'Fechar' }).click()
-  conferir('fechar tira a taça e deixa o novo jogo no alto', (await vitoria.count()) === 0 && (await page.locator('main').getByRole('button', { name: 'Novo Jogo', exact: true }).last().isVisible()))
+  conferir('fechar tira a taça e deixa o novo jogo no alto', (await vitoria.count()) === 0 && (await page.locator('main').getByRole('button', { name: 'Novo jogo', exact: true }).last().isVisible()))
   conferir('sem erros de JavaScript', erros.length === 0, erros.join(' | '))
 } catch (e) {
   falhas++

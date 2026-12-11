@@ -29,7 +29,7 @@ await page.addInitScript(() => {
 const servidor = { kill() {} }
 const foto = async () => {}
 
-const caixa = page.getByRole('dialog', { name: 'Escolher A Peça Da Promoção' })
+const caixa = page.getByRole('dialog', { name: 'Escolher a peça da promoção' })
 
 try {
   await page.goto('http://127.0.0.1:5184/xadrez-caotico/', { waitUntil: 'load', timeout: 90000 })

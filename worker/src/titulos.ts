@@ -1,6 +1,6 @@
 import conquistas from '../../src/catalogos/conquistas.json'
 
-// Cada título sai de um grupo de conquistas (o METAMORFO, das três de ascensões). A pessoa escolhe um pra mostrar embaixo
+// Cada título sai de um grupo de conquistas (o Metamorfo, das três de ascensões). A pessoa escolhe um pra mostrar embaixo
 // do nome na partida; o servidor confere se ela recebeu todas as conquistas dele (a conta com tudo liberado usa todos).
 
 /** Os títulos do catálogo e as conquistas que cada um pede. */

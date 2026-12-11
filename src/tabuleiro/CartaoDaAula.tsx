@@ -44,7 +44,7 @@ export function CartaoDaAula({
       data-aula={definicao.id}
       data-situacao-da-aula={aula.situacao}
     >
-      <p className="text-[0.7rem] font-semibold uppercase tracking-wide text-[#c9b48a]">
+      <p className="text-[0.7rem] font-semibold text-[#c9b48a]">
         {t('aula.passo', { n: aula.indice + 1, total: AULAS.length })}
         {aula.situacao === 'jogando' && definicao.limite > 1 && ` · ${t('aula.lances', { n: aula.feitos, limite: definicao.limite })}`}
       </p>

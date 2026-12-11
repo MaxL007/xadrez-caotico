@@ -539,7 +539,7 @@ function CartaoDoJogador({ t, conquistas, onAbrir }: { t: Traduzir; conquistas: 
       <Avatar jogador={aparencia ?? { idJogador: '', avatar: null, moldura: null }} tamanho={46} />
       <span id={idDoResumo} className="flex min-w-0 flex-col">
         <span className="truncate font-display text-base font-semibold leading-tight">{sessao ? sessao.usuario.nome : t('conta.convidado')}</span>
-        {sessao && titulo && <span className="truncate text-[0.68rem] font-semibold uppercase tracking-wide text-[#e6c675]" data-titulo-do-cartao>{t(`titulo.${titulo}` as ChaveTexto)}</span>}
+        {sessao && titulo && <span className="truncate text-[0.68rem] font-semibold text-[#e6c675]" data-titulo-do-cartao>{t(`titulo.${titulo}` as ChaveTexto)}</span>}
         {conquistas?.oticoins != null ? (
           <span className="flex items-center gap-1 text-xs font-semibold" data-saldo-menu>
             <Oticoin tamanho={16} />

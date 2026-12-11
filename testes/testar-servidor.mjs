@@ -794,7 +794,7 @@ try {
   conferir('sem sessão não escolhe título', (await api('POST', '/perfil/titulo', { corpo: { titulo: 'metamorfo' } })).status === 401)
   conferir('título que não existe é recusado', (await titulo('inventado')).status === 422)
   const bloqueado = await titulo('metamorfo')
-  conferir('o METAMORFO fica trancado sem as três conquistas de ascensões', bloqueado.status === 403 && bloqueado.json?.erro === 'titulo-bloqueado', JSON.stringify(bloqueado.json))
+  conferir('o Metamorfo fica trancado sem as três conquistas de ascensões', bloqueado.status === 403 && bloqueado.json?.erro === 'titulo-bloqueado', JSON.stringify(bloqueado.json))
   await receber(['ascensoes-50', 'ascensoes-200'], tokenCaio)
   conferir('com duas das três, continua trancado', (await titulo('metamorfo')).status === 403)
   const terceira = (await receber(['ascensoes-500'], tokenCaio)).json

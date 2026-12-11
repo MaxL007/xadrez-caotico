@@ -62,17 +62,17 @@ try {
   await page.waitForTimeout(2500)
 
   await page.locator('main').getByRole('button', { name: /^Amigos/ }).click()
-  await page.getByRole('button', { name: 'Criar Uma Conta' }).click()
-  await page.getByLabel('Nome De Jogador').fill(nomeTela)
+  await page.getByRole('button', { name: 'Criar uma conta' }).click()
+  await page.getByLabel('Nome de jogador').fill(nomeTela)
   await page.getByLabel('Senha', { exact: true }).fill(SENHA)
-  await page.getByLabel('Repita A Senha').fill(SENHA)
-  await botao('Criar Conta').click()
+  await page.getByLabel('Repita a senha').fill(SENHA)
+  await botao('Criar conta').click()
   await page.locator('[data-codigo-recuperacao]').waitFor()
   conferir('cria a conta pela tela do site publicado', true)
   tokenTela = await page.evaluate(() => JSON.parse(localStorage.getItem('xadrezCaotico:sessao')).token)
   conferir('o código de recuperação aparece', /^[A-Z0-9-]{19}$/.test(await page.locator('[data-codigo-recuperacao]').innerText()))
   conferir('nesse momento não dá pra sair da tela do código', (await botao('Voltar').count()) === 0)
-  await botao('Já Guardei').click()
+  await botao('Já guardei').click()
 
   await page.locator('[data-meu-id]').waitFor()
   rival = (await api('POST', '/contas', null, { nome: nomeRival, chave: derivar(nomeRival, 1000) })).json
@@ -81,7 +81,7 @@ try {
   await page.locator('[data-amigo]').waitFor()
   conferir('o convite chega à tela e vira amizade', true)
 
-  await botao('Partida Amistosa').click()
+  await botao('Partida amistosa').click()
   await botao('Brancas').click()
   await page.locator('[data-convite]').waitFor()
   const chamada = (await api('GET', '/amigos', rival.token)).json?.partidasRecebidas?.[0]
@@ -117,7 +117,7 @@ try {
   conferir('o lance do adversário chega ao tabuleiro e a vez volta', true)
 
   ws.send(JSON.stringify({ t: 'desistir' }))
-  await page.getByText(`${nomeRival} Desistiu. Você Venceu!`).first().waitFor({ timeout: 60000 })
+  await page.getByText(`${nomeRival} desistiu. Você venceu!`).first().waitFor({ timeout: 60000 })
   conferir('o adversário desiste e a tela mostra a vitória', true)
   await page.screenshot({ path: path.join(FOTOS, 'publicado-fim.png'), timeout: 150000 }).catch(() => console.log('  (sem foto)'))
   const reais = erros.filter((e) => !/status of 401|status of 404/.test(e))
