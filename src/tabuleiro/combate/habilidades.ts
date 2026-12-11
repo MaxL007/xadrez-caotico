@@ -550,19 +550,19 @@ function presenca(c: CapturaComHabilidade) {
 }
 
 /** O Coliseu (torre, com a arma dela ou, sem nenhuma, uma marreta; a ideia, a descrição, o desenho e o preço são do
- * usuário, 9/12), na arena da habilidade: a torre corre sacando o martelo, num pulo acerta o peito da peça e a joga
- * longe; a arena vira um coliseu, duas colunas antigas sobem dos lados de onde ela caiu, e a torre arranca do chão as
- * correntes delas e puxa até tombarem em cima da peça (ver coliseu.ts). */
+ * usuário, 9/12), no próprio tabuleiro (10/12): a torre corre sacando o martelo enquanto a muralha e duas colunas antigas
+ * sobem do chão, num pulo acerta o peito da peça e a joga longe, entre as colunas, e arranca do chão as correntes delas e
+ * puxa até tombarem em cima da peça (ver coliseu.ts). */
 function coliseu(c: CapturaComHabilidade) {
   const cor = corDoBrilho(c)
   const tamanho = c.vitima.scale.x
   const daTorre = c.atacante.scale.x
   const tipoVitima = String(c.vitima.userData.tipo ?? 'p')
   const massa = massaDaPeca(tipoVitima)
-  const AREIA = 0xd8c08c
+  const POEIRA = 0xcdbf9f
   const PEDRA = 0xd6d0c4
   let arrancando = false
-  coliseuDaTorre(c.atacante, c.vitima, c.cena, c.corAtacante, c.arena, c.vigente, {
+  coliseuDaTorre(c.atacante, c.vitima, c.cena, c.corAtacante, c.vigente, {
     aoBrilhar: (olhos) => brilhoDeAnime(c, olhos, 0.3),
     aoSurgirOMartelo: (onde) => {
       tocarSom('marreta:saca')
@@ -597,13 +597,20 @@ function coliseu(c: CapturaComHabilidade) {
     },
     aoVoo: (voo) => c.sensacao.acompanharVoo(voo),
     aoRastro: (ponto, velocidade) => linhasDeVelocidade(c.cena, ponto, velocidade, 0.3 * tamanho, 0xffffff, 1),
-    aoErguerAMuralha: () => tocarSom('coliseu:muralha'),
+    // a muralha subindo da mesa em volta do tabuleiro: o chão treme o tempo todo
+    aoErguerAMuralha: () => {
+      tocarSom('coliseu:muralha')
+      tremerTabuleiro(c.cena, 0.03, 1400)
+    },
+    // as outras peças saem do coliseu afundando nas casas, e voltam do chão no fim
+    aoTirarUmaPeca: (onde) => poeirinha(c.cena, onde, POEIRA),
+    aoVoltarUmaPeca: (onde) => poeirinha(c.cena, onde, POEIRA),
     // a torre pousa batendo o martelo no chão
     aoPousarATorre: (onde) => {
       tocarSom('coliseu:pousa')
       poeiraDaPancada(c.cena, onde.x, onde.z)
       ondaDaMarretada(c.cena, onde.x, onde.z, cor)
-      rachadurasNoTabuleiro(c.cena, onde.x, onde.z, 0.9, 2600, 0.004)
+      rachadurasNoTabuleiro(c.cena, onde.x, onde.z, 0.9, 2600)
       tremerTabuleiro(c.cena, 0.06, 300)
       c.sensacao.socoNaCamera(2, 260)
     },
@@ -620,7 +627,7 @@ function coliseu(c: CapturaComHabilidade) {
       tocarSom('coliseu:ergue')
       for (const base of bases) {
         poeiraDaPancada(c.cena, base.x, base.z)
-        rachadurasNoTabuleiro(c.cena, base.x, base.z, 1.2, 5200, 0.004)
+        rachadurasNoTabuleiro(c.cena, base.x, base.z, 1.2, 5200)
       }
       tremerTabuleiro(c.cena, 0.035, 1100)
     },
@@ -632,13 +639,13 @@ function coliseu(c: CapturaComHabilidade) {
     },
     aoAgarrar: (maos) => {
       tocarSom('coliseu:corrente')
-      for (const mao of maos) poeirinha(c.cena, mao, AREIA)
+      for (const mao of maos) poeirinha(c.cena, mao, POEIRA)
     },
     // a corrente saindo do chão, da mão até a argola
     aoArrancar: (ponto) => {
       if (!arrancando) tocarSom('coliseu:arranca')
       arrancando = true
-      poeirinha(c.cena, ponto, AREIA)
+      poeirinha(c.cena, ponto, POEIRA)
     },
     aoEsticar: () => {
       tocarSom('coliseu:estica')
@@ -649,7 +656,7 @@ function coliseu(c: CapturaComHabilidade) {
       tocarSom('coliseu:range', 0.04, 1 - 0.06 * numero)
       tocarSom('coliseu:corrente', 0, 0.9 + 0.1 * numero)
       tocarSom('voz:r', 0.02, 0.95 - 0.04 * numero)
-      for (const base of bases) poeirinha(c.cena, base.clone().setY(0.05), AREIA)
+      for (const base of bases) poeirinha(c.cena, base.clone().setY(0.05), POEIRA)
       // e do alto delas cai um pouco de pó
       if (numero > 0) for (const topo of topos) poeirinha(c.cena, topo, PEDRA)
       tremerTabuleiro(c.cena, 0.015 + 0.01 * numero, 220)
@@ -674,19 +681,21 @@ function coliseu(c: CapturaComHabilidade) {
         animarImpacto(c.cena, ponto.x, ponto.z)
       }
       ondaDaMarretada(c.cena, meio.x, meio.z, cor)
-      rachadurasNoTabuleiro(c.cena, meio.x, meio.z, 2.6 + 0.1 * massa, 3200, 0.004)
+      rachadurasNoTabuleiro(c.cena, meio.x, meio.z, 2.6 + 0.1 * massa, 3200)
       lascasDePedra(c.cena, [meio, ...pontos], c.corAtacante)
       tremerTabuleiro(c.cena, 0.16 + 0.012 * massa)
       c.sentirImpacto(1.5, false)
-      c.comemorarAliadas()
     },
     aoAfundar: (pontos) => {
       tocarSom('coliseu:afunda')
       for (const ponto of pontos) poeiraDaPancada(c.cena, ponto.x, ponto.z)
       tremerTabuleiro(c.cena, 0.03, 700)
     },
+    // as aliadas comemoram de volta no tabuleiro (no esmagamento elas ainda estão embaixo dele)
     aoTerminar: () => {
-      if (c.vigente()) c.fim()
+      if (!c.vigente()) return
+      c.comemorarAliadas()
+      c.fim()
     },
   })
 }

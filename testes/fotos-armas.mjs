@@ -131,8 +131,8 @@ try {
       ['presenca:esmaga', 60, 'presenca-esmaga.png'],
     ],
   })
-  // o Coliseu (9/12), na arena: o pulo com o martelo, o acerto no peito, as colunas de pé com as correntes em X, o puxão,
-  // as colunas caindo e o esmagamento
+  // o Coliseu (9/12), no próprio tabuleiro (10/12): a corrida com a muralha e as colunas subindo, o pulo com o martelo, o
+  // acerto no peito, as colunas de pé com as correntes em X, o puxão, as colunas caindo e o esmagamento
   await fotografar('coliseu', {
     pgn: '1. a4 h5 2. a5 h4 3. a6 bxa6',
     de: 'a1',
@@ -140,10 +140,11 @@ try {
     camera: null,
     vestir: { r: { arma: 'marreta', golpe: 'coliseu' } },
     momentos: [
+      ['coliseu:muralha', 700, 'coliseu-corrida.png'],
       ['coliseu:salta', 300, 'coliseu-pulo.png'],
       ['coliseu:acerta', 0, 'coliseu-acerto.png'],
       ['coliseu:acerta', 420, 'coliseu-voo.png'],
-      ['coliseu:ergue', 900, 'coliseu-colunas.png'],
+      ['coliseu:pousa', 900, 'coliseu-colunas.png'],
       ['coliseu:estica', 700, 'coliseu-puxao.png'],
       ['coliseu:tomba', 420, 'coliseu-caindo.png'],
       ['coliseu:esmaga', 60, 'coliseu-esmaga.png'],

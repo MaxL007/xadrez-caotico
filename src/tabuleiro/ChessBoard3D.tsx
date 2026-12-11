@@ -1653,7 +1653,8 @@ export function ChessBoard3D() {
       atualizarCaixoes(agoraDoCorpo)
       atualizarTrovoes(agoraDoCorpo)
       atualizarPresencas(agoraDoCorpo)
-      atualizarColiseus(agoraDoCorpo)
+      // a câmera diz que parte da muralha do Coliseu esmaece (a que fica na frente da luta)
+      atualizarColiseus(agoraDoCorpo, camera)
       atualizarNocautes(agoraDoCorpo)
       atualizarPosturas(agora)
       // a inércia é a última pose: o tronco inclinando ao andar e balançando ao parar

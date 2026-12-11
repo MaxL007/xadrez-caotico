@@ -16,9 +16,11 @@ export function atualizarGestoRPG(mesh: THREE.Object3D, agora: number) {
   const ocupada =
     meshesEmGesto.has(mesh) ||
     estaLutando(mesh) ||
-    // a peça que vai ser capturada fica parada até o fim (pararParaACaptura), e as da arena também
+    // a peça que vai ser capturada fica parada até o fim (pararParaACaptura), e as da arena também; e as que saem do
+    // tabuleiro no Coliseu (afundando nas casas e voltando)
     Boolean(mesh.userData.capturada) ||
     Boolean(mesh.userData.naArena) ||
+    Boolean(mesh.userData.foraDoColiseu) ||
     // no meio de uma habilidade (quem faz e quem apanha) ou de um nocaute
     Boolean(mesh.userData.poseDeHabilidade) ||
     Boolean((mesh.userData.espadaRPG as EspadaRPG | undefined)?.fora) ||

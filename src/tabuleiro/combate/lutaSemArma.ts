@@ -426,7 +426,10 @@ export function desfazerPosesDasLutas() {
 /** O fim da luta (ou ela cortada no meio): a peça fica onde chegou, no chão, virada como estava, de mãos abertas. */
 function terminar(l: Luta) {
   l.peca.position.y = l.base.y
-  l.peca.quaternion.copy(l.giro)
+  // só o rumo, pelo giro em volta do eixo de cima: o Euler tirado do quaternion vem espelhado com a peça virada pra -Z,
+  // e a branca andava de costas pra casa (ver `rumoDaPeca`, em movimento.ts)
+  const frente = new THREE.Vector3(0, 0, 1).applyQuaternion(l.giro)
+  l.peca.rotation.set(0, Math.atan2(frente.x, frente.z), 0)
   if (!l.jaEmPose) delete l.peca.userData.poseDeHabilidade
   fecharPunhos(l.peca, false)
   lutas.delete(l)

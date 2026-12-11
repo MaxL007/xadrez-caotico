@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { voltarAoDescanso } from '../animacoes/gestos'
+import { diferencaAngular, endireitarRumo } from '../animacoes/movimento'
 import { DESENHO_NA_MEMORIA } from '../casas'
-import type { ArenaAberta } from '../cena/arenaDaHabilidade'
 import { COMPRIMENTO_CABO_MARRETA } from '../pecas/armasDaTorre'
 import type { ArmaDaTorreNasCostas } from '../pecas/equipamentos'
 import { materiaisDaPeca } from '../pecas/materiais'
@@ -17,23 +17,26 @@ import { ARMAS_DA_TORRE, criarMarreta, entreLugares, lugarNasCostas, PEGADA_MAO_
 import type { VooDoNocaute } from './nocaute'
 import { animarParticulas, texturaBrilho, type Particula } from './poderes'
 
-// O Coliseu, habilidade da torre (ideia, descrição, desenho e preço do usuário, 9/12). Na arena da habilidade:
+// O Coliseu, habilidade da torre (ideia, descrição, desenho e preço do usuário, 9/12). No próprio tabuleiro (pedido do
+// usuário, 10/12: sem outro lugar, só as estruturas subindo do chão enquanto a torre corre):
 //
-//  1. A torre sai correndo pra peça e, correndo, saca o martelo das costas (a arma da torre que ela tiver; sem nenhuma,
-//     a marreta surge nas costas num brilho) e o leva nas duas mãos.
+//  1. A torre sai correndo pra peça, em passadas longas, e, correndo, saca o martelo das costas (a arma da torre que ela
+//     tiver; sem nenhuma, a marreta surge nas costas num brilho) e o leva nas duas mãos. Enquanto ela corre, a muralha de
+//     arcos sobe da mesa em volta do tabuleiro, e duas colunas gigantes, como as antigas (a base em molduras, o fuste
+//     canelado e rachado, o capitel redondo), sobem do chão dos dois lados de onde a peça vai cair, à mesma distância.
 //  2. Pula com o impulso da corrida: o martelo vai pra trás, passa por baixo e sobe no peito da peça, que voa longe,
-//     girando, e cai de costas. A torre segue no embalo e pousa perto dela, batendo o martelo no chão.
-//  3. A arena vira um coliseu: a areia cobre o chão e as muralhas de arcos sobem em volta; duas colunas gigantes, como as
-//     antigas (a base em molduras, o fuste canelado e rachado, o capitel redondo), sobem do chão dos dois lados de onde a
-//     peça caiu, à mesma distância. A torre guarda o martelo.
-//  4. Do alto de cada coluna desce uma corrente até uma argola no chão, ao pé da outra (as duas cruzam em X, como no
+//     girando, e cai de costas entre as colunas. A torre segue no embalo, pousa perto dela batendo o martelo no chão e o
+//     guarda.
+//  3. Do alto de cada coluna desce uma corrente até uma argola no chão, ao pé da outra (as duas cruzam em X, como no
 //     desenho), e dali a corrente segue enterrada até a torre. A torre se abaixa, agarra as duas e as arranca do chão.
-//  5. Recua até esticá-las e puxa com força, uma mão por vez: a cada puxão as colunas rangem e inclinam um pouco. No
-//     último, com o corpo todo, elas passam do ponto e tombam uma sobre a outra, em cima da peça (o golpe que decide).
-//  6. As colunas e a peça esmagada afundam no chão, e a torre fica.
+//  4. Recua até esticá-las e puxa, uma mão por vez: a corrente da mão que vai à frente afrouxa, estala esticada no puxão
+//     (o tranco corre por ela até o alto) e a coluna dela inclina o que a corrente puxou. No último, com o corpo todo,
+//     as duas passam do ponto e tombam uma sobre a outra, em cima da peça (o golpe que decide).
+//  5. As colunas e a peça esmagada afundam no chão, a muralha desce, e a torre fica.
 //
 // As poses vão por cima do clipe, desfeitas antes dos clipes e refeitas depois, no relógio do jogo (no congelamento do
-// impacto, tudo para). O lugar no rumo da luta: `frente` vai da torre pra peça, `lado` é a esquerda da torre.
+// impacto, tudo para). A corrida vai no rumo da peça (`frente`); o voo, no rumo que cabe no tabuleiro, longe das outras
+// peças (`rumo`), e o que vem depois segue ele.
 
 // --- os tempos (ms desde o começo) --------------------------------------------------------------------------------
 const BRILHO = 140
@@ -57,30 +60,47 @@ const GUARDA_DEPOIS = 420
 const ERGUE_MS = 280
 const COSTAS_MS = 320
 const LARGA_MS = 240
-/** As colunas sobem do chão. */
-const COLUNAS_DEPOIS = 260
-const COLUNAS_MS = 1200
+/** A muralha começa a subir pouco antes da corrida, cada parte depois da outra a partir do lado da torre. */
+const MURALHA_ANTES = 120
+const MURALHA_MS = 1100
+const MURALHA_EM_VOLTA = 600
+const MURALHA_DESCE_MS = 1100
+/** As outras peças (pedido do usuário, 11/12: elas não ficam no coliseu) afundam nas casas quando a muralha começa a
+ * subir, uma depois da outra a partir da torre, e voltam do chão no fim, depois das colunas afundarem. */
+const OUTRAS_SOMEM_MS = 380
+const OUTRAS_EM_VOLTA = 250
+const OUTRAS_VOLTAM_MS = 420
+const OUTRAS_VOLTAM_DEPOIS = 650
+/** O quanto elas afundam: a peça inteira embaixo do tampo. */
+const OUTRAS_AFUNDAM = 1.6
+/** As colunas sobem do chão durante a corrida, onde as outras peças já saíram (numa corrida longa, terminam logo depois
+ * do pulo). */
+const COLUNAS_MS = 1300
 /** A torre se abaixa, agarra as correntes e as arranca do chão; recua até esticá-las. */
 const ABAIXA_MS = 340
 const ARRANCA_MS = 560
 const ESTICA_MS = 650
-/** Os puxões, uma mão por vez; cada um inclina mais as colunas. */
-const PUXADAS = 3
-const PUXADA_MS = 560
-const INCLINACAO = [0.035, 0.08, 0.14]
+/** Os puxões, uma mão por vez (a esquerda segura a corrente da coluna da direita, e a direita a da esquerda). */
+const PUXADAS = 4
+const PUXADA_MS = 520
 /** O último puxão: as colunas passam do ponto e caem. */
 const QUEDA_MS = 780
 /** Depois do esmagamento: as colunas e a peça ficam um tempo e afundam no chão. */
 const FICA_MS = 1000
 const AFUNDA_MS = 900
-/** A muralha do coliseu sobe a partir do acerto. */
-const MURALHA_DEPOIS = 150
-const MURALHA_MS = 1700
 
 // --- as medidas (no mundo; as do corpo da torre no tamanho do modelo) --------------------------------------------------
-/** Do lugar da peça até onde ela cai, e da torre até ela no pouso. */
-const VOO = 3.3
+/** O tampo das casas (as peças pisam um pouco acima dele) e a mesa embaixo do tabuleiro. */
+const TAMPO = 0.03
+const MESA = -0.36
+/** O voo da peça: as distâncias e os desvios (do rumo da corrida) que a escolha prova, do melhor pro pior. */
+const VOOS = [3.3, 3.0, 2.6, 2.2, 1.8]
+const DESVIOS = [0, 10, -10, 20, -20, 30, -30, 40, -40, 50, -50, 60, -60, 75, -75, 90, -90, 105, -105].map((graus) => THREE.MathUtils.degToRad(graus))
+/** O quanto do desvio o golpe já leva: a torre pula meio de lado, pro martelo vir no rumo do voo. */
+const DESVIO_NO_GOLPE = 0.6
+/** Da torre pousada até onde a peça cai; e quanto ela recua dali nas correntes (pra caber no tabuleiro). */
 const TORRE_ANTES = 1.75
+const RECUO_DA_TORRE = 0.95
 /** O quanto a peça desliza depois de cair. */
 const DESLIZA = 0.22
 /** As colunas: de cada lado da peça, à mesma distância, e cada uma na sua faixa (pra caírem lado a lado, sem se
@@ -98,17 +118,34 @@ const CRAVA = 0.13
 const ALTURA_DO_PEITO = 0.64
 /** O quanto a torre avança no pulo (o resto é corrida; perto demais, ela recua antes pra tomar distância). */
 const PULO = 0.75
-/** A corrida (como a luta sem arma). */
-const VELOCIDADE = 2.6
-const ACELERA_MS = 400
-const PASSOS_POR_S = 3.4
-const PASSADA = 0.52
-/** A muralha: o raio (a câmera fica dentro) e a altura; a areia cobre o chão até ela. */
-const RAIO_DA_MURALHA = 19
-const ALTURA_DA_MURALHA = 6
-/** Os elos das correntes: do alto da coluna até a argola e da argola até a mão. */
-const ELOS_NO_ALTO = 50
-const ELOS_NO_CHAO = 40
+/** A corrida (pedido do usuário, 10/12: passos mais longos e lentos, pra pesar). A velocidade (do tamanho por segundo),
+ * o comprimento de um passo (no tamanho do modelo, uns 2,5 passos por segundo) e quanto dele o pé fica no chão: o resto
+ * é voo, os dois pés no ar. O pé pisa à frente do corpo e fica parado no chão enquanto o corpo passa por cima dele, sai
+ * atrás e volta pelo alto, com o joelho subindo; o corpo desce no meio do passo e sobe no voo. */
+const VELOCIDADE = 2.0
+const ACELERA_MS = 450
+const PASSO = 0.8
+const PISADA = 0.55
+const PE_ALCANCA = (PASSO * PISADA) / 2
+const PE_SOBE = 0.17
+const AGACHA_NO_PISO = 0.065
+const AGACHA_NO_MEIO = 0.09
+const AGACHA_NO_AR = 0.025
+/** A muralha em volta do tabuleiro, de pé na mesa: em partes de dois vãos (o vão da textura tem 0,8 de largura pra 1
+ * de altura). A parte que fica entre a câmera e a luta esmaece. */
+const RAIO_DA_MURALHA = 6.9
+const PARTES_DA_MURALHA = 12
+const ALTURA_DA_MURALHA = (2 * Math.PI * RAIO_DA_MURALHA) / (2 * PARTES_DA_MURALHA) / 0.8
+const ESMAECIDA = 0.2
+/** As correntes: a distância de um elo ao outro e quantos cabem em cada uma. */
+const PASSO_DO_ELO = 0.085
+const ELOS_POR_CORRENTE = 140
+/** Os puxões (no tamanho do modelo): o quanto a mão vai à frente pela corrente, o quanto ela puxa e o passo pra trás que
+ * a torre dá depois, segurando o que puxou. A coluna inclina o que a corrente puxou, até `INCLINACAO_MAXIMA`. */
+const ALCANCA = 0.2
+const PUXA = 0.14
+const PASSO_ATRAS = 0.08
+const INCLINACAO_MAXIMA = 0.24
 
 const CIMA = new THREE.Vector3(0, 1, 0)
 const LADO = new THREE.Vector3(1, 0, 0)
@@ -120,6 +157,7 @@ const fracao = (t: number, de: number, ate: number) => Math.min(1, Math.max(0, (
 const sobe = (t: number, de: number, ate: number) => suave(fracao(t, de, ate))
 /** A cor de um papel da peça (os materiais delas são todos MeshStandardMaterial). */
 const corDoPapel = (material: THREE.Material) => (material as THREE.MeshStandardMaterial).color
+const giroNoRumo = (rumo: THREE.Vector3) => new THREE.Quaternion().setFromAxisAngle(CIMA, Math.atan2(rumo.x, rumo.z))
 
 // --- o martelo: as poses (no espaço da torre: a ponta do cabo, o rumo do cabo e o tronco) -------------------------
 interface PoseDoMartelo {
@@ -154,7 +192,7 @@ function entrePoses(a: PoseDoMartelo, b: PoseDoMartelo, t: number): { lugar: Lug
 /** Onde fica o centro da cabeça do martelo numa pose (no espaço da torre). */
 const cabecaNa = (p: PoseDoMartelo) => p.ponta.clone().addScaledVector(p.rumo, COMPRIMENTO_CABO_MARRETA)
 
-// --- as colunas, as correntes e o cenário (geometrias e texturas feitas uma vez) -----------------------------------
+// --- as colunas, as correntes e a muralha (geometrias e texturas feitas uma vez) -----------------------------------
 function tela(largura: number, altura: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas')
   canvas.width = largura
@@ -201,8 +239,8 @@ function texturaDaPedra(): THREE.CanvasTexture {
   return textura
 }
 
-/** A muralha do coliseu: quatro vãos (repetidos em volta), cada um com o arco de baixo, a cornija, o arco de cima e o
- * ático; o alto de dois deles quebrado. Os arcos são vazados (o céu da arena aparece por eles). */
+/** A muralha do coliseu: quatro vãos, cada um com o arco de baixo, a cornija, o arco de cima e o ático; o alto de dois
+ * deles quebrado. Os arcos são vazados (o que está atrás aparece por eles). Cada parte da muralha pega dois vãos. */
 function texturaDaMuralha(): THREE.CanvasTexture {
   const [canvas, ctx] = tela(1024, 320)
   ctx.fillStyle = '#cfcfcf'
@@ -272,37 +310,7 @@ function texturaDaMuralha(): THREE.CanvasTexture {
   }
   const textura = new THREE.CanvasTexture(canvas)
   textura.colorSpace = THREE.SRGBColorSpace
-  textura.wrapS = THREE.RepeatWrapping
-  textura.repeat.x = 5
   return textura
-}
-
-/** A areia: grãos e marcas, repetida; e a borda dela, que some aos poucos perto da muralha. */
-function texturaDaAreia(): THREE.CanvasTexture {
-  const [canvas, ctx] = tela(256, 256)
-  ctx.fillStyle = '#c8c8c8'
-  ctx.fillRect(0, 0, 256, 256)
-  for (let i = 0; i < 900; i++) {
-    const tom = 150 + Math.floor(acaso(i + 40) * 105)
-    ctx.fillStyle = `rgba(${tom},${tom},${tom},0.5)`
-    ctx.fillRect(acaso(i + 41) * 256, acaso(i + 42) * 256, 1 + acaso(i + 43) * 3, 1 + acaso(i + 44) * 3)
-  }
-  const textura = new THREE.CanvasTexture(canvas)
-  textura.colorSpace = THREE.SRGBColorSpace
-  textura.wrapS = textura.wrapT = THREE.RepeatWrapping
-  textura.repeat.set(14, 14)
-  return textura
-}
-
-function texturaDaBordaDaAreia(): THREE.CanvasTexture {
-  const [canvas, ctx] = tela(128, 128)
-  const gradiente = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
-  gradiente.addColorStop(0, '#ffffff')
-  gradiente.addColorStop(0.82, '#ffffff')
-  gradiente.addColorStop(1, '#000000')
-  ctx.fillStyle = gradiente
-  ctx.fillRect(0, 0, 128, 128)
-  return new THREE.CanvasTexture(canvas)
 }
 
 interface Recursos {
@@ -311,10 +319,10 @@ interface Recursos {
   argola: THREE.BufferGeometry
   elo: THREE.BufferGeometry
   lasca: THREE.BufferGeometry
+  /** As partes da muralha: a dos dois primeiros vãos da textura e a dos dois últimos (vão alternando em volta). */
+  partesDaMuralha: [THREE.BufferGeometry, THREE.BufferGeometry]
   pedra: THREE.CanvasTexture
   muralha: THREE.CanvasTexture
-  areia: THREE.CanvasTexture
-  bordaDaAreia: THREE.CanvasTexture
   materialDaPedra: Partial<Record<'w' | 'b', THREE.MeshStandardMaterial>>
 }
 let recursos: Recursos | null = null
@@ -354,6 +362,14 @@ const PERFIL_DO_CAPITEL: [number, number][] = [
   [0, 3.36],
 ]
 
+/** Uma parte da muralha (um arco de cilindro, aberto), com a textura de dois vãos: `metade` 0 pega os dois primeiros. */
+function parteDaMuralha(metade: number): THREE.BufferGeometry {
+  const geometria = new THREE.CylinderGeometry(RAIO_DA_MURALHA, RAIO_DA_MURALHA, ALTURA_DA_MURALHA, 8, 1, true, 0, (2 * Math.PI) / PARTES_DA_MURALHA).translate(0, ALTURA_DA_MURALHA / 2, 0)
+  const uv = geometria.attributes.uv as THREE.BufferAttribute
+  for (let i = 0; i < uv.count; i++) uv.setX(i, 0.5 * metade + 0.5 * uv.getX(i))
+  return geometria
+}
+
 function osRecursos(): Recursos {
   if (recursos) return recursos
   // o fuste canelado: vinte caneluras de aresta viva, afinando um pouco pra cima
@@ -381,10 +397,9 @@ function osRecursos(): Recursos {
     argola,
     elo: new THREE.TorusGeometry(0.034, 0.011, 6, 12).scale(1, 1.6, 1),
     lasca: new THREE.DodecahedronGeometry(0.09, 0),
+    partesDaMuralha: [parteDaMuralha(0), parteDaMuralha(1)],
     pedra: texturaDaPedra(),
     muralha: texturaDaMuralha(),
-    areia: texturaDaAreia(),
-    bordaDaAreia: texturaDaBordaDaAreia(),
     materialDaPedra: {},
   })
 }
@@ -395,16 +410,18 @@ function materialDaPedra(cor: 'w' | 'b'): THREE.MeshStandardMaterial {
   return (r.materialDaPedra[cor] ??= new THREE.MeshStandardMaterial({ color: corDoPapel(materiaisDaPeca(cor).armadura), map: r.pedra, roughness: 0.82, metalness: 0.06 }))
 }
 
+/** A muralha: vazada nos arcos (`alphaTest`) e transparente sempre, pra esmaecer sem trocar de programa. */
+const materialDaMuralha = (cor: 'w' | 'b') =>
+  new THREE.MeshStandardMaterial({ color: corDoPapel(materiaisDaPeca(cor).armadura), map: osRecursos().muralha, alphaTest: 0.5, transparent: true, side: THREE.DoubleSide, roughness: 0.92, metalness: 0 })
+
 /** Um objeto de cada material do Coliseu, pra `aquecerEfeitos` preparar os programas antes. */
 export function objetosDoColiseuParaAquecer(): THREE.Object3D[] {
-  const r = osRecursos()
   const minima = new THREE.PlaneGeometry(0.01, 0.01)
   return [
     new THREE.Mesh(minima, materialDaPedra('w')),
     new THREE.InstancedMesh(minima, materialDaPedra('w'), 1),
     new THREE.InstancedMesh(minima, materiaisDaPeca('w').armadura, 1),
-    new THREE.Mesh(minima, new THREE.MeshStandardMaterial({ map: r.muralha, alphaTest: 0.5, side: THREE.DoubleSide })),
-    new THREE.Mesh(minima, new THREE.MeshStandardMaterial({ map: r.areia, alphaMap: r.bordaDaAreia, transparent: true, depthWrite: false })),
+    new THREE.Mesh(minima, materialDaMuralha('w')),
   ]
 }
 
@@ -419,9 +436,17 @@ interface Coluna {
   /** A argola no chão, do outro lado, por onde passa a corrente dela. */
   argola: THREE.Mesh
   noChao: THREE.Vector3
+  /** A inclinação que a corrente já deu (só aumenta: a torre puxa, a coluna cede) e quando foi o último tranco. */
+  inclinacao: number
+  tranco: number
+  /** O comprimento da corrente, do olhal à mão (de quando a torre a estica); a inclinação e o trecho do alto (do olhal à
+   * argola) quando ela começa a tombar. */
+  comprimento: number | null
+  naQueda: number | null
+  noAltoNaQueda: number | null
 }
 
-function criarColuna(cena: THREE.Object3D, cor: 'w' | 'b', base: THREE.Vector3, queda: THREE.Vector3, noChao: THREE.Vector3, frente: THREE.Vector3): Coluna {
+function criarColuna(cena: THREE.Object3D, cor: 'w' | 'b', base: THREE.Vector3, queda: THREE.Vector3, noChao: THREE.Vector3, rumo: THREE.Vector3): Coluna {
   const r = osRecursos()
   const grupo = new THREE.Group()
   const corpo = new THREE.Mesh(r.coluna, materialDaPedra(cor))
@@ -434,19 +459,26 @@ function criarColuna(cena: THREE.Object3D, cor: 'w' | 'b', base: THREE.Vector3, 
   const argola = new THREE.Mesh(r.argola, materiaisDaPeca(cor).armadura)
   argola.position.copy(noChao).setY(-0.3)
   // a argola de frente pra torre: a corrente passa por ela de lado e sobe
-  argola.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), frente)
+  argola.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), rumo)
   argola.visible = false
   cena.add(argola)
+  // o pé da coluna logo abaixo do tampo das casas
+  const pe = base.clone().setY(TAMPO - 0.01)
   return {
     grupo,
-    base: base.clone(),
+    base: pe,
     queda: queda.clone(),
     eixo: new THREE.Vector3().crossVectors(CIMA, queda).normalize(),
-    pivo: base.clone().addScaledVector(queda, RAIO_DA_BASE),
+    pivo: pe.clone().addScaledVector(queda, RAIO_DA_BASE),
     // o +X da coluna (o olhal) pro lado em que ela cai
     giroDeLado: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), queda),
     argola,
-    noChao: noChao.clone(),
+    noChao: noChao.clone().setY(TAMPO),
+    inclinacao: 0,
+    tranco: -1e9,
+    comprimento: null,
+    naQueda: null,
+    noAltoNaQueda: null,
   }
 }
 
@@ -461,13 +493,22 @@ function porColuna(c: Coluna, abaixo: number, angulo: number, treme: THREE.Vecto
 
 const olhalDa = (c: Coluna) => c.grupo.localToWorld(OLHAL.clone())
 
+/** Onde ficaria o olhal com a coluna de pé no lugar dela, inclinada `angulo` (a conta de `porColuna`). */
+function olhalInclinado(c: Coluna, angulo: number): THREE.Vector3 {
+  const giro = new THREE.Quaternion().setFromAxisAngle(c.eixo, angulo)
+  return OLHAL.clone().applyQuaternion(c.giroDeLado).add(c.base).sub(c.pivo).applyQuaternion(giro).add(c.pivo)
+}
+
+/** Por onde a corrente passa na argola. */
+const naArgola = (c: Coluna) => c.noChao.clone().setY(TAMPO + 0.1)
+
 /** As correntes: elos instanciados, cada um virado 90° do anterior. */
 interface Correntes {
   malha: THREE.InstancedMesh
 }
 
 function criarCorrentes(cena: THREE.Object3D, cor: 'w' | 'b'): Correntes {
-  const malha = new THREE.InstancedMesh(osRecursos().elo, materiaisDaPeca(cor).armadura, 2 * (ELOS_NO_ALTO + ELOS_NO_CHAO))
+  const malha = new THREE.InstancedMesh(osRecursos().elo, materiaisDaPeca(cor).armadura, 2 * ELOS_POR_CORRENTE)
   malha.frustumCulled = false
   malha.castShadow = true
   malha.count = 0
@@ -480,58 +521,161 @@ const giroDoElo = new THREE.Quaternion()
 const torcao = new THREE.Quaternion().setFromAxisAngle(CIMA, Math.PI / 2)
 const tamanhoDoElo = new THREE.Vector3()
 
-/** Um trecho de corrente de `a` a `b`, caindo `folga` no meio (uma parábola), sem passar do chão (deitada nele).
- * `enterrada(u)`, de 0 a 1, afunda o elo no chão (a parte que ainda não saiu dele); `abaixo` afunda tudo. */
-function trecho(m: THREE.InstancedMesh, primeiro: number, quantos: number, a: THREE.Vector3, b: THREE.Vector3, folga: number, abaixo: number, enterrada?: (u: number) => number) {
-  const ponto = (u: number) => {
-    const p = a.clone().lerp(b, u)
-    p.y -= 4 * folga * u * (1 - u)
-    p.y = Math.max(p.y, 0.018)
-    if (enterrada) p.y = THREE.MathUtils.lerp(p.y, -0.14, enterrada(u))
-    p.y -= abaixo
-    return p
+/** Um pedaço da corrente de `a` a `b`, caindo `folga` no meio (uma parábola), sem passar do chão (deitado nele).
+ * `enterrada(u)`, de 0 a 1, afunda o elo no chão (a parte que ainda não saiu dele); `abaixo` afunda tudo; `desvio`
+ * empurra o ponto de lado (`lateral`, no chão, de través do pedaço) e pra cima, por onde ele está na corrente inteira
+ * (`x`: 0 no olhal, 1 na argola, 2 na mão). */
+interface PedacoDaCorrente {
+  a: THREE.Vector3
+  b: THREE.Vector3
+  folga: number
+  abaixo: number
+  /** Onde o pedaço começa na corrente inteira. */
+  x0: number
+  enterrada?: (u: number) => number
+  desvio?: (x: number) => { lateral: number; cima: number }
+}
+
+function pontoDoPedaco(p: PedacoDaCorrente, u: number, lateral: THREE.Vector3, alvo: THREE.Vector3): THREE.Vector3 {
+  alvo.copy(p.a).lerp(p.b, u)
+  alvo.y -= 4 * p.folga * u * (1 - u)
+  if (p.desvio) {
+    const { lateral: deLado, cima } = p.desvio(p.x0 + u)
+    alvo.addScaledVector(lateral, deLado)
+    alvo.y += cima
   }
+  alvo.y = Math.max(alvo.y, TAMPO + 0.03)
+  if (p.enterrada) alvo.y = THREE.MathUtils.lerp(alvo.y, -0.14, p.enterrada(u))
+  alvo.y -= p.abaixo
+  return alvo
+}
+
+const AMOSTRAS = 18
+
+/** Põe os elos de uma corrente (os pedaços em ordem, do olhal à mão) a partir de `primeiro`, um a cada `PASSO_DO_ELO`
+ * ao longo dela: presos no olhal, eles correm pela argola quando a coluna inclina e a mão puxa. Devolve quantos. */
+function porCorrente(m: THREE.InstancedMesh, primeiro: number, pedacos: PedacoDaCorrente[]): number {
+  const pontos: THREE.Vector3[] = []
+  const arcos: number[] = []
+  let total = 0
+  for (const [n, pedaco] of pedacos.entries()) {
+    const lateral = new THREE.Vector3().crossVectors(CIMA, pedaco.b.clone().sub(pedaco.a).setY(0))
+    if (lateral.lengthSq() < 1e-8) lateral.set(1, 0, 0)
+    lateral.normalize()
+    for (let j = n === 0 ? 0 : 1; j <= AMOSTRAS; j++) {
+      const ponto = pontoDoPedaco(pedaco, j / AMOSTRAS, lateral, new THREE.Vector3())
+      if (pontos.length) total += ponto.distanceTo(pontos[pontos.length - 1])
+      pontos.push(ponto)
+      arcos.push(total)
+    }
+  }
+  const quantos = Math.min(ELOS_POR_CORRENTE, Math.floor(total / PASSO_DO_ELO))
+  let k = 0
+  const lugar = new THREE.Vector3()
+  const rumo = new THREE.Vector3()
   for (let i = 0; i < quantos; i++) {
-    const u = (i + 0.5) / quantos
-    const p = ponto(u)
-    const rumo = ponto(Math.min(1, u + 0.5 / quantos)).sub(ponto(Math.max(0, u - 0.5 / quantos)))
+    const s = (i + 0.5) * PASSO_DO_ELO
+    while (k < arcos.length - 2 && arcos[k + 1] < s) k++
+    const f = (s - arcos[k]) / Math.max(1e-6, arcos[k + 1] - arcos[k])
+    lugar.copy(pontos[k]).lerp(pontos[k + 1], f)
+    rumo.copy(pontos[k + 1]).sub(pontos[k])
     if (rumo.lengthSq() < 1e-10) rumo.set(0, 1, 0)
     giroDoElo.setFromUnitVectors(CIMA, rumo.normalize())
     if (i % 2) giroDoElo.multiply(torcao)
-    tamanhoDoElo.setScalar(p.y < -0.03 ? 0 : 1)
-    matriz.compose(p, giroDoElo, tamanhoDoElo)
+    tamanhoDoElo.setScalar(lugar.y < -0.03 ? 0 : 1)
+    matriz.compose(lugar, giroDoElo, tamanhoDoElo)
     m.setMatrixAt(primeiro + i, matriz)
   }
+  return quantos
 }
 
 /** A folga de uma corrente de comprimento `comprimento` entre dois pontos a `distancia` (a parábola de mesmo arco). */
 const folgaDoArco = (comprimento: number, distancia: number) => Math.min(1.4, Math.sqrt(Math.max(0, (3 * distancia * (comprimento - distancia)) / 8)))
 
-/** O cenário do coliseu na arena: a areia no chão e a muralha de arcos em volta, que sobe do chão. */
-interface Cenario {
-  grupo: THREE.Group
-  muralha: THREE.Mesh
-  areia: THREE.Mesh
-  materialDaAreia: THREE.MeshStandardMaterial
+/** A muralha do coliseu em volta do tabuleiro, de pé na mesa: as partes sobem uma depois da outra, a partir do lado da
+ * torre, e a que fica entre a câmera e a luta esmaece. */
+interface ParteDaMuralha {
+  malha: THREE.Mesh
+  material: THREE.MeshStandardMaterial
+  /** O meio dela em volta do tabuleiro (como o rumo das peças: 0 é +Z) e quanto ela espera pra subir. */
+  angulo: number
+  atraso: number
+  opacidade: number
 }
 
-function criarCenario(centro: THREE.Vector3, cor: 'w' | 'b'): Cenario {
+function criarMuralha(cena: THREE.Object3D, cor: 'w' | 'b', deOnde: number): ParteDaMuralha[] {
   const r = osRecursos()
-  const materiais = materiaisDaPeca(cor)
-  const grupo = new THREE.Group()
-  grupo.position.set(centro.x, 0, centro.z)
-  const muralha = new THREE.Mesh(
-    new THREE.CylinderGeometry(RAIO_DA_MURALHA, RAIO_DA_MURALHA, ALTURA_DA_MURALHA, 96, 1, true).translate(0, ALTURA_DA_MURALHA / 2, 0),
-    new THREE.MeshStandardMaterial({ color: corDoPapel(materiais.armadura), map: r.muralha, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.92, metalness: 0 }),
-  )
-  muralha.position.y = -ALTURA_DA_MURALHA
-  const materialDaAreia = new THREE.MeshStandardMaterial({ color: corDoPapel(materiais.palha), map: r.areia, alphaMap: r.bordaDaAreia, transparent: true, opacity: 0, depthWrite: false, roughness: 1, metalness: 0 })
-  const areia = new THREE.Mesh(new THREE.CircleGeometry(RAIO_DA_MURALHA, 72).rotateX(-Math.PI / 2), materialDaAreia)
-  // por cima do sigilo da arena (a 0,002): a areia cobre o chão todo
-  areia.position.y = 0.003
-  areia.receiveShadow = true
-  grupo.add(muralha, areia)
-  return { grupo, muralha, areia, materialDaAreia }
+  return Array.from({ length: PARTES_DA_MURALHA }, (_, k) => {
+    const material = materialDaMuralha(cor)
+    const malha = new THREE.Mesh(r.partesDaMuralha[k % 2], material)
+    malha.rotation.y = (k * 2 * Math.PI) / PARTES_DA_MURALHA
+    malha.position.y = MESA - ALTURA_DA_MURALHA - 0.05
+    malha.receiveShadow = true
+    malha.visible = false
+    cena.add(malha)
+    const angulo = ((k + 0.5) * 2 * Math.PI) / PARTES_DA_MURALHA
+    return { malha, material, angulo, atraso: (MURALHA_EM_VOLTA * Math.abs(diferencaAngular(deOnde, angulo))) / Math.PI, opacidade: 1 }
+  })
+}
+
+// --- o voo da peça: onde cabe no tabuleiro ---------------------------------------------------------------------------
+
+/** Onde tudo fica, pro voo no `rumo` por `distancia`: onde a peça cai e para, as colunas (a da esquerda da torre e a da
+ * direita), as argolas, pra onde cada uma cai e onde a torre pousa e termina. */
+interface Lugares {
+  pouso: THREE.Vector3
+  deitada: THREE.Vector3
+  lado: THREE.Vector3
+  bases: [THREE.Vector3, THREE.Vector3]
+  argolas: [THREE.Vector3, THREE.Vector3]
+  quedas: [THREE.Vector3, THREE.Vector3]
+  torreNoChao: THREE.Vector3
+  torreNoFim: THREE.Vector3
+}
+
+function lugaresDoVoo(posVitima: THREE.Vector3, rumo: THREE.Vector3, distancia: number): Lugares {
+  const lado = new THREE.Vector3().crossVectors(CIMA, rumo).normalize()
+  const pouso = posVitima.clone().setY(0).addScaledVector(rumo, distancia)
+  const deitada = pouso.clone().addScaledVector(rumo, DESLIZA)
+  const em = (deLado: number, naFrente: number) => deitada.clone().addScaledVector(lado, deLado).addScaledVector(rumo, naFrente)
+  // a coluna da esquerda (da torre) cai pra direita; a da direita, pra esquerda. A corrente de cada uma desce do alto dela
+  // até a argola ao pé da outra
+  const torreNoChao = pouso.clone().addScaledVector(rumo, -TORRE_ANTES)
+  return {
+    pouso,
+    deitada,
+    lado,
+    bases: [em(AO_LADO, FAIXA), em(-AO_LADO, -FAIXA)],
+    argolas: [em(-AO_LADO, FAIXA), em(AO_LADO, -FAIXA)],
+    quedas: [lado.clone().negate(), lado.clone()],
+    torreNoChao,
+    torreNoFim: torreNoChao.clone().addScaledVector(rumo, -RECUO_DA_TORRE),
+  }
+}
+
+/** Quanto um ponto passa do quadrado de meia largura `limite` em volta do meio do tabuleiro. */
+const fora = (p: THREE.Vector3, limite: number) => Math.max(0, Math.abs(p.x) - limite) + Math.max(0, Math.abs(p.z) - limite)
+
+/**
+ * O voo da peça no tabuleiro (sem a arena, a luta tem de caber nele): no rumo da corrida e pela distância toda, se
+ * couber; senão, desviado e mais curto. Fora do tabuleiro pesa muito (a peça, a torre e o pé das colunas nas casas ou
+ * na borda; as colunas deitadas podem passar um pouco da borda). As outras peças não contam: elas saem do tabuleiro
+ * enquanto ele vira coliseu (`moverOutras`).
+ */
+function escolherOVoo(posVitima: THREE.Vector3, frente: THREE.Vector3): { rumo: THREE.Vector3; desvio: number; distancia: number } {
+  let melhor = { rumo: frente.clone(), desvio: 0, distancia: VOOS[0], custo: Infinity }
+  for (const desvio of DESVIOS) {
+    const rumo = frente.clone().applyAxisAngle(CIMA, desvio)
+    for (const distancia of VOOS) {
+      const l = lugaresDoVoo(posVitima, rumo, distancia)
+      let saiu = fora(l.deitada, 3.55) + fora(l.pouso, 3.7) + fora(l.torreNoChao, 3.9) + fora(l.torreNoFim, 3.9)
+      for (const ponto of [...l.bases, ...l.argolas]) saiu += fora(ponto, 4.25)
+      for (const [i, base] of l.bases.entries()) saiu += fora(base.clone().addScaledVector(l.quedas[i], ALTURA_DA_COLUNA), 4.9)
+      const custo = 1.2 * Math.abs(desvio) + 0.5 * (VOOS[0] - distancia) + 25 * saiu
+      if (custo < melhor.custo - 1e-9) melhor = { rumo, desvio, distancia, custo }
+    }
+  }
+  return melhor
 }
 
 // --- o Coliseu ----------------------------------------------------------------------------------------------------
@@ -549,8 +693,11 @@ export interface AvisosDoColiseu {
   aoAcertar: (peito: THREE.Vector3, rumo: THREE.Vector3) => void
   aoVoo: (voo: VooDoNocaute) => void
   aoRastro: (ponto: THREE.Vector3, velocidade: THREE.Vector3) => void
-  /** A arena vira coliseu: a muralha começa a subir. */
+  /** O tabuleiro vira coliseu: a muralha começa a subir em volta dele. */
   aoErguerAMuralha: () => void
+  /** Cada uma das outras peças afundando na casa dela, e voltando no fim. */
+  aoTirarUmaPeca: (onde: THREE.Vector3) => void
+  aoVoltarUmaPeca: (onde: THREE.Vector3) => void
   /** A torre pousa batendo o martelo no chão (`onde`, a cabeça dele). */
   aoPousarATorre: (onde: THREE.Vector3) => void
   aoPousarAVitima: (onde: THREE.Vector3) => void
@@ -565,7 +712,7 @@ export interface AvisosDoColiseu {
   /** A corrente saindo do chão em `ponto` (a poeira corre por ela). */
   aoArrancar: (ponto: THREE.Vector3) => void
   aoEsticar: () => void
-  /** Cada puxão: as colunas rangem e inclinam. */
+  /** Cada puxão: a coluna da corrente puxada range e inclina. */
   aoPuxar: (numero: number, topos: THREE.Vector3[], bases: THREE.Vector3[]) => void
   /** O último puxão: elas passam do ponto (o impulso). */
   aoTombar: (topos: THREE.Vector3[]) => void
@@ -583,8 +730,9 @@ interface Tempos {
   acerto: number
   pousoT: number
   pousoV: number
-  guarda: number
+  muralha: number
   colunas: number
+  guarda: number
   abaixa: number
   agarra: number
   arranca: number
@@ -595,6 +743,15 @@ interface Tempos {
   fim: number
 }
 
+/** A passada num instante: o quanto o corpo desce e o lugar de cada pé (pra frente e pra cima, no tamanho do modelo). */
+interface Passada {
+  agacha: number
+  esquerdo: [number, number]
+  direito: [number, number]
+  /** De 0 a 1 no passo de agora (0, um pé pisando). */
+  fase: number
+}
+
 interface Coliseu {
   torre: THREE.Object3D
   vitima: THREE.Object3D
@@ -603,21 +760,30 @@ interface Coliseu {
   inicio: number
   tempos: Tempos
   escala: number
-  /** O começo, a frente (da torre pra peça) e a esquerda da torre, no chão. */
+  /** A altura em que as peças pisam. */
+  chao: number
+  /** A corrida: o começo e a frente (da torre pra peça), no chão. */
   origem: THREE.Vector3
   frente: THREE.Vector3
-  lado: THREE.Vector3
-  giroDaTorre: THREE.Quaternion
-  /** O caminho da torre na linha da frente: o recuo, o pulo, o acerto e o pouso. */
+  /** O voo (o resto da luta segue ele) e a esquerda dele; o rumo do golpe (a frente virada parte do desvio do voo). */
+  rumo: THREE.Vector3
+  ladoDoRumo: THREE.Vector3
+  golpe: THREE.Vector3
+  rumoDaCorrida: number
+  desvio: number
+  desvioNoGolpe: number
+  /** O caminho da torre: o recuo, onde ela pula, onde acerta e onde pousa. */
   recuo: number
   sPulo: number
-  sAcerto: number
-  sPouso: number
+  noPulo: THREE.Vector3
+  noAcerto: THREE.Vector3
+  torreNoChao: THREE.Vector3
   /** A altura do pulo no acerto (a cabeça do martelo na altura do peito). */
   alturaDoPulo: number
-  /** A vítima: onde estava, o giro de frente pra torre, onde cai e onde fica depois de deslizar. */
+  /** A vítima: onde estava, o giro de frente pro golpe e o de frente pra torre depois do voo, onde cai e onde para. */
   posVitima: THREE.Vector3
   giroDaVitima: THREE.Quaternion
+  giroNoVoo: THREE.Quaternion
   pouso: THREE.Vector3
   deitada: THREE.Vector3
   alturaDaVitima: number
@@ -630,13 +796,18 @@ interface Coliseu {
   marteloNaMao: boolean
   colunas: [Coluna, Coluna]
   correntes: Correntes
-  cenario: Cenario
-  arena: ArenaAberta | undefined
+  muralha: ParteDaMuralha[]
   esmagada: { pose: OssoSalvo[]; escala: THREE.Vector3; altura: number } | null
   marcos: Set<string>
   ultimoRastro: { ponto: THREE.Vector3; t: number } | null
-  /** A fase da passada na corrida (um pé no chão a cada meia volta). */
-  fase: number
+  /** Os pés que já pisaram na corrida, e a passada e o agachar no último quadro dela (de onde o pulo sai). */
+  passos: number
+  passada: Passada | null
+  agachaNaCorrida: number
+  /** O último quadro, pro esmaecer da muralha. */
+  ultimoQuadro: number
+  /** As outras peças, que saem do tabuleiro: a altura de cada uma e quanto ela espera pra afundar e pra voltar. */
+  outras: { peca: THREE.Object3D; altura: number; atraso: number }[]
   continua: () => boolean
   avisos: AvisosDoColiseu
 }
@@ -667,27 +838,47 @@ function alturaDaPeca(peca: THREE.Object3D): number {
   return (cabeca.getWorldPosition(new THREE.Vector3()).y - peca.getWorldPosition(new THREE.Vector3()).y) * 1.15
 }
 
-export function coliseu(torre: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: 'w' | 'b', arena: ArenaAberta | undefined, continua: () => boolean, avisos: AvisosDoColiseu) {
+/** As outras peças no tabuleiro (as que estão à vista), a mais perto da torre primeiro. Paradas até o fim: sem gesto. */
+function outrasPecas(torre: THREE.Object3D, vitima: THREE.Object3D): Coliseu['outras'] {
+  const pecas = (vitima.parent?.children ?? []).filter((peca) => peca !== torre && peca !== vitima && peca.visible && peca.userData.tipo !== undefined)
+  const longe = Math.max(1e-6, ...pecas.map((peca) => peca.position.distanceTo(torre.position)))
+  return pecas.map((peca) => {
+    peca.userData.foraDoColiseu = true
+    return { peca, altura: peca.position.y, atraso: (OUTRAS_EM_VOLTA * peca.position.distanceTo(torre.position)) / longe }
+  })
+}
+
+export function coliseu(torre: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: 'w' | 'b', continua: () => boolean, avisos: AvisosDoColiseu) {
   voltarAoDescanso(vitima)
   novaSequenciaRPG(vitima)
   mostrarEspadaRPG(vitima, false)
   const escala = torre.scale.x
+  const chao = torre.position.y
   const origem = torre.position.clone().setY(0)
   const posVitima = vitima.position.clone()
   const frente = new THREE.Vector3(posVitima.x - origem.x, 0, posVitima.z - origem.z)
   const distancia = frente.length()
   if (distancia > 1e-4) frente.divideScalar(distancia)
   else frente.set(0, 0, 1).applyQuaternion(torre.quaternion).setY(0).normalize()
-  const lado = new THREE.Vector3().crossVectors(CIMA, frente).normalize()
+  // o voo: no rumo da corrida, se couber no tabuleiro; senão, desviado pra dentro e longe das outras peças. O golpe já
+  // vem um tanto no rumo do voo: a torre pula meio de lado
+  const voo = escolherOVoo(posVitima, frente)
   // onde o martelo pega: a cabeça dele na pose do acerto, na frente do peito da peça, na altura dele
   const cabeca = cabecaNa(NO_PEITO)
   const alturaDaVitima = alturaDaPeca(vitima)
   const peito = ALTURA_DO_PEITO * alturaDaVitima
   const alturaDoPulo = Math.max(0.2 * escala, peito - cabeca.y * escala)
   const alcance = (cabeca.z + 0.17) * escala + bordaDaVitima(vitima, torre) * vitima.scale.x
-  const sAcerto = distancia - alcance
+  // o golpe desviado pede a torre do outro lado da peça: com a peça na beira, desvia menos, pra ela não pular de fora do
+  // tabuleiro (sem desvio, ela acerta da linha da corrida, de onde veio)
+  const acertoCom = (desvio: number) => posVitima.clone().setY(0).addScaledVector(frente.clone().applyAxisAngle(CIMA, desvio), -alcance)
+  let desvioNoGolpe = DESVIO_NO_GOLPE * voo.desvio
+  while (Math.abs(desvioNoGolpe) > 0.02 && fora(acertoCom(desvioNoGolpe), 3.9) > 0) desvioNoGolpe *= 0.7
+  if (fora(acertoCom(desvioNoGolpe), 3.9) > 0) desvioNoGolpe = 0
+  const golpe = frente.clone().applyAxisAngle(CIMA, desvioNoGolpe)
+  const noAcerto = acertoCom(desvioNoGolpe)
   // o pulo cobre o fim; perto demais, a torre recua antes pra tomar distância
-  const sPulo = sAcerto - PULO * escala
+  const sPulo = distancia - alcance * Math.cos(desvioNoGolpe) - PULO * escala
   const recuo = Math.max(0, -sPulo)
   const corrida = Math.max(0, sPulo)
   const comeco = PREPARO + (recuo > 0 ? RECUO_MS + (200 * recuo) / escala : 0)
@@ -695,38 +886,28 @@ export function coliseu(torre: THREE.Object3D, vitima: THREE.Object3D, cena: THR
   const acerto = pulo + PULO_MS
   const pousoT = acerto + VOO_DA_TORRE
   const pousoV = acerto + VOO_DA_VITIMA
-  const colunas = pousoV + COLUNAS_DEPOIS
-  const abaixa = colunas + COLUNAS_MS + 120
+  // a muralha e as colunas sobem enquanto a torre corre (as colunas, antes do pulo)
+  const muralha = Math.max(BRILHO + 40, comeco - MURALHA_ANTES)
+  const colunas = Math.max(muralha + OUTRAS_EM_VOLTA + OUTRAS_SOMEM_MS + 20, pulo - COLUNAS_MS + 150)
+  const guarda = pousoT + GUARDA_DEPOIS
+  const abaixa = Math.max(pousoV + 900, colunas + COLUNAS_MS + 250, guarda + ERGUE_MS + COSTAS_MS + LARGA_MS + 60)
   const agarra = abaixa + ABAIXA_MS
   const arranca = agarra + ARRANCA_MS
   const estica = arranca + ESTICA_MS
   const tomba = estica + PUXADAS * PUXADA_MS
   const esmaga = tomba + QUEDA_MS
   const afunda = esmaga + FICA_MS
-  const tempos: Tempos = { corrida: comeco, pulo, acerto, pousoT, pousoV, guarda: pousoT + GUARDA_DEPOIS, colunas, abaixa, agarra, arranca, estica, tomba, esmaga, afunda, fim: afunda + AFUNDA_MS + 150 }
-  // onde tudo fica: a peça cai VOO adiante e desliza; as colunas dos dois lados de onde ela para; a torre pousa antes
-  const pouso = posVitima.clone().setY(0).addScaledVector(frente, VOO)
-  const deitada = pouso.clone().addScaledVector(frente, DESLIZA)
-  const sPouso = distancia + VOO - TORRE_ANTES
-  // a coluna da esquerda (da torre) fica na faixa de trás e cai pra direita; a da direita, na da frente, pra esquerda.
-  // A corrente de cada uma desce do alto dela até a argola ao pé da outra, e dali vai pela mão do mesmo lado da argola
-  const baseE = deitada.clone().addScaledVector(lado, AO_LADO).addScaledVector(frente, FAIXA)
-  const baseD = deitada.clone().addScaledVector(lado, -AO_LADO).addScaledVector(frente, -FAIXA)
-  const argolaE = deitada.clone().addScaledVector(lado, -AO_LADO).addScaledVector(frente, FAIXA)
-  const argolaD = deitada.clone().addScaledVector(lado, AO_LADO).addScaledVector(frente, -FAIXA)
-  const colunasDaTorre: [Coluna, Coluna] = [criarColuna(cena, cor, baseE, lado.clone().negate(), argolaE, frente), criarColuna(cena, cor, baseD, lado.clone(), argolaD, frente)]
+  const fim = afunda + Math.max(AFUNDA_MS, 200 + MURALHA_DESCE_MS, OUTRAS_VOLTAM_DEPOIS + OUTRAS_EM_VOLTA + OUTRAS_VOLTAM_MS) + 100
+  const tempos: Tempos = { corrida: comeco, pulo, acerto, pousoT, pousoV, muralha, colunas, guarda, abaixa, agarra, arranca, estica, tomba, esmaga, afunda, fim }
+  const lugares = lugaresDoVoo(posVitima, voo.rumo, voo.distancia)
+  const colunasDaTorre: [Coluna, Coluna] = [0, 1].map((i) => criarColuna(cena, cor, lugares.bases[i], lugares.quedas[i], lugares.argolas[i], voo.rumo)) as [Coluna, Coluna]
   const arma = String(torre.userData.arma ?? 'nenhuma')
   const martelo = criarMarreta(cor, ARMAS_DA_TORRE.includes(arma) ? arma : 'marreta')
   martelo.visible = false
   torre.add(martelo)
-  // o coliseu em volta da luta toda, do começo da corrida até as colunas
-  const cenario = criarCenario(origem.clone().lerp(deitada, 0.5), cor)
-  if (arena) arena.adicionar(cenario.grupo)
-  else cena.add(cenario.grupo)
   torre.userData.poseDeHabilidade = true
   vitima.userData.poseDeHabilidade = true
-  // a vítima vira de frente pra torre
-  const giroDaVitima = new THREE.Quaternion().setFromAxisAngle(CIMA, Math.atan2(-frente.x, -frente.z))
+  const sPuloNaLinha = Math.max(-recuo, sPulo)
   coliseus.add({
     torre,
     vitima,
@@ -735,19 +916,27 @@ export function coliseu(torre: THREE.Object3D, vitima: THREE.Object3D, cena: THR
     inicio: agoraDoJogo(),
     tempos,
     escala,
+    chao,
     origem,
     frente,
-    lado,
-    giroDaTorre: new THREE.Quaternion().setFromAxisAngle(CIMA, Math.atan2(frente.x, frente.z)),
+    rumo: voo.rumo,
+    ladoDoRumo: lugares.lado,
+    golpe,
+    rumoDaCorrida: Math.atan2(frente.x, frente.z),
+    desvio: voo.desvio,
+    desvioNoGolpe,
     recuo,
-    sPulo: Math.max(-recuo, sPulo),
-    sAcerto,
-    sPouso,
+    sPulo: sPuloNaLinha,
+    noPulo: origem.clone().addScaledVector(frente, sPuloNaLinha),
+    noAcerto,
+    torreNoChao: lugares.torreNoChao,
     alturaDoPulo,
     posVitima,
-    giroDaVitima,
-    pouso,
-    deitada,
+    // a vítima vira de frente pro golpe; no voo, vira pra torre
+    giroDaVitima: giroNoRumo(golpe.clone().negate()),
+    giroNoVoo: giroNoRumo(voo.rumo.clone().negate()),
+    pouso: lugares.pouso,
+    deitada: lugares.deitada,
     alturaDaVitima,
     meioDaVitima: 0.45 * alturaDaVitima,
     ossosDaTorre: [],
@@ -757,12 +946,16 @@ export function coliseu(torre: THREE.Object3D, vitima: THREE.Object3D, cena: THR
     marteloNaMao: false,
     colunas: colunasDaTorre,
     correntes: criarCorrentes(cena, cor),
-    cenario,
-    arena,
+    // a muralha sobe primeiro do lado de onde a torre sai
+    muralha: criarMuralha(cena, cor, Math.atan2(origem.x, origem.z)),
     esmagada: null,
     marcos: new Set(),
     ultimoRastro: null,
-    fase: 0,
+    passos: 0,
+    passada: null,
+    agachaNaCorrida: 0.035,
+    ultimoQuadro: agoraDoJogo(),
+    outras: outrasPecas(torre, vitima),
     continua,
     avisos,
   })
@@ -776,6 +969,30 @@ function primeiraVez(c: Coliseu, marco: string, t: number, quando: number): bool
 
 // --- a torre --------------------------------------------------------------------------------------------------------
 
+/** A passada com `passos` andados (inteiro: um pé pisando; o direito nos pares, o esquerdo nos ímpares). */
+function passadaEm(passos: number): Passada {
+  const pe = (desde: number): [number, number] => {
+    const q = (((passos - desde) % 2) + 2) % 2
+    // no chão, o pé fica parado no mundo e o corpo passa por cima dele
+    if (q < PISADA) return [PE_ALCANCA - (2 * PE_ALCANCA * q) / PISADA, 0]
+    // no ar, sai atrás, o calcanhar sobe e o joelho leva o pé à frente pelo alto
+    const w = (q - PISADA) / (2 - PISADA)
+    return [-PE_ALCANCA + 2 * PE_ALCANCA * suave(w), PE_SOBE * Math.pow(Math.sin(Math.PI * w), 1.3)]
+  }
+  const fase = passos - Math.floor(passos)
+  const agacha =
+    fase < PISADA
+      ? AGACHA_NO_PISO + (AGACHA_NO_MEIO - AGACHA_NO_PISO) * Math.sin((Math.PI * fase) / PISADA)
+      : AGACHA_NO_PISO - (AGACHA_NO_PISO - AGACHA_NO_AR) * Math.sin((Math.PI * (fase - PISADA)) / (1 - PISADA))
+  return { agacha, direito: pe(0), esquerdo: pe(1), fase }
+}
+
+/** O rumo da torre: o da corrida; no pulo, vira parte do desvio do voo (o golpe), e no ar o resto. */
+function rumoDaTorre(c: Coliseu, t: number): number {
+  const { tempos } = c
+  return c.rumoDaCorrida + c.desvioNoGolpe * sobe(t, tempos.pulo, tempos.pulo + 0.7 * PULO_MS) + (c.desvio - c.desvioNoGolpe) * sobe(t, tempos.acerto, tempos.pousoT)
+}
+
 /** O martelo num instante: o lugar dele na mão (null nas costas), o cabo que a mão direita segura ou procura, o tronco,
  * o quanto cada mão segue o cabo e onde a direita pega. Null fora do golpe. */
 interface QuadroDoMartelo {
@@ -787,7 +1004,7 @@ interface QuadroDoMartelo {
   pegada: number
 }
 
-function quadroDoMartelo(c: Coliseu, t: number, faseDaCorrida: number): QuadroDoMartelo | null {
+function quadroDoMartelo(c: Coliseu, t: number, balanco: number): QuadroDoMartelo | null {
   const { tempos } = c
   const costas = lugarNasCostas(c.torre)
   if (t < SACA_DE) return null
@@ -802,9 +1019,9 @@ function quadroDoMartelo(c: Coliseu, t: number, faseDaCorrida: number): QuadroDo
   }
   const segurando = (lugar: LugarDaArma, tronco: number): QuadroDoMartelo => ({ naMao: lugar, cabo: lugar, tronco, direita: 1, esquerda: 1, pegada: PEGADA_MAO_DIREITA })
   if (t < tempos.pulo) {
-    // correndo, o martelo balança um pouco com a passada
+    // correndo, o martelo balança com a passada
     const lugar = lugarDa(CARREGA)
-    lugar.pos.y += 0.012 * Math.sin(faseDaCorrida * 2)
+    lugar.pos.y += 0.015 * balanco
     return segurando(lugar, CARREGA.tronco)
   }
   if (t < tempos.acerto) {
@@ -858,41 +1075,72 @@ function marteloNaMao(c: Coliseu, naMao: boolean) {
   for (const malha of costas?.malhas ?? []) malha.visible = !naMao
 }
 
-/** Quanto a torre recuou depois do pouso: o passo pra esticar as correntes, um pouco a cada puxão, o último puxão e o
- * tropeço quando as colunas cedem. */
-function recuoNoPuxao(c: Coliseu, t: number): number {
+/** Os recuos da torre nas correntes, cada um dado em dois passos (de, até e quanto, no tamanho do modelo): o de esticar
+ * e, depois de cada puxão, o de segurar o que puxou. */
+function recuosDaTorre(c: Coliseu): [number, number, number][] {
   const { tempos } = c
-  let recuo = 0.22 * sobe(t, tempos.arranca + 50, tempos.estica - 80)
+  const recuos: [number, number, number][] = [[tempos.arranca + 50, tempos.estica - 80, 0.2]]
   for (let i = 0; i < PUXADAS; i++) {
     const de = tempos.estica + i * PUXADA_MS
-    recuo += 0.05 * sobe(t, de + 0.3 * PUXADA_MS, de + 0.45 * PUXADA_MS)
+    recuos.push([de + 0.55 * PUXADA_MS, de + 0.9 * PUXADA_MS, PASSO_ATRAS])
   }
-  recuo += 0.18 * sobe(t, tempos.tomba, tempos.tomba + 200)
-  recuo += 0.1 * sobe(t, tempos.tomba + 0.55 * QUEDA_MS, tempos.esmaga + 250)
+  return recuos
+}
+
+/** Quanto a torre recuou depois do pouso (no tamanho do modelo): os passos das correntes, o último puxão e o tropeço
+ * quando as colunas cedem (esses dois, arrastando os pés). */
+function recuoNoPuxao(c: Coliseu, t: number): number {
+  const { tempos } = c
+  let recuo = 0
+  for (const [de, ate, quanto] of recuosDaTorre(c)) recuo += quanto * sobe(t, de, ate)
+  recuo += 0.16 * sobe(t, tempos.tomba, tempos.tomba + 200)
+  recuo += 0.09 * sobe(t, tempos.tomba + 0.55 * QUEDA_MS, tempos.esmaga + 250)
   return recuo
+}
+
+/** Os pés nos recuos: o de trás (o direito) vai primeiro e o da frente depois; cada um fica parado no chão enquanto não
+ * é a vez dele. O quanto cada pé fica à frente do lugar dele no corpo e o quanto sobe. */
+function pesNosRecuos(c: Coliseu, t: number): { esquerdo: [number, number]; direito: [number, number] } {
+  const esquerdo: [number, number] = [0, 0]
+  const direito: [number, number] = [0, 0]
+  for (const [de, ate, quanto] of recuosDaTorre(c)) {
+    const meio = (de + ate) / 2
+    const recuo = quanto * sobe(t, de, ate)
+    direito[0] += recuo - quanto * sobe(t, de, meio)
+    esquerdo[0] += recuo - quanto * sobe(t, meio, ate)
+    direito[1] += 0.045 * Math.sin(Math.PI * fracao(t, de, meio))
+    esquerdo[1] += 0.045 * Math.sin(Math.PI * fracao(t, meio, ate))
+  }
+  return { esquerdo, direito }
 }
 
 /** A pose dos puxões: o tronco, quanto agacha e onde vão as mãos (no espaço da torre). */
 function puxando(c: Coliseu, t: number, agora: number): { tronco: number; agacha: number; esquerda: THREE.Vector3; direita: THREE.Vector3 } {
   const { tempos } = c
-  const esquerda = new THREE.Vector3(0.1, 0.4, 0.2)
-  const direita = new THREE.Vector3(-0.1, 0.38, 0.16)
+  const esquerda = new THREE.Vector3(0.1, 0.4, 0.15)
+  const direita = new THREE.Vector3(-0.1, 0.38, 0.12)
   let tronco = -0.28 * sobe(t, tempos.arranca, tempos.estica)
   let agacha = 0.05 * sobe(t, tempos.arranca, tempos.estica)
   const desenho = Math.floor(agora / QUADRO_EM_DOIS)
   for (let i = 0; i < PUXADAS; i++) {
-    const de = tempos.estica + i * PUXADA_MS
-    const q = (t - de) / PUXADA_MS
-    if (q < 0 || q >= 1) continue
-    // a mão da vez vai à frente pela corrente, agarra e puxa até o peito com o corpo todo; depois segura, tremendo
+    const q = (t - (tempos.estica + i * PUXADA_MS)) / PUXADA_MS
+    if (q < 0) continue
+    // no passo pra trás depois do puxão, as duas mãos ficam onde estavam (no mundo): no corpo, vão à frente
+    const passo = PASSO_ATRAS * sobe(q, 0.55, 0.9)
+    esquerda.z += passo
+    direita.z += passo
+    // a mão da vez vai à frente pela corrente (que afrouxa), agarra e puxa de uma vez com o corpo todo, e segura, tremendo
     const daVez = i % 2 === 0 ? esquerda : direita
     const alcanca = sobe(q, 0, 0.3) * (1 - sobe(q, 0.3, 0.45))
     const puxa = sobe(q, 0.3, 0.45)
-    daVez.z += 0.16 * alcanca - 0.12 * puxa
+    daVez.z += ALCANCA * alcanca - PUXA * puxa
     daVez.y += 0.03 * alcanca
-    tronco += 0.12 * alcanca - 0.22 * puxa * (1 - 0.3 * sobe(q, 0.6, 1))
-    agacha += 0.02 * puxa
-    if (q > 0.45) tronco += (acaso(desenho + i) - 0.5) * 0.04
+    if (q < 1) {
+      const solta = 1 - sobe(q, 0.6, 1)
+      tronco += 0.12 * alcanca - 0.22 * puxa * solta
+      agacha += 0.02 * puxa * solta
+      if (q > 0.45) tronco += (acaso(desenho + i) - 0.5) * 0.04 * solta
+    }
   }
   // o último: as duas mãos nos quadris, o corpo todo pra trás; quando as colunas cedem, ele se endireita
   const ultimo = sobe(t, tempos.tomba, tempos.tomba + 180) * (1 - sobe(t, tempos.tomba + 0.55 * QUEDA_MS, tempos.esmaga + 600))
@@ -920,48 +1168,61 @@ function girarTronco(peca: THREE.Object3D, angulo: number) {
 function posarTorre(c: Coliseu, t: number, agora: number) {
   const { torre, tempos, escala } = c
   // o lugar: o recuo, a corrida, o pulo, o voo depois do acerto e o pouso (e o recuo dos puxões)
-  let s = 0
+  const lugar = new THREE.Vector3()
   let altura = 0
   let agacha = 0
-  let faseDaCorrida = 0
+  let passada: Passada | null = null
+  let entra = 0
   if (t < tempos.corrida) {
+    let s = 0
     if (c.recuo > 0) {
       const u = fracao(t, 40, tempos.corrida)
       s = -c.recuo * suave(u)
       altura = 0.09 * escala * Math.sin(Math.PI * u)
     }
+    lugar.copy(c.origem).addScaledVector(c.frente, s)
     agacha = 0.035 * sobe(t, 0, PREPARO)
   } else if (t < tempos.pulo) {
-    const correu = t - tempos.corrida
-    s = -c.recuo + andado(escala, correu, c.sPulo + c.recuo)
-    faseDaCorrida = Math.max(correu * 0.001 * PASSOS_POR_S, (s + c.recuo) / (PASSADA * escala)) * 2 * Math.PI
-    c.fase = faseDaCorrida
-    agacha = 0.035 + 0.05 * sobe(t, tempos.pulo - 90, tempos.pulo)
+    const andou = andado(escala, t - tempos.corrida, c.sPulo + c.recuo)
+    lugar.copy(c.origem).addScaledVector(c.frente, andou - c.recuo)
+    // a passada começa no meio de um passo, com o pé direito no chão, e entra aos poucos
+    entra = sobe(t, tempos.corrida, tempos.corrida + 260)
+    const passos = andou / (PASSO * escala) + PISADA / 2
+    passada = passadaEm(passos)
+    if (entra > 0.5 && Math.floor(passos) > c.passos) {
+      c.passos = Math.floor(passos)
+      c.avisos.aoPisar()
+    }
+    agacha = THREE.MathUtils.lerp(0.035, passada.agacha, entra)
+    c.passada = passada
+    c.agachaNaCorrida = agacha
+    agacha += 0.05 * sobe(t, tempos.pulo - 90, tempos.pulo)
   } else if (t < tempos.acerto) {
     const u = fracao(t, tempos.pulo, tempos.acerto)
-    s = THREE.MathUtils.lerp(c.sPulo, c.sAcerto, u)
+    lugar.copy(c.noPulo).lerp(c.noAcerto, u)
     altura = c.alturaDoPulo * (1 - (1 - u) * (1 - u))
-    agacha = 0.085 * (1 - sobe(u, 0, 0.2))
+    agacha = (c.agachaNaCorrida + 0.05) * (1 - sobe(u, 0, 0.2))
   } else if (t < tempos.pousoT) {
     const u = fracao(t, tempos.acerto, tempos.pousoT)
-    s = THREE.MathUtils.lerp(c.sAcerto, c.sPouso, u)
+    lugar.copy(c.noAcerto).lerp(c.torreNoChao, u)
     altura = c.alturaDoPulo * (1 - u * u) + 0.25 * escala * 4 * u * (1 - u)
   } else {
-    s = c.sPouso - recuoNoPuxao(c, t)
+    lugar.copy(c.torreNoChao).addScaledVector(c.rumo, -recuoNoPuxao(c, t) * escala)
     // o pouso pesado, agachado, levantando devagar; e o agachar pra pegar as correntes
     agacha = 0.15 * (1 - sobe(t, tempos.pousoT + 60, tempos.pousoT + 700)) + 0.17 * sobe(t, tempos.abaixa, tempos.agarra) * (1 - sobe(t, tempos.agarra + 100, tempos.arranca))
   }
   const noChao = t >= tempos.pousoT
   const puxa = noChao ? puxando(c, t, agora) : null
   if (puxa) agacha += puxa.agacha
-  torre.position.copy(c.origem).addScaledVector(c.frente, s)
-  torre.position.y = altura - agacha * escala
-  torre.quaternion.copy(c.giroDaTorre)
+  torre.position.copy(lugar)
+  torre.position.y = c.chao + altura - agacha * escala
+  // só em volta do eixo de cima (ver `endireitarRumo`)
+  torre.rotation.set(0, rumoDaTorre(c, t), 0)
   torre.updateWorldMatrix(true, true)
   const noMundo = (v: THREE.Vector3) => torre.localToWorld(v.clone())
 
   // o martelo (vai na frente de tudo: o lugar das costas sai do peito do clipe, antes de o tronco inclinar)
-  const quadro = quadroDoMartelo(c, t, faseDaCorrida)
+  const quadro = quadroDoMartelo(c, t, passada ? Math.cos(2 * Math.PI * passada.fase) * entra : 0)
   if (quadro?.naMao) {
     c.martelo.position.copy(quadro.naMao.pos)
     c.martelo.quaternion.copy(quadro.naMao.giro)
@@ -973,14 +1234,15 @@ function posarTorre(c: Coliseu, t: number, agora: number) {
   if (tinha && !c.marteloNaMao && c.marteloDaHabilidade) c.avisos.aoSumirOMartelo(noMundo(lugarNasCostas(torre).pos))
   if (!tinha && c.marteloNaMao && c.marteloDaHabilidade && t < ALCANCA_ATE) c.avisos.aoSurgirOMartelo(noMundo(lugarNasCostas(torre).pos))
 
-  // o tronco: inclinado pra frente correndo; o do martelo; o de agachar pras correntes e o dos puxões
+  // o tronco: inclinado pra frente correndo (e mais um pouco a cada pisada); o do martelo; o de agachar pras correntes e
+  // o dos puxões
   let tronco = quadro ? quadro.tronco : 0
-  if (t >= tempos.corrida && t < tempos.pulo) tronco += 0.15
+  if (passada) tronco += entra * (0.15 + (passada.fase < PISADA ? 0.05 * Math.sin((Math.PI * passada.fase) / PISADA) : 0))
   tronco += 0.6 * sobe(t, tempos.abaixa, tempos.agarra) * (1 - sobe(t, tempos.agarra + 100, tempos.arranca))
   if (puxa) tronco += puxa.tronco
   girarTronco(torre, tronco)
-  // olhando as colunas subirem: a cabeça pra cima
-  const olha = sobe(t, tempos.colunas + 200, tempos.colunas + 700) * (1 - sobe(t, tempos.abaixa - 100, tempos.abaixa + 200))
+  // olhando as colunas, de pé dos dois lados da peça: a cabeça pra cima
+  const olha = sobe(t, tempos.pousoT + 350, tempos.pousoT + 800) * (1 - sobe(t, tempos.abaixa - 100, tempos.abaixa + 200))
   const pescoco = ossoRPG(torre, 'Neck')
   if (pescoco && olha > 0.001) girarOssoNoMundo(pescoco, new THREE.Quaternion().setFromAxisAngle(LADO.clone().transformDirection(torre.matrixWorld), -0.35 * olha))
 
@@ -990,14 +1252,11 @@ function posarTorre(c: Coliseu, t: number, agora: number) {
     const noAr = c.recuo > 0 && altura > 0.01
     levarPernaAte(torre, 'Left', pe(0.06, agacha + (noAr ? 0.05 : 0), 0.03), 1)
     levarPernaAte(torre, 'Right', pe(-0.06, agacha + (noAr ? 0.05 : 0), -0.03), 1)
-  } else if (t < tempos.pulo) {
-    for (const [lado, x, desvio] of [
-      ['Left', 0.06, 0],
-      ['Right', -0.06, Math.PI],
-    ] as const) {
-      const f = faseDaCorrida + desvio
-      levarPernaAte(torre, lado, pe(x, agacha + 0.1 * Math.max(0, Math.cos(f)), 0.13 * Math.sin(f)), 1)
-    }
+  } else if (passada) {
+    const esquerdo = [THREE.MathUtils.lerp(0.03, passada.esquerdo[0], entra), passada.esquerdo[1] * entra]
+    const direito = [THREE.MathUtils.lerp(-0.03, passada.direito[0], entra), passada.direito[1] * entra]
+    levarPernaAte(torre, 'Left', pe(THREE.MathUtils.lerp(0.06, 0.05, entra), agacha + esquerdo[1], esquerdo[0]), 1)
+    levarPernaAte(torre, 'Right', pe(THREE.MathUtils.lerp(-0.06, -0.05, entra), agacha + direito[1], direito[0]), 1)
   } else if (t < tempos.pousoT) {
     // no ar: o joelho esquerdo sobe e a perna direita vai pra trás; perto do pouso, as duas descem pro chão
     const u = fracao(t, tempos.pulo, tempos.pousoT)
@@ -1005,24 +1264,27 @@ function posarTorre(c: Coliseu, t: number, agora: number) {
     const esquerdo = new THREE.Vector3(0.07, 0.18, 0.1).lerp(new THREE.Vector3(0.09, 0.02, 0.12), estende)
     const direito = new THREE.Vector3(-0.07, 0.12, -0.15).lerp(new THREE.Vector3(-0.09, 0.02, -0.1), estende)
     const recolhe = sobe(u, 0, 0.15)
-    levarPernaAte(torre, 'Left', noMundo(new THREE.Vector3(0.06, agacha, 0.03).lerp(esquerdo, recolhe)), 1)
-    levarPernaAte(torre, 'Right', noMundo(new THREE.Vector3(-0.06, agacha, -0.03).lerp(direito, recolhe)), 1)
+    // saindo do chão de onde a corrida deixou os pés
+    const [ze, ye] = c.passada?.esquerdo ?? [0.03, 0]
+    const [zd, yd] = c.passada?.direito ?? [-0.03, 0]
+    levarPernaAte(torre, 'Left', noMundo(new THREE.Vector3(0.05, agacha + ye, ze).lerp(esquerdo, recolhe)), 1)
+    levarPernaAte(torre, 'Right', noMundo(new THREE.Vector3(-0.05, agacha + yd, zd).lerp(direito, recolhe)), 1)
   } else {
-    // no chão, na base de puxar: o pé esquerdo à frente, o direito atrás; no recuo pra esticar, um passo de cada pé
-    const passo = (de: number, ate: number) => 0.05 * Math.sin(Math.PI * fracao(t, de, ate))
-    const meio = (tempos.arranca + tempos.estica) / 2
+    // no chão, na base de puxar: o pé esquerdo à frente, o direito atrás; cada recuo, em dois passos
     const abre = sobe(t, tempos.arranca, tempos.estica)
-    levarPernaAte(torre, 'Left', pe(0.09, agacha + passo(meio, tempos.estica - 60), 0.12 + 0.03 * abre), 1)
-    levarPernaAte(torre, 'Right', pe(-0.09, agacha + passo(tempos.arranca + 30, meio), -0.1 - 0.06 * abre), 1)
+    const pes = pesNosRecuos(c, t)
+    levarPernaAte(torre, 'Left', pe(0.09, agacha + pes.esquerdo[1], 0.12 + 0.03 * abre + pes.esquerdo[0]), 1)
+    levarPernaAte(torre, 'Right', pe(-0.09, agacha + pes.direito[1], -0.1 - 0.06 * abre + pes.direito[0]), 1)
   }
 
-  // os braços: no martelo; correndo, o esquerdo balança até ir pro cabo; nas correntes
+  // os braços: no martelo; correndo, o esquerdo balança (contra a perna esquerda) até ir pro cabo; nas correntes
   if (quadro) {
     const pegada = (sCabo: number) => torre.localToWorld(new THREE.Vector3(0, sCabo, 0).applyQuaternion(quadro.cabo.giro).add(quadro.cabo.pos))
     if (quadro.direita > 0) levarBracoAte(torre, 'Right', pegada(quadro.pegada), quadro.direita)
     if (quadro.esquerda > 0) levarBracoAte(torre, 'Left', pegada(PEGADA_MAO_ESQUERDA), quadro.esquerda)
-    if (t >= tempos.corrida && t < SACADA_ATE && quadro.esquerda < 1) {
-      levarBracoAte(torre, 'Left', noMundo(new THREE.Vector3(0.13, 0.44 + 0.03 * Math.sin(faseDaCorrida + Math.PI), 0.02 + 0.11 * Math.sin(faseDaCorrida + Math.PI))), 1 - quadro.esquerda, new THREE.Vector3(0.3, -0.5, -1))
+    if (passada && t < SACADA_ATE && quadro.esquerda < 1) {
+      const vai = -0.5 * passada.esquerdo[0] * entra
+      levarBracoAte(torre, 'Left', noMundo(new THREE.Vector3(0.13, 0.44 + 0.1 * Math.abs(vai), 0.02 + vai)), 1 - quadro.esquerda, new THREE.Vector3(0.3, -0.5, -1))
     }
   }
   if (noChao && t >= tempos.abaixa) {
@@ -1041,23 +1303,28 @@ function posarTorre(c: Coliseu, t: number, agora: number) {
 
 /** As pontas das correntes no chão, na frente da torre pousada: a esquerda e a direita. */
 function pontasNoChao(c: Coliseu): [THREE.Vector3, THREE.Vector3] {
-  const daTorre = c.origem.clone().addScaledVector(c.frente, c.sPouso + 0.3 * c.escala)
-  return [daTorre.clone().addScaledVector(c.lado, 0.1 * c.escala).setY(0.03), daTorre.clone().addScaledVector(c.lado, -0.1 * c.escala).setY(0.03)]
+  const daTorre = c.torreNoChao.clone().addScaledVector(c.rumo, 0.3 * c.escala)
+  return [daTorre.clone().addScaledVector(c.ladoDoRumo, 0.1 * c.escala).setY(TAMPO), daTorre.clone().addScaledVector(c.ladoDoRumo, -0.1 * c.escala).setY(TAMPO)]
+}
+
+/** A mão que segura a corrente da coluna `i`: a da esquerda da torre (0) tem a argola à direita, e vai pela direita. */
+function maoDaCorrente(c: Coliseu, i: number): THREE.Vector3 | undefined {
+  return ossoRPG(c.torre, i === 0 ? 'RightHand' : 'LeftHand')?.getWorldPosition(new THREE.Vector3())
 }
 
 // --- a vítima -------------------------------------------------------------------------------------------------------
 
-/** Põe a vítima com o meio do corpo em `meio`, girada `angulo` pra trás (em volta da esquerda da torre), sem nenhuma
- * ponta abaixo do chão. */
-function colocarVitima(c: Coliseu, meio: THREE.Vector3, angulo: number) {
-  const giro = new THREE.Quaternion().setFromAxisAngle(c.lado, angulo).multiply(c.giroDaVitima)
+/** Põe a vítima com o meio do corpo em `meio`, girada `angulo` pra trás (em volta da esquerda do voo) a partir de
+ * `giroDe`, sem nenhuma ponta abaixo do chão. */
+function colocarVitima(c: Coliseu, meio: THREE.Vector3, angulo: number, giroDe: THREE.Quaternion) {
+  const giro = new THREE.Quaternion().setFromAxisAngle(c.ladoDoRumo, angulo).multiply(giroDe)
   c.vitima.quaternion.copy(giro)
   const doPeAoMeio = new THREE.Vector3(0, c.meioDaVitima, 0).applyQuaternion(giro)
   const doMeioAoAlto = new THREE.Vector3(0, c.alturaDaVitima - c.meioDaVitima, 0).applyQuaternion(giro)
   const pe = meio.clone().sub(doPeAoMeio)
   const alto = meio.clone().add(doMeioAoAlto)
   const maisBaixo = Math.min(pe.y, alto.y)
-  if (maisBaixo < 0.05) pe.y += 0.05 - maisBaixo
+  if (maisBaixo < c.chao) pe.y += c.chao - maisBaixo
   c.vitima.position.copy(pe)
 }
 
@@ -1071,7 +1338,7 @@ function posarVitima(c: Coliseu, t: number, agora: number) {
   const s = vitima.scale.y
   const meiaGrossura = 0.08 * s
   if (t < tempos.acerto) {
-    // vira de frente pra torre e, vendo o pulo, se encolhe com os braços na frente do rosto
+    // vira de frente pro golpe e, vendo o pulo, se encolhe com os braços na frente do rosto
     const de = vitima.quaternion.clone()
     vitima.quaternion.copy(de.slerp(c.giroDaVitima, Math.min(1, fracao(t, 0, 400) * 0.35 + 0.05)))
     vitima.updateWorldMatrix(true, true)
@@ -1092,18 +1359,18 @@ function posarVitima(c: Coliseu, t: number, agora: number) {
     const e = c.esmagada.escala
     // deitada, a vertical do mundo é a frente da peça: achata nela
     vitima.scale.set(e.x * (1 + 0.2 * a), e.y * (1 + 0.12 * a), e.z * (1 - 0.75 * a))
-    vitima.position.y = THREE.MathUtils.lerp(c.esmagada.altura, 0.03 * s, a) - afundou(c, t)
+    vitima.position.y = THREE.MathUtils.lerp(c.esmagada.altura, c.chao - 0.02 + 0.03 * s, a) - afundou(c, t)
     if (vitima.position.y < -0.6) vitima.visible = false
     return
   }
   if (t < tempos.pousoV) {
-    // no ar: o meio do corpo num arco, girando pra trás, os braços e as pernas arrastados
+    // no ar: o meio do corpo num arco, girando pra trás (e virando pra torre), os braços e as pernas arrastados
     const u = fracao(t, tempos.acerto, tempos.pousoV)
     const anda = 1 - Math.pow(1 - u, 1.4)
     const de = c.posVitima.clone().add(new THREE.Vector3(0, c.meioDaVitima, 0))
-    const ate = c.pouso.clone().setY(meiaGrossura)
+    const ate = c.pouso.clone().setY(c.chao + meiaGrossura)
     const meio = de.lerp(ate, anda).addScaledVector(CIMA, 4 * ARCO_DO_VOO * u * (1 - u))
-    colocarVitima(c, meio, GIRO_NO_AR * (1 - Math.pow(1 - u, 1.5)))
+    colocarVitima(c, meio, GIRO_NO_AR * (1 - Math.pow(1 - u, 1.5)), c.giroDaVitima.clone().slerp(c.giroNoVoo, sobe(u, 0, 0.4)))
     corpoLargado(vitima, { pratras: 0.9, abertura: 0.25 + 0.2 * u, arco: 0.5 }, agora)
     // o rastro, uns 25 por segundo
     if (!c.ultimoRastro || t - c.ultimoRastro.t >= 40) {
@@ -1116,14 +1383,14 @@ function posarVitima(c: Coliseu, t: number, agora: number) {
   const noChao = t - tempos.pousoV
   const quique = noChao < 200 ? Math.sin((Math.PI * noChao) / 200) * 0.05 : 0
   const desliza = 1 - Math.pow(1 - fracao(noChao, 0, 320), 2)
-  const meio = c.pouso.clone().lerp(c.deitada, desliza).setY(meiaGrossura + quique)
-  colocarVitima(c, meio, GIRO_NO_AR - 0.12 * Math.sin(Math.PI * fracao(noChao, 0, 260)))
+  const meio = c.pouso.clone().lerp(c.deitada, desliza).setY(c.chao + meiaGrossura + quique)
+  colocarVitima(c, meio, GIRO_NO_AR - 0.12 * Math.sin(Math.PI * fracao(noChao, 0, 260)), c.giroNoVoo)
   vitima.position.y -= afundou(c, t)
   vitima.updateWorldMatrix(true, true)
   const esparrama = fracao(noChao, 0, 140)
-  // tonta, tenta se erguer quando as colunas sobem (olhando pra uma e pra outra), cai de novo; nos puxões, treme; e,
-  // quando elas tombam, ergue os braços pra elas
-  const ergue = 0.4 * sobe(t, tempos.colunas + 150, tempos.colunas + 700) * (1 - sobe(t, tempos.agarra, tempos.agarra + 400))
+  // tonta, olha pra uma coluna e pra outra e tenta se erguer, cai de novo; nos puxões, treme; e, quando elas tombam,
+  // ergue os braços pra elas
+  const ergue = 0.4 * sobe(t, tempos.pousoV + 450, tempos.pousoV + 1000) * (1 - sobe(t, tempos.agarra, tempos.agarra + 400))
   const tenta = tempos.estica <= t && t < tempos.tomba ? 0.18 * Math.max(0, Math.sin(((t - tempos.estica) / PUXADA_MS) * Math.PI)) : 0
   const terror = sobe(t, tempos.tomba + 100, tempos.tomba + 400)
   corpoLargado(vitima, { pratras: 0.9 * (1 - esparrama), abertura: 0.45 + 0.4 * esparrama - 0.3 * terror, arco: 0.5 * (1 - esparrama) }, agora)
@@ -1138,7 +1405,7 @@ function posarVitima(c: Coliseu, t: number, agora: number) {
   girar('Spine1', ladoDela, 0.35 * levanta)
   girar('Neck', ladoDela, 0.5 * levanta)
   // a cabeça de um lado pro outro, olhando as colunas
-  const olhar = Math.sin((t - tempos.colunas) / 420) * sobe(t, tempos.colunas + 300, tempos.colunas + 800) * (1 - sobe(t, tempos.tomba, tempos.tomba + 300))
+  const olhar = Math.sin((t - tempos.pousoV) / 420) * sobe(t, tempos.pousoV + 500, tempos.pousoV + 1000) * (1 - sobe(t, tempos.tomba, tempos.tomba + 300))
   girar('Neck', aoLongo, 0.6 * olhar)
   if (terror > 0.001) {
     const desenho = Math.floor(agora / QUADRO_EM_DOIS)
@@ -1149,30 +1416,56 @@ function posarVitima(c: Coliseu, t: number, agora: number) {
   }
 }
 
-// --- as colunas, as correntes e o cenário, a cada quadro -----------------------------------------------------------
+// --- as colunas, as correntes e a muralha, a cada quadro -----------------------------------------------------------
 
 /** O quanto tudo já afundou no chão no fim. */
 const afundou = (c: Coliseu, t: number) => 1.8 * Math.pow(fracao(t, c.tempos.afunda, c.tempos.afunda + AFUNDA_MS), 2)
 
-/** A inclinação das colunas agora: os puxões (cada um um pouco mais, voltando um tico), e a queda, acelerando. */
-function inclinacao(c: Coliseu, t: number): number {
+/**
+ * Os puxões inclinam as colunas (pedido do usuário, 10/12: as correntes seguindo o que a torre puxa). A corrente de cada
+ * uma tem o comprimento de quando a torre a esticou, do olhal à mão, passando pela argola: quando a mão a puxa pra além
+ * dele, a coluna inclina pro lado da argola até a corrente caber (e não volta). A mão que vai à frente, ao contrário, só
+ * a afrouxa.
+ */
+function puxarAsColunas(c: Coliseu, t: number) {
+  const { tempos } = c
+  if (t < tempos.estica || t >= tempos.tomba) return
+  for (const [i, coluna] of c.colunas.entries()) {
+    const mao = maoDaCorrente(c, i)
+    if (!mao) continue
+    const argola = naArgola(coluna)
+    const daMao = argola.distanceTo(mao)
+    const doAlto = (angulo: number) => olhalInclinado(coluna, angulo).distanceTo(argola)
+    if (coluna.comprimento === null) {
+      coluna.comprimento = doAlto(coluna.inclinacao) + daMao + 0.002
+      continue
+    }
+    const cabe = coluna.comprimento - daMao
+    if (doAlto(coluna.inclinacao) <= cabe) continue
+    let nova = INCLINACAO_MAXIMA
+    if (doAlto(INCLINACAO_MAXIMA) <= cabe) {
+      let baixo = coluna.inclinacao
+      for (let k = 0; k < 14; k++) {
+        const meio = (baixo + nova) / 2
+        if (doAlto(meio) > cabe) baixo = meio
+        else nova = meio
+      }
+    }
+    if (nova - coluna.inclinacao > 0.004 && t - coluna.tranco > 300) coluna.tranco = t
+    coluna.inclinacao = Math.max(coluna.inclinacao, nova)
+  }
+}
+
+/** A inclinação de uma coluna agora: a dos puxões, balançando um pouco a cada tranco, e a queda, acelerando. */
+function inclinacao(c: Coliseu, coluna: Coluna, t: number): number {
   const { tempos } = c
   if (t >= tempos.tomba) {
+    coluna.naQueda ??= coluna.inclinacao
     const u = fracao(t, tempos.tomba, tempos.esmaga)
-    return INCLINACAO[PUXADAS - 1] + (Math.PI / 2 - INCLINACAO[PUXADAS - 1]) * Math.pow(u, 2.2)
+    return coluna.naQueda + (Math.PI / 2 - coluna.naQueda) * Math.pow(u, 2.2)
   }
-  let angulo = 0
-  for (let i = 0; i < PUXADAS; i++) {
-    const de = tempos.estica + i * PUXADA_MS
-    const antes = i === 0 ? 0 : INCLINACAO[i - 1]
-    const q = (t - de) / PUXADA_MS
-    if (q < 0.3) continue
-    // o puxão leva até a inclinação dele passando um pouco, e ela volta um tico
-    const vai = sobe(q, 0.3, 0.5)
-    const volta = 0.12 * (INCLINACAO[i] - antes) * sobe(q, 0.5, 1)
-    angulo = antes + (INCLINACAO[i] - antes) * vai * (1 + 0.15 * (1 - vai)) - volta
-  }
-  return angulo
+  const desde = t - coluna.tranco
+  return coluna.inclinacao + (desde >= 0 ? 0.012 * Math.exp(-desde / 170) * Math.sin(desde / 30) : 0)
 }
 
 function moverColunas(c: Coliseu, t: number, agora: number) {
@@ -1183,71 +1476,160 @@ function moverColunas(c: Coliseu, t: number, agora: number) {
   const abaixo = ALTURA_DA_COLUNA * Math.pow(1 - sobem, 2.2) - 0.03 * Math.sin(Math.PI * fracao(t, tempos.colunas + COLUNAS_MS, tempos.colunas + COLUNAS_MS + 160))
   const desenho = Math.floor(agora / QUADRO_EM_DOIS)
   const tremor = sobem < 1 ? 0.015 : t >= tempos.estica && t < tempos.esmaga ? 0.004 : 0
-  const angulo = inclinacao(c, t)
   // na queda, cravam no chão, quicam um pouco e assentam
   const desdeAQueda = t - tempos.esmaga
   const crava = desdeAQueda >= 0 ? CRAVA * Math.min(1, desdeAQueda / 70) : 0
   const quica = desdeAQueda >= 0 ? 0.04 * Math.exp(-desdeAQueda / 120) * Math.sin(desdeAQueda / 30) : 0
+  puxarAsColunas(c, t)
   for (const [i, coluna] of c.colunas.entries()) {
     coluna.grupo.visible = true
     const treme = new THREE.Vector3(acaso(desenho + i * 7) - 0.5, 0, acaso(desenho + i * 7 + 3) - 0.5).multiplyScalar(2 * tremor)
-    porColuna(coluna, abaixo + crava + afundou(c, t), angulo - quica, treme)
+    porColuna(coluna, abaixo + crava + afundou(c, t), inclinacao(c, coluna, t) - quica, treme)
     coluna.argola.visible = true
-    coluna.argola.position.y = -0.3 * Math.pow(1 - sobem, 2) - afundou(c, t)
+    coluna.argola.position.y = TAMPO - 0.3 * Math.pow(1 - sobem, 2) - afundou(c, t)
   }
 }
 
 function moverCorrentes(c: Coliseu, t: number, agora: number) {
   const { tempos, correntes } = c
-  if (t < tempos.colunas) return
   const m = correntes.malha
-  m.count = 2 * (ELOS_NO_ALTO + ELOS_NO_CHAO)
+  if (t < tempos.colunas) return
   const pontas = pontasNoChao(c)
   const desenho = Math.floor(agora / QUADRO_EM_DOIS)
-  // as mãos que seguram (a esquerda pega a corrente da coluna da direita, cuja argola fica à esquerda)
-  const maos = [ossoRPG(c.torre, 'LeftHand'), ossoRPG(c.torre, 'RightHand')].map((osso) => osso?.getWorldPosition(new THREE.Vector3()))
   const segura = t >= tempos.agarra && t < tempos.esmaga + 60
   const arrancou = fracao(t, tempos.agarra, tempos.arranca)
   const estica = sobe(t, tempos.arranca, tempos.estica)
   const abaixo = afundou(c, t)
   const cede = sobe(t, tempos.tomba + 0.45 * QUEDA_MS, tempos.esmaga)
+  let elos = 0
   c.colunas.forEach((coluna, i) => {
-    // a corrente desta coluna vai pela mão do lado da argola dela: a da esquerda da torre (i = 0) tem a argola à direita
     const indiceDaMao = i === 0 ? 1 : 0
     // no fim, a corrente afunda com as colunas: as contas são feitas no chão de antes, e `abaixo` desce tudo junto
     const olhal = olhalDa(coluna)
     olhal.y += abaixo
-    const argola = coluna.noChao.clone().setY(0.1)
-    // do alto à argola: solta e balançando antes de esticar; esticada nos puxões; na queda, a mesma corrente num arco
-    // cada vez menor (o alto chega perto da argola) e deitada no chão
-    const esticada = olhal.distanceTo(argola)
-    let folgaNoAlto = THREE.MathUtils.lerp(0.5, 0.03, estica) + (t < tempos.arranca ? 0.04 * Math.sin(agora / 300 + i) : 0)
-    if (t >= tempos.tomba) {
-      const comprimento = coluna.grupo.userData.comprimentoDaCorrente as number | undefined
-      if (comprimento === undefined) coluna.grupo.userData.comprimentoDaCorrente = esticada
-      else folgaNoAlto = Math.max(0.03, folgaDoArco(comprimento, esticada))
-    }
-    trecho(m, i * (ELOS_NO_ALTO + ELOS_NO_CHAO), ELOS_NO_ALTO, olhal, argola, folgaNoAlto, abaixo)
+    const argola = naArgola(coluna)
     // da argola à mão: enterrada até a torre arrancar (só a ponta pra fora); arrancada aos poucos, da mão pra argola
-    const mao = maos[indiceDaMao]
+    const mao = maoDaCorrente(c, i)
     let ponta = pontas[indiceDaMao].clone()
     if (segura && mao) ponta = ponta.lerp(mao, sobe(t, tempos.agarra, tempos.agarra + 80))
-    else if (t >= tempos.esmaga + 60 && mao) ponta = mao.clone().lerp(ponta.clone().setY(0.02), sobe(t, tempos.esmaga + 60, tempos.esmaga + 300))
+    else if (t >= tempos.esmaga + 60 && mao) ponta = mao.clone().lerp(ponta.clone().setY(TAMPO), sobe(t, tempos.esmaga + 60, tempos.esmaga + 300))
+    const doAlto = olhal.distanceTo(argola)
+    const daMao = argola.distanceTo(ponta)
+    let folgaNoAlto: number
+    let folgaNoChao: number
+    if (t < tempos.estica || coluna.comprimento === null) {
+      // solta, balançando, até a torre esticar
+      folgaNoAlto = THREE.MathUtils.lerp(0.5, 0.03, estica)
+      folgaNoChao = THREE.MathUtils.lerp(0.3, 0.015, estica)
+    } else if (t < tempos.tomba) {
+      // o que sobra da corrente (a mão à frente) vira folga, metade em cada trecho; esticada, quase reta
+      const sobra = Math.max(0, coluna.comprimento - doAlto - daMao)
+      folgaNoAlto = Math.max(0.012, folgaDoArco(doAlto + 0.5 * sobra, doAlto))
+      folgaNoChao = Math.max(0.008, folgaDoArco(daMao + 0.5 * sobra, daMao))
+    } else {
+      // na queda, o trecho do alto mantém o comprimento (o alto chega perto da argola e ele deita no chão); a torre larga
+      coluna.noAltoNaQueda ??= doAlto
+      folgaNoAlto = Math.max(0.03, folgaDoArco(coluna.noAltoNaQueda, doAlto))
+      folgaNoChao = 0.015 + 0.3 * cede
+    }
+    // o balanço da corrente solta; o tranco de cada puxão desta corrente, correndo da mão até o olhal; e, esticada, o
+    // tremor de quem segura
+    const balanca = t < tempos.estica ? 0.06 * Math.sin(agora / 430 + i * 1.9) * (1 - estica) : 0
+    const trancos: number[] = []
+    for (let j = 0; j < PUXADAS; j++) if ((j % 2 === 0 ? 0 : 1) === indiceDaMao) trancos.push(tempos.estica + (j + 0.3) * PUXADA_MS)
+    const tensa = t >= tempos.estica && t < tempos.tomba ? 1 : 0
+    const tremor = tensa * (acaso(desenho * 3 + i) - 0.5)
+    const desvio = (x: number) => {
+      let lateral = x < 1 ? balanca * Math.sin(Math.PI * x) : 0
+      let cima = 0
+      for (const tranco of trancos) {
+        const desde = t - tranco
+        if (desde < 0 || desde > 600) continue
+        const onda = 0.07 * Math.exp(-desde / 260) * Math.exp(-(((x - (2 - desde / 180)) / 0.22) ** 2))
+        lateral += onda
+        cima += 0.5 * onda
+      }
+      cima += 0.008 * tremor * Math.sin(Math.PI * (x % 1))
+      return { lateral, cima }
+    }
     const fora = t < tempos.agarra ? 0.06 : 0.06 + 0.94 * arrancou
-    const enterrada = (u: number) => sobe(u, fora, fora + 0.08)
-    let folgaNoChao = THREE.MathUtils.lerp(0.3, 0.015, estica) + 0.3 * cede
-    if (t >= tempos.estica && t < tempos.tomba) folgaNoChao += 0.008 * (acaso(desenho + i * 3) - 0.5)
-    trecho(m, i * (ELOS_NO_ALTO + ELOS_NO_CHAO) + ELOS_NO_ALTO, ELOS_NO_CHAO, ponta, argola, folgaNoChao, abaixo, fora < 1 ? enterrada : undefined)
+    elos += porCorrente(m, elos, [
+      { a: olhal, b: argola, folga: folgaNoAlto, abaixo, x0: 0, desvio },
+      { a: argola, b: ponta, folga: folgaNoChao, abaixo, x0: 1, desvio, enterrada: fora < 1 ? (u: number) => sobe(1 - u, fora, fora + 0.08) : undefined },
+    ])
   })
+  m.count = elos
   m.instanceMatrix.needsUpdate = true
 }
 
-function moverCenario(c: Coliseu, t: number) {
-  const u = fracao(t, c.tempos.acerto + MURALHA_DEPOIS, c.tempos.acerto + MURALHA_DEPOIS + MURALHA_MS)
-  c.cenario.muralha.position.y = -ALTURA_DA_MURALHA * Math.pow(1 - u, 2.4)
-  c.cenario.materialDaAreia.opacity = 0.95 * sobe(u, 0, 0.6)
-  c.cenario.areia.visible = u > 0
-  c.cenario.muralha.visible = u > 0
+/** As outras peças afundam nas casas quando a muralha começa a subir (acelerando, e somem embaixo do tampo) e, no fim,
+ * voltam do chão (desacelerando), cada uma no lugar dela. */
+function moverOutras(c: Coliseu, t: number) {
+  const { tempos } = c
+  const voltam = tempos.afunda + OUTRAS_VOLTAM_DEPOIS
+  for (const [i, { peca, altura, atraso }] of c.outras.entries()) {
+    if (!peca.parent) continue
+    const some = fracao(t, tempos.muralha + atraso, tempos.muralha + atraso + OUTRAS_SOMEM_MS)
+    const volta = fracao(t, voltam + atraso, voltam + atraso + OUTRAS_VOLTAM_MS)
+    const abaixo = OUTRAS_AFUNDAM * (volta > 0 ? Math.pow(1 - volta, 2) : some * some)
+    peca.position.y = altura - abaixo
+    peca.visible = abaixo < OUTRAS_AFUNDAM - 1e-3
+    if (primeiraVez(c, `some${i}`, t, tempos.muralha + atraso)) c.avisos.aoTirarUmaPeca(peca.position.clone().setY(c.chao))
+    if (primeiraVez(c, `volta${i}`, t, voltam + atraso)) c.avisos.aoVoltarUmaPeca(peca.position.clone().setY(c.chao))
+  }
+}
+
+/** A muralha sobe da mesa em volta do tabuleiro (uma parte depois da outra), assenta e, no fim, desce. A parte que fica
+ * entre a câmera e a luta (a torre, a peça e as colunas) esmaece, pra não esconder a luta. */
+function moverMuralha(c: Coliseu, t: number, agora: number, camera?: THREE.Camera) {
+  const { tempos } = c
+  const desce = Math.pow(fracao(t, tempos.afunda + 200, tempos.afunda + 200 + MURALHA_DESCE_MS), 2)
+  const desenho = Math.floor(agora / QUADRO_EM_DOIS)
+  const noCaminho = camera ? partesNoCaminho(c, camera.getWorldPosition(new THREE.Vector3())) : new Set<number>()
+  const passo = Math.min(1, Math.max(0, agora - c.ultimoQuadro) / 140)
+  c.ultimoQuadro = agora
+  for (const [k, parte] of c.muralha.entries()) {
+    const de = tempos.muralha + parte.atraso
+    const u = fracao(t, de, de + MURALHA_MS)
+    const assenta = 0.04 * Math.sin(Math.PI * fracao(t, de + MURALHA_MS, de + MURALHA_MS + 160))
+    const abaixo = (ALTURA_DA_MURALHA + 0.05) * (Math.pow(1 - u, 2.4) + desce) - assenta
+    parte.malha.position.y = MESA - abaixo
+    const treme = u > 0 && u < 1 ? 0.03 : 0
+    parte.malha.position.x = (acaso(desenho + k * 5) - 0.5) * treme
+    parte.malha.position.z = (acaso(desenho + k * 5 + 2) - 0.5) * treme
+    parte.malha.visible = u > 0 && desce < 1
+    parte.opacidade += ((noCaminho.has(k) ? ESMAECIDA : 1) - parte.opacidade) * passo
+    parte.material.opacity = parte.opacidade
+    // o vão dos arcos continua vazado (o alpha da textura é 0 neles), o resto passa
+    parte.material.alphaTest = 0.5 * parte.opacidade
+  }
+}
+
+/** As partes da muralha que a linha da câmera até a luta atravessa (com a câmera de fora da roda dela e mais baixa que
+ * o alto da muralha onde cruza), e as vizinhas. */
+function partesNoCaminho(c: Coliseu, camera: THREE.Vector3): Set<number> {
+  const partes = new Set<number>()
+  if (Math.hypot(camera.x, camera.z) <= RAIO_DA_MURALHA) return partes
+  const alvos = [
+    c.torre.position.clone().setY(c.chao + 0.5),
+    c.deitada.clone().setY(c.chao + 0.3),
+    c.colunas[0].base.clone().lerp(c.colunas[1].base, 0.5).setY(1.2),
+    c.colunas[0].base.clone().setY(1.6),
+    c.colunas[1].base.clone().setY(1.6),
+  ]
+  for (const alvo of alvos) {
+    const d = alvo.clone().sub(camera)
+    const a = d.x * d.x + d.z * d.z
+    const b = 2 * (camera.x * d.x + camera.z * d.z)
+    const resto = camera.x * camera.x + camera.z * camera.z - RAIO_DA_MURALHA * RAIO_DA_MURALHA
+    const disc = b * b - 4 * a * resto
+    if (a < 1e-9 || disc < 0) continue
+    const u = (-b - Math.sqrt(disc)) / (2 * a)
+    if (u < 0 || u > 1 || camera.y + u * d.y > MESA + ALTURA_DA_MURALHA + 0.3) continue
+    const angulo = Math.atan2(camera.x + u * d.x, camera.z + u * d.z)
+    for (const [k, parte] of c.muralha.entries()) if (Math.abs(diferencaAngular(angulo, parte.angulo)) < Math.PI / PARTES_DA_MURALHA + 0.35) partes.add(k)
+  }
+  return partes
 }
 
 // --- os avisos ------------------------------------------------------------------------------------------------------
@@ -1259,38 +1641,33 @@ function avisar(c: Coliseu, t: number) {
     const cabeca = ossoRPG(torre, 'Head')
     c.avisos.aoBrilhar(cabeca ? cabeca.getWorldPosition(new THREE.Vector3()).addScaledVector(c.frente, 0.07 * escala) : pontoDaTorre(0.7))
   }
-  // os passos da corrida: um pé encosta no chão a cada meia volta da passada (a partir de um quarto de volta)
-  if (t >= tempos.corrida && t < tempos.pulo) {
-    const passos = Math.floor(c.fase / Math.PI - 0.5) + 1
-    if (primeiraVez(c, `passo${passos}`, t, 0) && passos > 0) c.avisos.aoPisar()
-  }
-  if (primeiraVez(c, 'pulo', t, tempos.pulo)) c.avisos.aoSaltar(torre.position.clone().setY(0))
+  const bases = c.colunas.map((coluna) => coluna.base.clone())
+  if (primeiraVez(c, 'muralha', t, tempos.muralha)) c.avisos.aoErguerAMuralha()
+  if (primeiraVez(c, 'colunas', t, tempos.colunas)) c.avisos.aoErguerColunas(bases)
+  if (primeiraVez(c, 'pulo', t, tempos.pulo)) c.avisos.aoSaltar(torre.position.clone().setY(c.chao))
   // o ar do martelo passando por baixo: as meias-luas no plano do balanço, cada vez mais fortes
+  const ladoDoGolpe = new THREE.Vector3().crossVectors(CIMA, c.golpe).normalize()
   for (const [i, u] of [0.55, 0.75, 0.92].entries()) {
     if (primeiraVez(c, `balanco${i}`, t, tempos.pulo + u * PULO_MS)) {
       const cabeca = c.martelo.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, COMPRIMENTO_CABO_MARRETA * 0.5 * escala, 0).applyQuaternion(c.martelo.getWorldQuaternion(new THREE.Quaternion())))
-      c.avisos.aoBalancar(cabeca, c.lado, 0.5 + 0.25 * i)
+      c.avisos.aoBalancar(cabeca, ladoDoGolpe, 0.5 + 0.25 * i)
     }
   }
   if (primeiraVez(c, 'acerto', t, tempos.acerto)) {
-    const peito = c.posVitima.clone().setY(ALTURA_DO_PEITO * c.alturaDaVitima).addScaledVector(c.frente, -0.1 * c.vitima.scale.x)
-    c.avisos.aoAcertar(peito, c.frente.clone().setY(0.35).normalize())
+    const peito = c.posVitima.clone().setY(c.chao + ALTURA_DO_PEITO * c.alturaDaVitima).addScaledVector(c.golpe, -0.1 * c.vitima.scale.x)
+    c.avisos.aoAcertar(peito, c.rumo.clone().setY(0.35).normalize())
     const inicio = agoraDoJogo()
     c.avisos.aoVoo({ pouso: c.deitada.clone(), foraDoTabuleiro: false, progresso: () => Math.min(1, (agoraDoJogo() - inicio) / VOO_DA_VITIMA) })
   }
-  if (primeiraVez(c, 'muralha', t, tempos.acerto + MURALHA_DEPOIS)) c.avisos.aoErguerAMuralha()
   if (primeiraVez(c, 'pousoT', t, tempos.pousoT)) {
     const cabeca = c.martelo.localToWorld(new THREE.Vector3(0, COMPRIMENTO_CABO_MARRETA, 0))
-    c.avisos.aoPousarATorre(cabeca.setY(0))
+    c.avisos.aoPousarATorre(cabeca.setY(c.chao))
   }
-  if (primeiraVez(c, 'pousoV', t, tempos.pousoV)) c.avisos.aoPousarAVitima(c.pouso.clone())
-  const bases = c.colunas.map((coluna) => coluna.base.clone())
-  const topos = () => c.colunas.map((coluna) => olhalDa(coluna))
-  if (primeiraVez(c, 'colunas', t, tempos.colunas)) {
-    c.avisos.aoErguerColunas(bases)
-    // a câmera olha as colunas de frente (pela linha da frente), com a torre, a peça e onde elas caem
+  if (primeiraVez(c, 'pousoV', t, tempos.pousoV)) c.avisos.aoPousarAVitima(c.pouso.clone().setY(c.chao))
+  if (primeiraVez(c, 'enquadra', t, tempos.pousoV + 120)) {
+    // a câmera olha as colunas de frente (pela linha do voo), com a torre, a peça e onde elas caem
     const alto = new THREE.Vector3(0, ALTURA_DA_COLUNA, 0)
-    const torreNoChao = c.origem.clone().addScaledVector(c.frente, c.sPouso - 0.6)
+    const torreNoChao = c.torreNoChao.clone().addScaledVector(c.rumo, -0.6)
     const caem = (ALTURA_DA_COLUNA - AO_LADO) * 0.85
     c.avisos.aoEnquadrar(
       [
@@ -1298,10 +1675,10 @@ function avisar(c: Coliseu, t: number) {
         ...bases.map((base) => base.clone().add(alto)),
         torreNoChao,
         torreNoChao.clone().setY(0.9 * escala),
-        c.deitada.clone().addScaledVector(c.lado, caem).setY(0.4),
-        c.deitada.clone().addScaledVector(c.lado, -caem).setY(0.4),
+        c.deitada.clone().addScaledVector(c.ladoDoRumo, caem).setY(0.4),
+        c.deitada.clone().addScaledVector(c.ladoDoRumo, -caem).setY(0.4),
       ],
-      c.lado,
+      c.ladoDoRumo,
     )
   }
   if (primeiraVez(c, 'dePe', t, tempos.colunas + COLUNAS_MS)) c.avisos.aoColunasDePe(bases)
@@ -1312,14 +1689,18 @@ function avisar(c: Coliseu, t: number) {
     if (primeiraVez(c, `arranca${vez}`, t, 0)) {
       const u = 0.06 + 0.94 * fracao(t, tempos.agarra, tempos.arranca)
       const pontas = pontasNoChao(c)
-      for (const [i, coluna] of c.colunas.entries()) c.avisos.aoArrancar(pontas[i === 0 ? 1 : 0].clone().lerp(coluna.noChao, u).setY(0.02))
+      for (const [i, coluna] of c.colunas.entries()) c.avisos.aoArrancar(pontas[i === 0 ? 1 : 0].clone().lerp(coluna.noChao, u).setY(TAMPO + 0.02))
     }
   }
   if (primeiraVez(c, 'estica', t, tempos.estica - 60)) c.avisos.aoEsticar()
   for (let i = 0; i < PUXADAS; i++) {
-    if (primeiraVez(c, `puxa${i}`, t, tempos.estica + i * PUXADA_MS + 0.38 * PUXADA_MS)) c.avisos.aoPuxar(i, topos(), bases)
+    if (primeiraVez(c, `puxa${i}`, t, tempos.estica + i * PUXADA_MS + 0.38 * PUXADA_MS)) {
+      // a mão esquerda (puxões pares) segura a corrente da coluna da direita
+      const coluna = c.colunas[i % 2 === 0 ? 1 : 0]
+      c.avisos.aoPuxar(i, [olhalDa(coluna)], [coluna.base.clone()])
+    }
   }
-  if (primeiraVez(c, 'tomba', t, tempos.tomba + 120)) c.avisos.aoTombar(topos())
+  if (primeiraVez(c, 'tomba', t, tempos.tomba + 120)) c.avisos.aoTombar(c.colunas.map((coluna) => olhalDa(coluna)))
   // o ar empurrado pelas colunas caindo
   for (const [i, u] of [0.5, 0.72, 0.9].entries()) {
     if (primeiraVez(c, `vento${i}`, t, tempos.tomba + u * QUEDA_MS)) {
@@ -1330,9 +1711,9 @@ function avisar(c: Coliseu, t: number) {
     }
   }
   if (primeiraVez(c, 'esmaga', t, tempos.esmaga)) {
-    const peito = c.deitada.clone().setY(0.12 * c.vitima.scale.y)
+    const peito = c.deitada.clone().setY(c.chao + 0.12 * c.vitima.scale.y)
     c.esmagada = { pose: salvarOssos(c.vitima, OSSOS_DA_VITIMA), escala: c.vitima.scale.clone(), altura: c.vitima.position.y }
-    const pontos = c.colunas.map((coluna) => coluna.base.clone().addScaledVector(coluna.queda, AO_LADO).setY(0))
+    const pontos = c.colunas.map((coluna) => coluna.base.clone().addScaledVector(coluna.queda, AO_LADO).setY(c.chao))
     c.avisos.aoEsmagar(peito, pontos)
   }
   if (primeiraVez(c, 'afunda', t, tempos.afunda)) c.avisos.aoAfundar([c.deitada.clone(), ...c.colunas.map((coluna) => coluna.base.clone().addScaledVector(coluna.queda, ALTURA_DA_COLUNA * 0.5))])
@@ -1348,19 +1729,24 @@ function encerrar(c: Coliseu) {
   c.martelo.removeFromParent()
   delete c.torre.userData.poseDeHabilidade
   delete c.vitima.userData.poseDeHabilidade
+  // a torre fica onde terminou, de pé no chão e virada só em volta do eixo de cima: o lance a leva dali pra casa
+  c.torre.position.y = c.chao
+  endireitarRumo(c.torre)
   for (const coluna of c.colunas) {
     coluna.grupo.removeFromParent()
     coluna.argola.removeFromParent()
   }
   c.correntes.malha.removeFromParent()
   c.correntes.malha.dispose()
-  // sem a arena (não deveria acontecer), o cenário sai junto; na arena, sai com ela
-  if (!c.arena) {
-    c.cenario.grupo.removeFromParent()
-    c.cenario.muralha.geometry.dispose()
-    ;(c.cenario.muralha.material as THREE.Material).dispose()
-    c.cenario.areia.geometry.dispose()
-    c.cenario.materialDaAreia.dispose()
+  for (const parte of c.muralha) {
+    parte.malha.removeFromParent()
+    parte.material.dispose()
+  }
+  // as outras peças de volta (já voltaram do chão; com outro tabuleiro no meio, na hora)
+  for (const { peca, altura } of c.outras) {
+    peca.position.y = altura
+    peca.visible = true
+    delete peca.userData.foraDoColiseu
   }
 }
 
@@ -1372,8 +1758,8 @@ export function desfazerPosesDosColiseus() {
   }
 }
 
-/** Depois dos clipes, a cada quadro (no relógio do jogo). */
-export function atualizarColiseus(agora: number) {
+/** Depois dos clipes, a cada quadro (no relógio do jogo). A câmera diz que parte da muralha esmaece. */
+export function atualizarColiseus(agora: number, camera?: THREE.Camera) {
   for (const c of [...coliseus]) {
     if (!c.continua() || !c.torre.parent) {
       encerrar(c)
@@ -1386,7 +1772,8 @@ export function atualizarColiseus(agora: number) {
     moverColunas(c, t, agora)
     posarVitima(c, t, agora)
     moverCorrentes(c, t, agora)
-    moverCenario(c, t)
+    moverMuralha(c, t, agora, camera)
+    moverOutras(c, t)
     avisar(c, t)
     if (t >= c.tempos.fim) {
       encerrar(c)
@@ -1443,8 +1830,8 @@ export function lascasDePedra(cena: THREE.Object3D, pontos: THREE.Vector3[], cor
     pedras.forEach((p, i) => {
       p.velocidade.y -= 9 * dt
       p.lugar.addScaledVector(p.velocidade, dt)
-      if (p.lugar.y < 0.04) {
-        p.lugar.y = 0.04
+      if (p.lugar.y < TAMPO + 0.04) {
+        p.lugar.y = TAMPO + 0.04
         p.velocidade.multiplyScalar(0.35)
         p.velocidade.y = Math.abs(p.velocidade.y) * 0.3
       }

@@ -501,51 +501,76 @@ As pastas de `src` são por função:
   desenho do usuário (1/12): a coroa com a cruz e o losango, sobre os anéis da gravidade, com os riscos caindo, traçado
   da imagem pixel a pixel (`pecas/desenhos/presenca.json`, bisel fino como o da Dempsey). Fotos: `SO=presenca node testes/fotos-armas.mjs`.
 - A torre tem o Coliseu (`r:golpe:coliseu`, 1000 óticoins; a ideia, a descrição, o desenho e o preço são do usuário,
-  9/12), a primeira habilidade na arena (`arena: true`). De longe (`aDistancia`: o lance só a vira pra peça; a corrida é
-  da habilidade), com a arma da torre ou, sem nenhuma, uma marreta que surge nas costas num brilho e some no fim. As
-  duas peças por cima do clipe, no relógio do jogo (`combate/coliseu.ts`, desfeito e refeito no laço):
-  - O brilho nos olhos; a torre sai correndo (a corrida da luta sem arma: acelera em 0,4 s até 2,6 do tamanho por
-    segundo) e, correndo, saca a arma das costas por cima do ombro direito e a leva atravessada nas duas mãos
+  9/12). No próprio tabuleiro (pedido do usuário, 10/12: sem a arena, as estruturas sobem do chão enquanto a torre corre).
+  De longe (`aDistancia`: o lance só a vira pra peça; a corrida é da habilidade), com a arma da torre ou, sem nenhuma,
+  uma marreta que surge nas costas num brilho e some no fim. As duas peças por cima do clipe, no relógio do jogo
+  (`combate/coliseu.ts`, desfeito e refeito no laço):
+  - O voo é escolhido antes (`escolherOVoo`): no rumo da corrida e 3,3 casas, se couber; senão, desviado (até 105°) e
+    mais curto (até 1,8), pelo que sai do tabuleiro (a peça, a torre, o pé das colunas e as argolas nas casas ou na
+    borda; as colunas deitadas podem passar um pouco da borda). As outras peças não contam (saem do tabuleiro, abaixo).
+    O golpe já vem com parte do desvio (`DESVIO_NO_GOLPE`: a torre pula meio de lado), menos com a peça na beira, pra
+    torre não pular de fora.
+  - As outras peças não ficam no coliseu (pedido do usuário, 11/12): quando a muralha começa a subir, afundam nas casas
+    (`moverOutras`, uma depois da outra a partir da torre, com um pouco de poeira) e somem embaixo do tampo; voltam do
+    chão depois das colunas afundarem, cada uma na altura de antes. Paradas o tempo todo (`userData.foraDoColiseu`, que
+    o `atualizarGestoRPG` respeita), e as aliadas comemoram só na volta (`comemorarAliadas` no fim, não no esmagamento).
+    Com outro tabuleiro no meio, voltam na hora (`encerrar`).
+  - O brilho nos olhos; a torre sai correndo em passadas longas e pesadas (pedido do usuário, 10/12: `PASSO` 0,8 do
+    modelo, uns 2,5 passos por segundo, a 2 do tamanho por segundo): o pé pisa à frente e fica parado no chão enquanto o
+    corpo passa por cima, sai atrás e volta pelo alto com o joelho subindo; o corpo desce no meio do passo e sobe no voo
+    (`passadaEm`). Correndo, saca a arma das costas por cima do ombro direito e a leva atravessada nas duas mãos
     (`CARREGA`). Perto demais (a peça vizinha), ela antes recua num pulinho pra tomar distância (`recuo`).
+  - Enquanto ela corre, o tabuleiro vira coliseu: as outras peças afundam, a muralha de arcos sobe da mesa em volta dele (raio 6,9, em 12 partes
+    de dois vãos, uma depois da outra a partir do lado da torre, tremendo e assentando; a textura de quatro vãos em
+    canvas, com os arcos vazados e o alto quebrado, na cor da armadura), e as duas colunas sobem do chão onde a peça vai
+    cair (depois de as outras peças saírem), terminando logo depois do pulo. A parte da muralha entre a câmera e a luta esmaece (`partesNoCaminho`, com a
+    câmera passada por `atualizarColiseus`): o material fica sempre transparente e o `alphaTest` acompanha a opacidade
+    (trocar `transparent` recompilaria o programa).
   - O pulo com o impulso (`PULO`, 0,75 do tamanho antes do acerto): o martelo vai pra trás (`ATRAS`), passa por baixo
     (`EMBAIXO`) acelerando e sobe no peito da peça (`NO_PEITO`, a 0,64 da altura dela, `ALTURA_DO_PEITO`). A altura do pulo
     sai dessa conta: os pés quase na altura do peito dela. O martelo segue pro alto (`NO_ALTO`) e a torre voa no embalo até
     pousar perto de onde a peça cai, batendo o martelo no chão (`NO_CHAO`, a onda e as rachaduras). As poses do martelo
     são a ponta do cabo, o rumo dele e o tronco, no espaço da torre; as mãos vão às pegadas do cabo por IK, como na
     marretada.
-  - A peça, que vira pra torre e se encolhe com os braços na frente do rosto ao ver o pulo, voa 3,3 casas girando uma
-    volta e um quarto pra trás (`GIRO_NO_AR`), com o rastro e a câmera acompanhando o voo, e cai de costas, quica e
+  - A peça, que vira pra torre e se encolhe com os braços na frente do rosto ao ver o pulo, voa girando uma volta e um
+    quarto pra trás (`GIRO_NO_AR`), com o rastro e a câmera acompanhando o voo, e cai de costas entre as colunas, quica e
     desliza (`DESLIZA`).
-  - A arena vira coliseu: a areia cobre o chão (por cima do sigilo) e a muralha de arcos sobe em volta (raio 19, a câmera
-    fica dentro; a textura de quatro vãos em canvas, com os arcos vazados e o alto quebrado), as duas na cor da peça
-    (a areia na palha). Entram pela `arena.adicionar`, que as tira e descarta ao fechar.
-  - Duas colunas antigas sobem do chão dos dois lados de onde a peça parou, à mesma distância (`AO_LADO`), tremendo e
-    assentando num tranco: a base de molduras e o capitel redondo no torno (`LatheGeometry`), o fuste com vinte
-    caneluras e as rachaduras do desenho na textura (a pedra na cor da armadura da peça), os frisos dourados e o
-    colarinho de ferro com o olhal. Cada uma fica numa faixa (`FAIXA`, à frente e atrás da peça), pra caírem lado a lado
-    sem se atravessar: a da esquerda da torre pega o peito e a cabeça, a da direita as pernas. A torre guarda a arma e
-    olha as colunas subirem; a peça tenta se erguer, olhando pra uma e pra outra. A câmera passa a olhar as colunas de
-    frente (`sensacao.enquadrar`, pela linha da frente), com a torre, a peça e onde elas caem.
+  - As colunas antigas, dos dois lados de onde a peça parou, à mesma distância (`AO_LADO`): a base de molduras e o
+    capitel redondo no torno (`LatheGeometry`), o fuste com vinte caneluras e as rachaduras do desenho na textura (a
+    pedra na cor da armadura da peça), os frisos dourados e o colarinho de ferro com o olhal. Cada uma fica numa faixa
+    (`FAIXA`, à frente e atrás da peça), pra caírem lado a lado sem se atravessar: a da esquerda da torre pega o peito e a
+    cabeça, a da direita as pernas. A torre guarda a arma e olha as colunas; a peça tenta se erguer, olhando pra uma e
+    pra outra. A câmera passa a olhar as colunas de frente (`sensacao.enquadrar`, pela linha do voo), com a torre, a
+    peça e onde elas caem.
   - As correntes (elos instanciados, cada um virado 90° do anterior, na cor da armadura): do olhal de cada coluna até
     uma argola no chão ao pé da outra (as duas cruzam em X, como no desenho do usuário) e dali enterradas até a frente
-    da torre. A torre se abaixa, agarra as duas pontas e as arranca do chão (a poeira corre da mão até a argola), recua um
-    passo até esticá-las e puxa três vezes, uma mão por vez: a cada puxão as colunas rangem e inclinam um pouco mais
-    (`INCLINACAO`), e a peça treme. No último, com o corpo todo pra trás e as mãos nos quadris, as colunas passam do ponto
-    e tombam (acelerando), cruzando no ar, e caem em cima da peça (o golpe que decide: `impactoDeAnime`, as lascas de
-    pedra, a onda, as rachaduras, o tremor). A corrente de cima mantém o comprimento na queda (a folga da parábola de mesmo
-    arco, `folgaDoArco`) e a torre larga as pontas.
+    da torre. A torre se abaixa, agarra as duas pontas e as arranca do chão (a poeira corre da mão até a argola) e recua
+    até esticá-las. Os elos vão a passo fixo ao longo da corrente, presos no olhal: correm pela argola quando a mão puxa.
+  - Os puxões seguem as mãos (pedido do usuário, 10/12: as correntes se movem com o que a torre puxa). Quatro, uma mão
+    por vez (a esquerda segura a corrente da coluna da direita): a mão vai à frente pela corrente, que afrouxa e cai em
+    curva; puxa de uma vez com o corpo todo, a corrente estica e o tranco corre por ela até o alto; e a torre dá um passo
+    pra trás segurando o que puxou. A corrente tem o comprimento de quando foi esticada (do olhal à mão, pela argola):
+    quando a mão passa dele, a coluna inclina pro lado da argola até a corrente caber (`puxarAsColunas`, só aumenta, até
+    `INCLINACAO_MAXIMA`) e balança no tranco. A puxada inclina mais a coluna dela (uns 2,5° por puxão); o corpo indo pra
+    trás puxa um pouco a outra. A sobra da corrente (a mão à frente) vira folga, metade em cada trecho.
+  - No último, com o corpo todo pra trás e as mãos nos quadris, as colunas passam do ponto e tombam (acelerando),
+    cruzando no ar, e caem em cima da peça (o golpe que decide: `impactoDeAnime`, as lascas de pedra, a onda, as
+    rachaduras, o tremor). A corrente de cima mantém o comprimento na queda (a folga da parábola de mesmo arco,
+    `folgaDoArco`) e a torre larga as pontas.
   - A peça achata deitada na pose em que estava (como na Presença), fica um segundo e afunda no chão com as colunas e as
-    correntes; a torre fica. A arena fecha e devolve as duas peças ao lugar de onde entraram (`lugaresDeAntes`), e o
-    lance leva a torre pra casa.
+    correntes, a muralha desce na mesa e as outras peças voltam; a torre fica onde terminou, de pé e virada só em volta do eixo de cima
+    (`endireitarRumo`), e o lance a leva dali pra casa.
 
   Os sons são `coliseu:salta`, `coliseu:balanca`, `coliseu:acerta`, `coliseu:pousa`, `coliseu:muralha` (com a multidão
   crescendo), `coliseu:ergue`, `coliseu:assenta`, `coliseu:corrente`, `coliseu:arranca`, `coliseu:estica`,
   `coliseu:range`, `coliseu:tomba`, `coliseu:esmaga` (com a multidão) e `coliseu:afunda`, além de `marreta:saca` e
-  `marreta:guarda`. As geometrias, as texturas e a pedra de cada cor são feitas uma vez; os materiais entram no
-  aquecimento (`objetosDoColiseuParaAquecer`). O símbolo é o desenho do usuário (9/12): as duas colunas caneladas, as
-  correntes cruzadas, os brilhos de quatro pontas e os arcos, traçado da imagem (`pecas/desenhos/coliseu.json`, com
-  `tracado` em emblemas.ts). Conferido fora do navegador em quadros desenhados (a corrida, o pulo, o acerto no peito, as
-  colunas, os puxões e a queda), com a peça a 1, 2, 3, 5 e 7 casas. Fotos: `SO=coliseu node testes/fotos-armas.mjs`.
+  `marreta:guarda`. As geometrias, as texturas e a pedra de cada cor são feitas uma vez (a muralha tem um material por
+  parte, descartado no fim); os materiais entram no aquecimento (`objetosDoColiseuParaAquecer`). O símbolo é o desenho
+  do usuário (9/12): as duas colunas caneladas, as correntes cruzadas, os brilhos de quatro pontas e os arcos, traçado
+  da imagem (`pecas/desenhos/coliseu.json`, com `tracado` em emblemas.ts). Conferido fora do navegador em quadros
+  desenhados, com as peças nas casas como no jogo (a corrida, o pulo, o acerto, as colunas, os puxões, a queda e a
+  volta pra casa), das brancas e das pretas, com a peça vizinha, longe, na beira e no tabuleiro cheio (a posição do
+  teste). Fotos: `SO=coliseu node testes/fotos-armas.mjs`.
 - Nas outras habilidades a vítima também reage: no Puxão, vê a rainha carregando, vira pra ela e se inclina pra trás com
   os braços na frente; puxada, resiste inclinada pra trás e arrastando os pés, se debatendo, até ser arrancada do chão
   (`ARRASTA_ATE`, `ARRANCA_ATE`). No Retalhamento, recua e cambaleia a cada corte, um pra cada lado (`sacudir`).
@@ -700,8 +725,9 @@ As pastas de `src` são por função:
 ### A arena da habilidade
 
 - Pedido do usuário, 9/12: as habilidades que pedem um campo maior que o tabuleiro lutam num campo próprio
-  (`cena/arenaDaHabilidade.ts`). Das que havia, nenhuma passou pra ela (o usuário não viu necessidade); a primeira é o
-  Coliseu da torre (9/12). Na mesma cena e no mesmo renderizador (outro contexto gráfico pesaria no celular de 4 GB), e as peças
+  (`cena/arenaDaHabilidade.ts`). Das que havia, nenhuma passou pra ela (o usuário não viu necessidade). O Coliseu da
+  torre foi a primeira (9/12) e voltou pro tabuleiro (10/12: o usuário preferiu as estruturas subindo do próprio chão);
+  hoje nenhuma habilidade usa a arena, que fica pra próximas e pro `?arena=1`. Na mesma cena e no mesmo renderizador (outro contexto gráfico pesaria no celular de 4 GB), e as peças
   ficam onde estavam: a luta usa as coordenadas do tabuleiro, só ganha espaço em volta (o chão vai a 44 de raio, o céu a
   46).
 - A passagem: a esfera de energia na cor da facção (`brilho` de `materiaisPorFaccao`) sai do peito de quem ataca e
@@ -724,12 +750,11 @@ As pastas de `src` são por função:
   tabuleiro some, fecha, volta e as peças terminam em ordem; a lógica (o que some e volta, a névoa, a desistência e a
   passagem calma) foi conferida também fora do navegador.
 - A habilidade de arena: `arena: true` no cadastro (`conta/habilidades.ts`). A animação recebe a arena aberta
-  (`c.arena`) e pode usar o espaço em volta à vontade: o cenário dela (a muralha e a areia do Coliseu) entra por
-  `arena.adicionar`, que o tira e descarta (geometrias e materiais, não as texturas) quando a arena fecha. O que mexe no
-  tampo (a cratera) é do tabuleiro, não da arena: cada uma cuida do chão dela; as rachaduras na arena vão a 0,004, por
-  cima da areia. A luta pode ir longe (o Coliseu termina a casas da vítima): na volta, as peças que continuam no
-  tabuleiro saem da arena no lugar em que entraram (`lugaresDeAntes`) e o lance as leva dali pra casa. A câmera pode
-  reenquadrar no meio da luta (`sensacao.enquadrar(pontos, rumo)`, o `enquadrarLuta` com outros pontos).
+  (`c.arena`) e pode usar o espaço em volta à vontade: o cenário dela entra por `arena.adicionar`, que o tira e descarta
+  (geometrias e materiais, não as texturas) quando a arena fecha. O que mexe no tampo (a cratera) é do tabuleiro, não
+  da arena: cada uma cuida do chão dela. A luta pode ir longe: na volta, as peças que continuam no tabuleiro saem da
+  arena no lugar em que entraram (`lugaresDeAntes`) e o lance as leva dali pra casa. A câmera pode reenquadrar no meio
+  da luta (`sensacao.enquadrar(pontos, rumo)`, o `enquadrarLuta` com outros pontos).
 
 ### Como adicionar uma habilidade
 
@@ -747,6 +772,10 @@ As pastas de `src` são por função:
    - um módulo em `combate/`;
    - o começo marcado em `agoraDoJogo()`;
    - desfazer e atualizar no laço do ChessBoard3D.
+   Quem gira a peça pelo quaternion devolve só o rumo no fim (`endireitarRumo`, em movimento.ts): virada pra -Z (as
+   brancas), o Euler tirado do quaternion vem espelhado (x e z em π), e o `rotation.y` que o lance põe depois virava a
+   peça ao contrário (a torre branca corria de costas pra casa depois do Coliseu, visto pelo usuário em 10/12). O
+   `virarRPG` lê o rumo pelo quaternion (`rumoDaPeca`).
 4. **Símbolo** em `EMBLEMAS` (`pecas/emblemas.ts`). Para um desenho do usuário, `traco` monta cada traço de pincel a
    partir dos pontos dele.
 5. **Textos** `personalizacao.opcao.<nome>` e `personalizacao.habilidade.<nome>` nos três idiomas, e os sons em

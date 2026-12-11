@@ -439,8 +439,9 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaNoGolpe) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || habilidade === 'coliseu' || comLanca
       // os socos e o chute (sem arma, ou escolhidos na captura): o cavalo luta com as patas
       const lutaDeMaos = ehRPG && tipoAtacante !== 'n' && !habilidade && armaNoGolpe === 'nenhuma'
-      // a arena da habilidade (cena/arenaDaHabilidade.ts): a que pede um campo maior que o tabuleiro luta num campo próprio
-      // (o Coliseu). Com ?arena=1 no endereço, toda captura das peças de modelo passa por ela (pra ver a passagem)
+      // a arena da habilidade (cena/arenaDaHabilidade.ts): a que pede um campo maior que o tabuleiro (`arena: true` no
+      // cadastro; nenhuma, por ora) luta num campo próprio. Com ?arena=1 no endereço, toda captura das peças de modelo passa
+      // por ela (pra ver a passagem)
       const naArena = ehRPG && ((habilidade ? Boolean(HABILIDADES[habilidade].arena) : false) || arenaDeTeste())
       // a luta, do jeito de sempre: na hora, ou com a arena já aberta (as peças ficam onde estão, só o resto some)
       const lutar = () => {

@@ -45,11 +45,11 @@ export const HABILIDADES: Record<string, DadosDaHabilidade> = {
   // o rei aumenta a gravidade no lugar da peça aos poucos: ela se curva pra ele, tenta reagir, se ajoelha até a cabeça
   // encostar no chão, e a gravidade aumenta de uma vez e a esmaga; de longe, com ou sem o cetro (ideia do usuário, 1/12)
   presenca: { peca: 'k', alcance: 'aDistancia' },
-  // a torre corre até a peça sacando o martelo, num pulo a acerta no peito e a joga longe; a arena vira um coliseu, duas
-  // colunas antigas sobem dos lados de onde ela caiu, e a torre puxa as correntes delas até tombarem em cima da peça. A
-  // corrida é da habilidade (ela só vira pra peça), com a arma da torre ou, sem nenhuma, uma marreta; a primeira na
-  // arena da habilidade (ideia, desenho e preço do usuário, 9/12)
-  coliseu: { peca: 'r', alcance: 'aDistancia', arena: true },
+  // a torre corre até a peça sacando o martelo enquanto a muralha e duas colunas antigas sobem do chão do tabuleiro, num
+  // pulo a acerta no peito e a joga longe, entre as colunas, e puxa as correntes delas até tombarem em cima da peça. A
+  // corrida é da habilidade (ela só vira pra peça), com a arma da torre ou, sem nenhuma, uma marreta (ideia, desenho e
+  // preço do usuário, 9/12; no próprio tabuleiro, sem a arena, a pedido dele, 10/12)
+  coliseu: { peca: 'r', alcance: 'aDistancia' },
 }
 
 /**

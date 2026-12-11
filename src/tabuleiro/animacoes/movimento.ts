@@ -26,6 +26,22 @@ export function rumoDeDescanso(mesh: THREE.Object3D): number {
   return mesh.userData.cor === 'w' ? Math.PI : 0
 }
 
+/**
+ * O rumo da peça (o giro em volta do eixo de cima), lido do quaternion, e o giro dela posto só nele. Uma luta que gira a
+ * peça pelo quaternion deixa o Euler como o three.js o tira dele: virada pra -Z (o "pra frente" das brancas), ele vem
+ * (π, π - rumo, π), e um `rotation.y = rumo` depois disso espelha o giro: a peça branca andava de costas pra casa depois
+ * do Coliseu e da luta sem arma (bug visto pelo usuário, 10/12). Quem gira a peça pelo quaternion termina com
+ * `endireitarRumo`.
+ */
+export function rumoDaPeca(mesh: THREE.Object3D): number {
+  const frente = new THREE.Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)
+  return Math.atan2(frente.x, frente.z)
+}
+
+export function endireitarRumo(mesh: THREE.Object3D, rumo = rumoDaPeca(mesh)) {
+  mesh.rotation.set(0, rumo, 0)
+}
+
 /** Rumo (rotation.y) de quem olha de `de` pra `para`. */
 export function rumoEntre(de: { x: number; z: number }, para: { x: number; z: number }): number {
   return Math.atan2(para.x - de.x, para.z - de.z)
@@ -41,7 +57,9 @@ const TEMPO_ACELERACAO_S = 0.35
 export function virarRPG(mesh: THREE.Object3D, alvo: number, depois: () => void) {
   const acoes = mesh.userData.acoesRPG as Record<string, THREE.AnimationAction>
   const caminhada = acoes.Walk
-  const inicial = mesh.rotation.y
+  // pelo quaternion: o Euler pode ter vindo espelhado de uma luta (ver `rumoDaPeca`)
+  const inicial = rumoDaPeca(mesh)
+  endireitarRumo(mesh, inicial)
   const giro = diferencaAngular(inicial, alvo)
   if (Math.abs(giro) < 0.05) {
     mesh.rotation.y = alvo

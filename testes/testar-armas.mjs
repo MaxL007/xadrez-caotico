@@ -99,13 +99,14 @@ try {
   await h('forcarGolpeSemArma', 'chute')
   const torreSemArma = await capturar('torre sem arma', { ...COM_TORRE, vestir: {} })
   conferir('torre sem arma: chuta, sem marreta', chutou(torreSemArma) && !torreSemArma.tocados.includes('marreta:impacto') && torreSemArma.problemas.length === 0, `${torreSemArma.tocados.join(' ')} | ${torreSemArma.problemas.join('; ')}`)
-  // o Coliseu (ideia do usuário, 9/12), a primeira habilidade na arena: a torre corre sacando o martelo (sem arma, uma
-  // marreta surge nas costas), pula e acerta o peito da peça, que voa longe; a arena vira coliseu, as colunas sobem, a
-  // torre arranca as correntes do chão, estica, puxa e as colunas tombam em cima da peça, que afunda com elas
-  const COLISEU = ['arena:abre', 'anime:brilho', 'coliseu:salta', 'coliseu:acerta', 'coliseu:muralha', 'coliseu:pousa', 'coliseu:ergue', 'coliseu:arranca', 'coliseu:estica', 'coliseu:range', 'coliseu:tomba', 'coliseu:esmaga', 'coliseu:afunda', 'arena:fecha']
+  // o Coliseu (ideia do usuário, 9/12), no próprio tabuleiro (10/12): a torre corre sacando o martelo (sem arma, uma
+  // marreta surge nas costas) enquanto a muralha e as colunas sobem do chão, pula e acerta o peito da peça, que voa longe
+  // (no rumo que cabe no tabuleiro); a torre arranca as correntes do chão, estica, puxa e as colunas tombam em cima da
+  // peça, que afunda com elas
+  const COLISEU = ['anime:brilho', 'coliseu:muralha', 'coliseu:ergue', 'coliseu:salta', 'coliseu:acerta', 'coliseu:pousa', 'coliseu:arranca', 'coliseu:estica', 'coliseu:range', 'coliseu:tomba', 'coliseu:esmaga', 'coliseu:afunda']
   const coliseu = await capturar('coliseu', { ...COM_TORRE, vestir: { r: { golpe: 'coliseu' } }, vigiar: true })
-  conferir('coliseu: a arena, o pulo com o martelo, o voo, as colunas, as correntes e o esmagamento', naOrdem(coliseu.tocados, COLISEU) && coliseu.tocados.includes('marreta:saca') && coliseu.problemas.length === 0, `${coliseu.tocados.join(' ')} | ${coliseu.problemas.join('; ')}`)
-  conferir('no coliseu, a peça voa longe e afunda no chão', coliseu.caminho.andou > 2.5 && coliseu.caminho.baixo < -0.3, JSON.stringify(coliseu.caminho))
+  conferir('coliseu: a muralha e as colunas subindo, o pulo com o martelo, o voo, as correntes e o esmagamento', naOrdem(coliseu.tocados, COLISEU) && coliseu.tocados.includes('marreta:saca') && coliseu.problemas.length === 0, `${coliseu.tocados.join(' ')} | ${coliseu.problemas.join('; ')}`)
+  conferir('no coliseu, a peça voa longe e afunda no chão', coliseu.caminho.andou > 1.5 && coliseu.caminho.baixo < -0.3, JSON.stringify(coliseu.caminho))
   const coliseuComMachado = await capturar('coliseu com o machado', { ...COM_TORRE, vestir: { r: { arma: 'machado', golpe: 'coliseu' } } })
   conferir('com o machado, o coliseu continua valendo (sem o corte do machado)', naOrdem(coliseuComMachado.tocados, COLISEU) && !coliseuComMachado.tocados.includes('machado:corte') && coliseuComMachado.problemas.length === 0, `${coliseuComMachado.tocados.join(' ')} | ${coliseuComMachado.problemas.join('; ')}`)
   await h('forcarGolpeSemArma', null)
