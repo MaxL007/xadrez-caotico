@@ -115,7 +115,7 @@ try {
   const deBrancas = await h(ana, 'contarConquistas', [partida('ascensao-b', comAscensao, 'w', 'EM_ANDAMENTO')])
   const dePretas = await h(ana, 'contarConquistas', [partida('ascensao-p', comAscensao, 'b', 'EM_ANDAMENTO')])
   conferir('as conquistas contam as ascensões de quem joga', deBrancas.ascensoes === 1 && dePretas.ascensoes === 0, `${deBrancas.ascensoes} / ${dePretas.ascensoes}`)
-  conferir('as partidas finalizadas saíram da tela inicial', (await ana.getByText('Partidas Finalizadas').count()) === 0)
+  conferir('as partidas finalizadas saíram da tela inicial', (await ana.getByText('Partidas finalizadas').count()) === 0)
   await botao(ana, 'Perfil').click()
   await ana.getByText('Entre na sua conta para ter ID').waitFor()
   conferir('as partidas começam recolhidas', (await ana.locator('[data-historico]').count()) === 0 && (await ana.getByRole('button', { name: /^Partidas \(/ }).getAttribute('aria-expanded')) === 'false')
@@ -399,7 +399,7 @@ try {
   await botao(ana, 'Perfil').click()
   await ana.locator('[data-meu-id]').waitFor()
   await ana.locator('[data-saldo-perfil]').waitFor()
-  conferir('o perfil mostra o saldo de óticoins', (await ana.locator('[data-saldo-perfil]').innerText()).includes('10 Óticoins'), await ana.locator('[data-saldo-perfil]').innerText())
+  conferir('o perfil mostra o saldo de óticoins', (await ana.locator('[data-saldo-perfil]').innerText()).includes('10 óticoins'), await ana.locator('[data-saldo-perfil]').innerText())
   conferir('o resumo das conquistas mostra quantas saíram e a mais perto de sair', (await ana.locator('[data-resumo-das-conquistas]').innerText()).includes('Conquistas (') && (await ana.locator('[data-resumo-das-conquistas] [data-mais-perto] [data-progresso-conquista]').count()) === 1, await ana.locator('[data-resumo-das-conquistas]').innerText())
   // o "Ver todas" abre a tela do atalho; o convite agora é o patamar I da conquista Amigos: o tracinho dele fica marcado
   await ana.locator('[data-ver-conquistas]').click()
@@ -511,7 +511,7 @@ try {
 
   await abrirAmigos(ana)
   await botao(ana, 'Ver perfil').click()
-  await ana.getByText(`Entre Vocês: Você 0, ${nomeBia} 1, Empates 0`).waitFor()
+  await ana.getByText(`Entre vocês: você 0, ${nomeBia} 1, empates 0`).waitFor()
   conferir('o perfil mostra o placar entre os dois', true)
   await botao(ana, 'Partida amistosa').click()
   await botao(ana, 'Pretas').click()

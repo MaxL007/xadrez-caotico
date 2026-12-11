@@ -188,7 +188,7 @@ try {
   // o prêmio ou o aviso de sem prêmio: o que vier diz o que aconteceu
   await page.locator('[data-premio], [data-sem-premio]').first().waitFor({ timeout: 20000 })
   const naTaca = await page.locator('[data-premio], [data-sem-premio]').first().innerText()
-  conferir('com vaga na hora, a taça mostra o prêmio da vitória', naTaca.includes('+1 Pela Vitória'), naTaca)
+  conferir('com vaga na hora, a taça mostra o prêmio da vitória', naTaca.includes('+1 pela vitória'), naTaca)
 
   const semVaga = await novaConta(`Blitz cheia ${sufixo}`)
   const vitoria = (id) => ({ store: 'xadrezPartidas', dados: { id, jogador: 'x', ...MATE, status: 'FINALIZADA', resultado: 'Você venceu (xeque-mate)', dificuldade: 'facil', criadaEm: Date.now(), atualizadaEm: Date.now() } })
