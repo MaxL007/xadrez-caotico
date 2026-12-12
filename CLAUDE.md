@@ -397,10 +397,10 @@ momentos com a análise.
   (`renderOrder` negativo), e a vítima é desenhada antes da tampa pra continuar à vista dentro do buraco. As rachaduras
   vão rentes ao tampo (`altura` 0,001), senão aparecem por cima do buraco.
 
-  O símbolo (`emblemas.ts`) é a terceira versão do desenho do usuário (21/11): dois elos abertos no meio, um de frente
-  pro outro, com as pontas em seta, e os quatro pares de arcos em volta. Tudo sai dos traços pretos da imagem (1254 px,
-  centro 626,5 e 595,5, escala 1/875): os arcos como traços de pincel de grossura igual (`traco`), e os elos pelo
-  contorno de cada um, seguido pixel a pixel e simplificado (`contorno`).
+  O símbolo (`emblemas.ts`) é a quarta versão do desenho do usuário (12/12, no lugar da de 21/11): dois elos sextavados
+  abertos no meio, um de frente pro outro, com o estouro de riscos entre eles e as estrelas de quatro pontas no eixo; os
+  anéis em elipse em cima e embaixo e os arcos dos lados. Traçado da imagem pixel a pixel, com os vãos brancos de dentro
+  (`pecas/desenhos/puxao.json`, 93 partes, com `tracado`, bisel fino como o da Dempsey).
 
   A base do som é o segundo áudio que o usuário mandou (22/11, "Puxão Universal"; o primeiro, o "Banshō Ten'in" do
   Pain dublado, virou uma entoação de quatro sílabas, trocada por este). O arquivo não entra no jogo, que é público e
@@ -448,9 +448,10 @@ momentos com a análise.
     quem sentiu) e dá uma sacudida curta, de quem tenta se recompor sem cair. Os socos seguidos somam, e cada um pesa mais
     que o anterior (`socosNaCabeca`); o tranco pro lado ficou menor, pra cabeça ir pra trás se ver.
 
-  O símbolo é a segunda versão do desenho do usuário (21/11): duas luvas de boxe de frente, cada uma com o ∞ no dorso.
-  É desenho de contorno, então cada parte preta sai da imagem com os buracos brancos de dentro (o contorno seguido pixel
-  a pixel e simplificado), em `pecas/desenhos/dempsey.json`, com um bisel fino (`extrudarFino`) pra não fechar os vãos
+  O símbolo é a terceira versão do desenho do usuário (12/12, no lugar da de 21/11): duas luvas de boxe se encontrando
+  no meio, cada uma com o ∞ no dorso, as faíscas do choque entre elas e os anéis de vento em volta. É desenho de
+  contorno, então cada parte preta sai da imagem com os buracos brancos de dentro (o contorno seguido pixel a pixel e
+  simplificado), em `pecas/desenhos/dempsey.json`, com `tracado` e um bisel fino (`extrudarFino`) pra não fechar os vãos
   estreitos do punho.
 
   Fica em `combate/dempseyRoll.ts` (as duas peças, por cima do clipe, desfeito e refeito no laço como o puxão). As fotos
@@ -758,10 +759,11 @@ momentos com a análise.
   - a rainha fica um instante com as palmas pra frente e volta.
 
   Fica em `combate/empurraoUniversal.ts`; os sons são `empurrao:carrega`, `empurrao:solta` e `empurrao:estouro`. O
-  símbolo (`EMBLEMAS.empurrao`): a imagem do usuário é de mangá (retícula, gradiente, brilho), então foi redesenhada em
-  traço cheio de aço, com a mesma composição e as proporções medidas nela. A bolha de vento é uma meia cúpula no chão,
-  com o núcleo de luz e os raios; em volta, cinco setas pra fora (165°, 128°, 90°, 52° e 15°), os riscos de velocidade
-  e as faíscas. Fotos: `SO=empurrao,empurrao-de-lado node testes/fotos-armas.mjs`.
+  símbolo (`EMBLEMAS.empurrao`) é a segunda imagem do usuário (12/12, no lugar da redesenhada da imagem de mangá de
+  21/11): a bolha de vento, uma meia cúpula no chão com o núcleo de luz e os raios, as cinco setas pra fora com os
+  riscos de velocidade, as nuvens, as estrelas de quatro pontas e a linha do chão. Traçado da imagem pixel a pixel
+  (`pecas/desenhos/empurrao.json`, com `tracado`, bisel fino como o da Dempsey). Fotos:
+  `SO=empurrao,empurrao-de-lado node testes/fotos-armas.mjs`.
 - Os blocos de habilidade (pedido do usuário): até três habilidades na mesma peça, e na captura quem joga escolhe qual
   usar.
   - O 1º bloco é grátis; o 2º custa 50 e o 3º, 70 óticoins, uma vez por peça (`peça:bloco:2`, `peça:bloco:3`, preços em
@@ -879,8 +881,9 @@ momentos com a análise.
    brancas), o Euler tirado do quaternion vem espelhado (x e z em π), e o `rotation.y` que o lance põe depois virava a
    peça ao contrário (a torre branca corria de costas pra casa depois do Coliseu, visto pelo usuário em 10/12). O
    `virarRPG` lê o rumo pelo quaternion (`rumoDaPeca`).
-4. **Símbolo** em `EMBLEMAS` (`pecas/emblemas.ts`). Para um desenho do usuário, `traco` monta cada traço de pincel a
-   partir dos pontos dele.
+4. **Símbolo** em `EMBLEMAS` (`pecas/emblemas.ts`). Para um desenho do usuário: `node scripts/ferramentas/tracar-desenho.mjs
+   imagem.png src/tabuleiro/pecas/desenhos/<nome>.json` e `tracado(desenho, quadro)` (o centro do JSON e a escala, uns
+   1/820). Todas as partes saem numa malha só (`extrudarFino` com a lista de formas): um desenho por símbolo na Loja.
 5. **Textos** `personalizacao.opcao.<nome>` e `personalizacao.habilidade.<nome>` nos três idiomas, e os sons em
    `SONS`.
 6. **Testes:**
