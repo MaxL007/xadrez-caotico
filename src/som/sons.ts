@@ -184,6 +184,11 @@ function sino(s: Saida, freq: number, dur: number, vol: number, inicio = 0) {
   for (const [multiplo, ganho, duracao] of parciais) tom(s, { freq: freq * multiplo, dur: dur * duracao, vol: vol * ganho, inicio, ataque: 0.002 })
 }
 
+/** A corrente: `quantos` elos tilintando, um depois do outro (`passo` s entre eles), em tons que não se repetem. */
+function elos(s: Saida, quantos: number, inicio: number, passo: number, vol: number) {
+  for (let i = 0; i < quantos; i++) sino(s, 2600 + ((i * 523) % 1400), 0.05, vol * (1 - (0.4 * i) / quantos), inicio + i * passo)
+}
+
 /** Corda dedilhada (koto): ataque seco e brilho que some antes do grave. */
 function corda(s: Saida, freq: number, dur: number, vol: number, inicio = 0) {
   tom(s, { tipo: 'triangle', freq, dur, vol, inicio, ataque: 0.003 })
@@ -555,6 +560,58 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sopro(s, { dur: 0.04, vol: 0.2, freq: 3200, q: 3 })
     sino(s, 2900, 0.25, 0.03, 0.01)
     return 0.3
+  },
+  // a Ceifadora (pedido do usuário, 12/12): a corrente tilintando ao sair do cinto e o raspão da foice
+  'ceifadora:saca': (s) => {
+    sopro(s, { ataque: 0.03, dur: 0.26, vol: 0.2, freq: 1500, ate: 3800, q: 2.4 })
+    elos(s, 6, 0.02, 0.045, 0.03)
+    sino(s, 2100, 0.3, 0.035, 0.24)
+    return 0.6
+  },
+  // cada meia volta do giro: o vento da foice passando e a corrente chiando
+  'ceifadora:gira': (s) => {
+    sopro(s, { ataque: 0.09, dur: 0.16, vol: 0.18, freq: 380, ate: 1400, q: 1.6 })
+    sopro(s, { inicio: 0.05, ataque: 0.04, dur: 0.12, vol: 0.06, freq: 4200, q: 5 })
+    elos(s, 2, 0.06, 0.07, 0.018)
+    return 0.32
+  },
+  // a foice sai: o assobio longo e a corrente desenrolando atrás
+  'ceifadora:solta': (s) => {
+    sopro(s, { ataque: 0.02, dur: 0.32, vol: 0.24, freq: 900, ate: 3600, q: 2.2 })
+    tom(s, { freq: 1900, ate: 1200, ataque: 0.02, dur: 0.28, vol: 0.025 })
+    elos(s, 9, 0.03, 0.03, 0.025)
+    return 0.45
+  },
+  // engancha na peça: o baque seco e o metal vibrando
+  'ceifadora:crava': (s) => {
+    pancada(s, 190, 100, 0.08, 0.36)
+    sopro(s, { dur: 0.05, vol: 0.2, freq: 2800, q: 3 })
+    sino(s, 1700, 0.35, 0.035, 0.01)
+    return 0.4
+  },
+  // o corte: o chiado da lâmina atravessando e o baque, com o anel do metal
+  'ceifadora:corta': (s) => {
+    sopro(s, { ataque: 0.01, dur: 0.1, vol: 0.24, freq: 2200, ate: 6200, q: 2 })
+    pancada(s, 160, 60, 0.26, 0.5, 0.05)
+    sopro(s, { inicio: 0.05, ataque: 0.005, dur: 0.3, vol: 0.18, freq: 3600, ate: 500, q: 4 })
+    sino(s, 1240, 0.6, 0.045, 0.05)
+    return 0.75
+  },
+  // a foice cravando no tabuleiro: a pancada na madeira, a lasca e a corrente caindo frouxa
+  'ceifadora:chao': (s) => {
+    pancada(s, 120, 48, 0.24, 0.55)
+    sopro(s, { dur: 0.08, vol: 0.18, filtro: 'lowpass', freq: 1300 })
+    sopro(s, { inicio: 0.01, dur: 0.05, vol: 0.12, freq: 3000, q: 2 })
+    elos(s, 7, 0.06, 0.035, 0.02)
+    return 0.55
+  },
+  // o puxão da corrente e a foice voltando: o tranco, os elos correndo e o vento
+  'ceifadora:recolhe': (s) => {
+    pancada(s, 240, 160, 0.05, 0.18)
+    sopro(s, { inicio: 0.04, ataque: 0.06, dur: 0.3, vol: 0.16, freq: 1200, ate: 500, q: 1.8 })
+    elos(s, 10, 0.03, 0.03, 0.024)
+    sino(s, 2300, 0.25, 0.03, 0.4)
+    return 0.7
   },
   'golpe:p': (s) => {
     sopro(s, { ataque: 0.05, dur: 0.1, vol: 0.2, freq: 900, ate: 3600, q: 1.2 })

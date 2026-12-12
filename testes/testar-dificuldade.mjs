@@ -60,7 +60,10 @@ try {
   // sem partida em andamento, o botão grande da tela inicial ("Jogar") é o novo jogo
   await page.locator('[data-novo-jogo]').click()
   await page.getByRole('heading', { name: 'Com qual peça você quer jogar?' }).waitFor()
-  const opcoes = await page.locator('[data-dificuldade] [role=radio]').allInnerTexts()
+  const opcoes = await page.locator('[data-dificuldade] [role=radio]').evaluateAll((botoes) => botoes.map((b) => b.getAttribute('aria-label')))
+  // cada dificuldade mostra o que a vitória paga (pedido do usuário, 12/12: o difícil 5 e o Mestre 7)
+  const premios = await page.locator('[data-dificuldade] [data-premio]').allInnerTexts()
+  conferir('cada dificuldade mostra o prêmio: 1, 2, 5 e 7', premios.map((p) => p.trim()).join(',') === '+1,+2,+5,+7', premios.join(','))
   conferir('o novo jogo pergunta a dificuldade: fácil, intermediário, difícil e mestre', opcoes.join('|') === 'Fácil|Intermediário|Difícil|Mestre', opcoes.join('|'))
   conferir('começa marcado no intermediário', (await page.getByRole('radio', { name: 'Intermediário' }).getAttribute('aria-checked')) === 'true')
   await page.getByRole('radio', { name: 'Fácil' }).click()

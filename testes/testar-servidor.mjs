@@ -841,8 +841,8 @@ try {
   conferir('a mesma vitória não paga duas vezes', deNovoFacil?.pagas?.length === 0 && deNovoFacil.jaPagas.includes('vitoria-facil') && deNovoFacil.oticoins === antesDasVitorias + 1)
   const varias = (await receberVitorias(['vitoria-dificil', 'derrota-media', 'vitoria-antiga', 'vitoria-em-andamento', 'nao-existe'])).json
   conferir(
-    'vitória no difícil paga 3; derrota, partida sem dificuldade, em andamento ou que não existe não pagam',
-    varias?.pagas?.length === 1 && varias.pagas[0].id === 'vitoria-dificil' && varias.pagas[0].oticoins === 3 && varias.oticoins === antesDasVitorias + 4,
+    'vitória no difícil paga 5; derrota, partida sem dificuldade, em andamento ou que não existe não pagam',
+    varias?.pagas?.length === 1 && varias.pagas[0].id === 'vitoria-dificil' && varias.pagas[0].oticoins === 5 && varias.oticoins === antesDasVitorias + 6,
     JSON.stringify(varias),
   )
   conferir('a vitória de outra conta não paga', (await receberVitorias(['vitoria-facil'], bia.token)).json?.pagas?.length === 0)

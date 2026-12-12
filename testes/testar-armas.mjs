@@ -128,6 +128,23 @@ try {
     naOrdem(kunai.tocados, ['kunai:saca', 'kunai:arremessa', 'kunai:crava']) && !kunai.tocados.includes('katana:saca') && !kunai.tocados.includes('espada:saca') && kunai.problemas.length === 0,
     `${kunai.tocados.join(' ')} | ${kunai.problemas.join('; ')}`,
   )
+  // a Ceifadora (12/12): o peão gira com ela; com a casa de trás ocupada, usa dali: a foice desce no arco cortando a peça,
+  // crava no chão e volta (dxe3, a dama em d1)
+  const semCeifadoraDaKatana = (r) => !r.tocados.includes('katana:saca') && !r.tocados.includes('espada:saca') && r.problemas.length === 0
+  const ceifadora = await capturar('ceifadora de perto', { pgn: '1. Nf3 e5 2. a3 e4 3. a4 e3', de: 'd2', para: 'e3', vestir: { p: { arma: 'ceifadora' } } })
+  conferir(
+    'a Ceifadora de perto: o peão gira, a foice corta a peça, crava no chão e volta pra mão (sem o som da katana nem da espada)',
+    naOrdem(ceifadora.tocados, ['ceifadora:saca', 'ceifadora:gira', 'ceifadora:solta', 'ceifadora:corta', 'ceifadora:chao', 'ceifadora:recolhe']) && !ceifadora.tocados.includes('ceifadora:crava') && semCeifadoraDaKatana(ceifadora),
+    `${ceifadora.tocados.join(' ')} | ${ceifadora.problemas.join('; ')}`,
+  )
+  // com as casas de trás livres, o sorteio do lance (casaDoRecuo; neste, d3) o faz recuar e usar de longe: a foice
+  // voa, engancha entre o ombro e o pescoço e ele puxa, cortando
+  const ceifadoraDeLonge = await capturar('ceifadora de longe', { ...COM_PEAO, vestir: { p: { arma: 'ceifadora' } } })
+  conferir(
+    'a Ceifadora de longe: o peão recua, gira, arremessa, a foice engancha, corta e volta',
+    naOrdem(ceifadoraDeLonge.tocados, ['ceifadora:saca', 'ceifadora:gira', 'ceifadora:solta', 'ceifadora:crava', 'ceifadora:corta', 'ceifadora:recolhe']) && !ceifadoraDeLonge.tocados.includes('ceifadora:chao') && semCeifadoraDaKatana(ceifadoraDeLonge),
+    `${ceifadoraDeLonge.tocados.join(' ')} | ${ceifadoraDeLonge.problemas.join('; ')}`,
+  )
   await h('forcarGolpeSemArma', 'socos')
   const semArma = await capturar('sem arma', { ...COM_PEAO, vestir: {} })
   conferir('sem arma, não há som de saque', !semArma.tocados.some((s) => s.endsWith(':saca')), semArma.tocados.join(' '))

@@ -43,7 +43,8 @@
       "nenhuma",
       "katana",
       "espada",
-      "kunai"
+      "kunai",
+      "ceifadora"
     ],
     "r": [
       "nenhuma",
@@ -134,6 +135,7 @@
       "arma:katana": 35,
       "arma:espada": 30,
       "arma:kunai": 30,
+      "arma:ceifadora": 70,
       "golpe:retalhamento": 80,
       "golpe:dempsey": 300,
       "golpe:espiral": 250

@@ -117,6 +117,24 @@ try {
     vestir: { p: { arma: 'katana', golpe: 'retalhamento' } },
     momentos: [['iaido:desliza', 380, 'iaido-postura.png'], ['iaido:expira', 450, 'iaido-vapor.png'], ['katana:saca', 40, 'iaido-saque.png'], ['katana:gira', 60, 'iaido-giro.png']],
   })
+  // a Ceifadora (12/12): de perto (a dama atrás do peão), o giro com a foice na corrente, o parafuso, o arco por cima,
+  // o corte e a foice cravada no chão; de longe (o sorteio do d5xc6 o faz recuar pra d3), os pulinhos pra trás, o
+  // arremesso, o gancho no ombro e o corte
+  await fotografar('ceifadora', {
+    pgn: '1. Nf3 e5 2. a3 e4 3. a4 e3',
+    de: 'd2',
+    para: 'e3',
+    camera: [3.4, -80, 60],
+    vestir: { p: { arma: 'ceifadora' } },
+    momentos: [['ceifadora:gira', 60, 'ceifadora-giro.png'], ['chute:ar', 200, 'ceifadora-parafuso.png'], ['ceifadora:solta', 150, 'ceifadora-arco.png'], ['ceifadora:corta', 40, 'ceifadora-corte.png'], ['ceifadora:chao', 200, 'ceifadora-cravada.png'], ['ceifadora:recolhe', 250, 'ceifadora-volta.png']],
+  })
+  await fotografar('ceifadora-longe', {
+    ...PEAO,
+    camera: [4.6, -70, 58],
+    alvo: 'd4',
+    vestir: { p: { arma: 'ceifadora' } },
+    momentos: [['ceifadora:saca', 900, 'ceifadora-recua.png'], ['ceifadora:solta', 120, 'ceifadora-arremesso.png'], ['ceifadora:crava', 80, 'ceifadora-gancho.png'], ['ceifadora:corta', 60, 'ceifadora-rasgo.png']],
+  })
   // o livro de magia do bispo (30/11): flutuando ao lado dele, abrindo na frente, as folhas virando e o feitiço
   await fotografar('livro', {
     ...BISPO,

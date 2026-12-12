@@ -821,7 +821,7 @@ async function guardarProgresso(pedido: Request, env: Ambiente) {
 }
 
 /** Vitória contra a máquina paga pela dificuldade em que foi jogada (no modo normal e na blitz, igual). */
-const PREMIO_DA_VITORIA: Record<string, number> = { facil: 1, intermediario: 2, dificil: 3, mestre: 5 }
+const PREMIO_DA_VITORIA: Record<string, number> = { facil: 1, intermediario: 2, dificil: 5, mestre: 7 }
 /** Recompensas de óticoins por vitória que uma conta recebe em 60 minutos, somando todos os modos. */
 const RECOMPENSAS_POR_HORA = 3
 const VITORIAS_POR_PEDIDO = 20

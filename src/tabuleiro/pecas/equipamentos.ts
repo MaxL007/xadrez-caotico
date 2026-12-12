@@ -5,6 +5,7 @@ import { criarLivro, livroSozinho, type Livro } from './livroFlutuante'
 import { linhaDaBainhaDaKatana, type LinhaDaBainha } from './bainha'
 import { ARMAS_DA_TORRE, matrizNasCostasDaTorre, pedacosDaArmaDaTorre, raioDoCaboDaTorre } from './armasDaTorre'
 import { CAPA_NAS_COSTAS, fundoDoTalabarte, geometriaDaPresilha, geometriaDoTalabarte, type Talabarte } from './suporteNasCostas'
+import { CABO as CABO_DA_CEIFADORA, ceifadoraSozinha, elosEmEspiral, geometriaDoElo, pecasDaCeifadora, pecasDoAro, type PecaDaArma } from './ceifadora'
 
 // Armaduras e armas da personalização. Todas as peças têm o mesmo corpo e o mesmo esqueleto do Mixamo, em
 // pose de braços abertos: as medidas abaixo são as desse corpo, no espaço do modelo (frente em +Z, braço
@@ -712,6 +713,65 @@ function kunaiNaMao(s: 1 | -1, lado: Lado): Parte[] {
 }
 const kunaisNasMaos = () => porLado(kunaiNaMao)
 
+// --- a Ceifadora do peão (pedido do usuário, 12/12, da imagem dele): a foice na mão direita, a corrente enrolada no pulso
+// e o aro atrás dele; guardada, enfiada no cinto do lado esquerdo (na linha da bainha da katana), com a corrente
+// enrolada no cabo e o aro pendurado. As peças são as de pecas/ceifadora.ts, no referencial dela (o pé do cabo na origem,
+// o cabo pra +X, a lâmina pra -Y) ----------------------------------------------------------------------------------
+
+/** A foice na mão direita, como a espada: o pé do cabo no pulso, o cabo na mão ao longo do braço, e a lâmina curvando
+ * pra frente (+Z, na pose de ligação), com o fio virado pro cabo. */
+const CEIFADORA_NA_MAO = new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0)).setPosition(-0.3325, Y_MAO, 0.006)
+/** O aro atrás do pulso, achatado contra ele. */
+const ARO_NA_MAO = new THREE.Matrix4().compose(new THREE.Vector3(-0.302, Y_MAO, -0.036), new THREE.Quaternion(), new THREE.Vector3(0.8, 0.8, 0.8))
+
+const pecasNaMatriz = (pecas: PecaDaArma[], matriz: THREE.Matrix4, osso: Osso, camada: Camada): Parte[] => pecas.map(({ geo, papel }) => ({ geo, papel, osso, pos: [0, 0, 0], matriz, camada }))
+
+/** Os elos de uma corrente, juntos numa geometria só. */
+function elosJuntos(matrizes: THREE.Matrix4[]): THREE.BufferGeometry {
+  const elo = geometriaDoElo().index ? geometriaDoElo().toNonIndexed() : geometriaDoElo()
+  const geos = matrizes.map((m) => elo.clone().applyMatrix4(m))
+  for (const g of geos) g.deleteAttribute('uv')
+  return mergeGeometries(geos) as THREE.BufferGeometry
+}
+
+function ceifadoraNaMao(): Parte[] {
+  const pulso = elosEmEspiral(new THREE.Vector3(-0.316, Y_MAO, 0), new THREE.Vector3(1, 0, 0), 0.026, 2.2, 0.026)
+  return [
+    ...pecasNaMatriz(pecasDaCeifadora(), CEIFADORA_NA_MAO, 'RightHand', 'naMao'),
+    { geo: elosJuntos(pulso), papel: 'coroa', osso: 'RightForeArm', pos: [0, 0, 0], matriz: new THREE.Matrix4(), camada: 'naMao' },
+    ...pecasNaMatriz(pecasDoAro(), ARO_NA_MAO, 'RightForeArm', 'naMao'),
+  ]
+}
+
+/** A Ceifadora guardada no cinto, do lado esquerdo, na linha da bainha da katana: a cabeça na frente do cinto, o cabo
+ * descendo pra trás, a lâmina curvando pra fora e pra baixo, por fora da coxa; a corrente enrolada no pé do cabo e o aro
+ * pendurado embaixo dele. */
+function ceifadoraNaCintura(cabo: THREE.Vector3, ponta: THREE.Vector3): Parte[] {
+  const rumo = cabo.clone().sub(ponta).normalize()
+  const fora = new THREE.Vector3(1, -0.35, 0.15)
+  const lamina = fora.addScaledVector(rumo, -fora.dot(rumo)).normalize()
+  const y = lamina.clone().negate()
+  const z = new THREE.Vector3().crossVectors(rumo, y)
+  const cabeca = cabo.clone().add(new THREE.Vector3(0.022, 0.006, 0.004))
+  const pe = cabeca.clone().addScaledVector(rumo, -CABO_DA_CEIFADORA)
+  const foice = new THREE.Matrix4().makeBasis(rumo, y, z).setPosition(pe)
+  const enrolada = elosEmEspiral(pe.clone().addScaledVector(rumo, 0.028), rumo, 0.017, 2.6, 0.034)
+  const aro = new THREE.Matrix4().makeBasis(rumo.clone().negate(), z, y.clone().negate()).setPosition(pe.clone().addScaledVector(rumo, -0.04).add(new THREE.Vector3(0.012, 0, 0)))
+  aro.multiply(new THREE.Matrix4().makeScale(0.8, 0.8, 0.8))
+  return [
+    ...pecasNaMatriz(pecasDaCeifadora(), foice, 'Hips', 'naBainha'),
+    { geo: elosJuntos(enrolada), papel: 'coroa', osso: 'Hips', pos: [0, 0, 0], matriz: new THREE.Matrix4(), camada: 'naBainha' },
+    ...pecasNaMatriz(pecasDoAro(), aro, 'Hips', 'naBainha'),
+  ]
+}
+
+/** A Ceifadora vestida: onde a foice fica na mão (do referencial dela pro espaço do modelo, preso ao osso da mão direita)
+ * e o aro, pro golpe (combate/ceifadora.ts) tirar a foice solta de onde ela está. */
+export interface CeifadoraDoPeao {
+  naMao: THREE.Matrix4
+  aroNaMao: THREE.Matrix4
+}
+
 /** As bolsas de kunai, uma em cada coxa (pedido do usuário, 29/11: bolsas próprias pra guardar as kunais): presas
  * por duas tiras de couro em volta da perna, a bolsa por fora com a tampa e a fivela, e a kunai guardada dentro, com o
  * cabo e o anel pra fora, um pouco inclinados pra fora (é por eles que o peão saca). */
@@ -1347,6 +1407,15 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     const linha = linhaDaBainha(malhas)
     if (linha) partes.push(...daParte([...espadaNaMao(), ...espadaNaBainha(linha.cabo, linha.ponta)], 'arma'))
   }
+  // a Ceifadora: na mão direita quando o peão saca, no cinto quando guarda (no lugar da katana, como a espada)
+  delete grupo.userData.ceifadoraDoPeao
+  if (tipo === 'p' && arma === 'ceifadora') {
+    const linha = linhaDaBainha(malhas)
+    if (linha) {
+      partes.push(...daParte([...ceifadoraNaMao(), ...ceifadoraNaCintura(linha.cabo, linha.ponta)], 'arma'))
+      grupo.userData.ceifadoraDoPeao = { naMao: CEIFADORA_NA_MAO.clone(), aroNaMao: ARO_NA_MAO.clone() } satisfies CeifadoraDoPeao
+    }
+  }
   // as duas kunais: uma em cada mão quando o peão saca, nas bolsas das coxas quando guarda (no lugar da katana, como a espada)
   if (tipo === 'p' && arma === 'kunai') partes.push(...daParte([...kunaisNasMaos(), ...kunaisNasBolsas(), ...kunaisNaBandoleira(escolha('peito') === 'brasao')], 'arma'))
 
@@ -1440,6 +1509,8 @@ export function equipamentoSozinho(tipo: string, parte: string, opcao: string, m
     if (tipo === 'p' && opcao === 'espada') partes = espadaNaMao()
     // a kunai: o par, cruzado (vai nas duas mãos)
     else if (tipo === 'p' && opcao === 'kunai') return parDeKunais(materiais)
+    // a Ceifadora: a foice, a corrente caindo numa volta e o aro, como na imagem
+    else if (tipo === 'p' && opcao === 'ceifadora') return ceifadoraSozinha(materiais)
     // o livro de magia: meio aberto, a capa e as páginas à vista
     else if (tipo === 'b' && opcao === 'livro') return livroSozinho(materiais)
     // a katana, em pé: a ponta pra cima, com a saya do lado

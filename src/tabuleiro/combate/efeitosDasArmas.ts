@@ -190,13 +190,21 @@ export function despedacar(cena: THREE.Object3D, peca: THREE.Object3D, aoTermina
 // Machado — a peça cortada ao meio: a metade de cima escorrega pelo corte e tomba, e as duas somem
 // ---------------------------------------------------------------------------------------------------------------
 
-export function cortarAoMeio(cena: THREE.Object3D, peca: THREE.Object3D, rumo: { x: number; z: number }, aoTerminar: () => void) {
+/** O plano de um corte escolhido por quem corta (a Ceifadora corta pelo plano do arco dela): a normal pra cima (a parte
+ * de cima é a que cai) e um ponto dele, no mundo. */
+export interface PlanoDoCorte {
+  normal: THREE.Vector3
+  ponto: THREE.Vector3
+}
+
+export function cortarAoMeio(cena: THREE.Object3D, peca: THREE.Object3D, rumo: { x: number; z: number }, aoTerminar: () => void, corte?: PlanoDoCorte) {
   const altura = alturaDa(peca)
   const tamanho = Math.hypot(rumo.x, rumo.z) || 1
   const frente = new THREE.Vector3(rumo.x / tamanho, 0, rumo.z / tamanho)
-  // o corte é diagonal, de cima pra baixo na direção do golpe
-  const normal = new THREE.Vector3(0, 1, 0).addScaledVector(frente, -0.45).normalize()
-  const pontoDoCorte = peca.position.clone().add(new THREE.Vector3(0, altura * 0.5, 0))
+  // o corte é diagonal, de cima pra baixo na direção do golpe (ou o plano de quem cortou)
+  const normal = corte ? corte.normal.clone().normalize() : new THREE.Vector3(0, 1, 0).addScaledVector(frente, -0.45).normalize()
+  const pontoDoCorte = corte ? corte.ponto.clone() : peca.position.clone().add(new THREE.Vector3(0, altura * 0.5, 0))
+  const alturaDoCorte = Math.max(0.1 * peca.scale.y, pontoDoCorte.y - peca.position.y)
   const planoDeCima = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, pontoDoCorte)
   const planoDeBaixo = planoDeCima.clone().negate()
 
@@ -227,10 +235,14 @@ export function cortarAoMeio(cena: THREE.Object3D, peca: THREE.Object3D, rumo: {
 
   const inicio = deCima.position.clone()
   const giroInicial = deCima.quaternion.clone()
-  // escorrega pela inclinação do corte, pra frente, e tomba pro lado do golpe
-  const escorrega = new THREE.Vector3().crossVectors(normal, new THREE.Vector3().crossVectors(frente, normal)).normalize()
-  const eixoDoTombo = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), frente).normalize()
-  const pivo = pontoDoCorte.clone().addScaledVector(frente, 0.1 * peca.scale.x)
+  // escorrega pela inclinação do corte, pra frente, e tomba pro lado do golpe; no plano de quem cortou, ladeira abaixo
+  const cima = new THREE.Vector3(0, 1, 0)
+  const ladeira = cima.clone().multiplyScalar(-1).addScaledVector(normal, normal.y)
+  const pelaLadeira = corte !== undefined && new THREE.Vector3(ladeira.x, 0, ladeira.z).lengthSq() > 1e-4
+  const tombaPara = pelaLadeira ? new THREE.Vector3(ladeira.x, 0, ladeira.z).normalize() : frente
+  const escorrega = pelaLadeira ? ladeira.normalize() : new THREE.Vector3().crossVectors(normal, new THREE.Vector3().crossVectors(frente, normal)).normalize()
+  const eixoDoTombo = new THREE.Vector3().crossVectors(cima, tombaPara).normalize()
+  const pivo = pontoDoCorte.clone().addScaledVector(tombaPara, 0.1 * peca.scale.x)
   // as duas metades ficam um tempo à vista: a de cima escorrega, tomba e cai no tabuleiro, a de baixo continua em pé
   animar(
     2000,
@@ -242,7 +254,7 @@ export function cortarAoMeio(cena: THREE.Object3D, peca: THREE.Object3D, rumo: {
       const giro = new THREE.Quaternion().setFromAxisAngle(eixoDoTombo, suave(cai) * 1.45)
       deCima.position.copy(inicio).sub(pivo).applyQuaternion(giro).add(pivo)
       deCima.position.addScaledVector(escorrega, desliza * 0.2 * peca.scale.x)
-      deCima.position.y -= cai * cai * (altura * 0.5 - 0.07 * peca.scale.y)
+      deCima.position.y -= cai * cai * (alturaDoCorte - 0.07 * peca.scale.y)
       deCima.quaternion.copy(giro).multiply(giroInicial)
       deCima.updateMatrixWorld(true)
       planoDeCima.copy(planoLocal).applyMatrix4(deCima.matrixWorld)

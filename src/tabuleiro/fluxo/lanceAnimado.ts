@@ -20,6 +20,7 @@ import { anelDeImpacto, estouroDeRiscos, faisca, respingos } from '../combate/ef
 import { nocautear, sacudir } from '../combate/nocaute'
 import { lancarFeiticoDoLivro } from '../combate/feiticoDoLivro'
 import { arremessarKunais } from '../combate/kunaiArremessada'
+import { casaDoRecuo, usarACeifadora } from '../combate/ceifadora'
 import { massaDaPeca } from '../sensacao/realismo'
 import { squareToPosPeca } from '../casas'
 import { ALCANCE_GOLPE, animarAtaqueEspada, animarImpacto, type EstiloAtaque } from '../combate/golpes'
@@ -440,13 +441,21 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // de longe: a habilidade que não sai do lugar e os poderes (rei, dama e bispo com arma); o resto vai até a vítima.
       // Jogam a vítima pela força os golpes simples e a Dempsey Roll; as armas com efeito próprio, não
       const habilidadeDeLonge = habilidade ? HABILIDADES[habilidade].alcance === 'aDistancia' : false
-      // a kunai do peão também é de longe: arremessada (pedido do usuário, 29/11)
-      const deLonge = habilidade ? habilidadeDeLonge : ehRPG && armaNoGolpe !== 'nenhuma' && (['b', 'q', 'k'].includes(tipoAtacante) || (tipoAtacante === 'p' && armaNoGolpe === 'kunai'))
+      // a kunai do peão também é de longe: arremessada (pedido do usuário, 29/11); a Ceifadora também (12/12): ele gira no
+      // lugar e a foice vai até a peça na ponta da corrente
+      const deLonge = habilidade ? habilidadeDeLonge : ehRPG && armaNoGolpe !== 'nenhuma' && (['b', 'q', 'k'].includes(tipoAtacante) || (tipoAtacante === 'p' && (armaNoGolpe === 'kunai' || armaNoGolpe === 'ceifadora')))
+      // a Ceifadora com as casas de trás do peão livres: um sorteio (pelo lance, igual em todo aparelho) o faz recuar até
+      // duas casas e usar de lá, de longe (pedido do usuário, 12/12: a captura do peão é sempre na vizinha); senão, dali
+      const casaRecuo =
+        tipoAtacante === 'p' && ehRPG && armaNoGolpe === 'ceifadora' && !habilidade && casaOrigem
+          ? casaDoRecuo(casaOrigem, corAtacante, (casa) => Boolean(chess.get(casa as Square)), `${chess.history().length}:${casaOrigem}${casaDestino}`)
+          : null
+      const recuoDaCeifadora = casaRecuo ? squareToPosPeca(casaRecuo as Square) : undefined
       // o cavalo de lança vem a galope e para no alcance dela (pedido do usuário): espeta pelo peito, puxa, e a vítima cai
       const comLanca = tipoAtacante === 'n' && ehRPG && armaNoGolpe === 'lanca' && !habilidade
       const paradaDoCavalo = comLanca ? paradaDaLanca(atacante, vitima) : undefined
       const comEfeitoProprio =
-        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaNoGolpe) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || habilidade === 'coliseu' || comLanca
+        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaNoGolpe) || (armaNoGolpe === 'ceifadora' && !habilidade) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || habilidade === 'coliseu' || comLanca
       // os socos e o chute (sem arma, ou escolhidos na captura): o cavalo luta com as patas
       const lutaDeMaos = ehRPG && tipoAtacante !== 'n' && !habilidade && armaNoGolpe === 'nenhuma'
       // a arena da habilidade (cena/arenaDaHabilidade.ts): a que pede um campo maior que o tabuleiro (`arena: true` no
@@ -456,7 +465,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // a luta, do jeito de sempre: na hora, ou com a arena já aberta (as peças ficam onde estão, só o resto some)
       const lutar = () => {
         sensacao.comecarLuta(
-          areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao', parada: paradaDoCavalo ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', coliseu: habilidade === 'coliseu', salto: lutaDeMaos }),
+          areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao' || (armaNoGolpe === 'ceifadora' && !habilidade), recuo: recuoDaCeifadora, giro: armaNoGolpe === 'ceifadora' && !habilidade ? 0.85 : undefined, parada: paradaDoCavalo ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', coliseu: habilidade === 'coliseu', salto: lutaDeMaos }),
           peso,
           tomDaTroca(andamento.capturasSeguidas),
         )
@@ -632,7 +641,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         // com arma, rei, dama e bispo atacam à distância (cada arma com o seu poder); peão e torre vão até a
         // vítima e golpeiam com a arma
         // (a habilidade que chega aqui é de perto, o retalhamento: com as kunais, ele vai até a vítima e corta com elas)
-        const aDistancia = ehRPG && !semArma && !habilidade && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k' || (tipoAtacante === 'p' && armaNoGolpe === 'kunai'))
+        const aDistancia = ehRPG && !semArma && !habilidade && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k' || (tipoAtacante === 'p' && (armaNoGolpe === 'kunai' || armaNoGolpe === 'ceifadora')))
         /** A luta de mãos com uma arma na mão: a do bispo, da rainha e do rei vai pras costas até a peça chegar na casa
          * (as do peão vão pra bainha e pras bolsas, embainharAntes; a da torre já mora nas costas e só sai no golpe). */
         const armaPrasCostas = () => {
@@ -752,6 +761,70 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           return
         }
 
+        /** O golpe da Ceifadora; false se ela não está na mão (o golpe de sempre vale no lugar). */
+        const ceifar = () => {
+          pararRPG(atacante)
+          const cor = materiaisPorFaccao[corAtacante].brilho.color
+          const direcaoDoCorte = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }
+          // o lance segue com a peça cortada fora e a Ceifadora guardada (a guarda que não termina não segura o lance)
+          let falta = 2
+          const umaParte = () => {
+            falta--
+            if (falta === 0 && vigente()) {
+              removerVitima()
+              seguirParaDestino()
+            }
+          }
+          let guardou = false
+          const guardada = () => {
+            if (guardou) return
+            guardou = true
+            umaParte()
+          }
+          virarSuave(vitima, rumoEntre(posVitima, atacante.position), 450)
+          return usarACeifadora(atacante, vitima, scene, cor, () => vigente() && sequenciaRPGValida(atacante, senha), {
+            aoGirar: (numero) => tocarSom('ceifadora:gira', 0, 0.9 + 0.05 * numero),
+            aoSaltar: () => tocarSom('chute:ar'),
+            aoPousar: () => tocarUmPasso(tipoAtacante, true),
+            aoSoltar: (deLonge) => {
+              tocarSom('ceifadora:solta')
+              if (deLonge) sensacao.socoNaCamera(1.5, 200)
+            },
+            aoPrender: (ponto, rumo) => {
+              tocarSom('ceifadora:crava')
+              faisca(scene, ponto, 0xffffff, 0.35 * vitima.scale.x, 180)
+              respingos(scene, ponto, rumo.clone().negate().setY(0.4).normalize(), 0.008 * vitima.scale.x)
+            },
+            aoCortar: (corte) => {
+              tocarSom('ceifadora:corta')
+              faisca(scene, corte.ponto, 0xffffff, 0.5 * vitima.scale.x, 220)
+              anelDeImpacto(scene, corte.ponto, corte.normal, cor, 0.3 * vitima.scale.x, 260)
+              estouroDeRiscos(scene, corte.ponto, 10, 0.16 * vitima.scale.x, cor)
+              sensacao.linhasDeFoco(corte.ponto, 280)
+              depoisDoCongelamento(impacto(1, false), () => {
+                if (vigente()) cortarAoMeio(scene, vitima, direcaoDoCorte, umaParte, corte)
+              })
+              comemorarAliadas()
+            },
+            aoBaterNoChao: (onde) => {
+              tocarSom('ceifadora:chao')
+              animarImpacto(scene, onde.x, onde.z)
+              rachadurasNoTabuleiro(scene, onde.x, onde.z, 0.55, 1100)
+              tremerTabuleiro(scene, 0.035, 220)
+            },
+            aoRecolher: () => tocarSom('ceifadora:recolhe'),
+            aoTerminar: () => {
+              if (!vigente()) return
+              if (!sequenciaRPGValida(atacante, senha)) {
+                guardada()
+                return
+              }
+              guardarEspadaRPG(atacante, senha, guardada)
+              setTimeout(guardada, 1800)
+            },
+          }, recuoDaCeifadora)
+        }
+
         const golpear = () => {
           // a habilidade de perto: o atacante já chegou na vítima com a arma na mão
           if (habilidade) {
@@ -838,6 +911,11 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
             })
             return
           }
+          // a Ceifadora (combate/ceifadora.ts, pedido do usuário, 12/12): o peão gira no lugar com ela, duas voltas e o
+          // parafuso; até duas casas a foice desce no arco até o chão, cortando a peça, e mais longe é arremessada,
+          // engancha entre o ombro e o pescoço e ele puxa, rasgando. A peça cortada cai em duas (`cortarAoMeio`, no
+          // plano do corte) e o lance segue com ela fora e a Ceifadora guardada
+          if (tipoAtacante === 'p' && ehRPG && armaNoGolpe === 'ceifadora' && ceifar()) return
           const direcaoGolpe = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }
           const alvo = vitima.position.clone().add(new THREE.Vector3(0, 0.45 * vitima.scale.y, 0))
           const corPoder = materiaisPorFaccao[corAtacante].brilho.color
@@ -926,8 +1004,9 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         // vítima, a base baixa com a mão no cabo, um palmo da lâmina pra fora, o fôlego fundo com o vapor saindo da boca e
         // o saque de uma vez; com a katana já na mão, o saque de sempre não faz nada e ele segue
         const comIaido = ehRPG && tipoAtacante === 'p' && habilidade === 'retalhamento' && armaDoPeao === 'katana' && podeFazerIaido(atacante)
-        if (!comIaido && espadaDoPeao && !espadaDoPeao.fora && (armaDoPeao === 'katana' || armaDoPeao === 'espada' || armaDoPeao === 'kunai')) {
-          tocarSom(armaDoPeao === 'katana' ? 'katana:saca' : armaDoPeao === 'kunai' ? 'kunai:saca' : 'espada:saca', espadaDoPeao.segundoSaque)
+        if (!comIaido && espadaDoPeao && !espadaDoPeao.fora && (armaDoPeao === 'katana' || armaDoPeao === 'espada' || armaDoPeao === 'kunai' || armaDoPeao === 'ceifadora')) {
+          const somDoSaque = armaDoPeao === 'katana' ? 'katana:saca' : armaDoPeao === 'kunai' ? 'kunai:saca' : armaDoPeao === 'ceifadora' ? 'ceifadora:saca' : 'espada:saca'
+          tocarSom(somDoSaque, espadaDoPeao.segundoSaque)
         }
         const sacar = (depois: () => void) => {
           if (!comIaido) {

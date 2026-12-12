@@ -44,18 +44,21 @@ export interface AreaDaLuta {
  * Os pontos de uma captura que têm de aparecer: as duas peças inteiras (do chão ao alto), o lugar onde quem bate de perto
  * para e, quando o golpe joga a vítima, onde ela cai. `deLonge`: o golpe não sai do lugar (poderes, Puxão). No `jeito`:
  * `alto`, o golpe sobe acima de quem ataca (a hélice do Puxão); `parada`, a que distância da vítima quem vai até ela
- * para (o cavalo de lança para no alcance dela); `praFora`, a vítima voa alto pra fora do tabuleiro (o Empurrão).
+ * para (o cavalo de lança para no alcance dela); `praFora`, a vítima voa alto pra fora do tabuleiro (o Empurrão);
+ * `recuo`, quem ataca recua até ali antes do golpe e golpeia de lá (a Ceifadora); `giro`, o raio do que gira em volta de
+ * quem ataca (a foice na corrente).
  */
 export function areaDaLuta(
   atacante: THREE.Object3D,
   vitima: THREE.Object3D,
   deLonge: boolean,
   joga: boolean,
-  jeito: { alto?: boolean; parada?: number; praFora?: boolean; espiral?: boolean; caixao?: boolean; trovao?: boolean; salto?: boolean; coliseu?: boolean } = {},
+  jeito: { alto?: boolean; parada?: number; praFora?: boolean; espiral?: boolean; caixao?: boolean; trovao?: boolean; salto?: boolean; coliseu?: boolean; recuo?: { x: number; z: number }; giro?: number } = {},
 ): AreaDaLuta {
   const distanciaDaParada = jeito.parada ?? 0.45
   const alturaDe = (peca: THREE.Object3D) => Math.max(0.5, new THREE.Box3().setFromObject(peca).max.y)
-  const a = new THREE.Vector3(atacante.position.x, 0, atacante.position.z)
+  const daCasa = new THREE.Vector3(atacante.position.x, 0, atacante.position.z)
+  const a = jeito.recuo ? new THREE.Vector3(jeito.recuo.x, 0, jeito.recuo.z) : daCasa
   const v = new THREE.Vector3(vitima.position.x, 0, vitima.position.z)
   const rumo = v.clone().sub(a)
   const distancia = rumo.length()
@@ -67,6 +70,13 @@ export function areaDaLuta(
   // de longe, quem ataca fica onde está; de perto, a luta é na casa da vítima: quem bate para na frente dela (a câmera
   // espera ele lá, em vez de mostrar o caminho)
   if (deLonge) pontos.push(...corpo(a, alturaA))
+  // de onde ele sai pra recuar
+  if (jeito.recuo) pontos.push(...corpo(daCasa, alturaA))
+  // o que gira em volta dele, dos dois lados
+  if (jeito.giro) {
+    const deLado = new THREE.Vector3(-rumo.z, 0, rumo.x).multiplyScalar(jeito.giro)
+    pontos.push(a.clone().add(deLado).setY(0.6), a.clone().sub(deLado).setY(0.6), a.clone().addScaledVector(rumo, -jeito.giro).setY(0.6))
+  }
   else pontos.push(...corpo(v.clone().addScaledVector(rumo, -distanciaDaParada), alturaA))
   // o soco e a voadora acabam num pulo: quem bate sobe acima da altura dele, e na voadora o corpo deita pra trás dos pés,
   // que acertam o peito da vítima
@@ -149,6 +159,7 @@ const PESO_DA_ARMA: Record<string, number> = {
   katana: 0.85,
   espada: 0.95,
   kunai: 0.8,
+  ceifadora: 0.9,
   cajado: 0.9,
   cristal: 0.95,
   livro: 0.95,

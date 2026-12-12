@@ -69,7 +69,7 @@ export async function contarPartidas(partidas: PartidaXadrez[]): Promise<Contage
 }
 
 /** Óticoins por vitória contra a máquina, pela dificuldade (o servidor paga o mesmo). */
-export const PREMIO_DA_VITORIA: Record<Dificuldade, number> = { facil: 1, intermediario: 2, dificil: 3, mestre: 5 }
+export const PREMIO_DA_VITORIA: Record<Dificuldade, number> = { facil: 1, intermediario: 2, dificil: 5, mestre: 7 }
 
 const chaveDasVitoriasPagas = (usuario: string) => `xadrezCaotico:vitoriasPagas:${usuario}`
 

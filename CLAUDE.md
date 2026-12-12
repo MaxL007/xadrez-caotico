@@ -893,7 +893,7 @@ momentos com a análise.
      (`habilidadesIncompletas`).
 - Toda peça começa sem arma: as armas aparecem só em quem liberou e vestiu. O adversário online veste o que comprou, e a
   máquina veste o sorteio da partida (ver abaixo).
-  Peão: katana, espada ou kunai. Torre: marreta, machado (lâmina em meia-lua) ou maça. Cavalo: lança. Bispo: cajado ou livro de
+  Peão: katana, espada, kunai ou Ceifadora. Torre: marreta, machado (lâmina em meia-lua) ou maça. Cavalo: lança. Bispo: cajado ou livro de
   magia. Rainha: cristal ou lua. Rei: cetro. (Pedido do usuário, 30/11: o cajado ficou só do bispo e o cristal só da rainha;
   a migração 0018 tirou as compras que deixaram de existir, todas vindas de conquistas, sem óticoin paga, devolvendo o que
   tivesse sido pago, e desvestiu quem as usava. O cajado de sempre da rainha e do rei, que vem no modelo, fica escondido.)
@@ -925,6 +925,47 @@ momentos com a análise.
   do ombro esquerdo ao quadril direito, com a fivela e três kunais de lâmina pra baixo (`kunaisNaBandoleira`; por cima
   da couraça quando ela está vestida), e as bolsas das coxas são maiores, com a tampa dourada. O expositor mostra o par cruzado
   em X (`parDeKunais`), pra ficar claro que são duas. Pesa 0,8 no golpe que pesa.
+- A Ceifadora do peão (pedido do usuário, 12/12, com a imagem dele; `p:arma:ceifadora`, 70 óticoins): a foice curta
+  dourada com a coroa de espinhos no dorso e o cabo enrolado, presa pelo pé do cabo a uma corrente com o aro de lâminas
+  na outra ponta (`pecas/ceifadora.ts`: o referencial da foice tem o pé do cabo na origem, o cabo em +X até a cabeça,
+  `CABO`, e a lâmina pendurada em -Y, com o fio virado pro cabo). Na mão direita, a lâmina pra baixo, a corrente
+  enrolada no pulso e o aro atrás dele; guardada, no cinto, no lugar da katana (as camadas `naMao`/`naBainha`, como a
+  espada). Nas cores da peça: a foice e as lâminas do aro na coroa, o fio na lâmina, o cabo e o anel do aro no detalhe, os
+  cravos e o enrolado do cabo no brilho; a
+  corrente é de elos instanciados (`elosPelaLinha`, cada um virado 90° do anterior). O expositor a mostra como na imagem
+  (`ceifadoraSozinha`).
+  - O golpe é de longe (`aDistancia`, como as kunais), em `combate/ceifadora.ts`, por cima do clipe e no relógio do jogo
+    (desfeito e refeito no laço, como o iaido). A foice da mão some e uma solta (`foiceSoltaDaCeifadora`) faz o golpe,
+    com o aro na palma e a corrente do aro ao pé do cabo; no fim a solta volta pro lugar da da mão e as duas trocam.
+  - O giro: duas voltas de preparação e a terceira, o parafuso da capoeira (o salto girando, o corpo inclinado, a perna
+    direita chutando e a esquerda recolhida). O braço direito estendido de lado e a foice na ponta da corrente, atrasada
+    em relação à mão, a corrente saindo de 0,2 a 0,5 e o giro acelerando (`giroEm`), com o rastro de luz e o vento a
+    cada meia volta.
+  - O recuo (pedido do usuário, 12/12: a captura do peão é sempre na casa vizinha, e o arremesso nunca aparecia): com as
+    casas de trás do peão livres (até duas, em seguida), um sorteio decide se ele usa dali ou recua todas elas e usa de
+    lá (`casaDoRecuo`, metade das vezes). O sorteio sai do lance (o número dele e as casas, num hash), pra dar o mesmo
+    na partida online dos dois lados e no replay, sem guardar nada. Ele recua em pulinhos pra trás, um por casa, sem
+    tirar os olhos da vítima (agacha, os pés no chão e os joelhos dobrando; no ar, as pernas recolhidas), com a
+    Ceifadora na mão, e gira de lá. A câmera inclui a casa de onde ele sai e o giro em volta (`recuo` e `giro` em
+    `areaDaLuta`), e o lance o leva de lá pra casa.
+  - Até duas casas (`PERTO`): terminando o giro, ele ergue a mão e a foice
+    passa por cima e desce num arco inclinado (`INCLINACAO_DO_ARCO`) até o chão. A corrente estica até a cabeça da foice
+    passar no peito da vítima (o osso `Spine2`): quanto mais longe, mais comprida. A peça é cortada no plano do arco e
+    a foice crava no tabuleiro (as rachaduras); ele puxa a corrente e ela volta pra mão.
+  - Mais longe (depois do recuo): ele a arremessa no fim do terceiro giro, ela voa com a corrente
+    esticando, engancha entre o ombro e o pescoço (entre os ossos `Neck` e o ombro do lado da mão dele, o `GANCHO` da
+    lâmina ali), ele puxa e ela rasga o corpo na diagonal até o quadril do outro lado, e volta.
+  - A peça cortada cai em duas pelo `cortarAoMeio` do machado, que aceita o plano do corte (`PlanoDoCorte`: a parte de
+    cima escorrega ladeira abaixo e tomba pro lado dela). O lance segue com a peça fora e a Ceifadora guardada (ou 1,8 s
+    depois de começar a guardar).
+
+  Os sons são `ceifadora:saca`, `:gira`, `:solta`, `:crava`, `:corta`, `:chao` e `:recolhe` (os elos tilintando são
+  `elos`, em sons.ts). Pesa 0,9 no golpe que pesa, e o retalhamento com ela corta com a foice. A câmera inclui o alto do
+  arco (`alto` em `areaDaLuta`). Conferido fora do navegador, nas brancas e nas pretas: os dois ramos (perto e longe), o
+  recuo de uma e de duas casas, o sorteio (metade das vezes, variando de lance pra lance), o corte, a volta pra mão, a
+  peça virada pra vítima no fim e o lance cortado no meio sem deixar nada. Fotos:
+  `SO=ceifadora,ceifadora-longe node testes/fotos-armas.mjs`; `testar-armas` confere os sons na ordem nos dois ramos (o
+  dxe3 com a dama atrás, de perto; o d5xc6, que o sorteio faz recuar pra d3, de longe).
 - A katana é feita em código (pedido do usuário, 30/11: "siga o padrão de uma katana"; a do modelo era larga e afinava
   até a ponta, como uma cimitarra, com o cabo curto). A lâmina estreita de largura quase igual, com a curva leve pro dorso
   (sori) e a ponta angulada (kissaki); a habaki, a tsuba redonda, o cabo longo (um terço da lâmina) trançado em
@@ -1159,7 +1200,9 @@ momentos com a análise.
   Menu) mostra o nome e o título embaixo, contra a máquina e contra amigos; na partida online, a sala lê o título dos
   dois junto com a vestimenta (`titulos` na fotografia), e o amigo vê o seu embaixo do "Contra <nome>". Título novo:
   o grupo em `titulos`, o texto `titulo.<id>` nos três idiomas e publicar o servidor.
-- Vitória contra a máquina paga pela dificuldade: 1 no fácil, 2 no intermediário, 3 no difícil e 5 no Mestre (`POST /vitorias/receber`,
+- Vitória contra a máquina paga pela dificuldade: 1 no fácil, 2 no intermediário, 5 no difícil e 7 no Mestre (pedido do
+  usuário, 12/12; eram 3 e 5; `PREMIO_DA_VITORIA`, no aparelho e no servidor; a escolha do novo jogo mostra o de cada
+  uma) (`POST /vitorias/receber`,
   tabela `vitorias_pagas`). O servidor confere a partida salva na conta (terminada, vencida, com dificuldade) e paga cada
   uma uma vez só. A blitz paga igual. O aparelho manda ao abrir o menu, as mais antigas primeiro.
 - No máximo 3 recompensas por hora, somando os modos (`RECOMPENSAS_POR_HORA`, nos dois lados; as conquistas ficam fora
@@ -1511,6 +1554,13 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
   aviso; o usuário pediu a parte de baixo limpa. Instalado, o jogo abre sem barras (`display: fullscreen` no manifest;
   no iPhone vale como `standalone`). A situação da partida, o convite esperando o amigo, o pedido de empate e a revanche
   ficam embaixo; o menu no canto de cima. Não há botão de som na partida (fica nas Configurações).
+- A escolha do novo jogo (`EscolhaDoNovoJogo.tsx`, redesenhada a pedido do usuário, 12/12) segue as cores do jogo, como
+  a pergunta do nível: o cartão escuro com a borda e o fio dourados. A dificuldade em quatro cartões, cada um com a força
+  em tracinhos e o prêmio da vitória (a óticoin e o `PREMIO_DA_VITORIA`, `data-premio`); o modo num seletor de duas
+  metades (o infinito e o raio) e os ritmos embaixo; a cor em dois cartões com o peão de marfim e o de ébano ("Você
+  começa", "Você responde"). Cada escolha tem a explicação numa caixa embaixo (o prêmio também). O nome acessível dos
+  botões continua sendo só o nome ("Fácil", "Brancas", pelo `aria-label`), que os testes procuram; o
+  `testar-dificuldade` lê os nomes pelo `aria-label` e confere os prêmios.
 - O fim da partida aparece no centro (`ResultadoDaPartida.tsx`): na vitória, uma taça 3D com renderizador próprio, na
   resolução da tela e transparente, pra não depender da qualidade do tabuleiro.
 - A aba de lances (`PainelDeLances.tsx`) é uma lingueta na borda direita, com uma coluna pra cada lado.

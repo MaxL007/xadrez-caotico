@@ -100,7 +100,7 @@ function retalhar(c: CapturaComHabilidade) {
   const cortes = 4
   let feitos = 0
   const corDoCorte = corDoBrilho(c)
-  const comLamina = ['katana', 'espada', 'kunai'].includes(String(c.atacante.userData.arma ?? 'nenhuma'))
+  const comLamina = ['katana', 'espada', 'kunai', 'ceifadora'].includes(String(c.atacante.userData.arma ?? 'nenhuma'))
   const energia = comLamina ? null : laminaDeEnergia(c.atacante, corDoCorte)
   const apagarEnergia = () => {
     if (!energia) return
