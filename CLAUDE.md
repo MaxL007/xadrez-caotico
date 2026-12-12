@@ -340,6 +340,30 @@ momentos com a análise.
   O expositor mostra o símbolo da habilidade (`src/tabuleiro/pecas/emblemas.ts`), não a arma: o do retalhamento é o desenho do
   usuário, três órbitas cruzadas (faixas achatadas e inclinadas, que de frente ficam grossas nas pontas como pincel) e
   dois cortes em crescente por cima. A compra continua sendo o item `p:golpe:retalhamento`.
+- O iaido do retalhamento com a katana (pedido do usuário, 12/12, com a imagem de um peão samurai). Fica em
+  `combate/iaido.ts`: as poses vão por cima do clipe, desfeitas e refeitas no laço, como a lança do cavalo.
+  - Antes de ir até a vítima (`comIaido`, em lanceAnimado), o peão vira pra ela e carrega a habilidade
+    (`posturaDoIaido`, 3,2 s): a base baixa e larga, o pé esquerdo à frente e o corpo virado (a saya pro lado da vítima),
+    o tronco um pouco à frente; a mão direita no cabo e a esquerda segurando a saya perto da boca.
+  - Um palmo da lâmina sai (`UM_POUCO`) correndo pela curva da saya: um círculo do raio do sori (`raioDaCurva`).
+  - Ele inspira fundo (o peito, os ombros e a cabeça sobem) e solta o ar devagar, com o vapor saindo da boca (sprites
+    `texturaBrilho` brancos).
+  - O "ma": parado, tremendo em dois, com o brilho de anime na lâmina.
+  - O saque inteiro, e daí ele segue como sempre.
+  - Depois do golpe que decide, ele gira a katana duas vezes na mão, do lado do corpo (`girarAKatana`), e a guarda. O
+    lance segue (`c.fim`) só com a katana guardada e a peça desfeita, ou 1,8 s depois de começar a guardar.
+
+  A katana da mão é a de sempre: a mão vai aonde o cabo está, pela conta da pele. `vestirPeca` guarda em
+  `userData.katanaDoPeao` a katana na mão e na saya, no espaço do modelo. O saque inteiro não dá pra fazer pela curva:
+  o braço do peão (0,195) é mais curto que a lâmina (0,28). Ele é como no anime: o clarão na boca da saya e o arco do
+  corte, a katana some 100 ms e volta já fora. O clipe `Desembainhar` entra por baixo a partir de 0,98 s, já com a
+  lâmina fora, e termina na mesma base. No giro, a katana da mão some e uma cópia solta (`katanaSolta`, fora do
+  esqueleto, nas cores da peça) gira em volta da pegada; no fim as duas coincidem.
+
+  Os sons são `iaido:desliza`, `iaido:inspira`, `iaido:expira` e `katana:gira`. Conferido fora do navegador, nas
+  brancas e nas pretas: a katana segue a saya sem erro, a mão alcança o cabo (0,17 do braço de 0,195), o fluxo vai até o
+  `fim` e o lance cortado no meio não deixa nada pra trás. `testar-armas` confere os sons e a katana guardada no fim.
+  Fotos: `SO=iaido node testes/fotos-armas.mjs`.
 - A rainha tem o Puxão Universal (`q:golpe:puxao`, 500 óticoins), da descrição e do desenho do usuário, e ele vale com
   ou sem arma. Na captura ela não anda até a vítima, e a execução segue a mecânica de movimento do anime (pedido do
   usuário): o corpo inteiro das duas peças, de pose em pose, as poses paradas tremendo "em dois" (12 desenhos por

@@ -108,6 +108,15 @@ try {
     momentos: [['maca:espinhos', 60, 'maca-cavalo-golpe.png'], ['maca:espinhos', 350, 'maca-cavalo-foge.png'], ['maca:espinhos', 700, 'maca-cavalo-pula.png'], ['maca:espinhos', 1300, 'maca-cavaleiro-preso.png']],
   })
   await fotografar('retalhamento', { ...PEAO, vestir: { p: { arma: 'katana', golpe: 'retalhamento' } }, momentos: [['retalho:corte', 40, 'retalho-corte.png'], ['retalho:pedacos', 200, 'retalho-pedacos.png'], ['retalho:pedacos', 900, 'retalho-caindo.png']] })
+  // o iaido do retalhamento com a katana (12/12): a postura com a lâmina saindo um pouco, o vapor da boca, o saque e o
+  // giro da katana depois dos cortes
+  await fotografar('iaido', {
+    ...PEAO,
+    camera: [2.6, -80, 66],
+    alvo: 'd5',
+    vestir: { p: { arma: 'katana', golpe: 'retalhamento' } },
+    momentos: [['iaido:desliza', 380, 'iaido-postura.png'], ['iaido:expira', 450, 'iaido-vapor.png'], ['katana:saca', 40, 'iaido-saque.png'], ['katana:gira', 60, 'iaido-giro.png']],
+  })
   // o livro de magia do bispo (30/11): flutuando ao lado dele, abrindo na frente, as folhas virando e o feitiço
   await fotografar('livro', {
     ...BISPO,

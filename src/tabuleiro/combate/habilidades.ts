@@ -13,6 +13,7 @@ import { massaDaPeca } from '../sensacao/realismo'
 import { abrirCratera, afundarNaCratera } from './cratera'
 import { anelDeImpacto, estouroDeRiscos, faisca, linhasDeVelocidade, rastroDeBrilho, redemoinhoDeAr, respingos } from './efeitosDeAnime'
 import { dempseyRoll } from './dempseyRoll'
+import { girarAKatana } from './iaido'
 import { empurraoUniversal } from './empurraoUniversal'
 import { espiralAbsoluto } from './espiralAbsoluto'
 import { caixaoDeAreia } from './caixaoDeAreia'
@@ -92,7 +93,9 @@ const meioDo = (peca: THREE.Object3D, altura = 0.45) => peca.position.clone().ad
 /** O retalhamento (peão, com ou sem arma): o brilho na lâmina e um instante parado, uma série de cortes rápidos (cada um
  * com o rastro e a faísca) e, com a lâmina já guardada, o golpe que decide: a peça se desfaz em pedaços. Com a katana, a
  * espada ou as kunais na mão, corta com elas; sem nenhuma, aparece na mão uma lâmina de energia, na cor da facção, que
- * some no fim (pedido do usuário, 30/11: a habilidade deixou de ser da katana). */
+ * some no fim (pedido do usuário, 30/11: a habilidade deixou de ser da katana). Com a katana, o lance começa pelo iaido
+ * (combate/iaido.ts, que já fez o brilho na lâmina) e, depois do golpe que decide, ele gira a katana duas vezes na mão
+ * antes de guardar; o lance segue quando ela está guardada e a peça já se desfez. */
 function retalhar(c: CapturaComHabilidade) {
   const cortes = 4
   let feitos = 0
@@ -115,12 +118,28 @@ function retalhar(c: CapturaComHabilidade) {
       tocarSom('retalho:pedacos')
       impactoDeAnime(c, meioDo(c.vitima))
       const ms = c.sentirImpacto(1, true)
+      // o lance segue com a peça desfeita e a katana guardada (a guarda que não terminar não segura o lance)
+      let falta = 2
+      const seguir = () => {
+        falta--
+        if (falta === 0 && c.vigente()) c.fim()
+      }
       depoisDoCongelamento(ms, () => {
         if (!c.vigente()) return
-        despedacar(c.cena, c.vitima, c.fim)
+        despedacar(c.cena, c.vitima, seguir)
       })
       c.comemorarAliadas()
-      guardarEspadaRPG(c.atacante, c.senha)
+      let guardou = false
+      const guardada = () => {
+        if (guardou) return
+        guardou = true
+        seguir()
+      }
+      const guardar = () => {
+        guardarEspadaRPG(c.atacante, c.senha, guardada)
+        window.setTimeout(guardada, 1800)
+      }
+      if (!girarAKatana(c.atacante, c.cena, corDoCorte, c.vigente, guardar)) guardar()
       return
     }
     feitos++
@@ -141,9 +160,12 @@ function retalhar(c: CapturaComHabilidade) {
     }, 170)
     if (!tocou) window.setTimeout(proximo, 300)
   }
-  // o brilho na mão da lâmina e o instante parado antes de o primeiro corte sair
-  const mao = c.atacante.getObjectByName('mixamorigRightHand') ?? c.atacante.getObjectByName('mixamorig:RightHand')
-  brilhoDeAnime(c, mao ? mao.getWorldPosition(new THREE.Vector3()) : meioDo(c.atacante, 0.62))
+  // o brilho na mão da lâmina e o instante parado antes de o primeiro corte sair (com a katana, o iaido já brilhou)
+  if (!c.atacante.userData.iaidoFeito) {
+    const mao = c.atacante.getObjectByName('mixamorigRightHand') ?? c.atacante.getObjectByName('mixamorig:RightHand')
+    brilhoDeAnime(c, mao ? mao.getWorldPosition(new THREE.Vector3()) : meioDo(c.atacante, 0.62))
+  }
+  delete c.atacante.userData.iaidoFeito
   window.setTimeout(proximo, 220)
 }
 

@@ -975,9 +975,55 @@ function katanaNaMao(base: BaseDaKatana): Parte[] {
 /** A katana guardada, na linha da bainha (bainha.ts): a saya da boca até a ponta, com o dorso pra baixo (no obi a
  * katana vai de fio pra cima), e o cabo pra fora da boca. */
 function katanaNaBainha(linha: LinhaDaBainha, comprimento: number): Parte[] {
-  const dorso = new THREE.Vector3(0, -1, 0).addScaledVector(linha.rumo, linha.rumo.y).normalize()
-  const base: BaseDaKatana = { origem: linha.boca.clone(), rumo: linha.rumo.clone(), dorso }
+  const base = baseNaBainha(linha)
   return [...naBase(sayaDaKatana(comprimento), 'Hips', base), ...naBase(caboDaKatana(), 'Hips', base, 'naBainha')]
+}
+
+function baseNaBainha(linha: LinhaDaBainha): BaseDaKatana {
+  const dorso = new THREE.Vector3(0, -1, 0).addScaledVector(linha.rumo, linha.rumo.y).normalize()
+  return { origem: linha.boca.clone(), rumo: linha.rumo.clone(), dorso }
+}
+
+/**
+ * Onde a katana do peão fica, no espaço do modelo (o da pose de ligação): na mão (presa ao osso da mão direita) e
+ * guardada (a boca da saya, presa ao quadril), no referencial da katana (x ao longo da lâmina, a guarda em 0; y pro
+ * dorso). O iaido do retalhamento (combate/iaido.ts) leva a mão até o cabo guardado e tira a lâmina pela curva da saya
+ * (`raioDaCurva`, o raio do círculo que o sori acompanha).
+ */
+export interface KatanaDoPeao {
+  naMao: THREE.Matrix4
+  naBainha: THREE.Matrix4
+  lamina: number
+  raioDaCurva: number
+  cabo: number
+}
+
+let katanaSoltaPronta: Map<Papel, THREE.BufferGeometry> | null = null
+
+/** A katana inteira (a lâmina, a habaki e o cabo) fora do esqueleto, no referencial dela, nas cores da peça: a que gira
+ * na mão no fim do retalhamento. As geometrias são feitas uma vez (juntas por papel); os materiais são os da peça. */
+export function katanaSolta(materiais: MateriaisDaPeca): THREE.Group {
+  if (!katanaSoltaPronta) {
+    const porPapel = new Map<Papel, THREE.BufferGeometry[]>()
+    for (const { geo, papel } of [...laminaDaKatana(), ...caboDaKatana()]) {
+      const lista = porPapel.get(papel) ?? []
+      lista.push(geo.index ? geo.toNonIndexed() : geo)
+      porPapel.set(papel, lista)
+    }
+    katanaSoltaPronta = new Map()
+    for (const [papel, geos] of porPapel) {
+      for (const geo of geos) geo.deleteAttribute('uv')
+      const junta = mergeGeometries(geos)
+      if (junta) katanaSoltaPronta.set(papel, junta)
+    }
+  }
+  const grupo = new THREE.Group()
+  for (const [papel, geo] of katanaSoltaPronta) {
+    const malha = new THREE.Mesh(geo, materiais[papel])
+    malha.castShadow = true
+    grupo.add(malha)
+  }
+  return grupo
 }
 
 // --- montaria do cavalo -----------------------------------------------------------------------------
@@ -1280,12 +1326,22 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
 
   // a katana do modelo sai sempre (30/11): a katana de agora é a feita em código
   const semKatana = tipo === 'p'
+  delete grupo.userData.katanaDoPeao
   if (tipo === 'p' && arma === 'katana') {
     const naMao = baseDaKatanaNaMao(malhas)
     const saya = malhas.find((m) => m.userData.material === 'BainhaKatana')
     const linha = saya ? linhaDaBainhaDaKatana(saya) : undefined
     const comprimento = linhaDaBainha(malhas)
-    if (naMao && linha && comprimento) partes.push(...daParte([...katanaNaMao(naMao), ...katanaNaBainha(linha, comprimento.ponta.distanceTo(linha.boca))], 'arma'))
+    if (naMao && linha && comprimento) {
+      partes.push(...daParte([...katanaNaMao(naMao), ...katanaNaBainha(linha, comprimento.ponta.distanceTo(linha.boca))], 'arma'))
+      grupo.userData.katanaDoPeao = {
+        naMao: matrizDaBase(naMao),
+        naBainha: matrizDaBase(baseNaBainha(linha)),
+        lamina: KATANA.lamina,
+        raioDaCurva: KATANA.lamina ** 2 / (2 * KATANA.sori),
+        cabo: KATANA.cabo,
+      } satisfies KatanaDoPeao
+    }
   }
   if (tipo === 'p' && arma === 'espada') {
     const linha = linhaDaBainha(malhas)

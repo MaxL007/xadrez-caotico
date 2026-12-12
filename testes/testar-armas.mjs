@@ -142,6 +142,16 @@ try {
     retalho.tocados.filter((s) => s === 'retalho:corte').length >= 3 && retalho.tocados.includes('retalho:pedacos') && retalho.problemas.length === 0,
     `${retalho.tocados.join(' ')} | ${retalho.problemas.join('; ')}`,
   )
+  // com a katana, o iaido antes (pedido do usuário, 12/12): a lâmina desliza um pouco, o fôlego e o saque; depois dos
+  // cortes, a katana gira na mão e volta pra bainha
+  conferir(
+    'com a katana, o iaido antes dos cortes e o giro depois, e ela termina guardada',
+    ['iaido:desliza', 'iaido:inspira', 'iaido:expira', 'katana:saca'].every((som) => retalho.tocados.includes(som)) &&
+      retalho.tocados.indexOf('iaido:expira') < retalho.tocados.indexOf('retalho:corte') &&
+      retalho.tocados.filter((s) => s === 'katana:gira').length >= 3 &&
+      (await h('katanasNaMao')) === 0,
+    retalho.tocados.join(' '),
+  )
   // o retalhamento vale com qualquer arma (30/11): com a espada, corta com ela; sem arma, com a lâmina de energia (sem socos)
   const retalhou = (r) => r.tocados.filter((s) => s === 'retalho:corte').length >= 3 && r.tocados.includes('retalho:pedacos') && r.problemas.length === 0
   const retalhoDeEspada = await capturar('retalhamento com espada', { ...COM_PEAO, vestir: { p: { arma: 'espada', golpe: 'retalhamento' } } })

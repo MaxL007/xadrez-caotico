@@ -12,6 +12,7 @@ import { type PartidaXadrez } from '../../dados/xadrezRepo'
 import { type Peca } from '../../conta/personalizacao'
 import { animarAscensao, virarSuave } from '../animacoes/cerimonias'
 import { estocarComLanca, paradaDaLanca } from '../combate/lancaDoCavalo'
+import { podeFazerIaido, posturaDoIaido } from '../combate/iaido'
 import { cavaloChegaEMontam, daMontaria, desfazerEquipamentos, doCavaleiro, encaixarEquipamentos, esconderPartes, partesVestidas, peaoCavaleiro } from '../animacoes/promocao'
 import { animarComemoracao, pararParaACaptura, voltarAoDescanso } from '../animacoes/gestos'
 import { animarPosicao, animarPosicaoRPG, deslocarRPG, pararRPG, pecaSaltaRPG, rumoEntre, virarRPG } from '../animacoes/movimento'
@@ -921,10 +922,25 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         // o som do saque cai no instante em que a lâmina deixa a bainha: o da katana, agudo; o da espada, mais grave
         const espadaDoPeao = atacante.userData.espadaRPG as EspadaRPG | undefined
         const armaDoPeao = atacante.userData.arma as string | undefined
-        if (espadaDoPeao && !espadaDoPeao.fora && (armaDoPeao === 'katana' || armaDoPeao === 'espada' || armaDoPeao === 'kunai')) {
+        // o retalhamento com a katana guardada começa no iaido (combate/iaido.ts, pedido do usuário, 12/12): virado pra
+        // vítima, a base baixa com a mão no cabo, um palmo da lâmina pra fora, o fôlego fundo com o vapor saindo da boca e
+        // o saque de uma vez; com a katana já na mão, o saque de sempre não faz nada e ele segue
+        const comIaido = ehRPG && tipoAtacante === 'p' && habilidade === 'retalhamento' && armaDoPeao === 'katana' && podeFazerIaido(atacante)
+        if (!comIaido && espadaDoPeao && !espadaDoPeao.fora && (armaDoPeao === 'katana' || armaDoPeao === 'espada' || armaDoPeao === 'kunai')) {
           tocarSom(armaDoPeao === 'katana' ? 'katana:saca' : armaDoPeao === 'kunai' ? 'kunai:saca' : 'espada:saca', espadaDoPeao.segundoSaque)
         }
-        sacarEspadaRPG(atacante, senha, () => {
+        const sacar = (depois: () => void) => {
+          if (!comIaido) {
+            sacarEspadaRPG(atacante, senha, depois)
+            return
+          }
+          virarRPG(atacante, rumoEntre(atacante.position, posVitima), () => {
+            if (!vigente() || !sequenciaRPGValida(atacante, senha)) return
+            pararRPG(atacante)
+            posturaDoIaido(atacante, scene, materiaisPorFaccao[corAtacante].brilho.color, () => vigente() && sequenciaRPGValida(atacante, senha), () => sacarEspadaRPG(atacante, senha, depois))
+          })
+        }
+        sacar(() => {
           if (!ehRPG) {
             golpear()
             return

@@ -502,6 +502,32 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sino(s, 5280, 0.9, 0.035, 0.3)
     return 1.8
   },
+  // o iaido do retalhamento (combate/iaido.ts): o polegar solta a guarda (o clique da boca da saya) e um palmo da lâmina
+  // desliza pra fora, devagar, com um fio de anel
+  'iaido:desliza': (s) => {
+    sopro(s, { dur: 0.008, vol: 0.16, freq: 3800, q: 4 })
+    tom(s, { freq: 2900, dur: 0.05, vol: 0.02 })
+    sopro(s, { inicio: 0.09, ataque: 0.1, dur: 0.28, vol: 0.12, freq: 3200, ate: 6400, q: 9 })
+    sino(s, 4400, 0.8, 0.025, 0.36)
+    return 1.2
+  },
+  // o ar entrando fundo: um chiado que sobe e cresce
+  'iaido:inspira': (s) => {
+    sopro(s, { ataque: 0.4, dur: 0.28, vol: 0.1, freq: 650, ate: 1500, q: 1.5 })
+    sopro(s, { ataque: 0.35, dur: 0.3, vol: 0.04, freq: 2600, ate: 3500, q: 2.5 })
+    return 0.75
+  },
+  // e saindo pela boca, longo e controlado: mais grave, descendo
+  'iaido:expira': (s) => {
+    sopro(s, { ataque: 0.12, dur: 0.78, vol: 0.11, freq: 1100, ate: 420, q: 1.1, sustenta: 0.6 })
+    sopro(s, { ataque: 0.1, dur: 0.6, vol: 0.03, freq: 2400, ate: 1500, q: 2 })
+    return 1
+  },
+  // a katana girando na mão: o ar cortado pela lâmina, a cada meia volta
+  'katana:gira': (s) => {
+    sopro(s, { ataque: 0.03, dur: 0.1, vol: 0.2, freq: 900, ate: 2800, q: 2.4 })
+    return 0.18
+  },
   // a espada larga saindo da bainha de couro: um arrasto mais grave e mais longo e um anel mais baixo
   'espada:saca': (s) => {
     sopro(s, { ataque: 0.05, dur: 0.44, vol: 0.27, freq: 700, ate: 2900, q: 2.2 })

@@ -27,6 +27,7 @@ import { atualizarPresencas, desfazerPosesDasPresencas } from './combate/presenc
 import { atualizarColiseus, desfazerPosesDosColiseus } from './combate/coliseu'
 import { atualizarEmpurroes, desfazerPosesDosEmpurroes } from './combate/empurraoUniversal'
 import { atualizarLancas, desfazerPosesDasLancas } from './combate/lancaDoCavalo'
+import { atualizarIaidos, desfazerPosesDosIaidos } from './combate/iaido'
 import { desesmaecer, esmaecer } from './cena/esmaecer'
 import { definirMenosMovimento, menosMovimento, type SensacaoDaPartida } from './sensacao/golpeQuePesa'
 import { passarQuadro } from './sensacao/relogioDoJogo'
@@ -1710,6 +1711,7 @@ export function ChessBoard3D() {
       // as poses saem na ordem contrária à que entraram (a última posta é a primeira tirada)
       desfazerInercia()
       desfazerPosturas()
+      desfazerPosesDosIaidos()
       desfazerPosesDosNocautes()
       desfazerPosesDosColiseus()
       desfazerPosesDasPresencas()
@@ -1740,6 +1742,7 @@ export function ChessBoard3D() {
       // a câmera diz que parte da muralha do Coliseu esmaece (a que fica na frente da luta)
       atualizarColiseus(agoraDoCorpo, camera)
       atualizarNocautes(agoraDoCorpo)
+      atualizarIaidos(agoraDoCorpo)
       atualizarPosturas(agora)
       // a inércia é a última pose: o tronco inclinando ao andar e balançando ao parar
       aplicarInercia(piecesGroup.children, congelado ? 0 : delta)
