@@ -442,6 +442,12 @@ try {
   conferir('a partida aparece na lista de quem jogou, com o resultado', naLista?.status === 'fim' && naLista.resultado === 'pretas' && naLista.minhaCor === 'b', JSON.stringify(naLista))
   conferir('e não aparece pra quem não jogou', !(await api('GET', '/salas', { token: tokenCaio })).json?.salas?.some((s) => s.codigo === codigo))
   conferir('nenhum identificador interno sai pro cliente', !JSON.stringify(retomada).includes(ana.usuario.id) && !JSON.stringify(retomada).includes(bia.usuario.id))
+  // o replay (12/12): os lances da partida terminada, só pra quem jogou
+  const replay = await api('GET', `/salas/${codigo}/replay`, { token: bia.token })
+  conferir('o replay traz os lances, a cor de quem pede e o resultado', replay.status === 200 && replay.json?.lances?.join(' ') === 'f3 e5 g4 Qh4#' && replay.json.minhaCor === 'b' && replay.json.resultado === 'pretas' && replay.json.brancas === ana.usuario.nome, JSON.stringify(replay.json))
+  conferir('o replay não tem identificador interno', !JSON.stringify(replay.json).includes(ana.usuario.id) && !JSON.stringify(replay.json).includes(bia.usuario.id))
+  conferir('o replay não sai pra quem não jogou', (await api('GET', `/salas/${codigo}/replay`, { token: tokenCaio })).status === 404)
+  conferir('nem sem sessão', (await api('GET', `/salas/${codigo}/replay`)).status === 401)
   brancas.fechar()
   voltou.fechar()
   conferir('sala encerrada não aceita gente nova', (await api('POST', `/salas/${codigo}/entrar`, { token: tokenCaio })).status === 409)
@@ -743,8 +749,15 @@ try {
   biaVendo.enviar({ ...lance('d8', 'd5', 3), habilidade: 'puxao' })
   const semComprar = await anaVestida.esperar((m) => m.t === 'lance' && m.n === 3)
   conferir('habilidade que a peça não tem equipada não passa, mesmo chamando o servidor direto', semComprar.habilidade === null, JSON.stringify(semComprar))
+  conferir('a partida em andamento não tem replay', (await api('GET', `/salas/${salaVestida.codigo}/replay`, { token: bia.token })).status === 409)
   anaVestida.enviar({ t: 'desistir' })
   await biaVendo.esperar((m) => m.t === 'fim')
+  const replayVestido = (await api('GET', `/salas/${salaVestida.codigo}/replay`, { token: bia.token })).json
+  conferir(
+    'o replay guarda o golpe conferido de cada captura e o que as peças vestiam',
+    replayVestido?.golpes?.['2'] === 'dempsey' && replayVestido.golpes['3'] === undefined && replayVestido.vestimentas?.w?.p?.golpe === 'dempsey' && replayVestido.lances?.join(' ') === 'e4 d5 exd5 Qxd5',
+    JSON.stringify(replayVestido),
+  )
   anaVestida.fechar()
   biaVendo.fechar()
 

@@ -1,3 +1,4 @@
+import type { PartidaParaAssistir } from '../dados/replay'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { leveAutomaticamente, NIVEIS, PADROES_DO_NIVEL, type ConfigXadrez, type Nivel, type QualidadeXadrez } from '../jogo/configXadrez'
 import { IDIOMAS, type ChaveTexto, type Idioma, type Traduzir } from '../textos/idiomas'
@@ -576,6 +577,7 @@ export function MenuXadrez({
   voltandoAoPerfil = false,
   onVerDoPerfil,
   onAbrirSalaDoPerfil,
+  onAssistirDoPerfil,
   onAulas,
 }: {
   t: Traduzir
@@ -603,6 +605,8 @@ export function MenuXadrez({
   /** A partida aberta pelo Perfil: o botão de cima dela vira "Voltar", que volta pra cá. */
   onVerDoPerfil: (partida: PartidaXadrez) => void
   onAbrirSalaDoPerfil: (codigo: string) => void
+  /** O Assistir do histórico do Perfil: o replay da partida no tabuleiro. */
+  onAssistirDoPerfil: (partida: PartidaParaAssistir) => void
   /** As aulas no tabuleiro (a primeira, ou a escolhida). */
   onAulas: () => void
 }) {
@@ -1048,6 +1052,7 @@ export function MenuXadrez({
               partidas={partidasTerminadas}
               onVerPartida={onVerDoPerfil}
               onAbrirSala={onAbrirSalaDoPerfil}
+              onAssistir={onAssistirDoPerfil}
               voltandoDaPartida={voltandoAoPerfil}
               onEntrar={() => abrirPorCima('conta')}
               onVerConquistas={() => abrirPorCima('conquistas')}

@@ -1145,6 +1145,37 @@ async function listarSalas(pedido: Request, env: Ambiente) {
   })
 }
 
+/** Um JSON guardado no banco, ou `padrao` se não tem ou não lê. */
+function jsonDoBanco<T>(texto: string | null, padrao: T): T {
+  if (!texto) return padrao
+  try {
+    return JSON.parse(texto) as T
+  } catch {
+    return padrao
+  }
+}
+
+/** O replay de uma partida terminada com um amigo (pedido do usuário, 12/12): os lances, o golpe de cada captura e o que
+ * as peças de cada cor vestiam (o que cada um já viu do outro durante a partida). Só pra quem jogou. */
+async function verReplayDaSala(pedido: Request, env: Ambiente, codigo: string) {
+  const usuario = await exigirUsuario(pedido, env)
+  const linha = await env.DB.prepare('SELECT brancas_id, pretas_id, brancas_nome, pretas_nome, status, resultado, motivo, lances, golpes, vestimentas FROM salas WHERE codigo = ?1')
+    .bind(codigo)
+    .first<{ brancas_id: string | null; pretas_id: string | null; brancas_nome: string | null; pretas_nome: string | null; status: string; resultado: string | null; motivo: string | null; lances: string | null; golpes: string | null; vestimentas: string | null }>()
+  if (!linha || (linha.brancas_id !== usuario.id && linha.pretas_id !== usuario.id)) throw new Falha(404, 'sala-nao-encontrada')
+  if (linha.status !== 'fim') throw new Falha(409, 'partida-nao-terminou')
+  return responder({
+    minhaCor: linha.brancas_id === usuario.id ? 'w' : 'b',
+    brancas: linha.brancas_nome,
+    pretas: linha.pretas_nome,
+    resultado: linha.resultado,
+    motivo: linha.motivo,
+    lances: jsonDoBanco<string[]>(linha.lances, []),
+    golpes: jsonDoBanco<Record<string, string>>(linha.golpes, {}),
+    vestimentas: jsonDoBanco<Record<string, unknown>>(linha.vestimentas, {}),
+  })
+}
+
 /** O navegador não deixa pôr cabeçalho em WebSocket: o token vem como subprotocolo, fora da URL e dos registros de acesso. */
 async function conectarNaSala(pedido: Request, env: Ambiente, codigo: string) {
   if (pedido.headers.get('Upgrade')?.toLowerCase() !== 'websocket') throw new Falha(426, 'precisa-websocket')
@@ -1556,7 +1587,7 @@ async function sairDoPush(pedido: Request, env: Ambiente) {
 async function rotear(pedido: Request, env: Ambiente, url: URL): Promise<Response> {
   const { pathname: caminho } = url
   const metodo = pedido.method
-  const sala = caminho.match(/^\/salas\/([^/]+)(\/entrar|\/recusar|\/revanche|\/bloquear|\/denunciar|\/ws)?$/)
+  const sala = caminho.match(/^\/salas\/([^/]+)(\/entrar|\/recusar|\/revanche|\/bloquear|\/denunciar|\/ws|\/replay)?$/)
   const desbloqueio = caminho.match(/^\/bloqueios\/([A-Z2-9]{8})\/remover$/)
   const amigo = caminho.match(/^\/amigos\/([A-Z2-9]{8})(\/remover)?$/)
   const foto = caminho.match(/^\/fotos\/([A-Z2-9]{8})$/)
@@ -1615,6 +1646,7 @@ async function rotear(pedido: Request, env: Ambiente, url: URL): Promise<Respons
   if (sala && metodo === 'POST' && sala[2] === '/bloquear') return bloquearNaSala(pedido, env, sala[1])
   if (sala && metodo === 'POST' && sala[2] === '/denunciar') return denunciarNaSala(pedido, env, sala[1])
   if (sala && metodo === 'GET' && sala[2] === '/ws') return conectarNaSala(pedido, env, sala[1])
+  if (sala && metodo === 'GET' && sala[2] === '/replay') return verReplayDaSala(pedido, env, sala[1])
   throw new Falha(404, 'nao-encontrado')
 }
 

@@ -50,6 +50,9 @@ export interface DependenciasDoLance {
   setHistorico: (lances: string[]) => void
   /** A câmera, a borda e o ambiente acompanhando a captura ("o golpe que pesa"). */
   sensacao: SensacaoDaPartida
+  /** O golpe que saiu na captura do lance `indice` (a habilidade, ou `normal`, `socos`, `chute`, `patas`): o replay
+   * mostra a captura do mesmo jeito (dados/replay.ts). */
+  anotarGolpe?: (indice: number, golpe: string) => void
 }
 
 /** A bola de fogo do cetro do rei. */
@@ -102,7 +105,7 @@ function embainharAntes(peca: THREE.Object3D, depois: () => void) {
 }
 
 export function criarLanceAnimado(dependencias: DependenciasDoLance) {
-  const { cena, pieceMeshBySquare, chessRef, partidaAtualRef, relogioRef, andamento, sincronizarPecas, salvarProgresso, pecasAliadasProximas, andarRelogioDaPartida, setHistorico, sensacao } = dependencias
+  const { cena, pieceMeshBySquare, chessRef, partidaAtualRef, relogioRef, andamento, sincronizarPecas, salvarProgresso, pecasAliadasProximas, andarRelogioDaPartida, setHistorico, sensacao, anotarGolpe } = dependencias
   const { scene, piecesGroup, camera } = cena
 
   /**
@@ -426,6 +429,12 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       const habilidade = golpePedido ? null : habilidadeDaCaptura(atacante, tipoAtacante, corAtacante, ehRPG, armaDoAtacante, pedida)
       const armaNoGolpe = golpePedido && golpePedido !== 'normal' ? 'nenhuma' : armaDoAtacante
       const tipoVitima = (vitima.userData.tipo as string | undefined) ?? 'p'
+      // os socos ou o chute da luta sem arma, sorteados já aqui: o replay grava o que saiu
+      const golpeSemArma: GolpeSemArma = golpePedido === 'socos' || golpePedido === 'chute' ? golpePedido : sortearGolpeSemArma()
+      if (ehRPG) {
+        const semArmaNaMao = armaNoGolpe === 'nenhuma'
+        anotarGolpe?.(chess.history().length - 1, habilidade ?? (!semArmaNaMao ? 'normal' : tipoAtacante === 'n' ? 'patas' : golpeSemArma))
+      }
       const peso = pesoDoGolpe(tipoVitima, habilidade ?? armaNoGolpe)
       // de longe: a habilidade que não sai do lugar e os poderes (rei, dama e bispo com arma); o resto vai até a vítima.
       // Jogam a vítima pela força os golpes simples e a Dempsey Roll; as armas com efeito próprio, não
@@ -720,7 +729,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         }
 
         if (semArma) {
-          const golpe: GolpeSemArma = golpePedido === 'socos' || golpePedido === 'chute' ? golpePedido : sortearGolpeSemArma()
+          const golpe = golpeSemArma
           voltarAoDescanso(atacante)
           armaPrasCostas()
           // só outro jogo entrando no meio para a luta: um gesto que cai na peça não pode deixar a captura sem fim. Virada

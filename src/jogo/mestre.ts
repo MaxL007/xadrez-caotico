@@ -55,31 +55,46 @@ export function aquecerMestre() {
   void abrirMotor().catch(() => undefined)
 }
 
-/**
- * O lance do Mestre na posição `fen` (em UCI, como `e2e4` ou `e7e8q`), pensando `ms`. Null se o motor não carregou ou
- * não respondeu: aí quem chamou joga do jeito de sempre.
- */
-export function lanceDoMestre(fen: string, ms: number): Promise<string | null> {
-  const vez = fila.then(async (): Promise<string | null> => {
+/** O que o motor achou da posição: o melhor lance (UCI) e a avaliação pro lado que tem a vez, em centipeões (`cp`) ou em
+ * lances até o mate (`mate`, negativo se é quem tem a vez que leva). */
+export interface BuscaDoMestre {
+  melhor: string | null
+  cp: number | null
+  mate: number | null
+}
+
+/** Uma busca na posição `fen`, pensando `ms`. Null se o motor não carregou ou não respondeu. */
+function buscar(fen: string, ms: number): Promise<BuscaDoMestre | null> {
+  const vez = fila.then(async (): Promise<BuscaDoMestre | null> => {
     const aberto = await abrirMotor().catch(() => null)
     if (!aberto) return null
     const worker: Worker = aberto
-    return new Promise<string | null>((resolve) => {
+    return new Promise<BuscaDoMestre | null>((resolve) => {
+      let cp: number | null = null
+      let mate: number | null = null
       const parar = window.setTimeout(() => worker.postMessage('stop'), ms + 1000)
       const desistir = window.setTimeout(() => {
         terminar(null)
         // um lance atrasado chegaria na busca seguinte como se fosse dela: o motor vai embora
         descartarMotor()
       }, ms + FOLGA_MS)
-      function terminar(lance: string | null) {
+      function terminar(busca: BuscaDoMestre | null) {
         window.clearTimeout(parar)
         window.clearTimeout(desistir)
         worker.onmessage = null
-        resolve(lance)
+        resolve(busca)
       }
       worker.onmessage = (evento: MessageEvent) => {
-        const achado = /^bestmove (\S+)/.exec(String(evento.data))
-        if (achado) terminar(achado[1] === '(none)' ? null : achado[1])
+        const linha = String(evento.data)
+        // a avaliação vale a da busca mais funda (a última que chega antes do lance)
+        const nota = /^info .*\bscore (cp|mate) (-?\d+)/.exec(linha)
+        if (nota) {
+          cp = nota[1] === 'cp' ? Number(nota[2]) : null
+          mate = nota[1] === 'mate' ? Number(nota[2]) : null
+          return
+        }
+        const achado = /^bestmove (\S+)/.exec(linha)
+        if (achado) terminar({ melhor: achado[1] === '(none)' ? null : achado[1], cp, mate })
       }
       worker.postMessage(`position fen ${fen}`)
       worker.postMessage(`go movetime ${Math.max(50, Math.round(ms))}`)
@@ -88,3 +103,12 @@ export function lanceDoMestre(fen: string, ms: number): Promise<string | null> {
   fila = vez.catch(() => undefined)
   return vez
 }
+
+/**
+ * O lance do Mestre na posição `fen` (em UCI, como `e2e4` ou `e7e8q`), pensando `ms`. Null se o motor não carregou ou
+ * não respondeu: aí quem chamou joga do jeito de sempre.
+ */
+export const lanceDoMestre = (fen: string, ms: number): Promise<string | null> => buscar(fen, ms).then((busca) => busca?.melhor ?? null)
+
+/** A posição `fen` avaliada pelo Mestre em `ms` (a análise do replay: jogo/analise.ts). */
+export const avaliarNoMestre = (fen: string, ms: number): Promise<BuscaDoMestre | null> => buscar(fen, ms)

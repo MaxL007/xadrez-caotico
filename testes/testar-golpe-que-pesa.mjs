@@ -5,7 +5,8 @@
 // - o golpe congela um instante no impacto, com o grunhido de quem bate e o gemido de quem apanha.
 // No xeque do rei de quem joga, a borda fica vermelha e o ambiente abaixa. Na blitz, o coração bate abaixo de 20 s e o
 // tique sobe nos últimos 10. Com "Menos movimento", a câmera fica parada. E toda habilidade do catálogo tem cadastro,
-// animação, símbolo, preço e textos.
+// animação, símbolo, preço e textos. O replay (12/12): a partida guarda o golpe de cada captura e o que as peças vestiam,
+// e o Assistir do Perfil a passa de novo, com o mesmo golpe, sem salvar nada, e com a análise do Stockfish.
 // Precisa do site no ar (npm run dev). O desenho 3D fica desligado; os efeitos rodam do mesmo jeito.
 import { createRequire } from 'module'
 
@@ -95,6 +96,8 @@ try {
   conferir('o golpe congela no impacto', luta.depois.golpe.congelamentos > luta.antes.golpe.congelamentos, `${luta.antes.golpe.congelamentos} → ${luta.depois.golpe.congelamentos}`)
   conferir('quem bate grunhe e quem apanha geme', luta.tocados.includes('voz:q') && luta.tocados.includes('dor:p'), luta.tocados.join(' '))
   conferir('o tom dos golpes volta ao normal no fim', luta.depois.golpe.tomDosGolpes === 1)
+  const comOGolpe = await h(page, 'partidaAtual')
+  conferir('a partida guarda o golpe da captura (pro replay)', comOGolpe?.golpes?.[4] === 'socos' && JSON.stringify(comOGolpe.vestimentaDoJogador) === '{}', JSON.stringify({ golpes: comOGolpe?.golpes, vestimenta: comOGolpe?.vestimentaDoJogador }))
 
   // =================== a arena da habilidade ===================
   // com a arena ligada pra teste (o ?arena=1), a mesma captura: a arena abre (o tabuleiro e as outras peças somem), a
@@ -199,6 +202,72 @@ try {
   conferir('nos últimos 10 s, o tique do relógio', quaseNoFim.filter((s) => s === 'tique').length >= 2, quaseNoFim.join(' '))
   await h(page, 'carregarTeste', '1. e4 e5', 'w', 'facil')
   await page.context().close()
+
+  // =================== o replay (12/12) ===================
+  // o mate do pastor com o Empurrão da rainha; depois, sem a habilidade vestida, o Assistir do Perfil passa a partida de
+  // novo: a captura sai com o Empurrão (o golpe e a vestimenta guardados na partida), sem partida aberta nem a taça
+  const assistindo = await abrir()
+  const lanceDoReplay = async () => Number(await assistindo.locator('[data-replay]').getAttribute('data-replay-lance'))
+  const esperarLance = (n) => assistindo.waitForFunction((n) => document.querySelector('[data-replay]')?.getAttribute('data-replay-lance') === String(n) && !document.querySelector('[data-replay-animando]'), n, { timeout: 60000, polling: 100 })
+  await h(assistindo, 'vestirParaTeste', { q: { golpe: 'empurrao' } })
+  await h(assistindo, 'carregarTeste', '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6', 'w', 'facil')
+  await esperarParar(assistindo)
+  await h(assistindo, 'jogar', 'h5', 'f7')
+  await esperarParar(assistindo)
+  const doMate = await h(assistindo, 'partidaAtual')
+  conferir(
+    'a partida guarda o golpe e o que as peças de quem joga vestiam',
+    doMate?.status === 'FINALIZADA' && doMate.golpes?.[6] === 'empurrao' && doMate.vestimentaDoJogador?.q?.golpe === 'empurrao',
+    JSON.stringify({ status: doMate?.status, golpes: doMate?.golpes, vestimenta: doMate?.vestimentaDoJogador }),
+  )
+  await h(assistindo, 'vestirParaTeste', {})
+  await assistindo.getByRole('button', { name: 'Menu', exact: true }).click()
+  await assistindo.locator('[data-passeio="perfil"]').click()
+  const secaoDasPartidas = assistindo.getByRole('button', { name: /^Partidas \(/ })
+  if ((await secaoDasPartidas.getAttribute('aria-expanded')) === 'false') await secaoDasPartidas.click()
+  await assistindo.locator(`[data-assistir="${doMate.id}"]`).click()
+  await assistindo.locator('[data-replay]').waitFor({ timeout: 20000 })
+  conferir(
+    'o Assistir abre o replay, tocando, sem partida aberta',
+    (await assistindo.locator('[data-replay]').getAttribute('data-replay-total')) === '7' && (await assistindo.locator('[data-replay-tocando]').count()) === 1 && (await h(assistindo, 'partidaAtual')) === null,
+  )
+  await assistindo.locator('[data-replay-pausar]').click()
+  await assistindo.locator('[data-replay-ir-ao-fim]').click()
+  await esperarLance(7)
+  conferir('no fim, o resultado da partida, sem a taça e sem o Novo jogo', (await assistindo.locator('[data-replay-fim]').innerText()).includes('Venceu') && (await assistindo.locator('[data-resultado]').count()) === 0 && (await assistindo.getByRole('button', { name: 'Novo jogo', exact: true }).count()) === 0)
+  await assistindo.locator('[data-replay-anterior]').click()
+  await esperarLance(6)
+  conferir('voltar um lance monta a posição de antes', (await h(assistindo, 'problemasDoTabuleiro')).length === 0)
+  await assistindo.evaluate(() => (window.__sonsTocados.length = 0))
+  await assistindo.locator('[data-replay-proximo]').click()
+  await assistindo.locator('[data-replay-animando="luta"]').waitFor({ timeout: 10000 })
+  const comEmpurrao = await assistindo.waitForFunction(() => window.__sonsTocados.includes('empurrao:carrega'), null, { timeout: 30000, polling: 100 }).then(() => true, () => false)
+  conferir('a captura do replay sai com o golpe guardado (o Empurrão), mesmo sem ele vestido agora', comEmpurrao, (await assistindo.evaluate(() => window.__sonsTocados.join(' '))).slice(0, 300))
+  await assistindo.locator('[data-replay-pular-luta]').click()
+  await esperarLance(7)
+  await assistindo.waitForTimeout(800)
+  conferir('pular a luta termina o lance, com o tabuleiro em ordem', (await h(assistindo, 'problemasDoTabuleiro')).length === 0 && (await h(assistindo, 'partidaAtual')) === null, JSON.stringify(await h(assistindo, 'problemasDoTabuleiro')))
+  await assistindo.locator('[data-aba-lances]').click()
+  await assistindo.locator('[data-ir-ao-lance]').nth(2).click()
+  await esperarLance(3)
+  conferir('tocar num lance da aba leva até ele', (await lanceDoReplay()) === 3)
+  await assistindo.locator('[data-replay-tocar]').click()
+  const andou = await assistindo.waitForFunction(() => Number(document.querySelector('[data-replay]')?.getAttribute('data-replay-lance')) >= 4, null, { timeout: 20000, polling: 100 }).then(() => true, () => false)
+  conferir('reproduzir anda sozinho', andou)
+  await assistindo.locator('[data-replay-pausar]').click()
+  // a análise: o Nf6 que deixa o mate é erro grave
+  await assistindo.locator('[data-analisar]').click()
+  await assistindo.locator('[data-analise="pronta"], [data-analise="falhou"]').waitFor({ timeout: 120000 })
+  const analisada = await assistindo.locator('[data-analise]').getAttribute('data-analise')
+  conferir('o Stockfish analisa a partida', analisada === 'pronta', (await assistindo.locator('[data-analise]').innerText()).slice(0, 200))
+  conferir('o lance que deixou o mate (Nf6) fica marcado como erro grave', (await assistindo.locator('[data-ir-ao-lance]').nth(5).locator('[data-marca="??"]').count()) === 1)
+  await assistindo.locator('[data-ir-ao-lance]').nth(5).click()
+  await esperarLance(6)
+  conferir('e no lance dele, o erro e o melhor lance', (await assistindo.locator('[data-marca-do-lance="??"]').count()) === 1 && (await assistindo.locator('[data-marca-do-lance]').innerText()).includes('O melhor era'))
+  await assistindo.getByRole('button', { name: 'Voltar', exact: true }).first().click()
+  await assistindo.locator('[data-historico]').waitFor({ timeout: 20000 })
+  conferir('o Voltar sai do replay e reabre o Perfil', (await assistindo.locator('[data-replay]').count()) === 0 && (await h(assistindo, 'cena')).menu && (await h(assistindo, 'problemasDoTabuleiro')).length === 0)
+  await assistindo.context().close()
 
   // =================== menos movimento ===================
   const calma = await abrir({ menosMovimento: true })

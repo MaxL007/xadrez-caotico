@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Traduzir } from '../textos/idiomas'
+import type { LanceAnalisado, MarcaDoLance } from '../jogo/analise'
 
 // A aba flutuante dos lances: uma lingueta na borda direita do tabuleiro que abre, por cima dele, os lances da partida
 // numa coluna pra cada lado (quem joga, a máquina ou o amigo). Serve na tela normal e na tela cheia do celular.
@@ -22,28 +23,71 @@ export function lanceSimples(san: string, dasBrancas: boolean): { texto: string;
   return { texto: `${peca ? FIGURAS[peca] : ''}${casa}${promocao ? FIGURAS[promocao] : ''}`, captura: Boolean(captura) }
 }
 
-function Lance({ san, dasBrancas, ultimo }: { san: string; dasBrancas: boolean; ultimo: boolean }) {
+/** A cor da marca da análise do replay: o erro grave em vermelho, o erro em laranja, a imprecisão em amarelo. */
+export const COR_DA_MARCA: Record<MarcaDoLance, string> = { '??': 'text-[#ff8a7a]', '?': 'text-[#f2a65a]', '?!': 'text-[#f2c94c]' }
+
+function Lance({ san, dasBrancas, ultimo, marca, onEscolher }: { san: string; dasBrancas: boolean; ultimo: boolean; marca?: MarcaDoLance | null; onEscolher?: () => void }) {
   const { texto, captura } = lanceSimples(san, dasBrancas)
-  return (
-    <span title={san} className={`rounded px-1 ${ultimo ? 'bg-[#c9a24a] font-semibold text-[#1c120a]' : ''}`}>
+  const conteudo = (
+    <>
       <span className={captura ? 'underline decoration-[#e0664a] decoration-2 underline-offset-[3px]' : ''}>{texto}</span>
+      {marca && (
+        <sup className={`ml-0.5 font-bold ${ultimo ? '' : COR_DA_MARCA[marca]}`} data-marca={marca}>
+          {marca}
+        </sup>
+      )}
+    </>
+  )
+  const classe = `rounded px-1 text-left ${ultimo ? 'bg-[#c9a24a] font-semibold text-[#1c120a]' : ''}`
+  // no replay, tocar no lance leva o tabuleiro até ele
+  if (onEscolher)
+    return (
+      <button type="button" title={san} onClick={onEscolher} className={`${classe} hover:bg-[#3a2614] hover:text-[#f5e6c8]`} data-ir-ao-lance aria-current={ultimo || undefined}>
+        {conteudo}
+      </button>
+    )
+  return (
+    <span title={san} className={classe}>
+      {conteudo}
     </span>
   )
 }
 
-export function PainelDeLances({ t, lances, brancas, pretas }: { t: Traduzir; lances: string[]; brancas: string; pretas: string }) {
+export function PainelDeLances({
+  t,
+  lances,
+  brancas,
+  pretas,
+  atual,
+  onEscolher,
+  marcas,
+}: {
+  t: Traduzir
+  lances: string[]
+  brancas: string
+  pretas: string
+  /** No replay: o lance de agora (o índice; -1 no começo). Sem ele, o último. */
+  atual?: number
+  /** No replay: tocar no lance `indice` leva o tabuleiro até depois dele. */
+  onEscolher?: (indice: number) => void
+  /** No replay analisado: a marca de cada lance. */
+  marcas?: LanceAnalisado[] | null
+}) {
   const [aberto, setAberto] = useState(false)
   const listaRef = useRef<HTMLDivElement>(null)
 
-  // o lance mais novo sempre à vista
+  // o lance mais novo sempre à vista; no replay, o de agora
   useEffect(() => {
     const lista = listaRef.current
-    if (aberto && lista) lista.scrollTop = lista.scrollHeight
-  }, [aberto, lances.length])
+    if (!aberto || !lista) return
+    if (atual === undefined) lista.scrollTop = lista.scrollHeight
+    else lista.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
+  }, [aberto, lances.length, atual])
 
   const pares: { numero: number; branco: string; preto?: string }[] = []
   for (let i = 0; i < lances.length; i += 2) pares.push({ numero: i / 2 + 1, branco: lances[i], preto: lances[i + 1] })
-  const ultimo = lances.length - 1
+  const ultimo = atual ?? lances.length - 1
+  const escolher = (indice: number) => (onEscolher ? () => onEscolher(indice) : undefined)
 
   return (
     <div className="pointer-events-none absolute right-0 top-1/2 z-[15] flex -translate-y-1/2 items-center" data-lances>
@@ -72,8 +116,8 @@ export function PainelDeLances({ t, lances, brancas, pretas }: { t: Traduzir; la
               pares.map(({ numero, branco, preto }) => (
                 <div key={numero} className="grid grid-cols-[1.75rem_1fr_1fr] gap-1 py-0.5 tabular-nums">
                   <span className="text-xs leading-5 text-[#c9b48a]">{numero}.</span>
-                  <Lance san={branco} dasBrancas ultimo={(numero - 1) * 2 === ultimo} />
-                  {preto ? <Lance san={preto} dasBrancas={false} ultimo={(numero - 1) * 2 + 1 === ultimo} /> : <span />}
+                  <Lance san={branco} dasBrancas ultimo={(numero - 1) * 2 === ultimo} marca={marcas?.[(numero - 1) * 2]?.marca} onEscolher={escolher((numero - 1) * 2)} />
+                  {preto ? <Lance san={preto} dasBrancas={false} ultimo={(numero - 1) * 2 + 1 === ultimo} marca={marcas?.[(numero - 1) * 2 + 1]?.marca} onEscolher={escolher((numero - 1) * 2 + 1)} /> : <span />}
                 </div>
               ))
             )}

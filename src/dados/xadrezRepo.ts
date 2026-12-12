@@ -35,6 +35,12 @@ export interface PartidaXadrez {
   bilheteReserva?: string
   /** O que as peças da máquina vestem nesta partida (o sorteio do começo: ver conta/vestimentaDaMaquina.ts). */
   vestimentaDaMaquina?: Record<string, Record<string, string>>
+  /** O que as peças de quem joga vestiam no último lance (pro replay: ver dados/replay.ts). As de antes ficam sem, e o
+   * replay usa o que as peças vestem agora. */
+  vestimentaDoJogador?: Record<string, Record<string, string>>
+  /** O golpe que saiu em cada captura (o índice do lance → a habilidade ou o golpe de sempre: `normal`, `socos`, `chute`,
+   * `patas`), pro replay mostrar a captura como foi. */
+  golpes?: Record<number, string>
 }
 
 /** `ritmo`: partida blitz, com relógio. */

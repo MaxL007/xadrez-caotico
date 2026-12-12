@@ -62,6 +62,8 @@ interface EstadoDaSala {
   /** O que as peças de cada um vestem, lido do banco quando ele se conecta: o banco só guarda o que foi comprado. Cada
    * um recebe o do outro, pra ver as armas, armaduras e habilidades dele. */
   vestimentas?: Partial<Record<Cor, Vestimenta>>
+  /** O golpe de cada captura (o índice do lance → a habilidade ou o golpe de sempre conferido), pro replay. */
+  golpes?: Record<number, string>
 }
 
 type Vestimenta = Record<string, Record<string, string>>
@@ -315,6 +317,11 @@ export class Sala extends DurableObject<Ambiente> {
       estado.vestimentas = (await this.ler())?.vestimentas
       habilidade = habilidadeConferida(estado.vestimentas?.[cor], lance.piece, true, pedido.habilidade)
     }
+    // o replay mostra a captura com o mesmo golpe (gravado no banco quando a partida acaba)
+    if (habilidade && lance.captured) {
+      estado.golpes = { ...estado.golpes, [estado.lances.length - 1]: habilidade }
+      await this.gravar(estado)
+    }
     this.enviar({ t: 'lance', n: estado.lances.length - 1, de: lance.from, para: lance.to, promocao: lance.promotion, san: lance.san, habilidade, relogio: this.relogioParaEnviar(estado) })
     // o estado inteiro só depois do lance: antes, o aparelho do outro poria o lance na fila sem a habilidade
     if (releu) this.avisarTodos(estado)
@@ -356,8 +363,9 @@ export class Sala extends DurableObject<Ambiente> {
     estado.motivo = motivo
     await this.gravar(estado)
     await this.ctx.storage.deleteAlarm()
-    await this.env.DB.prepare('UPDATE salas SET status = ?1, resultado = ?2, motivo = ?3, lances = ?4, atualizada_em = ?5 WHERE codigo = ?6')
-      .bind('fim', resultado, motivo, JSON.stringify(estado.lances), Date.now(), estado.codigo)
+    // o replay: os lances, o golpe de cada captura e o que as peças vestiam
+    await this.env.DB.prepare('UPDATE salas SET status = ?1, resultado = ?2, motivo = ?3, lances = ?4, golpes = ?5, vestimentas = ?6, atualizada_em = ?7 WHERE codigo = ?8')
+      .bind('fim', resultado, motivo, JSON.stringify(estado.lances), JSON.stringify(estado.golpes ?? {}), JSON.stringify(estado.vestimentas ?? {}), Date.now(), estado.codigo)
       .run()
     this.enviar({ t: 'fim', resultado, motivo, relogio: this.relogioParaEnviar(estado) })
     for (const cor of ['w', 'b'] as const) {

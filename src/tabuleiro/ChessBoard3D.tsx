@@ -71,6 +71,10 @@ import { MenuDoAdversario } from './MenuDoAdversario'
 import { type EstadoDoEmpate, useSalaOnline } from './fluxo/useSalaOnline'
 import { conferirMeuTitulo, useMeuTitulo } from '../conta/titulos'
 import { criarPartidaContraMaquina, PAUSA_MAQUINA_MS } from './fluxo/partidaContraMaquina'
+import { criarReplay, type EstadoDoReplay, type Replay } from './fluxo/replay'
+import { type ComandosDoReplay, ControlesDoReplay, type EstadoDaAnalise } from './ControlesDoReplay'
+import type { PartidaParaAssistir } from '../dados/replay'
+import { analisarPartida } from '../jogo/analise'
 
 
 
@@ -241,6 +245,9 @@ export function ChessBoard3D() {
     /** As ajudas contra a máquina: o melhor lance marcado no tabuleiro, e voltar o seu último lance e o da máquina. */
     darDica: () => void
     desfazer: () => void
+    /** O replay (fluxo/replay.ts): a partida terminada, lance a lance, sem salvar nada nem a máquina jogar. */
+    assistir: (partida: PartidaParaAssistir) => void
+    replay: Replay
   } | null>(null)
   // a aula aberta no tabuleiro (null fora delas); o tabuleiro lê a ref nos lances
   const [aula, setAula] = useState<EstadoDaAula | null>(null)
@@ -281,6 +288,30 @@ export function ChessBoard3D() {
   }, [tela])
   /** O item da Loja em prévia no tabuleiro (o menu fica escondido enquanto isso). */
   const [previa, setPrevia] = useState<string | null>(null)
+  /** O replay de uma partida terminada (pedido do usuário, 12/12), aberto pelo Assistir do Perfil; null fora dele. */
+  const [replay, setReplay] = useState<EstadoDoReplay | null>(null)
+  /** A análise do replay com o Stockfish; null antes de pedir. Cada partida assistida começa sem. */
+  const [analise, setAnalise] = useState<EstadoDaAnalise | null>(null)
+  const analiseVigente = useRef(0)
+  /** Os botões do replay falam com a cena pela ponte de sempre (acoesRef). */
+  const comandosDoReplay = useMemo<ComandosDoReplay>(
+    () => ({
+      tocar: () => acoesRef.current?.replay.tocar(),
+      pausar: () => acoesRef.current?.replay.pausar(),
+      proximo: () => acoesRef.current?.replay.proximo(),
+      anterior: () => acoesRef.current?.replay.anterior(),
+      irPara: (n) => acoesRef.current?.replay.irPara(n),
+      pularLuta: () => acoesRef.current?.replay.pularLuta(),
+      mudarRapido: (rapido) => acoesRef.current?.replay.mudarRapido(rapido),
+      mudarSoCapturas: (soCapturas) => acoesRef.current?.replay.mudarSoCapturas(soCapturas),
+    }),
+    [],
+  )
+  const assistindo = replay?.partida ?? null
+  useEffect(() => {
+    analiseVigente.current++
+    setAnalise(null)
+  }, [assistindo])
   const [statusTexto, setStatusTexto] = useState('')
   const [historico, setHistorico] = useState<string[]>([])
   const [partidasEmAndamento, setPartidasEmAndamento] = useState<PartidaXadrez[]>([])
@@ -467,6 +498,8 @@ export function ChessBoard3D() {
     const vigia = criarVigiaDaTela()
     /** Na prévia da Loja, o que as peças vestem (o item no lugar); fora dela, null. */
     let escolhasDaPrevia: Record<string, Record<string, string>> | null = null
+    /** O replay (criado mais abaixo): com uma partida passando, as peças vestem o que vestiam nela. */
+    let replay: Replay | null = null
     /** A resolução dinâmica da qualidade baixa (ver medirQuadro): o fator sobre a resolução e a janela de quadros medida. */
     const FATOR_MINIMO = 0.7
     const QUADRO_LENTO_MS = 1000 / 24
@@ -651,8 +684,10 @@ export function ChessBoard3D() {
       // máquina, o que foi sorteado pra ela no começo da partida. Na tela inicial e na prévia da Loja, nada
       // (no menu e na prévia não há partida aberta: partidaAtualRef fica vazia)
       const contraAMaquina = salaRef.current ? undefined : partidaAtualRef.current?.vestimentaDaMaquina
-      const adversario = escolhasDaPrevia ? {} : (salaRef.current?.estado?.vestimentaDoAdversario ?? contraAMaquina ?? {})
-      definirVestimenta({ cor: corHumanoRef.current, escolhas: escolhasDaPrevia ?? vestimentaDeTeste ?? personalizacaoAtual().escolhas, adversario })
+      // no replay, o que as peças vestiam na partida (a cor que ficou sem: quem joga, o de agora; o outro, nada)
+      const doReplay = replay?.vestimentas() ?? null
+      const adversario = escolhasDaPrevia ? {} : doReplay ? (doReplay[corHumanoRef.current === 'w' ? 'b' : 'w'] ?? {}) : (salaRef.current?.estado?.vestimentaDoAdversario ?? contraAMaquina ?? {})
+      definirVestimenta({ cor: corHumanoRef.current, escolhas: escolhasDaPrevia ?? doReplay?.[corHumanoRef.current] ?? vestimentaDeTeste ?? personalizacaoAtual().escolhas, adversario })
       // os símbolos da escolha do golpe ficam prontos antes da primeira captura (desenhados com o jogo parado)
       if (!semDesenho3D()) agendarRetratos(retratosDaVestimenta())
       if (recriar) {
@@ -789,6 +824,8 @@ export function ChessBoard3D() {
       partida.fen = chess.fen()
       partida.atualizadaEm = Date.now()
       if (relogioRef.current) partida.relogio = relogioRef.current.salvo()
+      // pro replay: o que as peças de quem joga vestem (dados/replay.ts)
+      if (vestimenta.cor === corHumanoRef.current) partida.vestimentaDoJogador = vestimenta.escolhas
       // começou sem conexão: pede o bilhete de novo (até o 2º lance)
       garantirBilhete(partida, chess.history().length)
       if (chess.isCheckmate()) {
@@ -956,6 +993,13 @@ export function ChessBoard3D() {
       andarRelogioDaPartida: () => maquina.andarRelogioDaPartida(),
       setHistorico,
       sensacao,
+      // pro replay: o golpe de cada captura, guardado na partida contra a máquina (a online, o servidor guarda)
+      anotarGolpe: (indice, golpe) => {
+        const partida = partidaAtualRef.current
+        if (!partida || salaRef.current) return
+        partida.golpes = { ...partida.golpes, [indice]: golpe }
+        salvarPartida(partida).catch(() => undefined)
+      },
     })
 
     const maquina = criarPartidaContraMaquina({
@@ -1003,6 +1047,18 @@ export function ChessBoard3D() {
       executarLanceComAnimacao,
     })
 
+    replay = criarReplay({
+      chessRef,
+      andamento,
+      pieceMeshBySquare,
+      novoTabuleiro,
+      sincronizarPecas,
+      limparDestaques,
+      atualizarStatusTexto,
+      executarLanceComAnimacao,
+      mudar: setReplay,
+    })
+    const replayDaCena = replay
 
     /** Retorno ao tocar numa peça: som e, no celular, uma vibração curta. */
     function tocarToque(som: string) {
@@ -1242,6 +1298,7 @@ export function ChessBoard3D() {
       // carrega uma partida salva (PGN) ou começa uma nova (pgn vazio) — usado tanto pra
       // retomar a partida em andamento ao abrir quanto pra começar uma partida nova depois
       carregarPgn(pgn: string, corHumano: 'w' | 'b') {
+        replayDaCena.encerrar()
         setTela('jogo')
         andamento.comemoracaoDisparada = false
         setResultadoOverlay(null)
@@ -1278,6 +1335,7 @@ export function ChessBoard3D() {
       verEmAcao(item) {
         const cenaDaLoja = cenaDaPrevia(item)
         if (!cenaDaLoja || andamento.lancesEmAndamento > 0) return
+        replayDaCena.encerrar()
         setPrevia(item)
         escolhasDaPrevia = vestimentaDaPrevia(item, personalizacaoAtual().escolhas)
         const chess = chessRef.current
@@ -1305,9 +1363,28 @@ export function ChessBoard3D() {
         }, chega + 150)
       },
       pularPrevia: () => encerrarPrevia(),
+      // o replay: sem partida aberta (nada salvo, a máquina e o relógio parados, o fim sem a taça), com quem jogou
+      // embaixo, como na partida
+      assistir(partida) {
+        relogioRef.current = null
+        setRitmoNaTela(null)
+        partidaAtualRef.current = null
+        corHumanoRef.current = partida.corJogador
+        setCorDoJogador(partida.corJogador)
+        andamento.comemoracaoDisparada = false
+        setResultadoOverlay(null)
+        setTela('jogo')
+        selecionadaRef.current = null
+        destinosRef.current = []
+        vezDaMaquinaRef.current = false
+        vista.virarCameraPara(partida.corJogador === 'w' ? 1 : -1)
+        replayDaCena.comecar(partida)
+      },
+      replay: replayDaCena,
       comecarAula(indice) {
         const definicao = AULAS[indice]
         if (!definicao) return
+        replayDaCena.encerrar()
         relogioRef.current = null
         setRitmoNaTela(null)
         partidaAtualRef.current = null
@@ -1356,6 +1433,9 @@ export function ChessBoard3D() {
         // o lance da máquina e o seu antes dele: a vez volta pra quem joga
         chess.undo()
         chess.undo()
+        // os golpes dos lances desfeitos saem: o replay mostraria a captura nova com o golpe da antiga
+        const partida = partidaAtualRef.current
+        if (partida?.golpes) partida.golpes = Object.fromEntries(Object.entries(partida.golpes).filter(([indice]) => Number(indice) < chess.history().length))
         andamento.capturasSeguidas = 0
         selecionadaRef.current = null
         destinosRef.current = []
@@ -1369,13 +1449,17 @@ export function ChessBoard3D() {
       recarregar() {
         void maquina.guardarRelogio().finally(() => location.reload())
       },
-      carregarSala: () => online.carregarSala(),
+      carregarSala: () => {
+        replayDaCena.encerrar()
+        online.carregarSala()
+      },
       receberEstadoDaSala: (estado) => online.receberEstadoDaSala(estado),
       receberLanceDaSala: (lance) => online.receberLanceDaSala(lance),
       receberFimDaSala: (resultado, motivo) => online.receberFimDaSala(resultado, motivo),
       // volta pra tela inicial: as peças na posição de início, vistas de lado. A partida que estava
       // aberta continua salva, a cada lance, e volta pelo "Continuar partida"
       mostrarMenu() {
+        replayDaCena.encerrar()
         // a blitz em andamento guarda o tempo de agora: o relógio para fora da partida e volta daqui no "Continuar"
         maquina.guardarRelogio()
         relogioRef.current = null
@@ -1782,6 +1866,7 @@ export function ChessBoard3D() {
       document.removeEventListener('visibilitychange', maquina.aoMudarVisibilidade)
       observador.disconnect()
       renderer.domElement.removeEventListener('click', onClick)
+      replayDaCena.encerrar()
       renderer.domElement.removeEventListener('webglcontextrestored', gerarReflexoDoAmbiente)
       renderer.domElement.removeEventListener('webglcontextrestored', aquecerDeNovo)
       window.clearTimeout(aquecimento)
@@ -1900,7 +1985,24 @@ export function ChessBoard3D() {
 
   const adversarioDaSala = sala && (sala.minhaCor === 'w' ? sala.pretas : sala.brancas)
   /** Quem joga de cada cor, pra aba de lances: você, a máquina ou o amigo. */
-  const nomeDoLado = (cor: 'w' | 'b') => (cor === corDoJogador ? t('lances.voce') : sala ? ((cor === 'w' ? sala.brancas : sala.pretas) ?? '…') : t('lances.maquina'))
+  const nomeDoLado = (cor: 'w' | 'b') =>
+    cor === corDoJogador ? t('lances.voce') : replay ? (replay.partida.adversario ?? t('lances.maquina')) : sala ? ((cor === 'w' ? sala.brancas : sala.pretas) ?? '…') : t('lances.maquina')
+
+  /** A análise do replay com o Stockfish (jogo/analise.ts): as posições uma a uma, com o andamento na tela. Sair do
+   * replay ou trocar de partida a cancela. */
+  function handleAnalisar() {
+    if (!replay) return
+    const vez = ++analiseVigente.current
+    const vigente = () => analiseVigente.current === vez
+    setAnalise({ feitas: 0, total: replay.lances.length + 1, lances: null, falhou: false })
+    void analisarPartida(
+      replay.lances,
+      (feitas, total) => vigente() && setAnalise({ feitas, total, lances: null, falhou: false }),
+      () => !vigente(),
+    ).then((lances) => {
+      if (vigente()) setAnalise((antes) => antes && { ...antes, lances, falhou: !lances })
+    })
+  }
   const avisoDoEmpate =
     empate?.tipo === 'pensando'
       ? t('empate.pensando')
@@ -1964,6 +2066,11 @@ export function ChessBoard3D() {
               setVoltarAoPerfil(true)
               abrirSala(codigo)
             }}
+            onAssistirDoPerfil={(partida) => {
+              setVoltarAoPerfil(true)
+              fecharSala()
+              acoesRef.current?.assistir(partida)
+            }}
             voltandoAoPerfil={voltarAoPerfil}
             onContinuar={() => {
               setVoltarAoPerfil(false)
@@ -1982,7 +2089,18 @@ export function ChessBoard3D() {
         )}
 
         {tela === 'jogo' && <Vinheta luta={vinhetaDaLuta} xeque={emXeque} calma={config.menosMovimento || menosMovimento()} />}
-        {tela === 'jogo' && config.registro && !aula && <PainelDeLances t={t} lances={historico} brancas={nomeDoLado('w')} pretas={nomeDoLado('b')} />}
+        {tela === 'jogo' && (config.registro || replay) && !aula && (
+          // no replay, a partida inteira, com o lance de agora marcado; tocar num lance leva até ele
+          <PainelDeLances
+            t={t}
+            lances={replay ? replay.lances : historico}
+            brancas={nomeDoLado('w')}
+            pretas={nomeDoLado('b')}
+            atual={replay ? replay.lance - 1 : undefined}
+            onEscolher={replay ? (indice) => comandosDoReplay.irPara(indice + 1) : undefined}
+            marcas={replay ? analise?.lances : undefined}
+          />
+        )}
 
         {tela === 'jogo' && (
           // por cima do tabuleiro, no alto: o menu no canto, com as ações da partida logo abaixo. A situação da partida
@@ -2012,7 +2130,7 @@ export function ChessBoard3D() {
                   ↶ {t('ajuda.desfazer')}
                 </button>
               )}
-              {!podeDesistir && !resultadoOverlay && !aula && sala?.status !== 'aguardando' && (
+              {!podeDesistir && !resultadoOverlay && !aula && !replay && sala?.status !== 'aguardando' && (
                 <button type="button" onClick={handleNovoJogo} className="rounded-lg bg-white/90 px-3 py-1.5 text-sm font-semibold text-[#3a2a1a] shadow">
                   {t('menu.novoJogo')}
                 </button>
@@ -2038,6 +2156,7 @@ export function ChessBoard3D() {
         {tela === 'jogo' && (
           // embaixo: o convite esperando o amigo, o pedido de empate, a revanche e a situação da partida
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 p-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+            {replay && <ControlesDoReplay t={t} replay={replay} comandos={comandosDoReplay} analise={analise} onAnalisar={handleAnalisar} />}
             {aula && (
               <CartaoDaAula
                 t={t}

@@ -29,6 +29,7 @@ As pastas de `src` são por função:
   - `tabuleiro/fluxo/`: `andamento.ts` (o que muda a cada lance: `geracao` invalida animações de um tabuleiro antigo,
     `lancesEmAndamento`, a fila da sala), `lanceAnimado.ts` (o lance com a luta, o roque e a promoção),
     `partidaContraMaquina.ts` (a vez da máquina e o relógio da blitz contra ela), `aulas.ts` (as aulas do iniciante),
+    `replay.ts` (a partida terminada, lance a lance),
     `partidaOnline.ts` (o tabuleiro da
     partida entre pessoas e o relógio do servidor) e `useSalaOnline.ts` (a conexão ao vivo e a revanche). Cada módulo
     recebe o que usa num objeto (`dependencias`): o que é `let` compartilhado mora no `andamento`.
@@ -212,6 +213,52 @@ As pastas de `src` são por função:
 - A partida aberta pelo Perfil troca o botão Menu por Voltar (`voltarAoPerfil` no ChessBoard3D), que reabre o menu no
   Perfil como estava: as seções abertas, os filtros, quantas à vista e a partida tocada no meio da tela (`lembrado`, em
   `PainelPerfil.tsx`). Qualquer outra partida aberta (Continuar, Novo jogo, Amigos) volta a ser Menu.
+
+## Replay
+
+Pedido do usuário, 12/12, em três etapas: assistir, guardar o que é preciso pra assistir do jeito que foi, e os melhores
+momentos com a análise.
+
+- Cada partida do histórico do Perfil tem o "▶ Assistir" (`data-assistir`). A partida contra a máquina vem do aparelho
+  (`replayDaPartida`, em `dados/replay.ts`). A do amigo vem do servidor (`GET /salas/:codigo/replay`, só pra quem jogou
+  e só com a partida terminada; `replayDaSala`).
+- O tabuleiro roda o replay sem partida aberta (`partidaAtualRef` vazia), como a prévia da Loja. Nada é salvo, a
+  máquina não joga, o relógio não anda e o fim não mostra a taça nem paga nada (`acoes.assistir`). O botão de cima vira
+  Voltar e devolve o Perfil como estava.
+- `tabuleiro/fluxo/replay.ts` (`criarReplay`):
+  - pra frente, o lance anima como na partida (`executarLanceComAnimacao`), com a luta inteira;
+  - pra trás, ou direto num lance (a barra, ou tocar no lance na aba de lances), a posição é montada de novo, sem
+    animação (`montar`: `novoTabuleiro` cancela o lance que estava animando e a luta dele);
+  - o "Pular luta" e o próximo lance no meio de uma animação terminam o lance na hora;
+  - "Rápido, sem lutas" leva a captura direto pra posição de depois;
+  - "Só as capturas" (os melhores momentos) pula até antes da próxima captura e anima só ela;
+  - no fim, no mate, as peças de quem ganhou comemoram.
+- Os controles ficam embaixo (`ControlesDoReplay.tsx`, `data-replay`, com `data-replay-lance` e `data-replay-total`).
+  A aba de lances, no replay, mostra a partida inteira com o lance de agora marcado, e cada lance é um botão
+  (`data-ir-ao-lance`).
+- O que é guardado pra o replay ser fiel:
+  - na partida contra a máquina, o golpe que saiu em cada captura, pelo índice do lance (`golpes`: a habilidade, ou
+    `normal`, `socos`, `chute`, `patas`; `anotarGolpe`, em lanceAnimado, com os socos ou o chute já sorteados ali) e
+    o que as peças de quem joga vestiam no último lance (`vestimentaDoJogador`). O Desfazer tira os golpes dos lances
+    desfeitos;
+  - na partida online, a sala guarda o golpe conferido de cada captura (`estado.golpes`). Quando a partida acaba,
+    grava no banco os lances, os golpes e as vestimentas dos dois (migração 0023);
+  - no replay, as peças vestem o que vestiam (`replay.vestimentas()`, em `sincronizarPecas`), e a captura com golpe
+    guardado sai com ele.
+- As partidas de antes ficam sem esses dados. A cor de quem joga veste o que veste agora, e a da máquina ou do amigo,
+  nada. As capturas sorteiam o golpe como a máquina sorteia (`daMaquina`).
+- A análise (`jogo/analise.ts`, "Analisar com o Stockfish"): o Mestre (`avaliarNoMestre`, em mestre.ts, que lê o
+  `score cp`/`score mate` da busca) avalia cada posição em 150 ms.
+  - A perda é a chance de ganhar de quem jogou, antes e depois do lance, pela curva do Lichess (`chanceDeGanhar`).
+    Perder 10 pontos é imprecisão (?!), 20 é erro (?) e 30 é erro grave (??). O lance igual ao do Stockfish não é marcado.
+  - As marcas aparecem na aba de lances (`data-marca`). Os controles mostram quantos de cada um foram de quem joga e, no
+    lance de agora, o melhor lance.
+  - Sair do replay ou trocar de partida cancela a análise. Sem o motor, aparece o aviso
+    (`data-analise="falhou"`).
+- Testes: `testar-golpe-que-pesa` confere o golpe guardado, o Assistir pelo Perfil, a captura com o golpe guardado
+  (o Empurrão, sem ele vestido), voltar, ir ao fim, pular a luta, tocar num lance, reproduzir, a análise (o Nf6 do mate
+  do pastor como erro grave) e o Voltar. `testar-servidor` confere a rota, a guarda dos golpes e das vestimentas. A
+  lógica do replay e a conta da análise também foram conferidas fora do navegador, com uma cena e um motor falsos.
 
 ## Avisos com o jogo fechado
 

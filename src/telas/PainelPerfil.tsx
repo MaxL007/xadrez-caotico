@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import type { ChaveTexto, Idioma, Traduzir } from '../textos/idiomas'
 import { AVATARES, MOLDURAS, urlDoAvatar } from '../conta/aparencia'
 import { prepararFoto } from '../conta/foto'
-import { enviarFoto, lerMeuPerfil, listarSalas, mudarAparencia, useSessao, type Jogador, type SalaNaLista } from '../dados/servidor'
+import { enviarFoto, lerMeuPerfil, lerReplayDaSala, listarSalas, mudarAparencia, useSessao, type Jogador, type SalaNaLista } from '../dados/servidor'
 import { resultadoDaPartida, type PartidaXadrez } from '../dados/xadrezRepo'
+import { type PartidaParaAssistir, replayDaPartida, replayDaSala } from '../dados/replay'
 import type { SituacaoDasConquistas } from '../conta/conquistas'
 import { CONQUISTAS, maisPerto } from '../conta/conquistas'
 import { Avatar, MeuId, Oticoin } from './ElementosDoJogador'
@@ -29,6 +30,8 @@ interface ItemDoHistorico {
   /** Contra a máquina ou contra outra pessoa (a partida amistosa, entre amigos). */
   contra: 'maquina' | 'amigos'
   abrir: () => void
+  /** O replay (pedido do usuário, 12/12): a partida da máquina vem do aparelho; a do amigo, do servidor. */
+  assistir: () => Promise<PartidaParaAssistir>
 }
 
 type FiltroDoResultado = 'todas' | Desfecho
@@ -267,6 +270,7 @@ export function PainelPerfil({
   partidas,
   onVerPartida,
   onAbrirSala,
+  onAssistir,
   onEntrar,
   onVerConquistas,
   conquistas,
@@ -278,6 +282,8 @@ export function PainelPerfil({
   partidas: PartidaXadrez[]
   onVerPartida: (partida: PartidaXadrez) => void
   onAbrirSala: (codigo: string) => void
+  /** O Assistir de uma partida do histórico: o replay dela no tabuleiro. */
+  onAssistir: (partida: PartidaParaAssistir) => void
   onEntrar: () => void
   /** Abre as conquistas inteiras (a mesma tela do atalho), pelo "Ver todas" do resumo. */
   onVerConquistas: () => void
@@ -301,6 +307,8 @@ export function PainelPerfil({
   const [abertas, setAbertas] = useState<Record<Secao, boolean>>(() => antes?.abertas ?? secoesGuardadas())
   const [filtroDoResultado, setFiltroDoResultado] = useState<FiltroDoResultado>(antes?.filtroDoResultado ?? 'todas')
   const [filtroDoAdversario, setFiltroDoAdversario] = useState<FiltroDoAdversario>(antes?.filtroDoAdversario ?? 'todos')
+  /** O replay pedido: a partida do amigo vem do servidor, e pode demorar ou falhar. */
+  const [buscandoReplay, setBuscandoReplay] = useState<{ id: string; falhou: boolean } | null>(null)
   // de volta da partida, a que foi tocada aparece no meio da tela
   useEffect(() => {
     if (!antes) return
@@ -337,6 +345,7 @@ export function PainelPerfil({
         desfecho: resultadoDaPartida(p),
         contra: 'maquina' as const,
         abrir: () => onVerPartida(p),
+        assistir: () => Promise.resolve(replayDaPartida(p)),
       })),
       ...(token ? salas : []).map((s) => ({
         id: s.codigo,
@@ -345,6 +354,7 @@ export function PainelPerfil({
         desfecho: desfechoDaSala(s),
         contra: 'amigos' as const,
         abrir: () => onAbrirSala(s.codigo),
+        assistir: () => lerReplayDaSala(s.codigo).then((dados) => replayDaSala(s.codigo, dados)),
       })),
     ]
     return itens.sort((a, b) => b.quando - a.quando)
@@ -402,21 +412,49 @@ export function PainelPerfil({
         )}
         <div className="space-y-0.5" data-historico>
           {filtrado.slice(0, quantos).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                lembrado = { abertas, filtroDoResultado, filtroDoAdversario, quantos, tocada: item.id }
-                item.abrir()
-              }}
-              data-id-da-partida={item.id}
-              data-partida={item.contra} data-desfecho={item.desfecho} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-[#3a2614]">
-              <span className="min-w-0 truncate">
-                {t('online.contra', { nome: item.adversario })} <span className="text-[#c9b48a]">· {new Date(item.quando).toLocaleDateString(idioma)}</span>
-              </span>
-              <span className={`shrink-0 font-semibold ${COR_DO_DESFECHO[item.desfecho]}`}>{t(ROTULO_DO_DESFECHO[item.desfecho])}</span>
-            </button>
+            <div key={item.id} className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  lembrado = { abertas, filtroDoResultado, filtroDoAdversario, quantos, tocada: item.id }
+                  item.abrir()
+                }}
+                data-id-da-partida={item.id}
+                data-partida={item.contra} data-desfecho={item.desfecho} className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-[#3a2614]">
+                <span className="min-w-0 truncate">
+                  {t('online.contra', { nome: item.adversario })} <span className="text-[#c9b48a]">· {new Date(item.quando).toLocaleDateString(idioma)}</span>
+                </span>
+                <span className={`shrink-0 font-semibold ${COR_DO_DESFECHO[item.desfecho]}`}>{t(ROTULO_DO_DESFECHO[item.desfecho])}</span>
+              </button>
+              {/* o replay: a partida lance a lance no tabuleiro (pedido do usuário, 12/12) */}
+              <button
+                type="button"
+                disabled={buscandoReplay?.id === item.id && !buscandoReplay.falhou}
+                onClick={() => {
+                  lembrado = { abertas, filtroDoResultado, filtroDoAdversario, quantos, tocada: item.id }
+                  setBuscandoReplay({ id: item.id, falhou: false })
+                  item
+                    .assistir()
+                    .then((partida) => {
+                      setBuscandoReplay(null)
+                      onAssistir(partida)
+                    })
+                    .catch(() => setBuscandoReplay({ id: item.id, falhou: true }))
+                }}
+                aria-label={t('replay.assistirA', { nome: item.adversario })}
+                title={buscandoReplay?.id === item.id && buscandoReplay.falhou ? t('replay.naoCarregou') : undefined}
+                className={`shrink-0 rounded-lg border px-2 py-1 text-xs font-semibold transition hover:bg-[#3a2614] disabled:opacity-60 ${buscandoReplay?.id === item.id && buscandoReplay.falhou ? 'border-rose-400/70 text-[#ffb4a8]' : 'border-[#c9a24a]/50 text-[#f2c94c]'}`}
+                data-assistir={item.id}
+              >
+                {buscandoReplay?.id === item.id && !buscandoReplay.falhou ? t('replay.carregando') : `▶ ${t('replay.assistir')}`}
+              </button>
+            </div>
           ))}
+          {buscandoReplay?.falhou && (
+            <p className="text-xs text-[#ffb4a8]" role="alert" data-replay-nao-carregou>
+              {t('replay.naoCarregou')}
+            </p>
+          )}
         </div>
         {filtrado.length > quantos && (
           <button type="button" className={botaoLink} onClick={() => setQuantos((n) => n + HISTORICO_POR_VEZ)}>

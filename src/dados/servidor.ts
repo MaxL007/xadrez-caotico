@@ -356,6 +356,19 @@ export const recusarSala = (codigo: string) => pedir('POST', `/salas/${codigo}/r
 /** Outra partida com quem jogou a sala `codigo`. Se ele já tinha chamado, entra nessa. */
 export const pedirRevanche = (codigo: string, cor: 'w' | 'b') => pedir<{ codigo: string; cor: 'w' | 'b' }>('POST', `/salas/${codigo}/revanche`, { cor })
 export const listarSalas = () => pedir<{ salas: SalaNaLista[] }>('GET', '/salas')
+/** O replay de uma partida terminada com um amigo: os lances, o golpe de cada captura e o que as peças vestiam (as de
+ * antes do replay vêm sem os golpes e as vestimentas). */
+export interface ReplayDaSala {
+  minhaCor: 'w' | 'b'
+  brancas: string | null
+  pretas: string | null
+  resultado: 'brancas' | 'pretas' | 'empate' | null
+  motivo: string | null
+  lances: string[]
+  golpes: Record<string, string>
+  vestimentas: Partial<Record<'w' | 'b', Record<string, Record<string, string>>>>
+}
+export const lerReplayDaSala = (codigo: string) => pedir<ReplayDaSala>('GET', `/salas/${codigo}/replay`)
 export const enderecoDaSala = (codigo: string) => `${API.replace(/^http/, 'ws')}/salas/${codigo}/ws`
 
 // --- adversário automático, bloquear e denunciar ---------------------------------------------
