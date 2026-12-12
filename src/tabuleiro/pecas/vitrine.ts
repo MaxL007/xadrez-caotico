@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { emblemaDaHabilidade, emblemaDoBloco } from './emblemas'
+import { noMedalhao } from './medalhao'
 import { cajadoDoModelo, equipamentoSozinho, vestirPeca, type VitrineDaPeca } from './equipamentos'
 import { ARMAS_DA_TORRE, criarMarreta } from '../combate/marreta'
 import { materiaisDaPeca } from './materiais'
@@ -31,9 +32,13 @@ export function montarVitrine(tipo: string, escolhas: Record<string, string>, co
  * sempre são recortados do próprio modelo, e o resto é montado em código. */
 export function montarExpositor(tipo: string, parte: string, opcao: string, cor: 'w' | 'b' = 'w'): THREE.Object3D | null {
   if (parte === 'arma' && tipo === 'r') return ARMAS_DA_TORRE.includes(opcao) ? criarMarreta(cor, opcao) : null
-  // a habilidade especial aparece como o símbolo dela
-  if (parte === 'golpe') return emblemaDaHabilidade(opcao)
-  if (parte === 'bloco') return emblemaDoBloco(Number(opcao))
+  // a habilidade especial aparece como o símbolo dela, e o bloco como as placas, num medalhão claro (no fundo escuro dos
+  // cartões, o aço do símbolo sumia)
+  if (parte === 'golpe') {
+    const simbolo = emblemaDaHabilidade(opcao)
+    return simbolo && noMedalhao(simbolo)
+  }
+  if (parte === 'bloco') return noMedalhao(emblemaDoBloco(Number(opcao)))
   const modelo = modelosRPG[tipo]
   // o cajado vem do modelo; a katana é feita em código (equipamentoSozinho)
   if (parte === 'arma' && modelo && opcao === 'cajado') return cajadoDoModelo(buildPecaRPG(modelo, cor), tipo)

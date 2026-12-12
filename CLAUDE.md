@@ -36,7 +36,8 @@ As pastas de `src` são por função:
   - `tabuleiro/pecas/`: as peças. `modelosRPG.ts` (carregar os .glb, os clipes, a espada do peão), `geometricas.ts` (o
     boneco de madeira, se o modelo não carregar), `materiais.ts`, `montarPeca.ts` (a peça de uma casa), `vestimenta.ts`
     (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `ossos.ts` (o
-    IK de dois ossos), `expositor.ts`, `vitrine.ts` e `emblemas.ts` (os símbolos das habilidades).
+    IK de dois ossos), `expositor.ts`, `vitrine.ts`, `emblemas.ts` (os símbolos das habilidades) e `medalhao.ts` (o
+    disco claro em que eles aparecem nos cartões).
   - `tabuleiro/animacoes/`: `movimento.ts` (andar, correr, virar, o salto do cavalo), `gestos.ts` (gestos, gesto
     amigável, comemoração, recusa e descanso), `queda.ts` (a vítima sumindo) e `cerimonias.ts`
     (a ascensão da promoção).
@@ -1011,6 +1012,21 @@ momentos com a análise.
   montado por `montarExpositor` (`tabuleiro/pecas/vitrine.ts`) e `equipamentoSozinho` (equipamentos.ts). O cajado de sempre
   é recortado do modelo; a katana é a feita em código (`katanaSozinha`: em pé, com a saya ao lado). A Loja usa o mesmo expositor: um canvas por cima dela desenha cada cartão no seu retângulo,
   e tocar no cartão abre o equipamento grande, pra girar.
+- Os símbolos das habilidades e as placas dos blocos aparecem num medalhão (pedido do usuário, 12/12: no fundo escuro da
+  Loja, o aço escuro do símbolo mal se via). `noMedalhao` (`pecas/medalhao.ts`, chamado em `montarExpositor`): um disco de
+  pedra cor de marfim, com o aro e um filete dourados, e o símbolo em relevo nas duas faces (a cópia de trás virada pra
+  se ler do lado certo; o símbolo fundo demais, como as órbitas do Retalhamento, é achatado até `RELEVO`). Atrás, a luz
+  de vitrine:
+  - o brilho, um sprite com o anel de luz em volta do disco, desenhado antes de tudo (na lista dos opacos, `renderOrder`
+    -1, sem gravar profundidade, mistura própria): nunca passa por cima do disco, nem com ele de lado. Fica fora da
+    medida do tamanho (`userData.foraDaMedida`, que `noSuporte` tira do grupo enquanto mede), e o medalhão ocupa 94% do
+    tamanho (`userData.tamanhoNoSuporte`), pra o brilho caber no cartão;
+  - a contraluz do expositor (`contraluz`, uma luz de trás e de cima) contorna o aro. Ela fica sempre na cena e só acende
+    no que tem `userData.contraluz`: acender e apagar uma luz trocaria o programa dos materiais a cada cartão.
+
+  Vale na Loja, na Personalização e nos retratos do "Como capturar?". O `emblemaDaHabilidade` continua sendo só o
+  símbolo (o `habilidadesIncompletas` também o usa). Conferido fora do navegador, em quadros desenhados de cada símbolo
+  e dos três blocos, de frente, girando, de lado e de costas.
 - A peça vestida (a vitrine da Personalização e o "Ver na peça" da Loja) é enquadrada pelo eixo em que gira, não pelo
   meio da caixa dela, que a arma, o livro do bispo ou o corpo do cavalo puxam pro lado; a largura é a do giro inteiro
   (`giroDaCaixa`, `noSuporte(…, noEixo)`; bug visto pelo usuário, 1/12). Na Loja, o equipamento girado com o dedo volta
