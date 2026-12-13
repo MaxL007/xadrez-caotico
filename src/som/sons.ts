@@ -735,14 +735,7 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sopro(s, { ataque: 0.25, dur: 0.6, vol: 0.08, freq: 2400, ate: 5200, q: 3 })
     return 1.1
   },
-  // a pancada no ombro: o baque do aço no corpo e o anel curto do martelo
-  'martelos:ombro': (s) => {
-    sopro(s, { ataque: 0.04, dur: 0.08, vol: 0.2, freq: 600, ate: 2400, q: 1.2 })
-    pancada(s, 150, 70, 0.2, 0.5, 0.06)
-    sino(s, 1250, 0.3, 0.03, 0.06)
-    return 0.45
-  },
-  // a do peito, mais pesada: derruba
+  // a pancada no peito, a única: derruba
   'martelos:peito': (s) => {
     sopro(s, { ataque: 0.05, dur: 0.1, vol: 0.26, freq: 420, ate: 2200, q: 1 })
     pancada(s, 110, 40, 0.38, 0.7, 0.08)

@@ -1012,29 +1012,51 @@ momentos com a análise.
   (`matrizDoMarteloNasCostas`): o direito é o `armaDaTorreNasCostas` e o esquerdo, o `marteloEsquerdoNasCostas`. O
   expositor mostra o par em V (`parDeMartelos`).
   - O golpe (`combate/martelosDoJuizo.ts`, por cima do clipe e no relógio do jogo, desfeito e refeito no laço, como a
-    Ceifadora): as duas mãos sacam os martelos; o esquerdo é armado atrás do quadril e arremessado por baixo, girando
-    pra cima, rumo à peça. A torre corre até ela (a corrida é do golpe, no `RITMO_DAS_CORRIDAS`: o lance só a vira) e
-    para com o ombro da peça na mão (`paradaDosMartelos`). O direito bate no ombro esquerdo da peça, de cima e de fora
-    (ela cambaleia e fica tonta), e no peito, por cima da cabeça: ela cai de costas (o cavalo, comprido, tomba de lado).
-  - Logo depois de ela bater no chão, o martelo do alto cai em cima do peito, com o rastro de luz: a cabeça, os braços e
+    Ceifadora). Refeito em 13/12, a pedido do usuário: um golpe só, no peito, e o arremesso seguindo a física.
+    - As duas mãos sacam os martelos.
+    - A torre corre com os dois até uma casa da peça (`DISTANCIA_DO_ARREMESSO`; de perto, fica onde está). A corrida é
+      do golpe, no `RITMO_DAS_CORRIDAS`: o lance só a vira.
+    - Parada, arremessa o esquerdo por baixo, num arco por cima da peça, e corre o resto atrás dele, até a peça ficar
+      ao alcance da mão (`paradaDosMartelos`).
+    - O direito bate no peito, por cima da cabeça. A peça é jogada pra trás (`RECUO_DA_VITIMA`) e cai de costas, de
+      peito pra cima; o cavalo, comprido, tomba de lado.
+  - Logo depois de ela bater no chão, o martelo arremessado cai em cima do peito, com o rastro de luz: a cabeça, os braços e
     as pernas dela sobem com o impacto, e o chão cede numa cratera, como no Puxão (`afundarNaCratera`, com `deLado` no
     cavalo, que achata no eixo que ficou de pé). O martelo quica e volta voando pra mão esquerda; a torre fica com os
     dois cruzados na frente do peito enquanto a peça afunda e guarda os dois nas costas. O lance segue com a peça fora e
     os martelos guardados.
-  - O tempo do martelo no ar sai da corrida (`agendar`): ele sobe de 1,1 a 2,6 s (mais alto quanto mais tempo tem), fica
-    girando devagar lá em cima e cai em 0,72 s, deitado, com a face pra baixo e o cabo apontando pra torre. De perto, sem
-    tempo pra subir e cair (menos de 1,45 s entre sair da mão e começar a descer), entra um golpe a mais, com as costas
-    da mão, no ombro oposto, antes do peito (pedido do usuário).
-  - Cada golpe é medido na peça de pé quando o primeiro começa (`montarGolpe`): a face no ponto (os ombros e o peito; no
-    cavalo, os lados do pescoço e a testa), a mão dentro do alcance do braço e o cabo entre as duas, em ângulo reto com o
-    rumo da face. Armando e batendo, o martelo gira em volta de um ponto entre o ombro e a mão (`giradoNoGolpe`), pra a
-    mão nunca sair do alcance.
-  - Os sons são `martelos:saca`, `:arremessa`, `:juizo` (lá no alto), `:ombro`, `:peito`, `:desce`, `:esmaga` e `:pega`,
-    e `marreta:guarda`. Pesa 1,3 no golpe que pesa, e a câmera inclui onde a peça cai e a descida do martelo
+  - O voo segue a física (`agendar`, `noVoo`).
+    - A cabeça do martelo faz uma parábola, da mão até o peito da peça deitada, na gravidade no tamanho das peças:
+      `GRAVIDADE`, 4,5 por s², porque a peça tem uns 0,8 de altura pra 1,75 m.
+    - O tempo no ar vai do arremesso até logo depois de a peça cair (uns 1,3 a 1,5 s). O arco é o que cabe nele: sobe
+      mais ou menos a altura da torre acima da mão.
+    - Gira sempre na mesma rapidez, pra trás (o sentido do balanço por baixo): uma volta e o que falta pra pousar
+      deitado, com a face pra baixo e o pé do cabo do lado da torre. No quique, sobra 30% da velocidade (`QUIQUE`); a
+      volta pra mão continua mágica.
+    - No balanço, a mão roda em volta do ombro acelerando e solta na frente, um pouco abaixo dele, onde o arco vai pra
+      frente e pra cima (`noArremesso`). O martelo chega na saída girando na rapidez do voo, então a cabeça sai na
+      velocidade da parábola, sem tranco. Medido: a direção da cabeça antes e depois de soltar muda de 20° a 28°.
+  - Por que arremessar parada e a uma casa:
+    - correndo, o martelo teria de sair mais devagar que a torre (o arco ainda está no ar quando ela para), e ela o
+      passaria;
+    - parada no alcance do golpe, a cabeça do martelo saía da mão já encostando na peça (a folga dava −0,07 no rei).
+      Agora fica entre 0,15 (rei) e 0,31 (peão).
+  - O golpe é medido na peça de pé quando começa (`montarGolpe`): a face no peito (no cavalo, na testa), a mão dentro do
+    alcance do braço e o cabo entre as duas, em ângulo reto com o rumo da face. Armando e batendo, o martelo gira em
+    volta de um ponto entre o ombro e a mão (`giradoNoGolpe`), pra a mão nunca sair do alcance.
+  - O terceiro martelo (bug visto pelo usuário, 13/12): `juntarMalhas` deixava de fora da junção as camadas que somem e
+    aparecem (`naMao`, `naBainha`, `nasCostas`, `suporte`), mas não a `nasCostas2`, a do martelo esquerdo nas costas.
+    Ele virava parte do corpo e não sumia quando o martelo saía das costas: na luta, apareciam três. Uma camada nova
+    que some e aparece entra nessa lista.
+  - Os sons são `martelos:saca`, `:arremessa`, `:juizo` (lá no alto), `:peito`, `:desce`, `:esmaga` e `:pega`, e
+    `marreta:guarda`. Pesa 1,3 no golpe que pesa, e a câmera inclui onde a peça cai e a descida do martelo
     (`martelos` em `areaDaLuta`). No Coliseu, a torre leva o martelo direito nas duas mãos, e o esquerdo fica nas costas.
-  - Conferido fora do navegador, em quadros desenhados: de perto (três golpes), de longe (dois), num cavalo e com a torre
-    das pretas. `testar-armas` confere os sons na ordem nos dois casos (a1xa6, de longe; h1xh2, num cavalo, com o outro
-    ombro). Fotos: `SO=martelos,martelos-perto node testes/fotos-armas.mjs`.
+  - Conferido fora do navegador, com a junção das malhas e em quadros desenhados:
+    - de perto e de longe; a folga do martelo até a peça de pé no peão, no bispo, na rainha, no rei e no cavalo;
+    - a aceleração no voo igual à gravidade, a face pra baixo no pouso e nunca mais de dois martelos à vista.
+
+    `testar-armas` confere os sons na ordem e um golpe só nos dois casos: a1xa6, de longe, e h1xh2, num cavalo. Fotos:
+    `SO=martelos,martelos-perto node testes/fotos-armas.mjs`.
 - A katana é feita em código (pedido do usuário, 30/11: "siga o padrão de uma katana"; a do modelo era larga e afinava
   até a ponta, como uma cimitarra, com o cabo curto). A lâmina estreita de largura quase igual, com a curva leve pro dorso
   (sori) e a ponta angulada (kissaki); a habaki, a tsuba redonda, o cabo longo (um terço da lâmina) trançado em

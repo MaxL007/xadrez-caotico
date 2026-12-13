@@ -8,8 +8,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // (o tabuleiro inteiro, de ~210 pra ~130), com a mesma imagem.
 //
 // Ficam de fora as que acendem e apagam no jogo: a arma na mão, na bainha e nas costas da torre (as camadas `naMao`,
-// `naBainha` e `nasCostas` dos equipamentos), a katana do modelo e a peça da promoção, vestida parte por parte (cada
-// parte aparece sozinha).
+// `naBainha`, `nasCostas` e `nasCostas2`, o martelo esquerdo, dos equipamentos), a katana do modelo e a peça da
+// promoção, vestida parte por parte (cada parte aparece sozinha). O `nasCostas2` ficou de fora até 13/12: o martelo
+// esquerdo virava parte do corpo, não sumia, e na luta havia três martelos (visto pelo usuário).
 //
 // As mãos entram junto: os dedos são ossos do mesmo esqueleto da peça (dedos.ts), não malhas que acendem e apagam.
 
@@ -63,7 +64,7 @@ export function juntarMalhasPorMaterial(peca: THREE.Object3D) {
   const porMaterial = new Map<THREE.Material, THREE.SkinnedMesh[]>()
   peca.traverse((objeto) => {
     if (!(objeto instanceof THREE.SkinnedMesh) || !objeto.visible || Array.isArray(objeto.material)) return
-    if (/^vestimenta:(naMao|naBainha|nasCostas|suporte):/.test(objeto.name) || DO_MODELO_QUE_ALTERNAM.has(objeto.userData.material as string)) return
+    if (/^vestimenta:(naMao|naBainha|nasCostas2?|suporte):/.test(objeto.name) || DO_MODELO_QUE_ALTERNAM.has(objeto.userData.material as string)) return
     const lista = porMaterial.get(objeto.material) ?? []
     lista.push(objeto)
     porMaterial.set(objeto.material, lista)

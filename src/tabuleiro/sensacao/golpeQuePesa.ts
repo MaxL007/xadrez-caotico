@@ -46,7 +46,7 @@ export interface AreaDaLuta {
  * `alto`, o golpe sobe acima de quem ataca (a hélice do Puxão); `parada`, a que distância da vítima quem vai até ela
  * para (o cavalo de lança para no alcance dela); `praFora`, a vítima voa alto pra fora do tabuleiro (o Empurrão);
  * `recuo`, quem ataca recua até ali antes do golpe e golpeia de lá (a Ceifadora); `giro`, o raio do que gira em volta de
- * quem ataca (a foice na corrente); `martelos`, a peça cai de costas e o martelo do alto desce nela.
+ * quem ataca (a foice na corrente); `martelos`, a peça cai de costas e o martelo arremessado desce nela.
  */
 export function areaDaLuta(
   atacante: THREE.Object3D,
@@ -98,9 +98,9 @@ export function areaDaLuta(
   if (jeito.trovao) pontos.push(v.clone().setY(alturaV * 2.1 + 0.95), v.clone().addScaledVector(rumo, 0.7).setY(alturaV * 2.1 + 0.55), v.clone().addScaledVector(rumo, -0.7).setY(alturaV * 2.1 + 0.55))
   // o Coliseu: a torre pula com o martelo e acerta o peito da vítima de cima (os pés na altura do peito dela); o voo
   // depois e as colunas a câmera acompanha à parte (acompanharVoo e enquadrar)
-  // os Martelos do Juízo: a peça cai de costas pra longe da torre e o martelo do alto desce em cima dela (o alto da
-  // subida sai da tela, como no anime; a descida aparece)
-  if (jeito.martelos) pontos.push(v.clone().addScaledVector(rumo, 0.9 * alturaV).setY(0.05), v.clone().addScaledVector(rumo, 0.5 * alturaV).setY(alturaA * 1.9))
+  // os Martelos do Juízo: a peça é jogada pra trás e cai de costas, longe da torre, e o martelo arremessado desce em cima
+  // dela (o alto do arco pode sair da tela; a descida aparece)
+  if (jeito.martelos) pontos.push(v.clone().addScaledVector(rumo, 1.3 * alturaV).setY(0.05), v.clone().addScaledVector(rumo, 0.5 * alturaV).setY(alturaA * 1.9))
   if (jeito.coliseu) pontos.push(v.clone().addScaledVector(rumo, -1).setY(alturaA + 0.6), v.clone().addScaledVector(rumo, -1.6).setY(0.02))
   // o Empurrão: a barreira em volta de quem ataca (a bolha cobre o corpo inteiro e abre pros lados) e o começo do voo,
   // alto, pra fora do tabuleiro (o resto do voo sai da tela, como no anime)

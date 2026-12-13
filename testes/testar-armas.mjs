@@ -98,20 +98,20 @@ try {
     `${macaNoCavalo.tocados.join(' ')} | ${macaNoCavalo.problemas.join('; ')}`,
   )
   conferir('numa peça que não é cavalo, nada foge', !maca.tocados.includes('fuga:n'), maca.tocados.join(' '))
-  // os Martelos do Juízo: de longe (a1xa6), ombro e peito; de perto (o cavalo em h2, vizinho da torre), o golpe a mais no
-  // outro ombro, pra dar tempo ao martelo do alto
-  const ordemDosMartelos = ['martelos:saca', 'martelos:arremessa', 'martelos:ombro', 'martelos:peito', 'martelos:desce', 'martelos:esmaga', 'martelos:pega', 'marreta:guarda']
-  const ombros = (tocados) => tocados.filter((som) => som === 'martelos:ombro').length
+  // os Martelos do Juízo: um golpe só, no peito, de longe (a1xa6: a torre para a uma casa, arremessa e corre o resto) e
+  // de perto (o cavalo em h2, vizinho da torre: arremessa da casa dela)
+  const ordemDosMartelos = ['martelos:saca', 'martelos:arremessa', 'martelos:peito', 'martelos:desce', 'martelos:esmaga', 'martelos:pega', 'marreta:guarda']
+  const umGolpeSo = (tocados) => tocados.filter((som) => som === 'martelos:peito').length === 1 && !tocados.includes('martelos:ombro')
   const martelos = await capturar('martelos de longe', { ...COM_TORRE, vestir: { r: { arma: 'martelos' } } })
   conferir(
-    'martelos de longe: saca, arremessa, corre, bate no ombro e no peito, o do alto esmaga, volta pra mão e guarda',
-    naOrdem(martelos.tocados, ordemDosMartelos) && ombros(martelos.tocados) === 1 && martelos.problemas.length === 0,
+    'martelos de longe: saca, arremessa, corre, bate no peito, o arremessado esmaga, volta pra mão e guarda',
+    naOrdem(martelos.tocados, ordemDosMartelos) && umGolpeSo(martelos.tocados) && martelos.problemas.length === 0,
     `${martelos.tocados.join(' ')} | ${martelos.problemas.join('; ')}`,
   )
   const martelosDePerto = await capturar('martelos de perto', { pgn: '1. Nc3 Nf6 2. Nb1 Ng4 3. Nc3 Nxh2', de: 'h1', para: 'h2', vestir: { r: { arma: 'martelos' } } })
   conferir(
-    'martelos de perto (num cavalo): o golpe a mais no outro ombro',
-    naOrdem(martelosDePerto.tocados, ordemDosMartelos) && ombros(martelosDePerto.tocados) === 2 && martelosDePerto.problemas.length === 0,
+    'martelos de perto (num cavalo): o mesmo golpe só, na testa do cavalo',
+    naOrdem(martelosDePerto.tocados, ordemDosMartelos) && umGolpeSo(martelosDePerto.tocados) && martelosDePerto.problemas.length === 0,
     `${martelosDePerto.tocados.join(' ')} | ${martelosDePerto.problemas.join('; ')}`,
   )
   await h('forcarGolpeSemArma', 'chute')

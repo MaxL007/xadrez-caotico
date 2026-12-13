@@ -830,10 +830,10 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           }, recuoDaCeifadora)
         }
 
-        /** Os Martelos do Juízo (combate/martelosDoJuizo.ts, pedido do usuário, 12/12): a torre saca os dois, arremessa o
-         * esquerdo pra cima, corre até a peça e bate com o direito no ombro (e, de perto, no outro ombro) e no peito; a peça
-         * cai de costas e o martelo do alto cai em cima dela. O chão cede e a peça afunda, como no Puxão; o lance segue com
-         * a peça fora e os dois martelos de volta nas costas. False se ela não os tem vestidos (a marretada de sempre). */
+        /** Os Martelos do Juízo (combate/martelosDoJuizo.ts, pedido do usuário, 12/12 e 13/12): a torre saca os dois,
+         * corre até uma casa da peça, arremessa o esquerdo num arco por cima dela, corre o resto e bate com o direito no
+         * peito, um golpe só; a peça cai de costas e o martelo arremessado cai em cima dela. O chão cede e a peça afunda, como no Puxão; o lance segue com a
+         * peça fora e os dois martelos de volta nas costas. False se ela não os tem vestidos (a marretada de sempre). */
         const martelar = () => {
           pararRPG(atacante)
           const cor = materiaisPorFaccao[corAtacante].brilho.color
@@ -856,13 +856,13 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
               tocarSom('martelos:juizo')
               faisca(scene, ponto, cor, 0.8 * atacante.scale.x, 360)
             },
-            aoGolpear: (numero, ponto, rumo, derruba) => {
-              tocarSom(derruba ? 'martelos:peito' : 'martelos:ombro', 0, 1 + 0.06 * numero)
-              faisca(scene, ponto, 0xffffff, (derruba ? 0.5 : 0.38) * vitima.scale.x, 200)
-              anelDeImpacto(scene, ponto, rumo, cor, (derruba ? 0.42 : 0.3) * vitima.scale.x, 240)
-              estouroDeRiscos(scene, ponto, derruba ? 10 : 6, 0.18 * vitima.scale.x, cor)
-              if (derruba) sensacao.socoNaCamera(1.5, 220)
-              impacto(derruba ? 0.8 : 0.45, derruba, derruba)
+            aoGolpear: (ponto, rumo) => {
+              tocarSom('martelos:peito')
+              faisca(scene, ponto, 0xffffff, 0.5 * vitima.scale.x, 200)
+              anelDeImpacto(scene, ponto, rumo, cor, 0.42 * vitima.scale.x, 240)
+              estouroDeRiscos(scene, ponto, 10, 0.18 * vitima.scale.x, cor)
+              sensacao.socoNaCamera(1.5, 220)
+              impacto(0.8, true, true)
             },
             aoCair: (meio) => {
               tocarSom(`queda:${tipoVitima}`)
