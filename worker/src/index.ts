@@ -486,13 +486,17 @@ async function removerAmigo(pedido: Request, env: Ambiente, idJogador: string) {
 /** Só amizade aceita chega aqui: é o que protege o perfil e as partidas amistosas. */
 function amigoPeloId(env: Ambiente, usuarioId: string, idJogador: string) {
   return env.DB.prepare(
-    `SELECT u.id, u.id_jogador, u.nome, u.avatar, u.moldura, u.criado_em, u.visto_em, u.progresso FROM usuarios u
+    `SELECT u.id, u.id_jogador, u.nome, u.avatar, u.moldura, u.criado_em, u.visto_em, u.progresso, u.rating, u.partidas_ranqueadas FROM usuarios u
      JOIN amizades a ON a.status = 'aceita' AND ((a.solicitante_id = ?1 AND a.destinatario_id = u.id) OR (a.destinatario_id = ?1 AND a.solicitante_id = u.id))
      WHERE u.id_jogador = ?2`,
   )
     .bind(usuarioId, idJogador)
-    .first<LinhaDeJogador & { id: string; criado_em: number; visto_em: number | null; progresso: string | null }>()
+    .first<LinhaDeJogador & { id: string; criado_em: number; visto_em: number | null; progresso: string | null } & ComRating>()
 }
+
+/** O rating da conta (o de começo, sem partida ranqueada) e quantas ranqueadas ela jogou. */
+type ComRating = { rating: number; partidas_ranqueadas: number }
+const ratingPublico = (linha: ComRating) => ({ valor: linha.rating, partidas: linha.partidas_ranqueadas })
 
 const RETROSPECTO = `SELECT COUNT(*) AS partidas, COALESCE(SUM(resultado = 'empate'), 0) AS empates,
   COALESCE(SUM((resultado = 'brancas' AND brancas_id = ?1) OR (resultado = 'pretas' AND pretas_id = ?1)), 0) AS vitorias
@@ -521,6 +525,7 @@ async function verPerfil(pedido: Request, env: Ambiente, idJogador: string) {
     geral: comDerrotas(geral),
     entreVoces: comDerrotas(entreVoces),
     conquistas: { recebidas: recebidas.results.map((r) => r.conquista), contagem: { ...lerProgresso(amigo.progresso), convites } },
+    rating: ratingPublico(amigo),
   })
 }
 
@@ -546,9 +551,9 @@ async function sairDaPresenca(pedido: Request, env: Ambiente) {
 async function lerMeuPerfil(pedido: Request, env: Ambiente) {
   const usuario = await exigirUsuario(pedido, env)
   const [eu, geral, itens, recebidas] = await Promise.all([
-    env.DB.prepare('SELECT id_jogador, nome, avatar, moldura, criado_em, tudo_liberado, personalizacao, titulo FROM usuarios WHERE id = ?1')
+    env.DB.prepare('SELECT id_jogador, nome, avatar, moldura, criado_em, tudo_liberado, personalizacao, titulo, rating, partidas_ranqueadas FROM usuarios WHERE id = ?1')
       .bind(usuario.id)
-      .first<LinhaDeJogador & { criado_em: number; tudo_liberado: number; personalizacao: string | null; titulo: string | null }>(),
+      .first<LinhaDeJogador & { criado_em: number; tudo_liberado: number; personalizacao: string | null; titulo: string | null } & ComRating>(),
     env.DB.prepare(RETROSPECTO).bind(usuario.id).first<Retrospecto>(),
     env.DB.prepare('SELECT item, preco FROM itens WHERE usuario_id = ?1').bind(usuario.id).all<ItemComprado>(),
     env.DB.prepare('SELECT conquista FROM conquistas WHERE usuario_id = ?1').bind(usuario.id).all<{ conquista: string }>(),
@@ -564,6 +569,7 @@ async function lerMeuPerfil(pedido: Request, env: Ambiente) {
     ...itensComprados(itens.results),
     conquistas: recebidas.results.map((c) => c.conquista),
     titulo: tituloValido(eu.titulo),
+    rating: ratingPublico(eu),
   })
 }
 
@@ -1126,11 +1132,25 @@ async function recusarSala(pedido: Request, env: Ambiente, codigo: string) {
 async function listarSalas(pedido: Request, env: Ambiente) {
   const usuario = await exigirUsuario(pedido, env)
   const { results } = await env.DB.prepare(
-    `SELECT codigo, brancas_id, brancas_nome, pretas_nome, status, resultado, motivo, ritmo, automatica, atualizada_em FROM salas
+    `SELECT codigo, brancas_id, brancas_nome, pretas_nome, status, resultado, motivo, ritmo, automatica, ranqueada, variacao_brancas, variacao_pretas, atualizada_em FROM salas
      WHERE (brancas_id = ?1 OR pretas_id = ?1) AND (status <> 'aguardando' OR criador_id = ?1) ORDER BY atualizada_em DESC LIMIT ?2`,
   )
     .bind(usuario.id, SALAS_NA_LISTA)
-    .all<{ codigo: string; brancas_id: string | null; brancas_nome: string | null; pretas_nome: string | null; status: string; resultado: string | null; motivo: string | null; ritmo: string | null; automatica: number; atualizada_em: number }>()
+    .all<{
+      codigo: string
+      brancas_id: string | null
+      brancas_nome: string | null
+      pretas_nome: string | null
+      status: string
+      resultado: string | null
+      motivo: string | null
+      ritmo: string | null
+      automatica: number
+      ranqueada: number
+      variacao_brancas: number | null
+      variacao_pretas: number | null
+      atualizada_em: number
+    }>()
   return responder({
     salas: results.map((s) => ({
       codigo: s.codigo,
@@ -1142,6 +1162,9 @@ async function listarSalas(pedido: Request, env: Ambiente) {
       motivo: s.motivo,
       ritmo: s.ritmo,
       automatica: !!s.automatica,
+      ranqueada: !!s.ranqueada,
+      // o quanto o rating de quem pergunta mudou (nulo: não é ranqueada, não acabou ou não contou)
+      minhaVariacao: (s.brancas_id === usuario.id ? s.variacao_brancas : s.variacao_pretas) ?? null,
       atualizadaEm: s.atualizada_em,
     })),
   })
@@ -1335,33 +1358,59 @@ const NA_FILA_MS = 30 * 1000
 const FILA_GRAVA_MS = 10 * 1000
 const ENTRADAS_NA_FILA_POR_HORA = 60
 
-type LinhaDaFila = { ritmo: string; visto_em: number; sala_codigo: string | null; cor: 'w' | 'b' | null }
+/** Na ranqueada, a fila junta quem tem rating parecido: a diferença aceita começa aqui e alarga a cada 10 s de
+ * espera, até qualquer um (com pouca gente jogando, ninguém fica esperando pra sempre). */
+const FAIXA_DO_RATING = 150
+const FAIXA_ALARGA_POR_10_S = 100
+const FAIXA_LIVRE_DEPOIS_MS = 60 * 1000
 
-/** Onde a pessoa está na fila: procurando, ou já com a sala (e a cor) da partida que achou. */
+type LinhaDaFila = {
+  ritmo: string
+  ranqueada: number
+  entrou_em: number
+  visto_em: number
+  rating: number
+  partidas_ranqueadas: number
+  sala_codigo: string | null
+  cor: 'w' | 'b' | null
+}
+
+/** Onde a pessoa está na fila: procurando (em que modo, desde quando e com que rating), ou já com a sala (e a cor) da
+ * partida que achou. */
 async function situacaoNaFila(env: Ambiente, usuarioId: string) {
   return env.DB.prepare(
-    `SELECT f.ritmo, f.visto_em, s.codigo AS sala_codigo, CASE WHEN s.brancas_id = ?1 THEN 'w' WHEN s.pretas_id = ?1 THEN 'b' END AS cor
-     FROM fila f LEFT JOIN salas s ON s.codigo = f.sala_codigo WHERE f.usuario_id = ?1`,
+    `SELECT f.ritmo, f.ranqueada, f.entrou_em, f.visto_em, u.rating, u.partidas_ranqueadas, s.codigo AS sala_codigo,
+       CASE WHEN s.brancas_id = ?1 THEN 'w' WHEN s.pretas_id = ?1 THEN 'b' END AS cor
+     FROM fila f JOIN usuarios u ON u.id = f.usuario_id LEFT JOIN salas s ON s.codigo = f.sala_codigo WHERE f.usuario_id = ?1`,
   )
     .bind(usuarioId)
     .first<LinhaDaFila>()
 }
 
+/** A diferença de rating aceita depois de esperar `esperaMs`. */
+function faixaDoRating(esperaMs: number): number {
+  if (esperaMs >= FAIXA_LIVRE_DEPOIS_MS) return 1_000_000
+  return FAIXA_DO_RATING + Math.floor(esperaMs / 10000) * FAIXA_ALARGA_POR_10_S
+}
+
 /**
- * Procura alguém do mesmo ritmo que ainda está na fila (e que nenhum dos dois bloqueou). Os dois lugares são reservados
- * juntos, numa transação só: se outra pessoa reservou um deles no meio, nada muda e a próxima pergunta tenta de novo.
- * A sala nasce antes de a reserva aparecer na fila, então quem pergunta só vê a sala quando ela já existe.
+ * Procura alguém do mesmo ritmo e do mesmo modo (ranqueada ou clássica) que ainda está na fila (e que nenhum dos dois
+ * bloqueou); na ranqueada, o de rating mais perto, dentro da faixa da espera. Os dois lugares são reservados juntos, numa
+ * transação só: se outra pessoa reservou um deles no meio, nada muda e a próxima pergunta tenta de novo. A sala nasce
+ * antes de a reserva aparecer na fila, então quem pergunta só vê a sala quando ela já existe.
  */
-async function procurarAdversario(env: Ambiente, usuario: Usuario, ritmo: Ritmo): Promise<void> {
+async function procurarAdversario(env: Ambiente, usuario: Usuario, ritmo: Ritmo, eu: LinhaDaFila): Promise<void> {
   const agora = Date.now()
+  const ranqueada = eu.ranqueada === 1 ? 1 : 0
   const outro = await env.DB.prepare(
-    `SELECT u.id, u.nome FROM fila f JOIN usuarios u ON u.id = f.usuario_id
-     WHERE f.ritmo = ?1 AND f.sala_codigo IS NULL AND f.usuario_id <> ?2 AND f.visto_em > ?3
+    `SELECT u.id, u.nome, u.rating, u.partidas_ranqueadas FROM fila f JOIN usuarios u ON u.id = f.usuario_id
+     WHERE f.ritmo = ?1 AND f.ranqueada = ?4 AND f.sala_codigo IS NULL AND f.usuario_id <> ?2 AND f.visto_em > ?3
+       AND (?4 = 0 OR ABS(u.rating - ?5) <= ?6)
        AND NOT EXISTS (SELECT 1 FROM bloqueios b WHERE (b.usuario_id = ?2 AND b.bloqueado_id = f.usuario_id) OR (b.usuario_id = f.usuario_id AND b.bloqueado_id = ?2))
-     ORDER BY f.entrou_em LIMIT 1`,
+     ORDER BY CASE WHEN ?4 = 1 THEN ABS(u.rating - ?5) ELSE 0 END, f.entrou_em LIMIT 1`,
   )
-    .bind(ritmo, usuario.id, agora - NA_FILA_MS)
-    .first<{ id: string; nome: string }>()
+    .bind(ritmo, usuario.id, agora - NA_FILA_MS, ranqueada, eu.rating, faixaDoRating(agora - eu.entrou_em))
+    .first<{ id: string; nome: string; rating: number; partidas_ranqueadas: number }>()
   if (!outro) return
   const codigo = novoCodigo()
   const reserva = `reservando:${codigo}`
@@ -1378,15 +1427,21 @@ async function procurarAdversario(env: Ambiente, usuario: Usuario, ritmo: Ritmo)
     ),
   ])
   if (!doOutro.meta.changes || !meu.meta.changes) return
-  // as cores são sorteadas
-  const [brancas, pretas] = crypto.getRandomValues(new Uint8Array(1))[0] % 2 === 0 ? [usuario, outro] : [outro, usuario]
+  // as cores são sorteadas; na ranqueada, a sala guarda o rating de cada um no começo (o que aparece na partida)
+  const comigo = { id: usuario.id, nome: usuario.nome, rating: eu.rating, partidas_ranqueadas: eu.partidas_ranqueadas }
+  const [brancas, pretas] = crypto.getRandomValues(new Uint8Array(1))[0] % 2 === 0 ? [comigo, outro] : [outro, comigo]
+  const ratings = ranqueada ? { w: { valor: brancas.rating, partidas: brancas.partidas_ranqueadas }, b: { valor: pretas.rating, partidas: pretas.partidas_ranqueadas } } : undefined
   try {
-    await stubDaSala(env, codigo).criar(codigo, brancas, pretas, usuario.id === brancas.id ? 'w' : 'b', { ritmo, automatica: true })
+    await stubDaSala(env, codigo).criar(codigo, { id: brancas.id, nome: brancas.nome }, { id: pretas.id, nome: pretas.nome }, usuario.id === brancas.id ? 'w' : 'b', {
+      ritmo,
+      automatica: true,
+      ratings,
+    })
     await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO salas (codigo, criador_id, brancas_id, pretas_id, brancas_nome, pretas_nome, status, ritmo, automatica, criada_em, atualizada_em)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'andamento', ?7, 1, ?8, ?8)`,
-      ).bind(codigo, usuario.id, brancas.id, pretas.id, brancas.nome, pretas.nome, ritmo, agora),
+        `INSERT INTO salas (codigo, criador_id, brancas_id, pretas_id, brancas_nome, pretas_nome, status, ritmo, automatica, ranqueada, rating_brancas, rating_pretas, criada_em, atualizada_em)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'andamento', ?7, 1, ?9, ?10, ?11, ?8, ?8)`,
+      ).bind(codigo, usuario.id, brancas.id, pretas.id, brancas.nome, pretas.nome, ritmo, agora, ranqueada, ratings?.w.valor ?? null, ratings?.b.valor ?? null),
       env.DB.prepare('UPDATE fila SET sala_codigo = ?1 WHERE sala_codigo = ?2').bind(codigo, reserva),
     ])
     // quem esperava na fila pode ter saído do jogo: fica sabendo que a partida começou
@@ -1401,20 +1456,22 @@ async function procurarAdversario(env: Ambiente, usuario: Usuario, ritmo: Ritmo)
 const respostaDaFila = (linha: LinhaDaFila | null) =>
   linha?.sala_codigo && linha.cor ? { estado: 'achou', codigo: linha.sala_codigo, cor: linha.cor } : { estado: linha ? 'procurando' : 'fora' }
 
-/** Entra na fila do adversário automático no ritmo escolhido (se já estava, recomeça a procura). */
+/** Entra na fila do adversário automático no ritmo e no modo escolhidos (`ranqueada`: vale rating; sem ela, a
+ * clássica, como era antes). Se já estava, recomeça a procura. */
 async function entrarNaFila(pedido: Request, env: Ambiente) {
   const usuario = await exigirUsuario(pedido, env)
-  const { ritmo } = await lerCorpo<{ ritmo?: unknown }>(pedido)
+  const { ritmo, ranqueada } = await lerCorpo<{ ritmo?: unknown; ranqueada?: unknown }>(pedido)
   if (!ehRitmo(ritmo)) throw new Falha(422, 'ritmo-invalido')
   if ((await somarTentativa(env, `fila:${usuario.id}`, UMA_HORA)) > ENTRADAS_NA_FILA_POR_HORA) throw new Falha(429, 'muitas-tentativas')
   const agora = Date.now()
   await env.DB.prepare(
-    `INSERT INTO fila (usuario_id, ritmo, entrou_em, visto_em, sala_codigo) VALUES (?1, ?2, ?3, ?3, NULL)
-     ON CONFLICT(usuario_id) DO UPDATE SET ritmo = ?2, entrou_em = ?3, visto_em = ?3, sala_codigo = NULL`,
+    `INSERT INTO fila (usuario_id, ritmo, ranqueada, entrou_em, visto_em, sala_codigo) VALUES (?1, ?2, ?4, ?3, ?3, NULL)
+     ON CONFLICT(usuario_id) DO UPDATE SET ritmo = ?2, ranqueada = ?4, entrou_em = ?3, visto_em = ?3, sala_codigo = NULL`,
   )
-    .bind(usuario.id, ritmo, agora)
+    .bind(usuario.id, ritmo, agora, ranqueada === true ? 1 : 0)
     .run()
-  await procurarAdversario(env, usuario, ritmo)
+  const eu = await situacaoNaFila(env, usuario.id)
+  if (eu) await procurarAdversario(env, usuario, ritmo, eu)
   return responder(respostaDaFila(await situacaoNaFila(env, usuario.id)))
 }
 
@@ -1425,7 +1482,7 @@ async function verFila(pedido: Request, env: Ambiente) {
   if (linha && !linha.sala_codigo && ehRitmo(linha.ritmo)) {
     const agora = Date.now()
     if (agora - linha.visto_em > FILA_GRAVA_MS) await env.DB.prepare('UPDATE fila SET visto_em = ?1 WHERE usuario_id = ?2').bind(agora, usuario.id).run()
-    await procurarAdversario(env, usuario, linha.ritmo)
+    await procurarAdversario(env, usuario, linha.ritmo, linha)
     linha = await situacaoNaFila(env, usuario.id)
   }
   return responder(respostaDaFila(linha))

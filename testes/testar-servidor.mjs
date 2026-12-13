@@ -600,6 +600,7 @@ try {
   conferir('o perfil mostra o retrospecto do amigo', JSON.stringify(perfilAna.geral) === JSON.stringify(esperadoAna), JSON.stringify(perfilAna.geral))
   conferir('e o placar entre vocês', JSON.stringify(perfilAna.entreVoces) === JSON.stringify(esperadoAna), JSON.stringify(perfilAna.entreVoces))
   conferir('o perfil mostra nome, ID e data da conta', perfilAna.nome === nomeAna && perfilAna.idJogador === idAna && perfilAna.desde > 0)
+  conferir('e o rating (as amistosas não contam)', JSON.stringify(perfilAna.rating) === '{"valor":1200,"partidas":0}', JSON.stringify(perfilAna.rating))
   const perfilBia = (await api('GET', `/amigos/${idBia}`, { token: ana.token })).json
   conferir('o outro lado vê o placar invertido', perfilBia.entreVoces.vitorias === 4 && perfilBia.entreVoces.derrotas === 0, JSON.stringify(perfilBia.entreVoces))
   conferir('o perfil não entrega dados internos', !JSON.stringify(perfilAna).includes(ana.usuario.id) && !JSON.stringify(perfilAna).includes('hash'))
@@ -1183,6 +1184,44 @@ try {
   conferir('sair da fila depois de achar não desfaz a partida', (await api('POST', '/fila/sair', { token: fabi.token })).status === 200 && (await fila(fabi.token)).json?.codigo === achou.codigo)
   await api('POST', '/fila/sair', { token: davi.token })
   conferir('quem sai da fila procurando fica de fora', (await fila(davi.token)).json?.estado === 'fora')
+
+  // a ranqueada vale rating; a clássica (sem `ranqueada`, como o site antigo) não, e as duas filas não se misturam
+  const ratingDe = async (token) => (await api('GET', '/perfil', { token })).json?.rating
+  conferir('o rating começa em 1200, sem partidas', JSON.stringify(await ratingDe(davi.token)) === '{"valor":1200,"partidas":0}', JSON.stringify(await ratingDe(davi.token)))
+  conferir('na ranqueada, procura', (await fila(davi.token, { ritmo: '3+2', ranqueada: true })).json?.estado === 'procurando')
+  conferir('quem está na clássica não acha quem está na ranqueada', (await fila(eva.token, { ritmo: '3+2' })).json?.estado === 'procurando')
+  const ranqueada = (await fila(eva.token, { ritmo: '3+2', ranqueada: true })).json
+  conferir('duas pessoas na ranqueada se acham', ranqueada?.estado === 'achou', JSON.stringify(ranqueada))
+  /** Joga os lances (alternados, a partir das brancas) e quem tem `desiste` desiste; devolve o fim. */
+  async function jogarRanqueada(achada, quem, lances, desiste) {
+    const [daBrancas, daPretas] = achada.cor === 'w' ? [quem, quem === eva ? davi : eva] : [quem === eva ? davi : eva, quem]
+    const w = await conectar(achada.codigo, daBrancas.token)
+    const b = await conectar(achada.codigo, daPretas.token)
+    const estado = await w.esperar((m) => m.t === 'estado')
+    await b.esperar((m) => m.t === 'estado')
+    for (let n = 0; n < lances.length; n++) {
+      ;(n % 2 === 0 ? w : b).enviar(lance(lances[n].slice(0, 2), lances[n].slice(2), n))
+      await w.esperar((m) => m.t === 'lance' && m.n === n)
+      await b.esperar((m) => m.t === 'lance' && m.n === n)
+    }
+    ;(desiste === 'w' ? w : b).enviar({ t: 'desistir' })
+    const fim = await w.esperar((m) => m.t === 'fim')
+    w.fechar()
+    b.fechar()
+    return { estado, fim, daBrancas, daPretas }
+  }
+  const r1 = await jogarRanqueada(ranqueada, eva, ['e2e4', 'e7e5', 'g1f3'], 'b')
+  conferir('a sala diz que é ranqueada, com o rating dos dois', r1.estado.ranqueada === true && r1.estado.ratings?.w?.valor === 1200 && r1.estado.ratings?.b?.valor === 1200, JSON.stringify(r1.estado.ratings))
+  conferir('o fim traz quanto cada um ganhou e perdeu', r1.fim.rating?.contou === true && r1.fim.rating.variacao?.w === 20 && r1.fim.rating.variacao?.b === -20, JSON.stringify(r1.fim.rating))
+  conferir('o rating de quem ganhou sobe', JSON.stringify(await ratingDe(r1.daBrancas.token)) === '{"valor":1220,"partidas":1}', JSON.stringify(await ratingDe(r1.daBrancas.token)))
+  conferir('e o de quem perdeu desce', JSON.stringify(await ratingDe(r1.daPretas.token)) === '{"valor":1180,"partidas":1}')
+  const ranqueadaNaLista = (await api('GET', '/salas', { token: r1.daPretas.token })).json?.salas?.find((s) => s.codigo === ranqueada.codigo)
+  conferir('a lista das partidas diz que foi ranqueada e quanto mudou', ranqueadaNaLista?.ranqueada === true && ranqueadaNaLista.minhaVariacao === -20, JSON.stringify(ranqueadaNaLista))
+  await fila(davi.token, { ritmo: '3+2', ranqueada: true })
+  const abandonada = (await fila(eva.token, { ritmo: '3+2', ranqueada: true })).json
+  const r2 = await jogarRanqueada(abandonada, eva, ['e2e4'], 'b')
+  conferir('a abandonada antes de cada um jogar não conta', r2.fim.rating?.contou === false && r2.fim.rating.porque === 'poucos-lances', JSON.stringify(r2.fim.rating))
+  conferir('e o rating fica', (await ratingDe(r1.daBrancas.token))?.valor === 1220)
 
   // denunciar e bloquear
   const denunciar = (token, motivo, codigoDaSala = achou.codigo) => api('POST', `/salas/${codigoDaSala}/denunciar`, { token, corpo: { motivo } })

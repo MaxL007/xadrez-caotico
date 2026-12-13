@@ -12,6 +12,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Chess, type Square } from 'chess.js'
 import { semMaterialParaMate, temposDoRitmo, type Ritmo } from '../../src/jogo/relogio'
+import { LANCES_PARA_CONTAR, PARTIDAS_POR_DUPLA_POR_DIA, RATING_MINIMO, variacaoDoRating } from '../../src/jogo/rating'
 import type { Ambiente } from './index'
 import type { Usuario } from './conta'
 import { avisar, type Acontecimento } from './push'
@@ -23,10 +24,15 @@ const CONVITE_VALE_MS = 3 * 24 * 60 * 60 * 1000
 /** Na blitz, o primeiro lance de cada um não gasta tempo, mas precisa sair nesse prazo. */
 const PRIMEIRO_LANCE_MS = 60 * 1000
 const TAMANHO_MAXIMO_MENSAGEM = 512
+const UM_DIA_MS = 24 * 60 * 60 * 1000
 
 type Cor = 'w' | 'b'
 type Status = 'aguardando' | 'andamento' | 'fim' | 'expirada' | 'recusada'
 type Resultado = 'brancas' | 'pretas' | 'empate'
+/** O rating de alguém: o valor e quantas ranqueadas já jogou (as primeiras aparecem como provisórias). */
+type RatingDaSala = { valor: number; partidas: number }
+/** O que a partida ranqueada fez com o rating: o de antes e o quanto mudou, de cada cor; ou por que não contou. */
+type RatingNoFim = { contou: true; antes: Record<Cor, number>; variacao: Record<Cor, number> } | { contou: false; porque: 'poucos-lances' | 'mesma-dupla' }
 type Motivo = 'xeque-mate' | 'afogamento' | 'repeticao' | 'material' | 'cinquenta-lances' | 'desistencia' | 'tempo' | 'acordo'
 
 interface RelogioDaSala {
@@ -58,6 +64,9 @@ interface EstadoDaSala {
   relogio?: RelogioDaSala
   /** Partida do adversário automático: as duas pessoas não precisam ser amigas e ela começa na hora. */
   automatica?: boolean
+  /** Partida ranqueada: o rating de cada um no começo (o que aparece na partida) e, no fim, o que ela fez com ele. */
+  ratings?: Record<Cor, RatingDaSala>
+  rating?: RatingNoFim
   /** O título que cada um escolheu mostrar embaixo do nome (lido junto com a vestimenta). */
   titulos?: Partial<Record<Cor, string | null>>
   /** O que as peças de cada um vestem, lido do banco quando ele se conecta: o banco só guarda o que foi comprado, e cada
@@ -103,7 +112,7 @@ export class Sala extends DurableObject<Ambiente> {
     return escala > 0 ? escala : 1
   }
 
-  async criar(codigo: string, brancas: Usuario, pretas: Usuario, corDoCriador: Cor, opcoes: { ritmo?: Ritmo | null; automatica?: boolean } = {}) {
+  async criar(codigo: string, brancas: Usuario, pretas: Usuario, corDoCriador: Cor, opcoes: { ritmo?: Ritmo | null; automatica?: boolean; ratings?: Record<Cor, RatingDaSala> } = {}) {
     const fen = new Chess().fen()
     const escala = this.escala()
     const tempos = opcoes.ritmo ? temposDoRitmo(opcoes.ritmo) : null
@@ -120,6 +129,7 @@ export class Sala extends DurableObject<Ambiente> {
         ? { ritmo: opcoes.ritmo, relogio: { restante: { w: tempos.baseMs / escala, b: tempos.baseMs / escala }, desde: null, acrescimoMs: tempos.acrescimoMs / escala } }
         : {}),
       ...(opcoes.automatica ? { automatica: true } : {}),
+      ...(opcoes.ratings ? { ratings: opcoes.ratings } : {}),
     }
     await this.gravar(estado)
     await this.ctx.storage.setAlarm(opcoes.automatica ? this.proximoAlarme(estado) : Date.now() + CONVITE_VALE_MS)
@@ -354,17 +364,61 @@ export class Sala extends DurableObject<Ambiente> {
     estado.status = 'fim'
     estado.resultado = resultado
     estado.motivo = motivo
+    const rating = await this.contarORating(estado, resultado)
+    if (rating) estado.rating = rating.noFim
     await this.gravar(estado)
     await this.ctx.storage.deleteAlarm()
-    // o replay: os lances, o golpe de cada captura e o que as peças vestiam
-    await this.env.DB.prepare('UPDATE salas SET status = ?1, resultado = ?2, motivo = ?3, lances = ?4, golpes = ?5, vestimentas = ?6, atualizada_em = ?7 WHERE codigo = ?8')
-      .bind('fim', resultado, motivo, JSON.stringify(estado.lances), JSON.stringify(estado.golpes ?? {}), JSON.stringify(estado.vestimentas ?? {}), Date.now(), estado.codigo)
-      .run()
-    this.enviar({ t: 'fim', resultado, motivo, relogio: this.relogioParaEnviar(estado) })
+    // o replay: os lances, o golpe de cada captura e o que as peças vestiam; e, na ranqueada, o rating dos dois, no
+    // mesmo lote (a partida não acaba sem o rating, nem o rating muda sem ela)
+    const variacao = rating?.noFim.contou ? rating.noFim.variacao : null
+    await this.env.DB.batch([
+      this.env.DB.prepare(
+        'UPDATE salas SET status = ?1, resultado = ?2, motivo = ?3, lances = ?4, golpes = ?5, vestimentas = ?6, atualizada_em = ?7, variacao_brancas = ?9, variacao_pretas = ?10 WHERE codigo = ?8',
+      ).bind('fim', resultado, motivo, JSON.stringify(estado.lances), JSON.stringify(estado.golpes ?? {}), JSON.stringify(estado.vestimentas ?? {}), Date.now(), estado.codigo, variacao?.w ?? null, variacao?.b ?? null),
+      ...(rating?.mudancas ?? []),
+    ])
+    this.enviar({ t: 'fim', resultado, motivo, relogio: this.relogioParaEnviar(estado), rating: estado.rating ?? null })
     for (const cor of ['w', 'b'] as const) {
       const venceu = resultado === (cor === 'w' ? 'brancas' : 'pretas')
       this.avisarQuemSaiu(estado, cor, (adversario) => ({ tipo: 'fim', codigo: estado.codigo, adversario, resultado: resultado === 'empate' ? 'empate' : venceu ? 'venceu' : 'perdeu', motivo }))
     }
+  }
+
+  /** A conta do rating da partida ranqueada que acabou (null nas outras): o Elo de cada um, com o rating de agora do
+   * banco (alguém pode ter jogado outra ranqueada no meio tempo), e as mudanças pra gravar. Não conta a partida
+   * abandonada antes de cada um jogar, nem a da mesma dupla que já mudou o rating `PARTIDAS_POR_DUPLA_POR_DIA` vezes nas
+   * últimas 24 h. Sem o banco no momento, a partida acaba sem mexer no rating. */
+  private async contarORating(estado: EstadoDaSala, resultado: Resultado): Promise<{ noFim: RatingNoFim; mudancas: D1PreparedStatement[] } | null> {
+    const { brancas, pretas } = estado
+    if (!estado.ratings || !brancas || !pretas) return null
+    if (estado.lances.length < LANCES_PARA_CONTAR) return { noFim: { contou: false, porque: 'poucos-lances' }, mudancas: [] }
+    let linhas: { id: string; rating: number; partidas_ranqueadas: number }[]
+    let daDupla: number
+    try {
+      const [contas, dupla] = await Promise.all([
+        this.env.DB.prepare('SELECT id, rating, partidas_ranqueadas FROM usuarios WHERE id IN (?1, ?2)').bind(brancas.id, pretas.id).all<{ id: string; rating: number; partidas_ranqueadas: number }>(),
+        this.env.DB.prepare(
+          `SELECT COUNT(*) AS n FROM salas WHERE ranqueada = 1 AND variacao_brancas IS NOT NULL AND atualizada_em > ?3
+             AND ((brancas_id = ?1 AND pretas_id = ?2) OR (brancas_id = ?2 AND pretas_id = ?1))`,
+        )
+          .bind(brancas.id, pretas.id, Date.now() - UM_DIA_MS)
+          .first<{ n: number }>(),
+      ])
+      linhas = contas.results
+      daDupla = dupla?.n ?? 0
+    } catch {
+      return null
+    }
+    if (daDupla >= PARTIDAS_POR_DUPLA_POR_DIA) return { noFim: { contou: false, porque: 'mesma-dupla' }, mudancas: [] }
+    const w = linhas.find((l) => l.id === brancas.id)
+    const b = linhas.find((l) => l.id === pretas.id)
+    // uma das contas foi apagada no meio da partida
+    if (!w || !b) return null
+    const pontos = resultado === 'brancas' ? 1 : resultado === 'empate' ? 0.5 : 0
+    const variacao = { w: variacaoDoRating(w.rating, b.rating, pontos, w.partidas_ranqueadas), b: variacaoDoRating(b.rating, w.rating, 1 - pontos, b.partidas_ranqueadas) }
+    const mudar = (id: string, quanto: number) =>
+      this.env.DB.prepare('UPDATE usuarios SET rating = MAX(?3, rating + ?2), partidas_ranqueadas = partidas_ranqueadas + 1 WHERE id = ?1').bind(id, quanto, RATING_MINIMO)
+    return { noFim: { contou: true, antes: { w: w.rating, b: b.rating }, variacao }, mudancas: [mudar(brancas.id, variacao.w), mudar(pretas.id, variacao.b)] }
   }
 
   /** Convite sem resposta expira; partida parada perde quem está com a vez (na blitz, quando o tempo dela acaba). */
@@ -447,6 +501,9 @@ export class Sala extends DurableObject<Ambiente> {
       ritmo: estado.ritmo ?? null,
       relogio: this.relogioParaEnviar(estado),
       automatica: !!estado.automatica,
+      ranqueada: !!estado.ratings,
+      ratings: estado.ratings ?? null,
+      rating: estado.rating ?? null,
       vestimentaDoAdversario: (cor && estado.vestimentas?.[cor === 'w' ? 'b' : 'w']) ?? null,
       titulos: { w: estado.titulos?.w ?? null, b: estado.titulos?.b ?? null },
     }
