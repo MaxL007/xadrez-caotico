@@ -117,6 +117,69 @@ function ConquistaComPatamares({ t, titulo, situacao, recebida }: { t: Traduzir;
   )
 }
 
+/**
+ * Uma coleção (as jogadas especiais, pedido do usuário, 13/12): as conquistas não têm ordem, então o cartão mostra todas,
+ * cada uma com o ✓ quando feita e o prêmio, e o título vem com todas.
+ */
+function ConquistaDeColecao({ t, titulo, situacao, recebida }: { t: Traduzir; titulo: Titulo; situacao: Situacao | null; recebida: (c: Conquista) => boolean }) {
+  const itens = titulo.conquistas.map((id) => CONQUISTAS.find((c) => c.id === id)).filter((c): c is Conquista => !!c)
+  const alcancou = (c: Conquista) => recebida(c) || (situacao?.contagem[c.medida] ?? 0) >= c.meta
+  const feitas = itens.filter(alcancou).length
+  const completa = feitas === itens.length
+  return (
+    <div className="rounded-xl border border-[#c9a24a]/35 bg-[#2a1c10] p-3" data-serie={titulo.serie} data-colecao data-patamares-feitos={feitas}>
+      <div className="flex items-center gap-3">
+        <div
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[#c9a24a]/50 bg-[#1c120a]"
+          aria-label={t('conquistas.medalha')}
+          title={t('conquistas.medalha')}
+          data-medalha={titulo.serie}
+        />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-baseline justify-between gap-2">
+            <span className={`truncate text-sm font-semibold ${completa ? 'text-[#9fe0a8]' : ''}`}>
+              {completa ? '✓ ' : ''}
+              {t(`conquistas.serie.${titulo.serie}` as ChaveTexto)}
+            </span>
+            <span className="shrink-0 text-[0.65rem] text-[#c9b48a]">{completa ? t('conquistas.colecaoCompleta') : t('conquistas.colecao', { feitas, total: itens.length })}</span>
+          </p>
+          <div className="mt-1.5 flex gap-1" aria-hidden="true">
+            {itens.map((c) => (
+              <span key={c.id} className={`h-1.5 flex-1 rounded-full ${alcancou(c) ? 'bg-[#9fe0a8]' : 'bg-[#1c120a]'}`} />
+            ))}
+          </div>
+        </div>
+      </div>
+      <ul className="mt-2.5 space-y-1.5">
+        {itens.map((c) => {
+          const feita = alcancou(c)
+          return (
+            <li key={c.id} className="flex items-center justify-between gap-3 text-xs" data-conquista={c.id} data-alcancado={feita || undefined}>
+              <span className={`flex min-w-0 items-center gap-1.5 ${feita ? 'text-[#9fe0a8]' : ''}`}>
+                <span
+                  aria-hidden="true"
+                  className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border text-[0.55rem] font-bold ${feita ? 'border-[#9fe0a8] bg-[#9fe0a8] text-[#1c120a]' : 'border-[#c9a24a]/60'}`}
+                >
+                  {feita ? '✓' : ''}
+                </span>
+                <span className="truncate">{nomeDaConquista(t, c)}</span>
+              </span>
+              <span className={`flex shrink-0 items-center gap-1 font-semibold ${feita ? 'text-[#c9b48a]' : 'text-[#e6c675]'}`}>
+                <Oticoin tamanho={14} figura={c.nivel === 'basicas' ? 'peao' : 'rei'} />
+                {c.oticoins}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <p className={`mt-2 text-[0.7rem] font-semibold tracking-wide ${completa ? 'text-[#e6c675]' : 'text-[#c9b48a]'}`} data-recompensa-final>
+        {completa ? '✓ ' : '🔒 '}
+        {t('conquistas.recompensaFinal', { titulo: t(`titulo.${titulo.id}` as ChaveTexto) })}
+      </p>
+    </div>
+  )
+}
+
 export function PainelConquistas({ t, situacao, doAmigo = false }: { t: Traduzir; situacao: Situacao | null; doAmigo?: boolean }) {
   const recebida = (c: Conquista) => situacao?.recebidas.includes(c.id) ?? false
   const feitas = CONQUISTAS.filter((c) => situacao && (recebida(c) || situacao.contagem[c.medida] >= c.meta)).length
@@ -147,9 +210,13 @@ export function PainelConquistas({ t, situacao, doAmigo = false }: { t: Traduzir
       {TITULOS.length > 0 && (
         <div className="space-y-2 border-t border-[#c9a24a]/20 pt-3" data-patamares>
           <p className="text-sm font-medium">{t('conquistas.patamares')}</p>
-          {TITULOS.map((titulo) => (
-            <ConquistaComPatamares key={titulo.id} t={t} titulo={titulo} situacao={situacao} recebida={recebida} />
-          ))}
+          {TITULOS.map((titulo) =>
+            titulo.colecao ? (
+              <ConquistaDeColecao key={titulo.id} t={t} titulo={titulo} situacao={situacao} recebida={recebida} />
+            ) : (
+              <ConquistaComPatamares key={titulo.id} t={t} titulo={titulo} situacao={situacao} recebida={recebida} />
+            ),
+          )}
         </div>
       )}
 

@@ -1306,6 +1306,12 @@ momentos com a análise.
   antes da escolha da dificuldade conta como Difícil, como no resto do jogo. Uma medida nova entra no tipo `Medida`, na
   `vazia` e no `contarPartida` (conta/conquistas.ts), no texto `conquistas.medida.<medida>` (e `<medida>Um`, pra meta 1)
   e na `contada` do `testar-servidor`; o servidor tira as medidas do catálogo.
+- As jogadas especiais (pedido do usuário, 13/12, o 2º passo): uma coleção, não patamares (`colecao: true` no título):
+  cada uma sai quando for feita, em qualquer ordem, e o título Virtuoso vem com as sete. O cartão é outro
+  (`ConquistaDeColecao`, `data-colecao`): a lista inteira, cada uma com o ✓ e o prêmio. Contadas nos lances de quem
+  joga (`contarPartida`): o en passant (10), o mate até o 20º lance da partida (10, `LANCE_DO_MATE_RELAMPAGO`), o mate
+  com o cavalo (15), com o peão (20), a ascensão a cavalo (20), o mate com uma ascensão (25) e com o roque (50). O mate
+  é da peça que andou (um mate descoberto pelo cavalo conta como do cavalo).
 - Vitória contra a máquina paga pela dificuldade: 1 no fácil, 2 no intermediário, 5 no difícil e 7 no Mestre (pedido do
   usuário, 12/12; eram 3 e 5; `PREMIO_DA_VITORIA`, no aparelho e no servidor; a escolha do novo jogo mostra o de cada
   uma) (`POST /vitorias/receber`,

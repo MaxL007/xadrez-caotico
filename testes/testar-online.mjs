@@ -108,7 +108,7 @@ try {
     partida('roque', '1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. Nf3 Nf6 5. d4 c6 6. Bc4 Bf5 7. O-O e6 8. Bd2 Bb4 9. a3 Bxc3 10. Bxc3', 'w', 'EM_ANDAMENTO'),
     partida('de-pretas', '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6 dxc6', 'b', 'FINALIZADA', 'A máquina venceu (você desistiu)'),
   ])
-  const esperado = { peoes: 2, torres: 0, cavalos: 0, bispos: 2, rainhas: 0, roques: 1, xeques: 1, ascensoes: 0, vitorias: 1, vitoriasDificil: 1, vitoriasMestre: 0, convites: 0 }
+  const esperado = { peoes: 2, torres: 0, cavalos: 0, bispos: 2, rainhas: 0, roques: 1, xeques: 1, ascensoes: 0, vitorias: 1, vitoriasDificil: 1, vitoriasMestre: 0, enPassant: 0, mateRelampago: 1, mateComCavalo: 0, mateComPeao: 0, ascensaoACavalo: 0, mateComAscensao: 0, mateComRoque: 0, convites: 0 }
   conferir('as conquistas contam capturas, xeques, roques e vitórias só de quem joga', JSON.stringify(contagem) === JSON.stringify(esperado), JSON.stringify(contagem))
   // a ascensão (a promoção) conta pra quem jogou o peão, não pra máquina
   const comAscensao = '1. h4 g5 2. hxg5 h6 3. gxh6 Nf6 4. h7 Ng8 5. hxg8=Q'

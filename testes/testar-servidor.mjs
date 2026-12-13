@@ -327,7 +327,7 @@ try {
   await api('POST', `/amigos/${idAna}/remover`, { token: tokenCaio })
 
   const progresso = (token, contagem) => api('POST', '/conquistas/progresso', { token, corpo: { contagem } })
-  const contada = { peoes: 37, torres: 12, cavalos: 3, bispos: 0, rainhas: 1, roques: 2, xeques: 9, ascensoes: 4, vitorias: 1, vitoriasDificil: 1, vitoriasMestre: 0 }
+  const contada = { peoes: 37, torres: 12, cavalos: 3, bispos: 0, rainhas: 1, roques: 2, xeques: 9, ascensoes: 4, vitorias: 1, vitoriasDificil: 1, vitoriasMestre: 0, enPassant: 1, mateRelampago: 1, mateComCavalo: 0, mateComPeao: 0, ascensaoACavalo: 0, mateComAscensao: 0, mateComRoque: 0 }
   const antesDoProgresso = (await api('GET', `/amigos/${idAna}`, { token: bia.token })).json?.conquistas
   conferir('o perfil da amiga traz as conquistas, mesmo antes de o aparelho mandar o progresso', Array.isArray(antesDoProgresso?.recebidas) && antesDoProgresso?.contagem?.peoes === 0, JSON.stringify(antesDoProgresso))
   conferir('guarda o progresso contado no aparelho', (await progresso(ana.token, contada)).status === 200)

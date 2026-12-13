@@ -22,6 +22,13 @@ export type Medida =
   | 'vitorias'
   | 'vitoriasDificil'
   | 'vitoriasMestre'
+  | 'enPassant'
+  | 'mateRelampago'
+  | 'mateComCavalo'
+  | 'mateComPeao'
+  | 'ascensaoACavalo'
+  | 'mateComAscensao'
+  | 'mateComRoque'
   | 'convites'
 export type Nivel = 'basicas' | 'intermediarias' | 'avancadas'
 
@@ -38,8 +45,31 @@ export const CONQUISTAS = catalogo.conquistas as Conquista[]
 
 export type Contagem = Record<Medida, number>
 
+/** O mate relâmpago: até este lance da partida (o 20º das brancas e o das pretas). */
+const LANCE_DO_MATE_RELAMPAGO = 20
+
 const CAPTURADA: Record<string, Medida> = { p: 'peoes', r: 'torres', n: 'cavalos', b: 'bispos', q: 'rainhas' }
-const vazia = (): Contagem => ({ peoes: 0, torres: 0, cavalos: 0, bispos: 0, rainhas: 0, roques: 0, xeques: 0, ascensoes: 0, vitorias: 0, vitoriasDificil: 0, vitoriasMestre: 0, convites: 0 })
+const vazia = (): Contagem => ({
+  peoes: 0,
+  torres: 0,
+  cavalos: 0,
+  bispos: 0,
+  rainhas: 0,
+  roques: 0,
+  xeques: 0,
+  ascensoes: 0,
+  vitorias: 0,
+  vitoriasDificil: 0,
+  vitoriasMestre: 0,
+  enPassant: 0,
+  mateRelampago: 0,
+  mateComCavalo: 0,
+  mateComPeao: 0,
+  ascensaoACavalo: 0,
+  mateComAscensao: 0,
+  mateComRoque: 0,
+  convites: 0,
+})
 
 // refazer uma partida custa: cada uma é contada uma vez só, enquanto não muda
 const contadas = new Map<string, Contagem>()
@@ -52,14 +82,27 @@ function contarPartida(partida: PartidaXadrez): Contagem {
   try {
     const chess = new Chess()
     if (partida.pgn) chess.loadPgn(partida.pgn)
-    for (const lance of chess.history({ verbose: true })) {
+    for (const [indice, lance] of chess.history({ verbose: true }).entries()) {
       if (lance.color !== partida.corJogador) continue
       const capturada = lance.captured && CAPTURADA[lance.captured]
       if (capturada) contagem[capturada]++
-      if (/[kq]/.test(lance.flags)) contagem.roques++
+      const roque = /[kq]/.test(lance.flags)
+      if (roque) contagem.roques++
       if (/[+#]$/.test(lance.san)) contagem.xeques++
       // a ascensão: o peão que chega na última casa e vira outra peça
       if (lance.flags.includes('p')) contagem.ascensoes++
+      // as jogadas especiais (pedido do usuário, 13/12): uma coleção, cada uma vale uma vez
+      if (lance.flags.includes('e')) contagem.enPassant++
+      if (lance.promotion === 'n') contagem.ascensaoACavalo++
+      if (lance.san.endsWith('#')) {
+        // o número do lance, contando os dois lados (as partidas contra a máquina começam da posição inicial)
+        if (Math.floor(indice / 2) + 1 <= LANCE_DO_MATE_RELAMPAGO) contagem.mateRelampago++
+        // quem deu o mate é a peça que andou: no roque, o rei e a torre juntos; na ascensão, a peça nova
+        if (roque) contagem.mateComRoque++
+        else if (lance.promotion) contagem.mateComAscensao++
+        else if (lance.piece === 'p') contagem.mateComPeao++
+        else if (lance.piece === 'n') contagem.mateComCavalo++
+      }
     }
   } catch {
     // partida com PGN estragado não conta

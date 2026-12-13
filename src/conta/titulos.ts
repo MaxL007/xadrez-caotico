@@ -13,6 +13,9 @@ export interface Titulo {
   id: string
   /** A conquista com patamares que dá o título: cada conquista da lista é um patamar, da primeira à última. */
   serie: string
+  /** Uma coleção (as jogadas especiais): as conquistas não têm ordem, cada uma sai quando for feita, e o título vem
+   * com todas. O cartão mostra a lista inteira, não o patamar de agora. */
+  colecao?: boolean
   conquistas: string[]
 }
 

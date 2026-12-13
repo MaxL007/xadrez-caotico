@@ -40,7 +40,14 @@
     { "id": "dificil-50", "nivel": "avancadas", "medida": "vitoriasDificil", "meta": 50, "oticoins": 150 },
     { "id": "mestre-1", "nivel": "avancadas", "medida": "vitoriasMestre", "meta": 1, "oticoins": 30 },
     { "id": "mestre-5", "nivel": "avancadas", "medida": "vitoriasMestre", "meta": 5, "oticoins": 80 },
-    { "id": "mestre-20", "nivel": "avancadas", "medida": "vitoriasMestre", "meta": 20, "oticoins": 250 }
+    { "id": "mestre-20", "nivel": "avancadas", "medida": "vitoriasMestre", "meta": 20, "oticoins": 250 },
+    { "id": "en-passant", "nivel": "intermediarias", "medida": "enPassant", "meta": 1, "oticoins": 10 },
+    { "id": "mate-relampago", "nivel": "intermediarias", "medida": "mateRelampago", "meta": 1, "oticoins": 10 },
+    { "id": "mate-com-cavalo", "nivel": "intermediarias", "medida": "mateComCavalo", "meta": 1, "oticoins": 15 },
+    { "id": "mate-com-peao", "nivel": "intermediarias", "medida": "mateComPeao", "meta": 1, "oticoins": 20 },
+    { "id": "ascensao-a-cavalo", "nivel": "intermediarias", "medida": "ascensaoACavalo", "meta": 1, "oticoins": 20 },
+    { "id": "mate-com-ascensao", "nivel": "intermediarias", "medida": "mateComAscensao", "meta": 1, "oticoins": 25 },
+    { "id": "mate-com-roque", "nivel": "intermediarias", "medida": "mateComRoque", "meta": 1, "oticoins": 50 }
   ],
   "titulos": [
     { "id": "metamorfo", "serie": "ascensao", "conquistas": ["ascensoes-50", "ascensoes-200", "ascensoes-500"] },
@@ -53,6 +60,7 @@
     { "id": "rei", "serie": "vitorias", "conquistas": ["vitorias-100", "vitorias-250", "vitorias-600", "vitorias-1000"] },
     { "id": "desafiante", "serie": "dificil", "conquistas": ["dificil-1", "dificil-10", "dificil-50"] },
     { "id": "cacador-de-mestres", "serie": "mestre", "conquistas": ["mestre-1", "mestre-5", "mestre-20"] },
+    { "id": "virtuoso", "serie": "especiais", "colecao": true, "conquistas": ["en-passant", "mate-relampago", "mate-com-cavalo", "mate-com-peao", "ascensao-a-cavalo", "mate-com-ascensao", "mate-com-roque"] },
     { "id": "coracao-de-ferro", "serie": "amigos", "conquistas": ["convite-1", "convites-5", "convites-10"] },
     { "id": "astuto", "serie": "roques", "conquistas": ["roque-1", "roques-15", "roques-50"] }
   ]
