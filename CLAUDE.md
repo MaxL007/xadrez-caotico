@@ -173,7 +173,9 @@ As pastas de `src` são por função:
   situação (vermelha no xeque) e o "Contra <nome>", e os cartões que pedem resposta (o convite, o empate, a revanche,
   `CARTAO_DA_PARTIDA`). A escolha da promoção também é escura e dourada. Uma sombra leve no alto e embaixo deixa os
   botões legíveis em cima de qualquer casa. Cada elemento leva uma cor só de cada propriedade (borda, texto, sombra):
-  duas da mesma, quem ganha é a ordem do CSS do Tailwind, não a das classes.
+  duas da mesma, quem ganha é a ordem do CSS do Tailwind, não a das classes. Nada de `backdrop-blur` nos botões: cada
+  camada desfocada por cima do 3D é refeita a cada quadro, e com ela em todos os botões o tempo de tela da blitz no CI
+  caiu de uns 2 s pra 0,2 a 1 s em 1,6 s de espera (`testar-blitz` falhou); o fundo é só mais opaco.
 
 ## Primeira vez: o nível, as aulas e as ajudas
 

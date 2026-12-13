@@ -151,8 +151,10 @@ const PECAS_PROMOCAO: { peca: PecaPromocao; nome: ChaveTexto; branca: string; pr
 // O que fica por cima da partida segue as cores do jogo (pedido do usuário, 13/12: melhorar a tela da partida), como o
 // menu e o novo jogo: o vidro escuro com o fio dourado, os botões com ícone e o dourado cheio pro que segue em frente.
 // Cada cor (a borda, o texto, a sombra) vai uma vez só em cada elemento: duas da mesma propriedade, quem ganha é a ordem
-// do CSS, não a das classes.
-const VIDRO_FUNDO = 'bg-[#1c120a]/80 backdrop-blur'
+// do CSS, não a das classes. Sem `backdrop-blur`: cada camada desfocada por cima do 3D é refeita a cada quadro (com o
+// desfoque em todos os botões, o tempo de tela da blitz no CI caiu de uns 2 s pra 0,2 a 1 s em 1,6 s), então o fundo
+// é só mais opaco.
+const VIDRO_FUNDO = 'bg-[#1c120a]/[0.88]'
 const SOMBRA = 'shadow-[0_4px_14px_rgba(0,0,0,0.35)]'
 const VIDRO = `border border-[#c9a24a]/45 ${VIDRO_FUNDO} ${SOMBRA} text-[#f5e6c8]`
 const FORMA_DO_BOTAO = `inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold transition hover:bg-[#3a2614]/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675] disabled:opacity-60 ${VIDRO_FUNDO} ${SOMBRA}`
