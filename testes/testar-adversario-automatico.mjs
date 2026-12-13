@@ -61,7 +61,8 @@ function lerLinhasDeExecucao() {
   for (const pid of pids) {
     let comando
     try {
-      comando = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0')
+      // o Chrome reescreve a linha de comando dos processos filhos com espaços no lugar dos separadores
+      comando = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split(/[\0 ]/)
     } catch {
       continue
     }
@@ -184,6 +185,7 @@ async function recarregar(page, nome, conta) {
   } catch (erro) {
     console.log(`  ${nome}: sem o perfil do processador (${String(erro).split('\n')[0]})`)
   }
+  await desenhosDaPagina(page, nome, 3000)
   const comeco = Date.now()
   try {
     await page.goto(SITE, { waitUntil: 'commit', timeout: 60000 })
@@ -213,11 +215,71 @@ async function recarregar(page, nome, conta) {
   return page
 }
 
+/**
+ * Roda na página, antes do jogo: conta os desenhos de cada contexto gráfico (WebGL e 2D) e as perdas da placa, pra
+ * achar quem ocupa a placa de vídeo simulada (o SwiftShader, no processo da placa) com a linha principal à toa.
+ */
+function contarOsDesenhos() {
+  const graficos = { contextos: [], perdas: 0, restauros: 0 }
+  const getContext = HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext = function (tipo, ...resto) {
+    const contexto = getContext.call(this, tipo, ...resto)
+    if (contexto && !contexto.__contado) {
+      contexto.__contado = { tipo, desenhos: 0, canvas: this }
+      graficos.contextos.push(contexto.__contado)
+      this.addEventListener('webglcontextlost', () => graficos.perdas++)
+      this.addEventListener('webglcontextrestored', () => graficos.restauros++)
+    }
+    return contexto
+  }
+  const contar = (prototipo, nomes) => {
+    for (const nome of nomes) {
+      const original = prototipo?.[nome]
+      if (!original) continue
+      prototipo[nome] = function (...args) {
+        if (this.__contado) this.__contado.desenhos++
+        return original.apply(this, args)
+      }
+    }
+  }
+  contar(window.WebGLRenderingContext?.prototype, ['drawElements', 'drawArrays', 'clear'])
+  contar(window.WebGL2RenderingContext?.prototype, ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements', 'clear'])
+  contar(window.CanvasRenderingContext2D?.prototype, ['fillRect', 'clearRect', 'fill', 'stroke', 'fillText', 'drawImage', 'putImageData'])
+  window.__resumoDosGraficos = () => ({
+    perdas: graficos.perdas,
+    restauros: graficos.restauros,
+    contextos: graficos.contextos.map((c) => ({
+      tipo: c.tipo,
+      desenhos: c.desenhos,
+      tamanho: `${c.canvas.width}x${c.canvas.height}`,
+      naTela: c.canvas.isConnected,
+      onde: c.canvas.parentElement ? String(c.canvas.parentElement.getAttribute('class') || c.canvas.parentElement.tagName).slice(0, 50) : '-',
+    })),
+  })
+}
+/** Quantos desenhos cada contexto da página fez em `ms` (os que desenharam), e as perdas da placa desde o começo. */
+async function desenhosDaPagina(page, nome, ms) {
+  try {
+    const antes = await page.evaluate(() => window.__resumoDosGraficos?.())
+    await espera(ms)
+    const depois = await page.evaluate(() => window.__resumoDosGraficos?.())
+    if (!antes || !depois) return console.log(`  [desenhos ${nome}] sem a contagem`)
+    const ativos = depois.contextos
+      .map((c, i) => ({ ...c, agora: c.desenhos - (antes.contextos[i]?.desenhos ?? 0) }))
+      .filter((c) => c.agora > 0)
+      .map((c) => `${c.agora} ${c.tipo} ${c.tamanho}${c.naTela ? '' : ' fora da tela'} (${c.onde})`)
+    console.log(`  [desenhos ${nome}, ${ms / 1000} s] ${depois.contextos.length} contextos, ${depois.perdas} perdas da placa e ${depois.restauros} voltas; desenharam: ${ativos.join(' | ') || 'nenhum'}`)
+  } catch (erro) {
+    console.log(`  [desenhos ${nome}] ${String(erro).split('\n')[0]}`)
+  }
+}
+
 async function jogador(conta, site = SITE) {
   const page = await (await browser.newContext({ viewport: { width: 1000, height: 760 } })).newPage()
   page.setDefaultTimeout(120000)
   page.on('pageerror', (e) => erros.push(e.message.slice(0, 300)))
   vigiar(page)
+  await page.addInitScript(contarOsDesenhos)
   await page.addInitScript((sessao) => {
     window.__semDesenho = true
     localStorage.setItem('xadrez:config', JSON.stringify({ qualidade: 'baixa', qualidadeEscolhida: true, som: false, ambiente: false }))
@@ -249,6 +311,8 @@ let b
 try {
   a = await jogador(contaA)
   b = await jogador(contaB)
+  await Promise.all([desenhosDaPagina(a, 'a, logo depois de abrir', 3000), desenhosDaPagina(b, 'b, logo depois de abrir', 3000)])
+  processadorPorLinha('as duas páginas abertas')
 
   // =================== trancada: o cadeado (pedido do usuário, 13/12) ===================
   const trancado = await jogador(contaA, SITE_TRANCADO)
@@ -332,7 +396,7 @@ try {
   // quem perdeu no tempo ainda está na tela da partida terminada: o que ela ocupa da máquina parada ali (a recarga dali
   // travava a página por uns 150 s no GitHub) e, depois, a volta ao menu, como a pessoa faz
   processadorPorLinha('a partida terminou')
-  await espera(5000)
+  await Promise.all([desenhosDaPagina(a, 'a', 5000), desenhosDaPagina(b, 'b', 5000)])
   processadorPorLinha('5 s parada na tela da partida terminada')
   await brancas.getByRole('button', { name: 'Menu', exact: true }).click()
   await brancas.locator('[data-novo-jogo]').waitFor()
