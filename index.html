@@ -15,10 +15,454 @@
     <meta name="apple-mobile-web-app-title" content="Xadrez Caótico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- crossorigin: o aplicativo guarda as fontes no aparelho, e só guarda o que vem com CORS -->
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" crossorigin />
+    <!-- crossorigin: o aplicativo guarda as fontes no aparelho, e só guarda o que vem com CORS. Sem segurar a página
+         (media="print" até chegar): senão a tela de carregamento esperaria a folha das fontes pra aparecer -->
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" crossorigin media="print" onload="this.media = 'all'" />
+    <!--
+      A tela de carregamento (pedido do usuário, 13/12): a luta das peças enquanto o jogo abre, aqui mesmo, sem arquivo
+      nenhum, pra aparecer antes de o código chegar. O jogo avisa as etapas por window.__carregamento (src/app/carregamento.ts).
+      Tudo o que anda é transform e opacity em elementos da página: o navegador anima fora da linha principal, então a luta
+      continua lisa enquanto o jogo prepara os efeitos (que travam a página por instantes).
+    -->
+    <style>
+      html { background: #1c120a; }
+      #carregamento {
+        position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center;
+        justify-content: center; gap: 10px; padding: 16px; overflow: hidden; color: #c9b48a;
+        font-family: Sora, Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        background: radial-gradient(ellipse at 50% 40%, #3b2515 0%, #1c120a 52%, #0a0604 100%);
+        transition: opacity 0.45s ease;
+      }
+      #carregamento.saindo { opacity: 0; pointer-events: none; }
+      #carregamento .palco {
+        --largura: min(94vw, 720px, 89.6vh);
+        position: relative; width: var(--largura); height: calc(var(--largura) * 0.625);
+        animation: tremorDoChoque 2.8s linear infinite;
+      }
+      #carregamento .palco > * { position: absolute; overflow: visible; }
+      #carregamento .chao { inset: 0; width: 100%; height: 100%; }
+      #carregamento .brilho { border-radius: 50%; animation: brilhoDoLado 2.8s ease-in-out infinite; }
+      #carregamento .respira { animation: respira 1.9s ease-in-out infinite alternate; }
+      #carregamento .lutador.b { animation: ataqueDasBrancas 2.8s infinite; }
+      #carregamento .lutador.p { animation: ataqueDasPretas 2.8s infinite; }
+      #carregamento .lutador svg { display: block; width: 100%; height: 100%; overflow: visible; animation: emDois 0.17s steps(1) infinite; }
+      #carregamento .riscos { animation: riscos 2.8s linear infinite; }
+      #carregamento .clarao {
+        border-radius: 50%; animation: clarao 2.8s ease-out infinite;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0, rgba(255, 236, 178, 0.75) 16%, rgba(230, 198, 117, 0.28) 38%, rgba(230, 198, 117, 0) 68%);
+      }
+      #carregamento .onda {
+        border-radius: 50%; border: 3px solid rgba(255, 242, 205, 0.9); box-shadow: 0 0 14px rgba(255, 214, 140, 0.8);
+        animation: onda 2.8s ease-out infinite;
+      }
+      #carregamento .faiscas { animation: faiscas 2.8s ease-out infinite; }
+      #carregamento .atrito { animation: atrito 2.8s linear infinite; }
+      #carregamento .atrito svg { width: 100%; height: 100%; overflow: visible; animation: piscar 0.12s steps(1) infinite; }
+      #carregamento .titulo {
+        margin-top: 4px; font-size: clamp(22px, 5.2vw, 34px); font-weight: 800; color: #e6c675; letter-spacing: 0.01em;
+        text-shadow: 0 2px 14px rgba(230, 198, 117, 0.35);
+      }
+      #carregamento .barra {
+        width: min(320px, 76vw); height: 9px; border-radius: 999px; overflow: hidden; background: rgba(0, 0, 0, 0.4);
+        border: 1px solid rgba(201, 162, 74, 0.6); box-shadow: 0 0 10px rgba(0, 0, 0, 0.5) inset;
+      }
+      #carregamento .enchimento {
+        height: 100%; transform-origin: left center; transform: scaleX(0); transition: transform 0.35s ease-out;
+        background: linear-gradient(90deg, #8a6414, #e6c675 70%, #fff1c4);
+      }
+      #carregamento .situacao { font-size: 14px; font-weight: 600; min-height: 1.3em; }
+      #carregamento .dica {
+        max-width: min(420px, 86vw); min-height: 2.6em; font-size: 12.5px; line-height: 1.35; text-align: center;
+        color: #9c875f; font-family: Inter, system-ui, sans-serif; transition: opacity 0.4s ease;
+      }
+      #carregamento .demora { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; }
+      #carregamento .demora[hidden] { display: none; }
+      #carregamento button {
+        font: inherit; font-weight: 700; color: #1c120a; background: linear-gradient(#f2d98a, #c9a24a); border: 0;
+        border-radius: 10px; padding: 8px 18px; cursor: pointer;
+      }
+      /* menos movimento (o pedido do sistema ou o do jogo): as peças paradas no choque, sem tremer */
+      #carregamento.calmo .palco, #carregamento.calmo .palco *, #carregamento.calmo .lutador svg { animation: none !important; }
+      #carregamento.calmo .clarao { opacity: 0.45; }
+      #carregamento.calmo .onda, #carregamento.calmo .riscos, #carregamento.calmo .atrito, #carregamento.calmo .faiscas { opacity: 0; }
+
+      /* a luta, em 2,8 s: guarda, recua carregando, avança de uma vez, o choque das lâminas, a força de um contra o outro
+         tremendo, o empurrão de volta pra guarda */
+      @keyframes ataqueDasBrancas {
+        0%, 20% { transform: translateX(-29.6%) rotate(0deg); }
+        33% { transform: translateX(-35%) rotate(-5deg); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
+        40% { transform: translateX(0) rotate(4deg); }
+        43%, 66% { transform: translateX(0) rotate(0deg); }
+        77% { transform: translateX(-32%) rotate(-3deg); animation-timing-function: ease-out; }
+        86%, 100% { transform: translateX(-29.6%) rotate(0deg); }
+      }
+      @keyframes ataqueDasPretas {
+        0%, 20% { transform: translateX(29.6%) rotate(0deg); }
+        33% { transform: translateX(35%) rotate(5deg); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
+        40% { transform: translateX(0) rotate(-4deg); }
+        43%, 66% { transform: translateX(0) rotate(0deg); }
+        77% { transform: translateX(32%) rotate(3deg); animation-timing-function: ease-out; }
+        86%, 100% { transform: translateX(29.6%) rotate(0deg); }
+      }
+      /* parado, tremendo "em dois", como as poses paradas das lutas do jogo */
+      @keyframes emDois { 0% { transform: translate(0.35%, 0); } 50% { transform: translate(-0.35%, 0.25%); } }
+      @keyframes piscar { 0% { opacity: 1; } 50% { opacity: 0.25; } }
+      @keyframes respira { from { transform: translateY(0); } to { transform: translateY(-1.6%); } }
+      @keyframes tremorDoChoque {
+        0%, 40% { transform: translate(0, 0); }
+        41% { transform: translate(0.6%, -0.5%); }
+        42.5% { transform: translate(-0.6%, 0.5%); }
+        44% { transform: translate(0.35%, 0.3%); }
+        46%, 100% { transform: translate(0, 0); }
+      }
+      @keyframes clarao {
+        0%, 39% { opacity: 0; transform: scale(0.3); }
+        41% { opacity: 1; transform: scale(1); }
+        52% { opacity: 0.45; transform: scale(1.12); }
+        64% { opacity: 0.3; transform: scale(1.05); }
+        74%, 100% { opacity: 0; transform: scale(1.3); }
+      }
+      @keyframes onda {
+        0%, 40% { opacity: 0; transform: scale(0.2); }
+        41% { opacity: 1; transform: scale(0.45); }
+        60%, 100% { opacity: 0; transform: scale(3.4); }
+      }
+      @keyframes faiscas {
+        0%, 40% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+        41% { opacity: 1; transform: scale(0.75) rotate(0deg); }
+        52% { opacity: 0.8; transform: scale(1.4) rotate(8deg); }
+        58%, 100% { opacity: 0; transform: scale(1.65) rotate(10deg); }
+      }
+      @keyframes atrito { 0%, 46% { opacity: 0; } 49%, 64% { opacity: 1; } 69%, 100% { opacity: 0; } }
+      @keyframes riscos { 0%, 32% { opacity: 0; } 35%, 40% { opacity: 0.9; } 45%, 100% { opacity: 0; } }
+      @keyframes brilhoDoLado { 0%, 38% { opacity: 0.4; } 42% { opacity: 0.95; } 70% { opacity: 0.6; } 100% { opacity: 0.4; } }
+    </style>
   </head>
   <body>
+    <div id="carregamento">
+      <div class="palco" aria-hidden="true"></div>
+      <div class="titulo">Xadrez Caótico</div>
+      <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="enchimento"></div></div>
+      <div class="situacao" aria-live="polite"></div>
+      <div class="dica"></div>
+      <div class="demora" hidden><span></span><button type="button"></button></div>
+    </div>
+    <script>
+      ;(function () {
+        var raiz = document.getElementById('carregamento')
+        if (!raiz) return
+        var config = {}
+        try {
+          config = JSON.parse(localStorage.getItem('xadrez:config') || '{}') || {}
+        } catch (e) {}
+        var TEXTOS = {
+          'pt-BR': {
+            abrindo: 'Abrindo o jogo…', tabuleiro: 'Montando o tabuleiro…', pecas: 'Chamando as peças… {n} de 6',
+            lutas: 'Preparando as lutas…', pronto: 'Tudo pronto!', demora: 'Está demorando mais que o normal.', recarregar: 'Recarregar',
+            dicas: [
+              'Na captura, você escolhe o golpe: a habilidade, a arma ou os punhos.',
+              'Vença a máquina para ganhar óticoins e comprar armas na Loja.',
+              'Cada peça pode levar até três habilidades.',
+              'No Perfil, você assiste às suas partidas lance a lance.',
+            ],
+          },
+          en: {
+            abrindo: 'Opening the game…', tabuleiro: 'Setting up the board…', pecas: 'Calling the pieces… {n} of 6',
+            lutas: 'Getting the fights ready…', pronto: 'All set!', demora: 'This is taking longer than usual.', recarregar: 'Reload',
+            dicas: [
+              'When capturing, you choose the strike: an ability, the weapon or the fists.',
+              'Beat the machine to earn óticoins and buy weapons in the Shop.',
+              'Each piece can carry up to three abilities.',
+              'In your Profile, you can replay your games move by move.',
+            ],
+          },
+          es: {
+            abrindo: 'Abriendo el juego…', tabuleiro: 'Armando el tablero…', pecas: 'Llamando a las piezas… {n} de 6',
+            lutas: 'Preparando las peleas…', pronto: '¡Todo listo!', demora: 'Está tardando más de lo normal.', recarregar: 'Recargar',
+            dicas: [
+              'Al capturar, eliges el golpe: la habilidad, el arma o los puños.',
+              'Vence a la máquina para ganar óticoins y comprar armas en la Tienda.',
+              'Cada pieza puede llevar hasta tres habilidades.',
+              'En el Perfil, ves tus partidas jugada a jugada.',
+            ],
+          },
+        }
+        var T = TEXTOS[config.idioma] || TEXTOS['pt-BR']
+        var calmo = config.menosMovimento === true
+        try {
+          calmo = calmo || matchMedia('(prefers-reduced-motion: reduce)').matches
+        } catch (e) {}
+        if (calmo) raiz.classList.add('calmo')
+
+        // ---- o desenho: as peças do jogo de lado, viradas pra direita, com os pés em (0, 0) ----
+        // as cores de cada lado: o corpo, o detalhe, a cabeça e o brilho (as brancas com o azul, as pretas com o vermelho)
+        var ESCURO = { b: '#9aa0ab', p: '#0b0b0e' }
+        var MEDIO = { b: '#c9cdd5', p: '#2c2c33' }
+        var BRILHO = { b: '#9cc0ff', p: '#ff5a52' }
+        var NS = 'http://www.w3.org/2000/svg'
+        function linear(id, cores, vertical) {
+          return '<linearGradient id="' + id + '" x1="0" y1="0" x2="' + (vertical ? 0 : 1) + '" y2="' + (vertical ? 1 : 0) + '">' +
+            cores.map(function (c, i) { return '<stop offset="' + i / (cores.length - 1) + '" stop-color="' + c + '"/>' }).join('') + '</linearGradient>'
+        }
+        function radial(id, cores) {
+          return '<radialGradient id="' + id + '" cx="0.36" cy="0.3" r="0.78">' +
+            cores.map(function (c, i) { return '<stop offset="' + i / (cores.length - 1) + '" stop-color="' + c + '"/>' }).join('') + '</radialGradient>'
+        }
+        var DEFS =
+          linear('cdb', ['#ffffff', '#d9dce2', '#8f95a1']) + linear('cdp', ['#5a5a64', '#26262c', '#060607']) +
+          linear('ddb', ['#86aaff', '#2a5bd6', '#163579']) + linear('ddp', ['#ff7a72', '#cc1f27', '#5e0a0d']) +
+          radial('hdb', ['#ffffff', '#d3d7de', '#7b818c']) + radial('hdp', ['#80808a', '#26262b', '#000000']) +
+          linear('lamina', ['#ffffff', '#cfd7e2', '#7d8796'], true) + linear('ouro', ['#fff0b8', '#e0b24a', '#8a6414'], true)
+        function sombra(rx) {
+          return '<ellipse cx="0" cy="1" rx="' + rx + '" ry="' + rx * 0.17 + '" fill="#000" opacity="0.5"/>'
+        }
+        function perna(d, cor, largura) {
+          return '<path d="' + d + '" stroke="' + cor + '" stroke-width="' + (largura || 13) + '" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+        }
+        // o peão de katana, na base de luta, a lâmina erguida pra frente
+        function peao(f) {
+          var e = ESCURO[f], m = MEDIO[f]
+          return sombra(46) +
+            perna('M-6 -50 L-22 -25 L-34 -3', e) + '<ellipse cx="-38" cy="-3" rx="11" ry="4.5" fill="' + e + '"/>' +
+            perna('M-18 -98 L30 -80', e, 9) +
+            '<circle cx="-17" cy="-100" r="10" fill="url(#dd' + f + ')"/>' +
+            '<rect x="-22" y="-110" width="42" height="66" rx="9" fill="url(#cd' + f + ')"/>' +
+            '<rect x="-22" y="-56" width="42" height="7" fill="url(#dd' + f + ')"/>' +
+            '<ellipse cx="-1" cy="-110" rx="21" ry="5" fill="' + m + '"/>' +
+            perna('M8 -50 L24 -28 L28 -3', m) + '<ellipse cx="33" cy="-3" rx="11" ry="4.5" fill="' + e + '"/>' +
+            '<circle cx="1" cy="-132" r="20" fill="url(#hd' + f + ')"/>' +
+            '<path d="M3 -186 L-12 -149 Q2 -143 17 -149 Z" fill="url(#dd' + f + ')" transform="rotate(10 2 -148)"/>' +
+            '<ellipse cx="15" cy="-133" rx="3.4" ry="1.9" fill="' + BRILHO[f] + '"/>' +
+            '<path d="M52 -94 Q93 -128 131 -164" stroke="url(#lamina)" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+            '<path d="M54 -96 Q94 -130 129 -162" stroke="#ffffff" stroke-width="1.3" fill="none" opacity="0.85"/>' +
+            '<ellipse cx="51" cy="-92" rx="3.6" ry="8.5" fill="url(#ouro)" transform="rotate(48 51 -92)"/>' +
+            '<path d="M33 -77 L49 -90" stroke="#1b120c" stroke-width="7" stroke-linecap="round"/>' +
+            '<path d="M34 -78 L48 -89" stroke="#5a4129" stroke-width="7" stroke-dasharray="2.5 2.5"/>' +
+            perna('M14 -98 Q30 -88 38 -82', m, 10) +
+            '<circle cx="15" cy="-100" r="12" fill="url(#dd' + f + ')"/>' +
+            '<circle cx="36" cy="-80" r="5.5" fill="' + m + '"/><circle cx="45" cy="-87" r="5.5" fill="' + m + '"/>'
+        }
+        // o cavalo: o cavaleiro montado, com a lança apontada pro outro lado
+        function cavalo(f) {
+          var e = ESCURO[f], m = MEDIO[f]
+          return sombra(52) +
+            perna('M-42 -66 Q-60 -58 -55 -32', 'url(#dd' + f + ')', 7) +
+            perna('M-28 -46 L-32 -3', e, 10) + perna('M22 -46 L28 -3', e, 10) +
+            '<rect x="-46" y="-80" width="82" height="38" rx="15" fill="url(#cd' + f + ')"/>' +
+            perna('M-18 -46 L-20 -3', m, 10) + perna('M30 -48 L40 -25 L36 -3', m, 10) +
+            '<path d="M18 -74 L28 -116 Q32 -127 43 -125 L66 -108 Q71 -101 64 -97 L48 -97 L44 -86 L38 -66 Z" fill="url(#cd' + f + ')"/>' +
+            '<path d="M24 -100 L13 -101 L22 -92 Z M28 -112 L17 -115 L25 -104 Z M34 -122 L26 -130 L37 -124 Z" fill="url(#dd' + f + ')"/>' +
+            '<path d="M40 -126 L39 -138 L47 -127 Z" fill="' + m + '"/>' +
+            '<circle cx="52" cy="-112" r="2.6" fill="' + BRILHO[f] + '"/>' +
+            '<rect x="-17" y="-87" width="32" height="9" rx="3" fill="url(#dd' + f + ')"/>' +
+            '<rect x="-14" y="-124" width="26" height="40" rx="7" fill="url(#cd' + f + ')"/>' +
+            '<circle cx="-1" cy="-138" r="14" fill="url(#hd' + f + ')"/>' +
+            '<path d="M1 -174 L-9 -148 Q1 -144 12 -148 Z" fill="url(#dd' + f + ')" transform="rotate(8 1 -148)"/>' +
+            perna('M-22 -94 L118 -116', e, 4) +
+            '<path d="M134 -119 L115 -111 L113 -122 Z" fill="url(#lamina)"/>' +
+            '<circle cx="9" cy="-118" r="8" fill="url(#dd' + f + ')"/>' +
+            '<circle cx="18" cy="-104" r="4.6" fill="' + m + '"/>'
+        }
+        // a torre: a marreta nas costas, as ombreiras quadradas, o visor aceso e a coroa de ameias
+        function torre(f) {
+          var e = ESCURO[f], m = MEDIO[f]
+          return sombra(44) +
+            perna('M-30 -40 L4 -166', e, 6) +
+            '<rect x="-14" y="-184" width="36" height="22" rx="3" fill="url(#cd' + f + ')" transform="rotate(-16 4 -173)"/>' +
+            perna('M-12 -42 L-14 -3', e, 14) + perna('M12 -42 L16 -3', m, 14) +
+            '<rect x="-26" y="-104" width="52" height="66" rx="8" fill="url(#cd' + f + ')"/>' +
+            '<rect x="-26" y="-50" width="52" height="7" fill="url(#dd' + f + ')"/>' +
+            perna('M-31 -92 L-35 -52', m, 11) + perna('M31 -92 L37 -54', m, 11) +
+            '<rect x="-41" y="-109" width="19" height="15" rx="2" fill="url(#dd' + f + ')"/>' +
+            '<rect x="22" y="-109" width="19" height="15" rx="2" fill="url(#dd' + f + ')"/>' +
+            '<circle cx="0" cy="-122" r="19" fill="url(#hd' + f + ')"/>' +
+            '<rect x="2" y="-126" width="15" height="4.5" rx="2" fill="' + BRILHO[f] + '"/>' +
+            '<path d="M-21 -134 V-154 H-12 V-146 H-4 V-154 H4 V-146 H12 V-154 H21 V-134 Z" fill="url(#dd' + f + ')"/>'
+        }
+
+        var palco = raiz.querySelector('.palco')
+        var L = 640, A = 400
+        function pct(v, total) { return (v / total) * 100 + '%' }
+        // um desenho no palco: o ponto (0, 0) dele vai em (x, y) do palco, no tamanho `s`; as pretas viram de lado
+        function pecaNoPalco(classe, desenho, f, caixa, x, y, s) {
+          var minX = f === 'p' ? -(caixa[0] + caixa[2]) : caixa[0]
+          var el = document.createElement('div')
+          el.className = classe + ' ' + f
+          el.style.left = pct(x + minX * s, L)
+          el.style.top = pct(y + caixa[1] * s, A)
+          el.style.width = pct(caixa[2] * s, L)
+          el.style.height = pct(caixa[3] * s, A)
+          el.style.transformOrigin = pct(-minX, caixa[2]) + ' ' + pct(-caixa[1], caixa[3])
+          el.innerHTML = '<svg viewBox="' + [minX, caixa[1], caixa[2], caixa[3]].join(' ') + '" width="100%" height="100%" style="overflow:visible;display:block">' +
+            (f === 'p' ? '<g transform="scale(-1 1)">' + desenho(f) + '</g>' : desenho(f)) + '</svg>'
+          palco.appendChild(el)
+          return el
+        }
+        function caixaNoPalco(classe, cx, cy, largura, altura, html) {
+          var el = document.createElement('div')
+          el.className = classe
+          el.style.left = pct(cx - largura / 2, L)
+          el.style.top = pct(cy - altura / 2, A)
+          el.style.width = pct(largura, L)
+          el.style.height = pct(altura, A)
+          if (html) el.innerHTML = html
+          palco.appendChild(el)
+          return el
+        }
+
+        // o chão: as casas do tabuleiro em perspectiva, sumindo no escuro
+        var casas = ''
+        var linhas = [0.97, 1.13, 1.31, 1.53, 1.79, 2.1]
+        for (var i = 0; i < linhas.length - 1; i++) {
+          for (var c = -8; c < 8; c++) {
+            var z0 = linhas[i], z1 = linhas[i + 1]
+            var y0 = 120 + 272 / z0, y1 = 120 + 272 / z1
+            var pontos = [[c, z0, y0], [c + 1, z0, y0], [c + 1, z1, y1], [c, z1, y1]].map(function (p) {
+              return (320 + (p[0] * 62) / p[1]).toFixed(1) + ',' + p[2].toFixed(1)
+            })
+            casas += '<polygon points="' + pontos.join(' ') + '" fill="' + ((i + c) % 2 ? '#c9a46a' : '#2e1d10') + '"/>'
+          }
+        }
+        var chao = document.createElementNS(NS, 'svg')
+        chao.setAttribute('class', 'chao')
+        chao.setAttribute('viewBox', '0 0 640 400')
+        chao.setAttribute('preserveAspectRatio', 'none')
+        chao.innerHTML = '<defs>' + DEFS +
+          '<radialGradient id="someChao" cx="0.5" cy="0.95" r="0.62"><stop offset="0.35" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>' +
+          '<mask id="mascaraChao"><rect width="640" height="400" fill="url(#someChao)"/></mask></defs>' +
+          '<g mask="url(#mascaraChao)" opacity="0.55">' + casas + '</g>'
+        palco.appendChild(chao)
+
+        caixaNoPalco('brilho', 150, 240, 300, 230).style.background = 'radial-gradient(closest-side, rgba(70, 120, 255, 0.42), rgba(70, 120, 255, 0))'
+        caixaNoPalco('brilho', 490, 240, 300, 230).style.background = 'radial-gradient(closest-side, rgba(255, 50, 50, 0.4), rgba(255, 50, 50, 0))'
+
+        // atrás, as tropas dos dois lados: a torre mais longe, o cavalo mais perto
+        var TORRE = [-48, -192, 96, 200], CAVALO = [-62, -180, 200, 188], PEAO = [-56, -192, 196, 200]
+        var tropas = [
+          pecaNoPalco('respira', torre, 'b', TORRE, 60, 300, 0.62), pecaNoPalco('respira', torre, 'p', TORRE, 580, 300, 0.62),
+          pecaNoPalco('respira', cavalo, 'b', CAVALO, 118, 320, 0.7), pecaNoPalco('respira', cavalo, 'p', CAVALO, 522, 320, 0.7),
+        ]
+        tropas.forEach(function (el, n) { el.style.animationDelay = -n * 0.45 + 's' })
+
+        // os riscos de velocidade atrás de quem avança
+        function riscos(lado) {
+          var html = '<svg viewBox="0 0 200 160" width="100%" height="100%" preserveAspectRatio="none">'
+          for (var r = 0; r < 8; r++) {
+            var y = 12 + r * 19 + (r % 2) * 5, x0 = (r * 37) % 60, x1 = 120 + ((r * 53) % 70)
+            html += '<line x1="' + (lado === 'b' ? x0 : 200 - x1) + '" y1="' + y + '" x2="' + (lado === 'b' ? x1 : 200 - x0) + '" y2="' + y + '" stroke="' + (lado === 'b' ? '#bcd2ff' : '#ffb0a8') + '" stroke-width="' + (1.4 + (r % 3) * 0.7) + '" stroke-linecap="round" opacity="0.8"/>'
+          }
+          return html + '</svg>'
+        }
+        caixaNoPalco('riscos', 150, 262, 200, 160, riscos('b'))
+        caixaNoPalco('riscos', 490, 262, 200, 160, riscos('p'))
+
+        // os dois peões no choque (a guarda é a animação que os afasta)
+        pecaNoPalco('lutador', peao, 'b', PEAO, 208, 354, 1)
+        pecaNoPalco('lutador', peao, 'p', PEAO, 432, 354, 1)
+
+        // o choque das lâminas: o clarão, a onda, as faíscas e o atrito enquanto uma força a outra
+        var CHOQUE = [320, 199]
+        caixaNoPalco('clarao', CHOQUE[0], CHOQUE[1], 230, 230)
+        caixaNoPalco('onda', CHOQUE[0], CHOQUE[1], 64, 64)
+        function faiscas(n, raio, grossura) {
+          var html = '<svg viewBox="-100 -100 200 200" width="100%" height="100%">'
+          for (var k = 0; k < n; k++) {
+            var ang = (k / n) * Math.PI * 2 + (k % 2) * 0.17
+            var r0 = raio * 0.18, r1 = raio * (0.55 + ((k * 7) % 5) * 0.11)
+            var cor = k % 3 === 0 ? '#fff7d6' : Math.cos(ang) < 0 ? '#a9c6ff' : '#ff9a8a'
+            html += '<line x1="' + (Math.cos(ang) * r0).toFixed(1) + '" y1="' + (Math.sin(ang) * r0).toFixed(1) + '" x2="' + (Math.cos(ang) * r1).toFixed(1) + '" y2="' + (Math.sin(ang) * r1).toFixed(1) + '" stroke="' + cor + '" stroke-width="' + grossura + '" stroke-linecap="round"/>'
+          }
+          return html + '<circle r="' + raio * 0.12 + '" fill="#fffbe8"/></svg>'
+        }
+        caixaNoPalco('faiscas', CHOQUE[0], CHOQUE[1], 150, 150, faiscas(14, 100, 4))
+        caixaNoPalco('atrito', CHOQUE[0], CHOQUE[1] - 4, 60, 60, faiscas(7, 70, 5))
+
+        // ---- as etapas: a barra anda devagar dentro de cada uma e pula quando ela termina ----
+        var ETAPAS = { abrindo: [0, 28], tabuleiro: [28, 45], pecas: [45, 80], lutas: [80, 97] }
+        var ORDEM = ['abrindo', 'tabuleiro', 'pecas', 'lutas']
+        var etapa = 'abrindo', pecas = 0, atual = 0, feito = false
+        var enchimento = raiz.querySelector('.enchimento')
+        var barra = raiz.querySelector('.barra')
+        var situacao = raiz.querySelector('.situacao')
+        var dica = raiz.querySelector('.dica')
+        // o navegador automático dos testes não espera os modelos nem a preparação (como o passeio, que ele não vê)
+        var automatico = navigator.webdriver && !window.__comCarregamento
+        function texto() {
+          return T[etapa].replace('{n}', pecas)
+        }
+        function mostrar() {
+          enchimento.style.transform = 'scaleX(' + (atual / 100).toFixed(3) + ')'
+          barra.setAttribute('aria-valuenow', String(Math.round(atual)))
+        }
+        function teto() {
+          return etapa === 'pecas' ? ETAPAS.pecas[0] + (Math.min(pecas + 1, 6) / 6) * (ETAPAS.pecas[1] - ETAPAS.pecas[0]) : ETAPAS[etapa][1]
+        }
+        var relogio = setInterval(function () {
+          atual += (teto() - atual) * 0.035
+          mostrar()
+        }, 120)
+        situacao.textContent = texto()
+
+        var d = Math.floor(Math.random() * T.dicas.length)
+        dica.textContent = T.dicas[d]
+        var trocaDeDica = setInterval(function () {
+          dica.style.opacity = '0'
+          setTimeout(function () {
+            d = (d + 1) % T.dicas.length
+            dica.textContent = T.dicas[d]
+            dica.style.opacity = '1'
+          }, 420)
+        }, 5200)
+
+        function pronto(depressa) {
+          if (feito) return
+          feito = true
+          clearInterval(relogio)
+          clearInterval(trocaDeDica)
+          atual = 100
+          mostrar()
+          situacao.textContent = T.pronto
+          if (depressa) return raiz.remove()
+          setTimeout(function () {
+            raiz.classList.add('saindo')
+            setTimeout(function () { raiz.remove() }, 500)
+          }, 260)
+        }
+        function irPara(nome) {
+          if (feito || ORDEM.indexOf(nome) <= ORDEM.indexOf(etapa)) return
+          etapa = nome
+          atual = Math.max(atual, ETAPAS[nome][0])
+          situacao.textContent = texto()
+          mostrar()
+          if (nome === 'pecas') {
+            if (automatico) return pronto(true)
+            // o tabuleiro já está na tela: por mais lento que o aparelho seja, a tela inicial não espera mais que isso
+            setTimeout(function () { pronto(false) }, 25000)
+          }
+        }
+        window.__carregamento = {
+          etapa: irPara,
+          peca: function () {
+            if (feito) return
+            pecas = Math.min(6, pecas + 1)
+            atual = Math.max(atual, ETAPAS.pecas[0] + (pecas / 6) * (ETAPAS.pecas[1] - ETAPAS.pecas[0]))
+            if (etapa === 'pecas') situacao.textContent = texto()
+            mostrar()
+          },
+          pronto: function () { pronto(false) },
+        }
+        // o código do jogo não chegou (sem internet no meio, um erro): oferece recarregar, sem sumir com a tela
+        setTimeout(function () {
+          if (feito || ORDEM.indexOf(etapa) >= 2) return
+          var demora = raiz.querySelector('.demora')
+          demora.querySelector('span').textContent = T.demora
+          var botao = demora.querySelector('button')
+          botao.textContent = T.recarregar
+          botao.onclick = function () { location.reload() }
+          demora.hidden = false
+        }, 45000)
+      })()
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

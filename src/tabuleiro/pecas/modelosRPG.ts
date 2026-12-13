@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as clonarComEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { pecaCarregada } from '../../app/carregamento'
 import { inclinarBainhaDaKatana } from './bainha'
 import { materiaisPorFaccao, materialCaboKatana, materialCoroa, materialLaminaEspada, materialSaya } from './materiais'
 
@@ -60,12 +61,14 @@ export function garantirModelosRPG(aoResolver: () => void) {
                 // a bainha da katana mais inclinada (pedido do usuário, 30/11): gira uma vez, antes de clonar
                 if (tipo === 'p') inclinarBainhaDaKatana(gltf.scene)
                 modelosRPG[tipo] = { cena: gltf.scene, clipes: gltf.animations }
+                pecaCarregada()
                 resolve()
               },
               undefined,
               () => {
                 // sem modelo (ou falhou) — esse tipo segue com a peça geométrica normal
                 modelosRPG[tipo] = null
+                pecaCarregada()
                 resolve()
               },
             )

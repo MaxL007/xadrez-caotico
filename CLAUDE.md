@@ -163,6 +163,16 @@ As pastas de `src` são por função:
   conquistas voltam pra tela de onde foram abertas (`abrirPorCima`, `voltarPara`).
 - Celular em pé: o título logo acima da faixa do tabuleiro. Tela baixa (celular deitado): o título no alto e o botão de
   jogar ao lado da barra.
+- A tela de carregamento (pedido do usuário, 13/12: nada de carregar no escuro; uma batalha entre as peças, uma de
+  frente pra outra). Mora toda no `index.html` (CSS e um script comum, sem módulo), pra aparecer antes de qualquer código
+  do jogo: o duelo de katanas dos dois peões no meio, os cavalos e as torres atrás, o clarão e as faíscas no choque, a
+  barra e as dicas nos três idiomas (lê o `xadrez:config`). As fontes do Google não seguram a página (`media="print"`).
+  O jogo conta o andamento por `src/app/carregamento.ts` (`window.__carregamento`): o código chegou (`main.tsx`), o
+  tabuleiro montou e as peças começaram, cada um dos 6 modelos (`modelosRPG.ts`), os modelos todos e, com eles, a
+  preparação dos programas (`aquecerEfeitos`). A tela sai quando os modelos chegaram e a preparação depois deles
+  terminou, ou 25 s depois do tabuleiro montar; sem o código em 45 s, oferece Recarregar. Com "Menos movimento" (ou o
+  pedido do sistema), o desenho fica parado. O navegador automático dos testes a tira quando o tabuleiro monta, a não
+  ser com `window.__comCarregamento`. Conferida fora do navegador (o script num DOM falso e o palco desenhado num PNG).
 
 ## A tela da partida
 

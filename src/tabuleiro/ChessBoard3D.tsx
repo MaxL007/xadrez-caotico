@@ -1,4 +1,5 @@
 import { aquecerMestre } from '../jogo/mestre'
+import { carregandoAsPecas, pecasCarregadas } from '../app/carregamento'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ouvirAvisosTocados } from '../app/notificacoes'
 import { sessaoAtual } from '../dados/servidor'
@@ -1662,10 +1663,12 @@ export function ChessBoard3D() {
     marcarAquecimento(renderer, scene, camera, 4000)
     const aquecerDeNovo = () => void aquecerEfeitos(renderer, scene, camera)
     renderer.domElement.addEventListener('webglcontextrestored', aquecerDeNovo)
+    carregandoAsPecas()
     garantirModelosRPG(() => {
       if (!montado) return
       sincronizarPecas()
       marcarAquecimento(renderer, scene, camera, 600)
+      pecasCarregadas()
     })
 
     // a resolução dinâmica (qualidade baixa): a cada janela de quadros, se o aparelho não segura ~24 por segundo a

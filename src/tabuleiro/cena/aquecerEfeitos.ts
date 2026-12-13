@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { efeitosPreparados } from '../../app/carregamento'
 import { objetosDoColiseuParaAquecer } from '../combate/coliseu'
 import { materialDaBolha } from '../combate/empurraoUniversal'
 import { prepararMuralhaAosPoucos } from '../combate/muralhaDoColiseu'
@@ -161,5 +162,7 @@ export async function aquecerEfeitos(renderer: THREE.WebGLRenderer, cena: THREE.
   } finally {
     cena.remove(luz)
     preparando--
+    // a tela de carregamento sai com tudo preparado (ou com a placa perdida: esperar por ela não adianta)
+    if (preparando === 0 && !marcada) efeitosPreparados()
   }
 }
