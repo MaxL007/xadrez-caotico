@@ -1,7 +1,7 @@
 import type { ChaveTexto, Traduzir } from '../textos/idiomas'
 import type { LanceAnalisado, MarcaDoLance } from '../jogo/analise'
 import type { EstadoDoReplay } from './fluxo/replay'
-import { COR_DA_MARCA, lanceSimples } from './PainelDeLances'
+import { COR_DA_MARCA, LanceNaTela } from './PainelDeLances'
 
 /** A análise do replay com o Stockfish: andando (quantas posições já foram), pronta ou sem o motor. */
 export interface EstadoDaAnalise {
@@ -19,6 +19,21 @@ const botaoFraco = `${botao} border border-[#c9a24a]/50 text-[#f5e6c8] hover:bg-
 const botaoForte = `${botao} bg-[#c9a24a] text-[#1c120a] hover:bg-[#e6c675]`
 const alternar = (ligado: boolean) =>
   `rounded-full border px-2.5 py-1 text-xs font-semibold transition ${ligado ? 'border-[#e6c675] bg-[#c9a24a] text-[#1c120a]' : 'border-[#c9a24a]/50 text-[#f5e6c8] hover:bg-[#3a2614]'}`
+
+/** Marca o lugar do lance no texto traduzido (um caractere que nenhum texto tem). */
+const LUGAR_DO_LANCE = '\u2063'
+
+/** "O melhor era <lance>.", com o lance desenhado como na aba de lances: o texto é cortado onde o lance entra. */
+function MelhorLance({ t, san, dasBrancas }: { t: Traduzir; san: string; dasBrancas: boolean }) {
+  const [antes, depois = ''] = t('replay.melhorEra', { lance: LUGAR_DO_LANCE }).split(LUGAR_DO_LANCE)
+  return (
+    <span data-melhor-lance={san}>
+      {antes}
+      <LanceNaTela t={t} san={san} dasBrancas={dasBrancas} />
+      {depois}
+    </span>
+  )
+}
 
 export interface ComandosDoReplay {
   tocar: () => void
@@ -146,7 +161,12 @@ export function ControlesDoReplay({
                 <span className={COR_DA_MARCA[doLance.marca]}>
                   {doLance.marca} {t(ROTULO_DA_MARCA[doLance.marca])}.
                 </span>
-                {doLance.melhor && <span className="text-[#f5e6c8]"> {t('replay.melhorEra', { lance: lanceSimples(doLance.melhor, agora % 2 === 0).texto })}</span>}
+                {doLance.melhor && (
+                  <span className="text-[#f5e6c8]">
+                    {' '}
+                    <MelhorLance t={t} san={doLance.melhor} dasBrancas={agora % 2 === 0} />
+                  </span>
+                )}
               </p>
             )}
           </div>

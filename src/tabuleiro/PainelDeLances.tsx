@@ -1,36 +1,65 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Traduzir } from '../textos/idiomas'
 import type { LanceAnalisado, MarcaDoLance } from '../jogo/analise'
+import { IconeDaPeca, type TipoDePeca } from './IconeDaPeca'
 
-// A aba flutuante dos lances: uma lingueta na borda direita do tabuleiro que abre, por cima dele, os lances da partida
+// A aba flutuante dos lances: uma lingueta na borda direita do tabuleiro que abre, por cima dela, os lances da partida
 // numa coluna pra cada lado (quem joga, a máquina ou o amigo). Serve na tela normal e na tela cheia do celular.
 
-const FIGURAS: Record<string, string> = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' }
+const PECA_DA_LETRA: Record<string, TipoDePeca> = { K: 'k', Q: 'q', R: 'r', B: 'b', N: 'n' }
+
+export interface LanceEmPartes {
+  /** A peça que andou (no roque, o rei). */
+  peca: TipoDePeca
+  /** A casa aonde ela foi. */
+  casa: string
+  /** Na promoção, a peça nova. */
+  promocao?: TipoDePeca
+  captura: boolean
+}
 
 /**
- * O lance como a pessoa lê: a figura da peça (o peão não tem) e a casa aonde ela foi, que não dependem do idioma. Sem os
- * sinais da notação (o x da captura, o + do xeque, o # do mate, o = da promoção) e sem as letras que só desempatam (a
- * coluna do peão que captura, a coluna ou a fila de onde a peça sai), que pareciam a mais no registro (pedido do
- * usuário, 4/12). O roque é o rei indo pra casa dele; a promoção, a casa e a figura da peça nova. A captura fica
- * marcada sublinhando o lance, e o lance completo (como o chess.js escreve) fica na dica.
+ * O lance como a pessoa lê: a peça que andou, o peão também (pedido do usuário, 13/12), e a casa aonde ela foi, que não
+ * dependem do idioma. Sem os sinais da notação (o x da captura, o + do xeque, o # do mate, o = da promoção) e sem as
+ * letras que só desempatam (a coluna do peão que captura, a coluna ou a fila de onde a peça sai), que pareciam a mais no
+ * registro (pedido do usuário, 4/12). O roque é o rei indo pra casa dele; a promoção, a casa e a peça nova. Sem conseguir
+ * ler o lance, `null`.
  */
-export function lanceSimples(san: string, dasBrancas: boolean): { texto: string; captura: boolean } {
+export function lanceEmPartes(san: string, dasBrancas: boolean): LanceEmPartes | null {
   const roque = /^O-O(-O)?/.exec(san)
-  if (roque) return { texto: `${FIGURAS.K}${roque[1] ? 'c' : 'g'}${dasBrancas ? 1 : 8}`, captura: false }
+  if (roque) return { peca: 'k', casa: `${roque[1] ? 'c' : 'g'}${dasBrancas ? 1 : 8}`, captura: false }
   const lance = /^([KQRBN])?[a-h]?[1-8]?(x)?([a-h][1-8])(?:=([QRBN]))?/.exec(san)
-  if (!lance) return { texto: san.replace(/[+#!?]/g, ''), captura: san.includes('x') }
+  if (!lance) return null
   const [, peca, captura, casa, promocao] = lance
-  return { texto: `${peca ? FIGURAS[peca] : ''}${casa}${promocao ? FIGURAS[promocao] : ''}`, captura: Boolean(captura) }
+  return { peca: peca ? PECA_DA_LETRA[peca] : 'p', casa, promocao: promocao ? PECA_DA_LETRA[promocao] : undefined, captura: Boolean(captura) }
+}
+
+const SUBLINHADO_DA_CAPTURA = 'underline decoration-[#e0664a] decoration-2 underline-offset-[3px]'
+
+/**
+ * O lance na tela: o desenho da peça que andou, na cor de quem jogou, e a casa (sublinhada na captura); na promoção, a
+ * peça nova depois. O leitor de tela lê o nome da peça e a casa ("Peão e4").
+ */
+export function LanceNaTela({ t, san, dasBrancas }: { t: Traduzir; san: string; dasBrancas: boolean }) {
+  const partes = lanceEmPartes(san, dasBrancas)
+  if (!partes) return <span className={san.includes('x') ? SUBLINHADO_DA_CAPTURA : ''}>{san.replace(/[+#!?]/g, '')}</span>
+  const cor = dasBrancas ? 'w' : 'b'
+  return (
+    <span className="inline-flex items-center gap-0.5 whitespace-nowrap align-middle" data-lance-na-tela>
+      <IconeDaPeca tipo={partes.peca} cor={cor} nome={t(`personalizacao.peca.${partes.peca}`)} />
+      <span className={partes.captura ? SUBLINHADO_DA_CAPTURA : ''}>{partes.casa}</span>
+      {partes.promocao && <IconeDaPeca tipo={partes.promocao} cor={cor} nome={t(`personalizacao.peca.${partes.promocao}`)} />}
+    </span>
+  )
 }
 
 /** A cor da marca da análise do replay: o erro grave em vermelho, o erro em laranja, a imprecisão em amarelo. */
 export const COR_DA_MARCA: Record<MarcaDoLance, string> = { '??': 'text-[#ff8a7a]', '?': 'text-[#f2a65a]', '?!': 'text-[#f2c94c]' }
 
-function Lance({ san, dasBrancas, ultimo, marca, onEscolher }: { san: string; dasBrancas: boolean; ultimo: boolean; marca?: MarcaDoLance | null; onEscolher?: () => void }) {
-  const { texto, captura } = lanceSimples(san, dasBrancas)
+function Lance({ t, san, dasBrancas, ultimo, marca, onEscolher }: { t: Traduzir; san: string; dasBrancas: boolean; ultimo: boolean; marca?: MarcaDoLance | null; onEscolher?: () => void }) {
   const conteudo = (
     <>
-      <span className={captura ? 'underline decoration-[#e0664a] decoration-2 underline-offset-[3px]' : ''}>{texto}</span>
+      <LanceNaTela t={t} san={san} dasBrancas={dasBrancas} />
       {marca && (
         <sup className={`ml-0.5 font-bold ${ultimo ? '' : COR_DA_MARCA[marca]}`} data-marca={marca}>
           {marca}
@@ -116,8 +145,8 @@ export function PainelDeLances({
               pares.map(({ numero, branco, preto }) => (
                 <div key={numero} className="grid grid-cols-[1.75rem_1fr_1fr] gap-1 py-0.5 tabular-nums">
                   <span className="text-xs leading-5 text-[#c9b48a]">{numero}.</span>
-                  <Lance san={branco} dasBrancas ultimo={(numero - 1) * 2 === ultimo} marca={marcas?.[(numero - 1) * 2]?.marca} onEscolher={escolher((numero - 1) * 2)} />
-                  {preto ? <Lance san={preto} dasBrancas={false} ultimo={(numero - 1) * 2 + 1 === ultimo} marca={marcas?.[(numero - 1) * 2 + 1]?.marca} onEscolher={escolher((numero - 1) * 2 + 1)} /> : <span />}
+                  <Lance t={t} san={branco} dasBrancas ultimo={(numero - 1) * 2 === ultimo} marca={marcas?.[(numero - 1) * 2]?.marca} onEscolher={escolher((numero - 1) * 2)} />
+                  {preto ? <Lance t={t} san={preto} dasBrancas={false} ultimo={(numero - 1) * 2 + 1 === ultimo} marca={marcas?.[(numero - 1) * 2 + 1]?.marca} onEscolher={escolher((numero - 1) * 2 + 1)} /> : <span />}
                 </div>
               ))
             )}

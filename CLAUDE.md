@@ -1733,11 +1733,16 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
 - O fim da partida aparece no centro (`ResultadoDaPartida.tsx`): na vitória, uma taça 3D com renderizador próprio, na
   resolução da tela e transparente, pra não depender da qualidade do tabuleiro.
 - A aba de lances (`PainelDeLances.tsx`) é uma lingueta na borda direita, com uma coluna pra cada lado.
-  Cada lance aparece como a pessoa lê (`lanceSimples`; pedido do usuário, 4/12: "sinais e letras a mais"): a figura
-  da peça (o peão não tem) e a casa aonde ela foi. Saem os sinais da notação (x, +, #, =) e as letras que só desempatam
-  (a coluna do peão que captura, a coluna ou a fila de onde a peça sai): `Nxf3+` vira ♘f3, `exd5` vira d5, `Nbd2` vira
-  ♘d2. O roque é o rei indo pra casa dele (♔g1, ♔c8); a promoção, a casa e a figura nova (e8♕). A captura fica
-  sublinhada, e o lance completo do chess.js fica na dica (`title`).
+  Cada lance aparece como a pessoa lê (`lanceEmPartes` e `LanceNaTela`; pedido do usuário, 4/12: "sinais e letras a
+  mais"): o desenho da peça que andou, o peão também (pedido do usuário, 13/12), e a casa aonde ela foi. Saem os sinais
+  da notação (x, +, #, =) e as letras que só desempatam (a coluna do peão que captura, a coluna ou a fila de onde a peça
+  sai): `Nxf3+` vira cavalo f3, `exd5` vira peão d5, `Nbd2` vira cavalo d2. O roque é o rei indo pra casa dele (g1,
+  c8); a promoção, o peão, a casa e a peça nova. A captura sublinha a casa, e o lance completo do chess.js fica na dica
+  (`title`). O "melhor era" da análise do replay usa o mesmo (`MelhorLance`, em ControlesDoReplay).
+- O desenho das peças (`IconeDaPeca.tsx`, `data-peca`) é feito aqui, em SVG de 24×24, não com os símbolos ♔♘ do
+  Unicode, que cada aparelho desenha do jeito da fonte dele (o peão virava emoji em muitos celulares). A peça da cor de
+  quem jogou: a branca clara com o contorno escuro, a preta escura com o contorno dourado, as duas legíveis no fundo do
+  painel e no dourado do último lance. O nome da peça vai pro leitor de tela (`personalizacao.peca.<tipo>`).
 
 ## Qualidade
 
