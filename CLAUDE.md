@@ -1431,6 +1431,10 @@ Ver README. Armadilhas:
 - Entrar em tela cheia leva segundos sem GPU e o canvas fica 12 px menor nesse meio-tempo: medir em laço.
 - O Playwright não clica num elemento com `aria-disabled="true"`: espera ele ficar habilitado até o tempo acabar. O
   botão trancado com o cadeado (que a pessoa toca e vê o aviso) é tocado com `click({ force: true })`.
+- No GitHub, com duas páginas do jogo abertas, o processo da placa simulada (as linhas do SwiftShader) fica nos quatro
+  núcleos mesmo sem nenhuma página desenhar (medido em 13/12, pelo /proc e contando os desenhos de cada canvas: nenhum).
+  Recarregar uma dessas páginas esperava por ele de 1 a 3 minutos; fechar e abrir outra da mesma conta leva uns 10 s
+  (`abrirDeNovo`, no `testar-adversario-automatico`). As medições ficaram no commit 3183a89, pra reusar.
 - O build de produção não tem `__semDesenho`: no teste do aplicativo, uma tela 3D por vez e o iPhone simulado em 1x,
   senão passa do tempo.
 - A câmera do teste de convites é a falsa do Chrome (`--use-file-for-fake-video-capture`), com um .y4m montado a partir

@@ -8,9 +8,6 @@
 // Precisa do site (npm run dev) e do servidor local (npm run dev em worker/) com ACELERAR_RELOGIO=30 em worker/.dev.vars.
 import { createRequire } from 'module'
 import crypto from 'crypto'
-import fs from 'fs'
-import os from 'os'
-import { execSync } from 'child_process'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
@@ -46,240 +43,20 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const erros = []
 
 /**
- * O processador por linha de execução (thread), lido do /proc (só no Linux): o tempo de cada uma desde a leitura
- * anterior. Diz qual processo do Chrome (o navegador, a placa de vídeo simulada, cada página) e qual parte dele ocupa a
- * máquina, o que o perfil do V8 (só a linha principal da página) não vê.
+ * Abre o jogo de novo pra mesma conta: fecha a página e abre outra, como quem fecha a aba e volta. Não recarrega a
+ * mesma página: no GitHub, sem placa de vídeo, o processo da placa simulada (o SwiftShader) fica nos quatro núcleos com
+ * duas páginas do jogo abertas, mesmo sem nenhuma desenhando, e a recarga de uma página aberta há minutos (com os 48
+ * contextos gráficos dela) esperava por ele de 1 a 3 minutos. A página nova abre em uns 10 s (medido em 13/12).
  */
-function lerLinhasDeExecucao() {
-  const linhas = new Map()
-  let pids = []
-  try {
-    pids = fs.readdirSync('/proc').filter((nome) => /^\d+$/.test(nome))
-  } catch {
-    return linhas
-  }
-  for (const pid of pids) {
-    let comando
-    try {
-      // o Chrome reescreve a linha de comando dos processos filhos com espaços no lugar dos separadores
-      comando = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split(/[\0 ]/)
-    } catch {
-      continue
-    }
-    const programa = comando[0] ?? ''
-    const tipoDoChrome = comando.find((parte) => parte.startsWith('--type='))?.slice(7)
-    const subtipo = comando.find((parte) => parte.startsWith('--utility-sub-type='))?.slice(19).split('.').pop()
-    const tipo = programa.includes('chrome')
-      ? `${tipoDoChrome ?? 'navegador'}${subtipo ? `:${subtipo}` : ''}`
-      : programa.includes('workerd')
-        ? 'workerd'
-        : comando.some((parte) => parte.includes('vite'))
-          ? 'vite'
-          : null
-    if (!tipo) continue
-    let tids = []
-    try {
-      tids = fs.readdirSync(`/proc/${pid}/task`)
-    } catch {
-      continue
-    }
-    for (const tid of tids) {
-      try {
-        const stat = fs.readFileSync(`/proc/${pid}/task/${tid}/stat`, 'utf8')
-        const fim = stat.lastIndexOf(')')
-        const campos = stat.slice(fim + 2).split(' ')
-        linhas.set(`${pid}/${tid}`, { pid, tipo, nome: stat.slice(stat.indexOf('(') + 1, fim), ticks: Number(campos[11]) + Number(campos[12]) })
-      } catch {
-        // a linha acabou no meio da leitura
-      }
-    }
-  }
-  return linhas
-}
-let leituraAnterior = { quando: Date.now(), linhas: lerLinhasDeExecucao() }
-const comecoDoTeste = Date.now()
-/** As linhas que mais usaram o processador desde a leitura anterior, em % de um núcleo (100 ticks por segundo). */
-function processadorPorLinha(rotulo) {
-  const agora = { quando: Date.now(), linhas: lerLinhasDeExecucao() }
-  const segundos = (agora.quando - leituraAnterior.quando) / 1000
-  const usos = []
-  const porProcesso = new Map()
-  for (const [chave, linha] of agora.linhas) {
-    const antes = leituraAnterior.linhas.get(chave)?.ticks ?? 0
-    const uso = (linha.ticks - antes) / segundos
-    if (uso <= 0) continue
-    usos.push({ ...linha, uso })
-    const processo = `${linha.tipo} ${linha.pid}`
-    porProcesso.set(processo, (porProcesso.get(processo) ?? 0) + uso)
-  }
-  leituraAnterior = agora
-  const total = usos.reduce((soma, linha) => soma + linha.uso, 0)
-  const processos = [...porProcesso].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([nome, uso]) => `${Math.round(uso)}% ${nome}`)
-  const quentes = usos.sort((x, y) => y.uso - x.uso).slice(0, 5).map((linha) => `${Math.round(linha.uso)}% ${linha.nome} (${linha.tipo} ${linha.pid})`)
-  console.log(`  [processador ${Math.round((Date.now() - comecoDoTeste) / 1000)}s ${rotulo}] ${Math.round(total)}% — ${processos.join(', ')} | ${quentes.join(', ')}`)
-}
-// a cada 10 s, do começo ao fim: a base pra comparar com a hora em que algo trava
-const vigiaDoProcessador = setInterval(() => processadorPorLinha('a cada 10 s'), 10000)
-
-/** O que cada página pediu e ainda não recebeu, e os avisos do console: pra explicar uma página que não termina de abrir. */
-const vigiadas = new Map()
-function vigiar(page) {
-  const pedidos = new Map()
-  const avisos = []
-  vigiadas.set(page, { pedidos, avisos })
-  page.on('request', (pedido) => pedidos.set(pedido, Date.now()))
-  page.on('requestfinished', (pedido) => pedidos.delete(pedido))
-  page.on('requestfailed', (pedido) => pedidos.delete(pedido))
-  page.on('console', (m) => {
-    if (m.type() === 'error' || m.type() === 'warning') avisos.push(`${m.type()}: ${m.text().slice(0, 160)}`)
-  })
-}
-/**
- * O que a página fez com o processador durante `ms`: as funções com mais amostras (o tempo delas mesmas), cada uma com
- * quem a chamou, e quanto ficou à toa. Pelo protocolo do Chrome (o perfilador do V8).
- */
-async function perfilDoProcessador(page, ms) {
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Profiler.enable')
-  await cdp.send('Profiler.setSamplingInterval', { interval: 1000 })
-  await cdp.send('Profiler.start')
-  await espera(ms)
-  const { profile } = await cdp.send('Profiler.stop')
-  await cdp.detach().catch(() => undefined)
-  const porId = new Map(profile.nodes.map((no) => [no.id, no]))
-  const pai = new Map()
-  for (const no of profile.nodes) for (const filho of no.children ?? []) pai.set(filho, no.id)
-  const nomeDo = (no) => {
-    const f = no.callFrame
-    const arquivo = f.url.replace(/^.*?\/(src|node_modules)\//, '$1/').replace(/\?.*$/, '')
-    return `${f.functionName || '(anônima)'}${arquivo ? ` ${arquivo}:${f.lineNumber + 1}` : ''}`
-  }
-  const amostras = new Map()
-  for (const id of profile.samples) amostras.set(id, (amostras.get(id) ?? 0) + 1)
-  const total = profile.samples.length || 1
-  return [...amostras]
-    .sort((x, y) => y[1] - x[1])
-    .slice(0, 8)
-    .map(([id, n]) => {
-      const cadeia = []
-      for (let atual = pai.get(id); atual && cadeia.length < 5; atual = pai.get(atual)) {
-        const no = porId.get(atual)
-        if (no.callFrame.functionName !== '(root)') cadeia.push(nomeDo(no))
-      }
-      return `${Math.round((100 * n) / total)}% ${nomeDo(porId.get(id))}${cadeia.length ? ` ← ${cadeia.join(' ← ')}` : ''}`
-    })
-}
-
-/**
- * Recarrega a página no site e espera o jogo abrir. Se não abrir, conta como falha, diz o que ficou pendente e abre uma
- * página nova da mesma conta (o tempo dela separa o que a página trazia da máquina lenta), pra o resto do teste seguir.
- */
-async function recarregar(page, nome, conta) {
-  // antes de sair: o que ocupa a página (o perfil do processador) e o que ela avisou no console
-  const { avisos: avisosAntes } = vigiadas.get(page)
-  try {
-    const perfil = await perfilDoProcessador(page, 3000)
-    console.log(`  ${nome}, antes de recarregar (avisos no console: ${avisosAntes.length}):\n    ${perfil.join('\n    ')}`)
-    if (avisosAntes.length) console.log(`    últimos avisos: ${avisosAntes.slice(-6).join(' | ')}`)
-    processadorPorLinha(`${nome}, antes de recarregar`)
-  } catch (erro) {
-    console.log(`  ${nome}: sem o perfil do processador (${String(erro).split('\n')[0]})`)
-  }
-  await desenhosDaPagina(page, nome, 3000)
-  const comeco = Date.now()
-  try {
-    await page.goto(SITE, { waitUntil: 'commit', timeout: 60000 })
-    await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { polling: 300, timeout: 60000 })
-  } catch (erro) {
-    const { pedidos, avisos } = vigiadas.get(page)
-    const agora = Date.now()
-    const pendentes = [...pedidos].map(([pedido, desde]) => `${Math.round((agora - desde) / 1000)}s ${pedido.method()} ${pedido.url().replace('http://127.0.0.1:', '')}`)
-    console.log(`  ${nome} não abriu em ${Math.round((agora - comeco) / 1000)} s. Pedidos pendentes (${pendentes.length}): ${pendentes.slice(0, 30).join(' | ')}`)
-    console.log(`  avisos do console (${avisos.length}): ${avisos.slice(-12).join(' | ')}`)
-    const antes = Date.now()
-    await page.evaluate(() => 1).catch(() => undefined)
-    console.log(`  a página respondeu em ${Date.now() - antes} ms; carga da máquina ${os.loadavg().map((n) => n.toFixed(1)).join(' ')}`)
-    processadorPorLinha(`${nome}, travada`)
-    try {
-      console.log(execSync('ps -eo pcpu,rss,etimes,comm --sort=-pcpu | head -10', { encoding: 'utf8' }))
-    } catch {
-      // sem ps
-    }
-    conferir(`${nome} abre de novo depois da partida`, false, String(erro).split('\n')[0])
-    const antesDaNova = Date.now()
-    const nova = await jogador(conta)
-    console.log(`  uma página nova da mesma conta abriu em ${Date.now() - antesDaNova} ms`)
-    await page.context().close()
-    return nova
-  }
-  return page
-}
-
-/**
- * Roda na página, antes do jogo: conta os desenhos de cada contexto gráfico (WebGL e 2D) e as perdas da placa, pra
- * achar quem ocupa a placa de vídeo simulada (o SwiftShader, no processo da placa) com a linha principal à toa.
- */
-function contarOsDesenhos() {
-  const graficos = { contextos: [], perdas: 0, restauros: 0 }
-  const getContext = HTMLCanvasElement.prototype.getContext
-  HTMLCanvasElement.prototype.getContext = function (tipo, ...resto) {
-    const contexto = getContext.call(this, tipo, ...resto)
-    if (contexto && !contexto.__contado) {
-      contexto.__contado = { tipo, desenhos: 0, canvas: this }
-      graficos.contextos.push(contexto.__contado)
-      this.addEventListener('webglcontextlost', () => graficos.perdas++)
-      this.addEventListener('webglcontextrestored', () => graficos.restauros++)
-    }
-    return contexto
-  }
-  const contar = (prototipo, nomes) => {
-    for (const nome of nomes) {
-      const original = prototipo?.[nome]
-      if (!original) continue
-      prototipo[nome] = function (...args) {
-        if (this.__contado) this.__contado.desenhos++
-        return original.apply(this, args)
-      }
-    }
-  }
-  contar(window.WebGLRenderingContext?.prototype, ['drawElements', 'drawArrays', 'clear'])
-  contar(window.WebGL2RenderingContext?.prototype, ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements', 'clear'])
-  contar(window.CanvasRenderingContext2D?.prototype, ['fillRect', 'clearRect', 'fill', 'stroke', 'fillText', 'drawImage', 'putImageData'])
-  window.__resumoDosGraficos = () => ({
-    perdas: graficos.perdas,
-    restauros: graficos.restauros,
-    contextos: graficos.contextos.map((c) => ({
-      tipo: c.tipo,
-      desenhos: c.desenhos,
-      tamanho: `${c.canvas.width}x${c.canvas.height}`,
-      naTela: c.canvas.isConnected,
-      onde: c.canvas.parentElement ? String(c.canvas.parentElement.getAttribute('class') || c.canvas.parentElement.tagName).slice(0, 50) : '-',
-    })),
-  })
-}
-/** Quantos desenhos cada contexto da página fez em `ms` (os que desenharam), e as perdas da placa desde o começo. */
-async function desenhosDaPagina(page, nome, ms) {
-  try {
-    const antes = await page.evaluate(() => window.__resumoDosGraficos?.())
-    await espera(ms)
-    const depois = await page.evaluate(() => window.__resumoDosGraficos?.())
-    if (!antes || !depois) return console.log(`  [desenhos ${nome}] sem a contagem`)
-    const ativos = depois.contextos
-      .map((c, i) => ({ ...c, agora: c.desenhos - (antes.contextos[i]?.desenhos ?? 0) }))
-      .filter((c) => c.agora > 0)
-      .map((c) => `${c.agora} ${c.tipo} ${c.tamanho}${c.naTela ? '' : ' fora da tela'} (${c.onde})`)
-    console.log(`  [desenhos ${nome}, ${ms / 1000} s] ${depois.contextos.length} contextos, ${depois.perdas} perdas da placa e ${depois.restauros} voltas; desenharam: ${ativos.join(' | ') || 'nenhum'}`)
-  } catch (erro) {
-    console.log(`  [desenhos ${nome}] ${String(erro).split('\n')[0]}`)
-  }
+async function abrirDeNovo(page, conta) {
+  await page.context().close()
+  return jogador(conta)
 }
 
 async function jogador(conta, site = SITE) {
   const page = await (await browser.newContext({ viewport: { width: 1000, height: 760 } })).newPage()
   page.setDefaultTimeout(120000)
   page.on('pageerror', (e) => erros.push(e.message.slice(0, 300)))
-  vigiar(page)
-  await page.addInitScript(contarOsDesenhos)
   await page.addInitScript((sessao) => {
     window.__semDesenho = true
     localStorage.setItem('xadrez:config', JSON.stringify({ qualidade: 'baixa', qualidadeEscolhida: true, som: false, ambiente: false }))
@@ -311,8 +88,6 @@ let b
 try {
   a = await jogador(contaA)
   b = await jogador(contaB)
-  await Promise.all([desenhosDaPagina(a, 'a, logo depois de abrir', 3000), desenhosDaPagina(b, 'b, logo depois de abrir', 3000)])
-  processadorPorLinha('as duas páginas abertas')
 
   // =================== trancada: o cadeado (pedido do usuário, 13/12) ===================
   const trancado = await jogador(contaA, SITE_TRANCADO)
@@ -393,11 +168,7 @@ try {
   await pretas.locator('[data-desbloquear]').first().click()
   await pretas.locator('[data-bloqueados]').waitFor({ state: 'detached' })
   conferir('desbloquear tira da lista', true)
-  // quem perdeu no tempo ainda está na tela da partida terminada: o que ela ocupa da máquina parada ali (a recarga dali
-  // travava a página por uns 150 s no GitHub) e, depois, a volta ao menu, como a pessoa faz
-  processadorPorLinha('a partida terminou')
-  await Promise.all([desenhosDaPagina(a, 'a', 5000), desenhosDaPagina(b, 'b', 5000)])
-  processadorPorLinha('5 s parada na tela da partida terminada')
+  // quem perdeu no tempo ainda está na tela da partida terminada: volta ao menu, como a pessoa faz
   await brancas.getByRole('button', { name: 'Menu', exact: true }).click()
   await brancas.locator('[data-novo-jogo]').waitFor()
   conferir('quem perdeu volta ao menu', true)
@@ -411,8 +182,8 @@ try {
   const contaC = await novaConta(`Auto C ${sufixo}`)
   const idC = (await api('GET', '/amigos', { token: contaC.token })).json.meuId
   await api('POST', '/amigos', { token: contaA.token, corpo: { busca: idC } })
-  a = await recarregar(a, 'a tela a', contaA)
-  b = await recarregar(b, 'a tela b', contaB)
+  a = await abrirDeNovo(a, contaA)
+  b = await abrirDeNovo(b, contaB)
 
   // =================== o aceite, o prazo e o link novo (pedido do usuário, 5/12) ===================
   const avisoDoAceite = a.locator(`[data-aviso-aceite="${idB}"]`)
@@ -471,7 +242,6 @@ try {
     console.log(`  tela ${nome}:`, (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400))
   }
 } finally {
-  clearInterval(vigiaDoProcessador)
   await browser.close()
 }
 console.log(falhas ? `\n${falhas} conferência(s) falharam` : '\ntudo certo')
