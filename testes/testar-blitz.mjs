@@ -109,6 +109,9 @@ try {
   let partida = await h('partidaAtual')
   conferir('o seu tempo zerou: derrota no tempo', partida.status === 'FINALIZADA' && partida.resultado === 'A máquina venceu (tempo)', partida.resultado)
   conferir('a tela diz que o tempo acabou', (await page.locator('[data-resultado="perdeu"]').innerText()).includes('Seu tempo acabou'))
+  // o nível contra a máquina (pedido do usuário, 13/12): perder pro Fácil, com um lance de cada lado, faz descer
+  const nivelNoFim = await page.locator('[data-nivel-no-fim]').getAttribute('data-nivel-no-fim').catch(() => null)
+  conferir('a taça mostra o nível contra a máquina descendo', /^−\d+$/.test(nivelNoFim ?? ''), `${nivelNoFim} — ${await page.locator('[data-nivel-no-fim]').innerText().catch(() => '')}`)
   conferir('o relógio mostra 0:00.0 do seu lado', (await page.locator('[data-relogio-lado="w"] [data-tempo]').innerText()) === '0:00.0')
   const fenNoFim = await h('fen')
   await h('jogar', 'g1', 'f3')
@@ -121,6 +124,7 @@ try {
   await page.locator('[data-resultado="venceu"]').waitFor({ timeout: 20000 })
   partida = await h('partidaAtual')
   conferir('o tempo da máquina zerou: vitória no tempo', partida.resultado === 'Você venceu (tempo)', partida.resultado)
+  conferir('com um lance só, a partida não conta no nível', (await page.locator('[data-nivel-no-fim]').count()) === 0)
   conferir('o lance que a máquina pensava não entra', !(await h('fen')).includes(' w '), await h('fen'))
   await page.waitForTimeout(1500)
   conferir('nem depois', !(await h('fen')).includes(' w '))

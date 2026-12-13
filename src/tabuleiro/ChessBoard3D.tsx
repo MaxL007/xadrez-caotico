@@ -72,6 +72,7 @@ import { criarPartidaOnline } from './fluxo/partidaOnline'
 import { EscolhaDoNovoJogo } from './EscolhaDoNovoJogo'
 import { modoAvancado } from '../app/modoAvancado'
 import { ratingNaPartida } from '../jogo/rating'
+import { nivelContraMaquina, nivelNoFimDaPartida } from '../jogo/nivelContraMaquina'
 import { MenuDoAdversario } from './MenuDoAdversario'
 import { type EstadoDoEmpate, useSalaOnline } from './fluxo/useSalaOnline'
 import { conferirMeuTitulo, useMeuTitulo } from '../conta/titulos'
@@ -460,6 +461,14 @@ export function ChessBoard3D() {
   const partidasContraMaquina = useMemo(() => [...partidasEmAndamento, ...partidasFinalizadas], [partidasEmAndamento, partidasFinalizadas])
   const partidasContraMaquinaRef = useRef(partidasContraMaquina)
   partidasContraMaquinaRef.current = partidasContraMaquina
+  // o nível contra a máquina (jogo/nivelContraMaquina.ts), refeito das partidas: o do novo jogo e o da taça
+  const nivelContraAMaquina = useMemo(() => nivelContraMaquina(partidasContraMaquina), [partidasContraMaquina])
+  // a taça contra a máquina: o nível antes e depois da partida aberta. Refeito quando a lista ganha a partida terminada
+  // (a taça pode aparecer antes de ela ser gravada como terminada)
+  const nivelNoFim = useMemo(
+    () => (resultadoOverlay && !sala && partidaAtualRef.current ? nivelNoFimDaPartida(partidasContraMaquina, partidaAtualRef.current) : null),
+    [resultadoOverlay, sala, partidasContraMaquina],
+  )
   // a internet voltou no meio da partida (pedido do usuário, 4/12): com as partidas já na nuvem, recebe sozinho as
   // vitórias e as conquistas de quando estava sem conexão e avisa. No menu, quem recebe é ele (e avisa do jeito dele)
   const nuvem = useResumoDaNuvem()
@@ -1477,6 +1486,8 @@ export function ChessBoard3D() {
             setDicaNaTela(null)
             return
           }
+          // com a dica, a partida não conta no nível contra a máquina (gravado com o próximo lance)
+          if (partidaAtualRef.current) partidaAtualRef.current.usouAjuda = true
           // a peça da dica fica escolhida, com só a casa da dica marcada; tocar em outra peça escolhe a outra
           selecionadaRef.current = jogada.from
           destinosRef.current = [jogada.to]
@@ -1492,6 +1503,8 @@ export function ChessBoard3D() {
         chess.undo()
         // os golpes dos lances desfeitos saem: o replay mostraria a captura nova com o golpe da antiga
         const partida = partidaAtualRef.current
+        // desfeita, a partida não conta no nível contra a máquina
+        if (partida) partida.usouAjuda = true
         if (partida?.golpes) partida.golpes = Object.fromEntries(Object.entries(partida.golpes).filter(([indice]) => Number(indice) < chess.history().length))
         andamento.capturasSeguidas = 0
         selecionadaRef.current = null
@@ -2357,6 +2370,7 @@ export function ChessBoard3D() {
             aReceber={recompensa?.paga === true && !!recompensa.aReceber}
             semPremio={recompensa && !recompensa.paga ? ('semBilhete' in recompensa ? { semBilhete: true } : { limite: RECOMPENSAS_POR_HORA, liberaEm: recompensa.liberaEm }) : null}
             rating={sala?.rating ? { fim: sala.rating, cor: sala.minhaCor } : null}
+            nivel={nivelNoFim}
             onNovoJogo={handleNovoJogo}
             onFechar={() => setResultadoOverlay(null)}
           />
@@ -2442,6 +2456,7 @@ export function ChessBoard3D() {
             revancheFalhou={revancheFalhou}
             emPartida={tela === 'jogo'}
             onlineLiberado={modoAvancado()}
+            meuNivel={nivelContraAMaquina}
             logado={!!sessao}
             onIniciar={(cor) => handleEscolherCor(cor)}
             onAbrirSala={(codigo) => {

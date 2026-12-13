@@ -4,6 +4,7 @@ import { useProcuraOnline } from '../dados/procuraOnline'
 import { lerMeuPerfil } from '../dados/servidor'
 import type { ConfigXadrez } from '../jogo/configXadrez'
 import { DIFICULDADES } from '../jogo/engine'
+import { dificuldadeSugerida, type NivelContraMaquina } from '../jogo/nivelContraMaquina'
 import { PARTIDAS_PROVISORIAS, ratingNaTela, type RatingNaConta } from '../jogo/rating'
 import { RITMOS } from '../jogo/relogio'
 import { Oticoin } from '../telas/ElementosDoJogador'
@@ -43,6 +44,7 @@ export function EscolhaDoNovoJogo({
   revancheFalhou,
   emPartida,
   onlineLiberado,
+  meuNivel,
   logado,
   onIniciar,
   onAbrirSala,
@@ -58,6 +60,8 @@ export function EscolhaDoNovoJogo({
   emPartida: boolean
   /** A busca online aberta; sem ela, as opções online aparecem com o cadeado. */
   onlineLiberado: boolean
+  /** O nível contra a máquina (das partidas do aparelho): aparece em cima das dificuldades, com a sugerida marcada. */
+  meuNivel: NivelContraMaquina
   /** Tem conta aberta: a busca online precisa dela. */
   logado: boolean
   /** Começa a partida contra a máquina (ou chama o amigo, na revanche) com a cor escolhida. */
@@ -74,6 +78,7 @@ export function EscolhaDoNovoJogo({
   const online = contraQuem === 'ranqueada' || contraQuem === 'classica' ? contraQuem : null
   const [minutos, segundos] = config.ritmo.split('+')
   const cor = config.cor
+  const sugerida = dificuldadeSugerida(meuNivel)
   // na revanche o pedido vai ao servidor: um toque só
   const [iniciando, setIniciando] = useState(false)
   const iniciar = () => {
@@ -183,6 +188,13 @@ export function EscolhaDoNovoJogo({
 
           {contraAMaquina && (
             <Secao titulo={t('dificuldade.titulo')} data-dificuldade>
+              {meuNivel.partidas > 0 && (
+                // o nível contra a máquina, pra escolher a dificuldade (a sugerida leva a marca no cartão)
+                <p className="mb-2 flex items-center justify-center gap-1.5 text-[0.72rem] text-[#c9b48a]" data-nivel-contra-maquina={ratingNaTela(meuNivel.valor, meuNivel.partidas)}>
+                  {t('nivelMaquina.naEscolha')}
+                  <span className="font-mono text-xs font-bold text-[#f7e7b8]">{ratingNaTela(meuNivel.valor, meuNivel.partidas)}</span>
+                </p>
+              )}
               <div role="radiogroup" aria-label={t('dificuldade.titulo')} className="grid grid-cols-2 gap-2">
                 {DIFICULDADES.map((nivel) => {
                   const marcada = config.dificuldade === nivel
@@ -200,8 +212,15 @@ export function EscolhaDoNovoJogo({
                         <span className={`font-display text-sm font-semibold ${marcada ? 'text-[#f7e7b8]' : 'text-[#f5e6c8]'}`}>{t(`dificuldade.${nivel}`)}</span>
                         <Forca nivel={FORCA[nivel]} acesa={marcada} />
                       </span>
-                      <span className="flex items-center gap-1 text-[0.7rem] font-semibold text-[#e6c675]" data-premio={nivel} title={t('dificuldade.premio', { n: PREMIO_DA_VITORIA[nivel] })}>
-                        <Oticoin tamanho={13} />+{PREMIO_DA_VITORIA[nivel]}
+                      <span className="flex items-center justify-between gap-1">
+                        <span className="flex items-center gap-1 text-[0.7rem] font-semibold text-[#e6c675]" data-premio={nivel} title={t('dificuldade.premio', { n: PREMIO_DA_VITORIA[nivel] })}>
+                          <Oticoin tamanho={13} />+{PREMIO_DA_VITORIA[nivel]}
+                        </span>
+                        {sugerida === nivel && (
+                          <span className="rounded-full border border-[#e6c675]/60 bg-[#e6c675]/10 px-1.5 text-[0.6rem] font-semibold leading-4 text-[#f7e7b8]" data-sugerida>
+                            {t('nivelMaquina.sugerida')}
+                          </span>
+                        )}
                       </span>
                     </button>
                   )

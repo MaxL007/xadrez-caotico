@@ -7,7 +7,8 @@ import { resultadoDaPartida, type PartidaXadrez } from '../dados/xadrezRepo'
 import { type PartidaParaAssistir, replayDaPartida, replayDaSala } from '../dados/replay'
 import type { SituacaoDasConquistas } from '../conta/conquistas'
 import { CONQUISTAS, maisPerto } from '../conta/conquistas'
-import { Avatar, MeuId, Oticoin, RatingDoJogador } from './ElementosDoJogador'
+import { Avatar, MeuId, NivelDoJogador, Oticoin, RatingDoJogador } from './ElementosDoJogador'
+import { nivelContraMaquina } from '../jogo/nivelContraMaquina'
 import { variacaoNaTela } from '../jogo/rating'
 import { BarraDaConquista, nomeDaConquista, romano } from './PainelConquistas'
 import { escolherTitulo, guardarMeuTitulo, tituloLiberado, TITULOS, useMeuTitulo } from '../conta/titulos'
@@ -336,6 +337,9 @@ export function PainelPerfil({
     }
   }, [token])
 
+  // o nível contra a máquina sai das partidas do aparelho (jogo/nivelContraMaquina.ts)
+  const nivelDasPartidas = useMemo(() => nivelContraMaquina(partidas), [partidas])
+
   const historico = useMemo(() => {
     const itens: ItemDoHistorico[] = [
       ...partidas.map((p) => ({
@@ -562,6 +566,7 @@ export function PainelPerfil({
       )}
 
       <RatingDoJogador t={t} rating={perfil?.rating} />
+      <NivelDoJogador t={t} nivel={nivelDasPartidas} />
 
       {resumoDasConquistas}
 

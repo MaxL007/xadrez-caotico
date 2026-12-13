@@ -5,6 +5,7 @@ import type { Traduzir } from '../textos/idiomas'
 import { desenhoDosPaineis } from '../jogo/configXadrez'
 import { Oticoin } from '../telas/ElementosDoJogador'
 import { PARTIDAS_POR_DUPLA_POR_DIA, variacaoNaTela, type RatingNoFim } from '../jogo/rating'
+import type { NivelNoFim } from '../jogo/nivelContraMaquina'
 
 // O fim da partida no centro da tela. Na vitória, uma taça 3D com "Vitória" embaixo; na derrota e no empate, só a
 // palavra. A taça tem renderizador próprio, na resolução da tela e com fundo transparente: não mexe na qualidade do
@@ -148,6 +149,7 @@ export function ResultadoDaPartida({
   aReceber = false,
   semPremio = null,
   rating = null,
+  nivel = null,
   onNovoJogo,
   onFechar,
 }: {
@@ -163,6 +165,8 @@ export function ResultadoDaPartida({
   semPremio?: { limite: number; liberaEm: number } | { semBilhete: true } | null
   /** Na partida ranqueada, o que ela fez com o rating de quem joga (a cor dele). */
   rating?: { fim: RatingNoFim; cor: 'w' | 'b' } | null
+  /** Contra a máquina, o que a partida fez com o nível contra ela (ou que não contou, com a Dica ou o Desfazer). */
+  nivel?: NivelNoFim | null
   onNovoJogo: () => void
   onFechar: () => void
 }) {
@@ -215,6 +219,7 @@ export function ResultadoDaPartida({
           </p>
         )}
         {rating && <RatingNoResultado t={t} fim={rating.fim} cor={rating.cor} />}
+        {nivel && <NivelNoResultado t={t} nivel={nivel} />}
         <p className="mt-1 max-w-[18rem] text-center text-xs font-medium text-[#f5e6c8] [text-shadow:0_2px_8px_rgba(0,0,0,0.9)]">{detalhe}</p>
         <button
           type="button"
@@ -242,6 +247,25 @@ function RatingNoResultado({ t, fim, cor }: { t: Traduzir; fim: RatingNoFim; cor
         : fim.porque === 'poucos-lances'
           ? t('rating.poucosLances')
           : t('rating.mesmaDupla', { n: PARTIDAS_POR_DUPLA_POR_DIA })}
+    </p>
+  )
+}
+
+/** O nível contra a máquina depois da partida: de quanto a quanto (verde se subiu, vermelho se desceu), ou que a
+ * partida com a Dica ou o Desfazer não conta. */
+function NivelNoResultado({ t, nivel }: { t: Traduzir; nivel: NivelNoFim }) {
+  if ('naoConta' in nivel) {
+    return (
+      <p className="mt-1 max-w-[18rem] rounded-xl bg-[#1c120a]/80 px-3 py-1 text-center text-xs font-semibold text-[#c9b48a] shadow" data-nivel-no-fim="ajuda">
+        {t('nivelMaquina.comAjuda')}
+      </p>
+    )
+  }
+  const variacao = nivel.depois - nivel.antes
+  const tom = variacao > 0 ? 'text-emerald-300' : variacao < 0 ? 'text-rose-300' : 'text-[#e6c675]'
+  return (
+    <p className={`mt-1 max-w-[18rem] rounded-xl bg-[#1c120a]/80 px-3 py-1 text-center text-xs font-bold shadow ${tom}`} data-nivel-no-fim={variacaoNaTela(variacao)}>
+      {t('nivelMaquina.mudou', { antes: nivel.antes, depois: nivel.depois, variacao: variacaoNaTela(variacao) })}
     </p>
   )
 }

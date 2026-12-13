@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { Traduzir } from '../textos/idiomas'
 import { ANEL_DA_MOLDURA, imagemDoJogador } from '../conta/aparencia'
 import type { Jogador, Retrospecto } from '../dados/servidor'
-import { ratingNaTela, type RatingNaConta } from '../jogo/rating'
+import { PARTIDAS_PROVISORIAS, ratingNaTela, type RatingNaConta } from '../jogo/rating'
+import { dificuldadeSugerida, type NivelContraMaquina } from '../jogo/nivelContraMaquina'
 
 // Peças que o perfil próprio e o perfil dos amigos têm em comum.
 
@@ -84,6 +85,28 @@ export function RatingDoJogador({ t, rating }: { t: Traduzir; rating: RatingNaCo
       {t('perfil.rating', { rating: ratingNaTela(rating.valor, rating.partidas) })}
       <span className="text-xs font-medium text-[#c9b48a]">{t('perfil.ratingPartidas', { n: rating.partidas })}</span>
     </p>
+  )
+}
+
+/** O nível contra a máquina, só no meu Perfil (é do aparelho, não vale pra comparar com ninguém): o valor, quantas
+ * partidas contaram e a dificuldade sugerida. Aparece depois da primeira partida que contou. */
+export function NivelDoJogador({ t, nivel }: { t: Traduzir; nivel: NivelContraMaquina }) {
+  if (nivel.partidas === 0) return null
+  const sugerida = dificuldadeSugerida(nivel)
+  return (
+    <div className="space-y-0.5" data-nivel-do-perfil={ratingNaTela(nivel.valor, nivel.partidas)}>
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 text-[#e6c675]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="6" y="6" width="12" height="12" rx="2" />
+          <rect x="9.5" y="9.5" width="5" height="5" rx="0.8" fill="currentColor" stroke="none" />
+          <path d="M9 2.5V6m6-3.5V6M9 18v3.5m6-3.5v3.5M2.5 9H6m-3.5 6H6m12-6h3.5M18 15h3.5" />
+        </svg>
+        {t('nivelMaquina.valor', { nivel: ratingNaTela(nivel.valor, nivel.partidas) })}
+        <span className="text-xs font-medium text-[#c9b48a]">{t('nivelMaquina.partidas', { n: nivel.partidas })}</span>
+      </p>
+      {sugerida && <p className="pl-7 text-xs font-semibold text-[#e6c675]">{t('nivelMaquina.sugestao', { dificuldade: t(`dificuldade.${sugerida}`) })}</p>}
+      <p className="pl-7 text-[0.68rem] leading-snug text-[#c9b48a]">{t('nivelMaquina.explica', { n: PARTIDAS_PROVISORIAS })}</p>
+    </div>
   )
 }
 

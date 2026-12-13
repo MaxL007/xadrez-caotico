@@ -41,6 +41,8 @@ export interface PartidaXadrez {
   /** O golpe que saiu em cada captura (o índice do lance → a habilidade ou o golpe de sempre: `normal`, `socos`, `chute`,
    * `patas`), pro replay mostrar a captura como foi. */
   golpes?: Record<number, string>
+  /** Quem joga usou a Dica ou o Desfazer: a partida não conta no nível contra a máquina (jogo/nivelContraMaquina.ts). */
+  usouAjuda?: boolean
 }
 
 /** `ritmo`: partida blitz, com relógio. */

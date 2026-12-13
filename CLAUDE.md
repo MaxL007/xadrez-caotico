@@ -56,7 +56,7 @@ As pastas de `src` são por função:
 - `dados/`: `db.ts` (salva primeiro no aparelho, IndexedDB com um banco por conta, e depois na nuvem, com fila),
   `servidor.ts` (chamadas ao servidor e sessão), `salaAoVivo.ts` (WebSocket da partida, com reconexão; o token vai como
   subprotocolo), `procuraOnline.ts` (a busca de adversário online) e os repositórios das partidas e do aprendizado.
-- `jogo/` (regras, a máquina, `mestre.ts` com o Stockfish, o livro de aberturas, `rating.ts` e as configurações), `som/sons.ts`,
+- `jogo/` (regras, a máquina, `mestre.ts` com o Stockfish, o livro de aberturas, `rating.ts`, `nivelContraMaquina.ts` e as configurações), `som/sons.ts`,
   `textos/idiomas.ts` (e `maiusculas.ts`) e `app/`
   (`aplicativo.ts`, o jogo instalado como aplicativo: service worker, instalar, versão nova; `registroDeErros.ts`;
   `modoAvancado.ts`, o que está pronto mas trancado; e utilidades).
@@ -1588,6 +1588,34 @@ pra todos os ritmos.
   na lista; `testar-adversario-automatico`, o cadeado, os modos na tela, o rating na partida e a que não contou (lá o
   primeiro lance tem só 2 s, no relógio acelerado). A fila e a conta também foram conferidas fora do navegador, com o
   D1 no SQLite do node: a faixa, o mais perto, o limite da dupla e o 1800 que perde pro 1200 (−39).
+
+## O nível contra a máquina
+
+Pedido do usuário, 13/12 (a pergunta foi se valia uma pontuação própria contra a máquina; a resposta, sim, separada do
+rating). Fica em `src/jogo/nivelContraMaquina.ts`.
+
+- É a conta do rating (`variacaoDoRating`, com o mesmo K), com cada dificuldade como um adversário de força fixa
+  (`FORCA_DA_MAQUINA`). Todo mundo começa em 800 (`NIVEL_INICIAL`), entre o Fácil e o Intermediário.
+- É do aparelho: refeito a cada vez das partidas contra a máquina salvas (as da conta vão pra nuvem e voltam, então
+  acompanha a conta), da mais antiga pra mais nova, sem nada guardado à parte. Mudar uma força refaz o nível de todo
+  mundo. Não vai pro servidor nem pra ranking: a partida roda no aparelho, e o servidor só vê a posição final.
+- Contam as partidas terminadas com um lance de cada lado pelo menos. Não contam:
+  - as em andamento;
+  - as que usaram a Dica ou o Desfazer (`usouAjuda`, marcado na hora, em `darDica` e `desfazer`; as de antes da marca
+    contam como estão).
+
+  A desistência é derrota, e as de antes da escolha da dificuldade valem como contra o Difícil.
+- Onde aparece:
+  - no Perfil (`NivelDoJogador`, `data-nivel-do-perfil`), só o meu, com quantas partidas contaram, a sugestão e a
+    explicação;
+  - na escolha do novo jogo, em cima das dificuldades (`data-nivel-contra-maquina`), com a sugerida marcada no cartão
+    (`data-sugerida`): a mais forte em que a chance passa de 30%, depois de 5 partidas (`dificuldadeSugerida`);
+  - na taça, de quanto a quanto (`data-nivel-no-fim`, com a variação), ou que não contou por causa da ajuda.
+
+  Fica provisório ("1012?") nas 10 primeiras, como o rating. Os PGNs são contados sem montar o tabuleiro
+  (`lancesNoPgn`; a partida que começa com as pretas tem o "1. ...").
+- `testar-blitz` confere a taça: a derrota no tempo depois de "1. e4 e5" baixa o nível, e a vitória com um lance só não
+  aparece. A conta (a ordem, a ajuda, a abandonada, a repetida, a taça e a sugestão) foi conferida fora do navegador.
 
 ## O golpe que pesa
 
