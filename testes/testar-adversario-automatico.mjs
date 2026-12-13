@@ -83,7 +83,8 @@ try {
   await trancado.locator('[data-novo-jogo]').click()
   await trancado.locator('[data-adversario-opcao="maquina"]').waitFor()
   conferir('a busca online aparece, com o cadeado na ranqueada e na clássica', (await trancado.locator('[data-trancada] [data-cadeado]').count()) === 2 && (await trancado.locator('[data-adversario-opcao="ranqueada"][aria-disabled="true"]').count()) === 1)
-  await trancado.locator('[data-adversario-opcao="ranqueada"]').click()
+  // o Playwright não clica no que tem aria-disabled (espera ficar habilitado); a pessoa toca e vê o aviso, então força
+  await trancado.locator('[data-adversario-opcao="ranqueada"]').click({ force: true })
   await trancado.locator('[data-aviso-do-cadeado]').waitFor()
   conferir(
     'tocar nela só explica: a máquina continua escolhida e não há busca',

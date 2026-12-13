@@ -1429,6 +1429,8 @@ Ver README. Armadilhas:
 - Os textos de tela têm maiúscula só no começo (11/12): os testes procuram "Novo jogo", "Continuar partida" e assim por
   diante.
 - Entrar em tela cheia leva segundos sem GPU e o canvas fica 12 px menor nesse meio-tempo: medir em laço.
+- O Playwright não clica num elemento com `aria-disabled="true"`: espera ele ficar habilitado até o tempo acabar. O
+  botão trancado com o cadeado (que a pessoa toca e vê o aviso) é tocado com `click({ force: true })`.
 - O build de produção não tem `__semDesenho`: no teste do aplicativo, uma tela 3D por vez e o iPhone simulado em 1x,
   senão passa do tempo.
 - A câmera do teste de convites é a falsa do Chrome (`--use-file-for-fake-video-capture`), com um .y4m montado a partir
