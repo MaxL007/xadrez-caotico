@@ -8,6 +8,7 @@
 // Precisa do site (npm run dev) e do servidor local (npm run dev em worker/) com ACELERAR_RELOGIO=30 em worker/.dev.vars.
 import { createRequire } from 'module'
 import crypto from 'crypto'
+import fs from 'fs'
 import os from 'os'
 import { execSync } from 'child_process'
 
@@ -43,6 +44,81 @@ const novaConta = async (nome) => (await api('POST', '/contas', { corpo: { nome,
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const erros = []
+
+/**
+ * O processador por linha de execução (thread), lido do /proc (só no Linux): o tempo de cada uma desde a leitura
+ * anterior. Diz qual processo do Chrome (o navegador, a placa de vídeo simulada, cada página) e qual parte dele ocupa a
+ * máquina, o que o perfil do V8 (só a linha principal da página) não vê.
+ */
+function lerLinhasDeExecucao() {
+  const linhas = new Map()
+  let pids = []
+  try {
+    pids = fs.readdirSync('/proc').filter((nome) => /^\d+$/.test(nome))
+  } catch {
+    return linhas
+  }
+  for (const pid of pids) {
+    let comando
+    try {
+      comando = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0')
+    } catch {
+      continue
+    }
+    const programa = comando[0] ?? ''
+    const tipoDoChrome = comando.find((parte) => parte.startsWith('--type='))?.slice(7)
+    const subtipo = comando.find((parte) => parte.startsWith('--utility-sub-type='))?.slice(19).split('.').pop()
+    const tipo = programa.includes('chrome')
+      ? `${tipoDoChrome ?? 'navegador'}${subtipo ? `:${subtipo}` : ''}`
+      : programa.includes('workerd')
+        ? 'workerd'
+        : comando.some((parte) => parte.includes('vite'))
+          ? 'vite'
+          : null
+    if (!tipo) continue
+    let tids = []
+    try {
+      tids = fs.readdirSync(`/proc/${pid}/task`)
+    } catch {
+      continue
+    }
+    for (const tid of tids) {
+      try {
+        const stat = fs.readFileSync(`/proc/${pid}/task/${tid}/stat`, 'utf8')
+        const fim = stat.lastIndexOf(')')
+        const campos = stat.slice(fim + 2).split(' ')
+        linhas.set(`${pid}/${tid}`, { pid, tipo, nome: stat.slice(stat.indexOf('(') + 1, fim), ticks: Number(campos[11]) + Number(campos[12]) })
+      } catch {
+        // a linha acabou no meio da leitura
+      }
+    }
+  }
+  return linhas
+}
+let leituraAnterior = { quando: Date.now(), linhas: lerLinhasDeExecucao() }
+const comecoDoTeste = Date.now()
+/** As linhas que mais usaram o processador desde a leitura anterior, em % de um núcleo (100 ticks por segundo). */
+function processadorPorLinha(rotulo) {
+  const agora = { quando: Date.now(), linhas: lerLinhasDeExecucao() }
+  const segundos = (agora.quando - leituraAnterior.quando) / 1000
+  const usos = []
+  const porProcesso = new Map()
+  for (const [chave, linha] of agora.linhas) {
+    const antes = leituraAnterior.linhas.get(chave)?.ticks ?? 0
+    const uso = (linha.ticks - antes) / segundos
+    if (uso <= 0) continue
+    usos.push({ ...linha, uso })
+    const processo = `${linha.tipo} ${linha.pid}`
+    porProcesso.set(processo, (porProcesso.get(processo) ?? 0) + uso)
+  }
+  leituraAnterior = agora
+  const total = usos.reduce((soma, linha) => soma + linha.uso, 0)
+  const processos = [...porProcesso].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([nome, uso]) => `${Math.round(uso)}% ${nome}`)
+  const quentes = usos.sort((x, y) => y.uso - x.uso).slice(0, 5).map((linha) => `${Math.round(linha.uso)}% ${linha.nome} (${linha.tipo} ${linha.pid})`)
+  console.log(`  [processador ${Math.round((Date.now() - comecoDoTeste) / 1000)}s ${rotulo}] ${Math.round(total)}% — ${processos.join(', ')} | ${quentes.join(', ')}`)
+}
+// a cada 10 s, do começo ao fim: a base pra comparar com a hora em que algo trava
+const vigiaDoProcessador = setInterval(() => processadorPorLinha('a cada 10 s'), 10000)
 
 /** O que cada página pediu e ainda não recebeu, e os avisos do console: pra explicar uma página que não termina de abrir. */
 const vigiadas = new Map()
@@ -104,6 +180,7 @@ async function recarregar(page, nome, conta) {
     const perfil = await perfilDoProcessador(page, 3000)
     console.log(`  ${nome}, antes de recarregar (avisos no console: ${avisosAntes.length}):\n    ${perfil.join('\n    ')}`)
     if (avisosAntes.length) console.log(`    últimos avisos: ${avisosAntes.slice(-6).join(' | ')}`)
+    processadorPorLinha(`${nome}, antes de recarregar`)
   } catch (erro) {
     console.log(`  ${nome}: sem o perfil do processador (${String(erro).split('\n')[0]})`)
   }
@@ -120,6 +197,7 @@ async function recarregar(page, nome, conta) {
     const antes = Date.now()
     await page.evaluate(() => 1).catch(() => undefined)
     console.log(`  a página respondeu em ${Date.now() - antes} ms; carga da máquina ${os.loadavg().map((n) => n.toFixed(1)).join(' ')}`)
+    processadorPorLinha(`${nome}, travada`)
     try {
       console.log(execSync('ps -eo pcpu,rss,etimes,comm --sort=-pcpu | head -10', { encoding: 'utf8' }))
     } catch {
@@ -251,6 +329,14 @@ try {
   await pretas.locator('[data-desbloquear]').first().click()
   await pretas.locator('[data-bloqueados]').waitFor({ state: 'detached' })
   conferir('desbloquear tira da lista', true)
+  // quem perdeu no tempo ainda está na tela da partida terminada: o que ela ocupa da máquina parada ali (a recarga dali
+  // travava a página por uns 150 s no GitHub) e, depois, a volta ao menu, como a pessoa faz
+  processadorPorLinha('a partida terminou')
+  await espera(5000)
+  processadorPorLinha('5 s parada na tela da partida terminada')
+  await brancas.getByRole('button', { name: 'Menu', exact: true }).click()
+  await brancas.locator('[data-novo-jogo]').waitFor()
+  conferir('quem perdeu volta ao menu', true)
 
   // =================== blitz entre amigos ===================
   const idA = (await api('GET', '/amigos', { token: contaA.token })).json.meuId
@@ -321,6 +407,7 @@ try {
     console.log(`  tela ${nome}:`, (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400))
   }
 } finally {
+  clearInterval(vigiaDoProcessador)
   await browser.close()
 }
 console.log(falhas ? `\n${falhas} conferência(s) falharam` : '\ntudo certo')
