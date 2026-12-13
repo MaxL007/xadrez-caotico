@@ -177,6 +177,9 @@ try {
     await page.addInitScript(() => (window.__comPasseio = true))
     await page.reload({ waitUntil: 'load' })
     await page.locator('[data-passeio="novoJogo"]').waitFor()
+    // sem placa de vídeo, a chegada dos modelos e a preparação dos programas travam a página por segundos: os 3 s
+    // passavam sem a partida ter sido lida (nem o prazo do passeio), e a marca de visto ainda não estava lá (CI, 13/12)
+    await page.waitForFunction(() => window.__xadrez?.paginaSossegada(), null, { timeout: 120000, polling: 300 })
     await page.waitForTimeout(3000)
     conferir('com partida, o passeio não aparece', (await page.locator('[data-passeio-passo]').count()) === 0)
     conferir('e fica marcado como visto', (await page.evaluate(() => localStorage.getItem('xadrez:passeioVisto'))) === '1')
