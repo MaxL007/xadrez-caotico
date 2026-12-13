@@ -309,21 +309,29 @@ export function ceifadoraSozinha(materiais: Record<Papel, THREE.Material>): THRE
   grupo.add(foice)
   const aro = new THREE.Group()
   for (const { geo, papel } of pecasDoAro()) aro.add(new THREE.Mesh(geo, materiais[papel]))
-  aro.position.set(0.035, -0.14, 0.006)
-  aro.rotation.set(0.35, 0, 0.5)
+  aro.position.set(0.09, -0.215, 0.012)
+  aro.rotation.set(0.35, 0, Math.PI - 0.3)
   grupo.add(aro)
   aro.updateMatrix()
   const presoNoAro = PRESO_NO_ARO.clone().applyMatrix4(aro.matrix)
-  // a corrente: do pé do cabo pra direita, uma volta caindo e voltando até o aro
+  // a corrente, comprida (pedido do usuário, 13/12: a de antes, com uma volta só, parecia curta): do pé do cabo pra
+  // direita, descendo por esse lado, cruzando por baixo da lâmina, fazendo a curva do lado esquerdo e voltando até o aro.
+  // Dá umas duas vezes e meia o comprimento de antes numa caixa pouco maior, pra a foice não encolher no cartão
   const curva = new THREE.CatmullRomCurve3([
     pe.clone().add(new THREE.Vector3(0.013, 0, 0)),
-    new THREE.Vector3(0.1, 0.07, 0.004),
-    new THREE.Vector3(0.135, 0.0, 0.008),
-    new THREE.Vector3(0.12, -0.07, 0.006),
-    new THREE.Vector3(0.09, -0.1, 0.004),
+    new THREE.Vector3(0.11, 0.088, 0.004),
+    new THREE.Vector3(0.165, 0.05, 0.008),
+    new THREE.Vector3(0.182, -0.03, 0.012),
+    new THREE.Vector3(0.155, -0.1, 0.016),
+    new THREE.Vector3(0.09, -0.12, 0.02),
+    new THREE.Vector3(0.03, -0.095, 0.022),
+    new THREE.Vector3(-0.03, -0.12, 0.02),
+    new THREE.Vector3(-0.05, -0.17, 0.016),
+    new THREE.Vector3(-0.02, -0.215, 0.012),
+    new THREE.Vector3(0.025, -0.222, 0.01),
     presoNoAro,
   ])
-  const elos = elosPelaLinha(curva.getPoints(60))
+  const elos = elosPelaLinha(curva.getPoints(160))
   const corrente = new THREE.InstancedMesh(geometriaDoElo(), materiais.coroa, elos.length)
   elos.forEach((m, i) => corrente.setMatrixAt(i, m))
   grupo.add(corrente)

@@ -965,7 +965,7 @@ momentos com a análise.
   espada). Nas cores da peça: a foice e as lâminas do aro na coroa, o fio na lâmina, o cabo e o anel do aro no detalhe, os
   cravos e o enrolado do cabo no brilho; a
   corrente é de elos instanciados (`elosPelaLinha`, cada um virado 90° do anterior). O expositor a mostra como na imagem
-  (`ceifadoraSozinha`).
+  (`ceifadoraSozinha`), com a corrente comprida em S, passando por baixo da lâmina até o aro (pedido do usuário, 13/12).
   - O golpe é de longe (`aDistancia`, como as kunais), em `combate/ceifadora.ts`, por cima do clipe e no relógio do jogo
     (desfeito e refeito no laço, como o iaido). A foice da mão some e uma solta (`foiceSoltaDaCeifadora`) faz o golpe,
     com o aro na palma e a corrente do aro ao pé do cabo; no fim a solta volta pro lugar da da mão e as duas trocam.
