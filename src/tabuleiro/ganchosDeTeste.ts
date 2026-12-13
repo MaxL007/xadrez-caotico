@@ -13,7 +13,7 @@ import { type EstadoDaSala } from '../dados/salaAoVivo'
 import { diferencaAngular, rumoDeDescanso } from './animacoes/movimento'
 import { squareToPos, squareToPosPeca } from './casas'
 import { marretadas } from './combate/marreta'
-import { mostrarEspadaRPG } from './pecas/modelosRPG'
+import { modelosRPGResolvidos, mostrarEspadaRPG } from './pecas/modelosRPG'
 import type { Andamento, PecaPromocao } from './fluxo/andamento'
 import type { CenaDoTabuleiro } from './cena/montarCena'
 import type { VistaDaCamera } from './cena/vistaDaCamera'
@@ -109,6 +109,9 @@ export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
     /** Câmera na vista da tela inicial, resolução do desenho e sombras: o que a configuração muda. */
     cena: () => ({ menu: vista.emMenu(), resolucao: renderer.getPixelRatio(), sombras: dirLight.castShadow, arrastavel: controls.enabled, theta: vista.poseAtualDaCamera().theta }),
     /** Os programas da placa de vídeo (o nome e o começo da chave de cada um), e se a preparação dos efeitos já terminou. */
+    /** A página sossegou: os modelos chegaram e a preparação dos programas (que sem placa de vídeo trava a página por
+     * segundos) terminou, sem outra marcada. O teste que mede o tempo de tela espera por isto antes de medir. */
+    paginaSossegada: () => modelosRPGResolvidos() && efeitosAquecidos(),
     programasDaPlaca: () => ({ aquecidos: efeitosAquecidos(), programas: (renderer.info.programs ?? []).map((p) => `${p.name}:${p.cacheKey.length}:${p.cacheKey.slice(0, 60)}`) }),
     /** Golpes de marreta em andamento. */
     marretadas: () => marretadas.size,

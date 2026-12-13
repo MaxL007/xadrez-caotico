@@ -60,7 +60,7 @@ import { guardarUltimoGolpe, ultimoGolpe } from '../jogo/ultimoGolpe'
 import { montarExpositor, montarVitrine } from './pecas/vitrine'
 import { agendarRetratos, retratosDoExpositor, retratosGuardados, type ItemDoRetrato } from './pecas/retratoDoExpositor'
 import { montarCena, QUALIDADES } from './cena/montarCena'
-import { aquecerEfeitos } from './cena/aquecerEfeitos'
+import { aquecerEfeitos, desmarcarAquecimento, marcarAquecimento } from './cena/aquecerEfeitos'
 import { criarSombrasDeContato } from './cena/sombraDeContato'
 import { criarVistaDaCamera } from './cena/vistaDaCamera'
 import { andamentoNovo, type PecaPromocao } from './fluxo/andamento'
@@ -1644,14 +1644,13 @@ export function ChessBoard3D() {
     let montado = true
     // os programas dos efeitos prontos antes da primeira luta (no celular fraco, a primeira vez de cada efeito travava a
     // tela): depois que as peças de verdade chegam, e de novo se a placa de vídeo for perdida e devolvida
-    let aquecimento = window.setTimeout(() => void aquecerEfeitos(renderer, scene, camera), 4000)
+    marcarAquecimento(renderer, scene, camera, 4000)
     const aquecerDeNovo = () => void aquecerEfeitos(renderer, scene, camera)
     renderer.domElement.addEventListener('webglcontextrestored', aquecerDeNovo)
     garantirModelosRPG(() => {
       if (!montado) return
       sincronizarPecas()
-      window.clearTimeout(aquecimento)
-      aquecimento = window.setTimeout(() => void aquecerEfeitos(renderer, scene, camera), 600)
+      marcarAquecimento(renderer, scene, camera, 600)
     })
 
     // a resolução dinâmica (qualidade baixa): a cada janela de quadros, se o aparelho não segura ~24 por segundo a
@@ -1932,7 +1931,7 @@ export function ChessBoard3D() {
       replayDaCena.encerrar()
       renderer.domElement.removeEventListener('webglcontextrestored', gerarReflexoDoAmbiente)
       renderer.domElement.removeEventListener('webglcontextrestored', aquecerDeNovo)
-      window.clearTimeout(aquecimento)
+      desmarcarAquecimento()
       window.clearInterval(vigiaDaTela)
       renderer.domElement.removeEventListener('webglcontextlost', perdeuAPlaca)
       renderer.domElement.removeEventListener('webglcontextrestored', voltouAPlaca)

@@ -41,6 +41,8 @@ const ARQUIVOS_MODELO_RPG: Record<string, string> = {
 // por tipo: undefined = ainda não tentou, null = tentou e falhou
 export const modelosRPG: Record<string, ModeloRPG | null | undefined> = {}
 let carregamentoModelosRPG: Promise<void> | null = null
+/** Todos os modelos já chegaram (ou falharam). */
+export const modelosRPGResolvidos = () => Object.keys(ARQUIVOS_MODELO_RPG).every((tipo) => modelosRPG[tipo] !== undefined)
 
 /** Dispara (uma única vez) o carregamento dos modelos RPG de todas as peças; chama `aoResolver`
  * quando todos terminarem (com sucesso ou falha) — usado pra re-sincronizar o tabuleiro e trocar

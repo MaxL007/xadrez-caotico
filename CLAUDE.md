@@ -173,9 +173,8 @@ As pastas de `src` são por função:
   situação (vermelha no xeque) e o "Contra <nome>", e os cartões que pedem resposta (o convite, o empate, a revanche,
   `CARTAO_DA_PARTIDA`). A escolha da promoção também é escura e dourada. Uma sombra leve no alto e embaixo deixa os
   botões legíveis em cima de qualquer casa. Cada elemento leva uma cor só de cada propriedade (borda, texto, sombra):
-  duas da mesma, quem ganha é a ordem do CSS do Tailwind, não a das classes. Nada de `backdrop-blur` nos botões: cada
-  camada desfocada por cima do 3D é refeita a cada quadro, e com ela em todos os botões o tempo de tela da blitz no CI
-  caiu de uns 2 s pra 0,2 a 1 s em 1,6 s de espera (`testar-blitz` falhou); o fundo é só mais opaco.
+  duas da mesma, quem ganha é a ordem do CSS do Tailwind, não a das classes. Nada de `backdrop-blur` nos botões: cada camada desfocada por cima do 3D é refeita a cada
+  quadro, o que pesa no celular; o fundo é só mais opaco.
 
 ## Primeira vez: o nível, as aulas e as ajudas
 
@@ -1397,6 +1396,11 @@ Ver README. Armadilhas:
   (com a página ocupada sincronizando a conta). A causa principal da falha de vez em quando da blitz, porém, era do jogo
   (28/11): o relógio só começava a contar no primeiro tique do mostrador na tela, e com a página ocupada a máquina jogava
   antes dele, sem gastar tempo. Agora `carregarPgn` já começa a contar (`andarRelogioDaPartida` ao abrir).
+- O relógio da blitz corre pelo tempo de tela, e sem placa de vídeo a chegada dos modelos e a preparação dos programas
+  (`aquecerEfeitos`) travam a página por segundos, em quadros de mais de 1 s que não contam. O `testar-blitz` espera a
+  página sossegar (`paginaSossegada`: os modelos chegaram e nenhuma preparação marcada ou em andamento) antes de medir:
+  em 13/12, com mais peças vestidas na tela inicial, a preparação caiu na espera de 1,6 s e o tempo contado ficou em
+  0,2 a 1 s.
 - O passeio da primeira vez não aparece pro navegador automático (`navigator.webdriver`), a não ser com
   `window.__comPasseio`: senão cobriria os botões de todos os testes. A pergunta do nível, do mesmo jeito, com
   `window.__comPerguntaDoNivel`.

@@ -103,9 +103,27 @@ function montar(objeto: Objeto, material: THREE.Material, geometria: THREE.Buffe
 /** Os objetos da preparação: guardados, pro three.js não apagar os programas deles. */
 let guardados: THREE.Object3D | null = null
 let aquecidos = false
+/** As preparações em andamento e a marcada pra depois. */
+let preparando = 0
+let marcada = 0
 
-/** Só nos testes: a preparação já terminou. */
-export const efeitosAquecidos = () => aquecidos
+/** Só nos testes: a preparação já terminou e nenhuma outra está marcada ou em andamento. Sem placa de vídeo (o CI), ela
+ * trava a página por segundos, e um teste que mede o tempo de tela espera por isto. */
+export const efeitosAquecidos = () => aquecidos && preparando === 0 && !marcada
+
+/** Marca a preparação pra daqui a `ms`, no lugar da que estava marcada. */
+export function marcarAquecimento(renderer: THREE.WebGLRenderer, cena: THREE.Scene, camera: THREE.Camera, ms: number) {
+  window.clearTimeout(marcada)
+  marcada = window.setTimeout(() => {
+    marcada = 0
+    void aquecerEfeitos(renderer, cena, camera)
+  }, ms)
+}
+
+export function desmarcarAquecimento() {
+  window.clearTimeout(marcada)
+  marcada = 0
+}
 
 /**
  * Prepara os programas de todos os efeitos com as luzes, a névoa e o reflexo da `cena` do jogo (sem mexer nela).
@@ -128,6 +146,7 @@ export async function aquecerEfeitos(renderer: THREE.WebGLRenderer, cena: THREE.
   // antes tivesse sido largado). Cada material guarda os programas que já teve: com uma luz apagada a mais, só durante a
   // preparação, ficam prontos os dois
   const luz = new THREE.PointLight(0xffffff, 0, 1)
+  preparando++
   try {
     // com a extensão de compilar em paralelo, sem travar a tela; sem ela, de uma vez (o jogo está parado)
     await renderer.compileAsync(guardados, camera, cena)
@@ -141,5 +160,6 @@ export async function aquecerEfeitos(renderer: THREE.WebGLRenderer, cena: THREE.
     // sem placa de vídeo agora (perdida): prepara quando ela voltar
   } finally {
     cena.remove(luz)
+    preparando--
   }
 }

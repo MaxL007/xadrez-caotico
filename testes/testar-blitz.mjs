@@ -49,6 +49,10 @@ const posicao = (fen) => `[SetUp "1"]\n[FEN "${fen}"]\n\n*`
 try {
   await page.goto(SITE, { waitUntil: 'load', timeout: 120000 })
   await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { timeout: 120000, polling: 300 })
+  // o relógio de quem joga corre pelo tempo de tela, e um quadro de mais de 1 s não conta. Sem placa de vídeo, a chegada
+  // dos modelos e a preparação dos programas travam a página por segundos: caindo na espera de 1,6 s abaixo, o tempo
+  // contado ficava em 0,2 a 1 s (a falha no CI de 13/12, com o jogo certo em não cobrar a tela parada)
+  await page.waitForFunction(() => window.__xadrez.paginaSossegada(), null, { timeout: 120000, polling: 300 })
 
   // =================== a escolha no "Novo jogo" ===================
   // sem partida em andamento, o botão grande da tela inicial ("Jogar") é o novo jogo
