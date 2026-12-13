@@ -8,6 +8,8 @@
 // Precisa do site (npm run dev) e do servidor local (npm run dev em worker/) com ACELERAR_RELOGIO=30 em worker/.dev.vars.
 import { createRequire } from 'module'
 import crypto from 'crypto'
+import os from 'os'
+import { execSync } from 'child_process'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
@@ -42,10 +44,57 @@ const novaConta = async (nome) => (await api('POST', '/contas', { corpo: { nome,
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const erros = []
 
+/** O que cada página pediu e ainda não recebeu, e os avisos do console: pra explicar uma página que não termina de abrir. */
+const vigiadas = new Map()
+function vigiar(page) {
+  const pedidos = new Map()
+  const avisos = []
+  vigiadas.set(page, { pedidos, avisos })
+  page.on('request', (pedido) => pedidos.set(pedido, Date.now()))
+  page.on('requestfinished', (pedido) => pedidos.delete(pedido))
+  page.on('requestfailed', (pedido) => pedidos.delete(pedido))
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') avisos.push(`${m.type()}: ${m.text().slice(0, 160)}`)
+  })
+}
+/**
+ * Recarrega a página no site e espera o jogo abrir. Se não abrir, conta como falha, diz o que ficou pendente e abre uma
+ * página nova da mesma conta (o tempo dela separa o que a página trazia da máquina lenta), pra o resto do teste seguir.
+ */
+async function recarregar(page, nome, conta) {
+  const comeco = Date.now()
+  await page.goto(SITE, { waitUntil: 'commit' })
+  try {
+    await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { polling: 300, timeout: 60000 })
+  } catch (erro) {
+    const { pedidos, avisos } = vigiadas.get(page)
+    const agora = Date.now()
+    const pendentes = [...pedidos].map(([pedido, desde]) => `${Math.round((agora - desde) / 1000)}s ${pedido.method()} ${pedido.url().replace('http://127.0.0.1:', '')}`)
+    console.log(`  ${nome} não abriu em ${Math.round((agora - comeco) / 1000)} s. Pedidos pendentes (${pendentes.length}): ${pendentes.slice(0, 30).join(' | ')}`)
+    console.log(`  avisos do console (${avisos.length}): ${avisos.slice(-12).join(' | ')}`)
+    const antes = Date.now()
+    await page.evaluate(() => 1).catch(() => undefined)
+    console.log(`  a página respondeu em ${Date.now() - antes} ms; carga da máquina ${os.loadavg().map((n) => n.toFixed(1)).join(' ')}`)
+    try {
+      console.log(execSync('ps -eo pcpu,rss,etimes,comm --sort=-pcpu | head -10', { encoding: 'utf8' }))
+    } catch {
+      // sem ps
+    }
+    conferir(`${nome} abre de novo depois da partida`, false, String(erro).split('\n')[0])
+    const antesDaNova = Date.now()
+    const nova = await jogador(conta)
+    console.log(`  uma página nova da mesma conta abriu em ${Date.now() - antesDaNova} ms`)
+    await page.context().close()
+    return nova
+  }
+  return page
+}
+
 async function jogador(conta, site = SITE) {
   const page = await (await browser.newContext({ viewport: { width: 1000, height: 760 } })).newPage()
   page.setDefaultTimeout(120000)
   page.on('pageerror', (e) => erros.push(e.message.slice(0, 300)))
+  vigiar(page)
   await page.addInitScript((sessao) => {
     window.__semDesenho = true
     localStorage.setItem('xadrez:config', JSON.stringify({ qualidade: 'baixa', qualidadeEscolhida: true, som: false, ambiente: false }))
@@ -167,10 +216,8 @@ try {
   const contaC = await novaConta(`Auto C ${sufixo}`)
   const idC = (await api('GET', '/amigos', { token: contaC.token })).json.meuId
   await api('POST', '/amigos', { token: contaA.token, corpo: { busca: idC } })
-  for (const page of [a, b]) {
-    await page.goto(SITE, { waitUntil: 'load' })
-    await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { polling: 300 })
-  }
+  a = await recarregar(a, 'a tela a', contaA)
+  b = await recarregar(b, 'a tela b', contaB)
 
   // =================== o aceite, o prazo e o link novo (pedido do usuário, 5/12) ===================
   const avisoDoAceite = a.locator(`[data-aviso-aceite="${idB}"]`)
