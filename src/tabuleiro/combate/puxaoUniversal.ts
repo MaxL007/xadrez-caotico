@@ -4,6 +4,7 @@ import { corpoLargado, OSSOS_DO_CORPO_LARGADO, type PoseLargada } from '../sensa
 import { agoraDoJogo, congelar } from '../sensacao/relogioDoJogo'
 import { acaso, criarLeque, emDois, linhasDeVelocidade, QUADRO_EM_DOIS, type Leque } from './efeitosDeAnime'
 import { spriteDeBrilho } from './poderes'
+import { pedirMao, seguraArma } from '../pecas/dedos'
 
 // O Puxão Universal, habilidade especial da rainha (desenho e descrição do usuário): ela estende a mão aberta e a peça a
 // ser capturada vem até a mão como puxada por uma gravidade forte, e a rainha a esmaga no chão. A execução segue a
@@ -426,6 +427,12 @@ function posarRainha(p: Puxao, t: number, agora: number): THREE.Vector3 {
     alvoDireita.lerp(pegada, pose.segura)
   }
   levarBracoAte(rainha, 'Right', alvoDireita, pose.peso)
+  // os dedos: a palma bem aberta carregando e no impulso, a mão em garra na cabeça (da pegada até largar no chão);
+  // a direita em punho na guarda, fechada no antebraço, aberta pro lado na hélice (com a arma, segura a arma)
+  if (pose.peso > 0.05) {
+    pedirMao(rainha, 'Left', t < PUXA_ATE - 40 ? 'espalmada' : t < FICA_ATE ? 'garra' : 'aberta')
+    if (!seguraArma(rainha, 'Right')) pedirMao(rainha, 'Right', pose.segura > 0.5 ? 'segura' : t < PUXA_DE ? 'punho' : 'aberta')
+  }
   // a palma aberta virada pra vítima
   const ondeEstaAMao = mao ? mao.getWorldPosition(new THREE.Vector3()) : noMundo(p, pose.maoEsquerda)
   if (mao && pose.peso > 0) girarOssoNoMundo(mao, new THREE.Quaternion().setFromAxisAngle(LADO.clone().transformDirection(rainha.matrixWorld), -0.6 * pose.peso))
@@ -489,6 +496,8 @@ function posar(p: Puxao, t: number, agora: number) {
   if (!p.esmagou && ondeEstaAMao && t >= PUXA_DE) moverVitima(p, t, agora, ondeEstaAMao)
   // os braços e as pernas por último, sobre o corpo já no lugar deste quadro; parada no alto, tremem em dois
   if (t >= PERCEBE_DE) corpoLargado(p.vitima, poseDaVitima(t), t >= HELICE_ATE && t < APICE_ATE ? emDois(agora) : agora)
+  // a vítima: as palmas na frente, com medo e resistindo; arrancada, as mãos abertas no ar
+  if (t >= PERCEBE_DE && !p.esmagou) pedirMao(p.vitima, 'ambas', t < PUXA_DE + 0.38 * (PUXA_ATE - PUXA_DE) ? 'espalmada' : 'aberta')
 }
 
 /** A vítima vê a rainha carregando: vira de frente pra ela e se inclina pra trás, com medo (a reação, pedido do usuário). */

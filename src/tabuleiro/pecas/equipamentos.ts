@@ -3,7 +3,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { criarLivro, livroSozinho, type Livro } from './livroFlutuante'
 import { linhaDaBainhaDaKatana, type LinhaDaBainha } from './bainha'
-import { ARMAS_DA_TORRE, matrizNasCostasDaTorre, pedacosDaArmaDaTorre, raioDoCaboDaTorre } from './armasDaTorre'
+import { dedosNoModelo, nomeDaFalange, prepararDedos } from './dedos'
+import { ARMAS_DA_TORRE, matrizDoMarteloNasCostas, matrizNasCostasDaTorre, pedacosDaArmaDaTorre, raioDoCaboDaTorre, raioDoCaboDoMartelo } from './armasDaTorre'
 import { CAPA_NAS_COSTAS, fundoDoTalabarte, geometriaDaPresilha, geometriaDoTalabarte, type Talabarte } from './suporteNasCostas'
 import { CABO as CABO_DA_CEIFADORA, ceifadoraSozinha, elosEmEspiral, geometriaDoElo, pecasDaCeifadora, pecasDoAro, type PecaDaArma } from './ceifadora'
 
@@ -33,8 +34,7 @@ type Osso = string | { baixo: string; alto: string; y0: number; y1: number }
  * bispo, da rainha e do rei, que vai pras costas na luta de mãos (armaNasCostas.ts). `nasCostas`: a arma da torre, que
  * some enquanto ela a tem na mão, no golpe (combate/marreta.ts). `suporte`: a tira que segura nas costas a arma de mão do
  * bispo, da rainha e do rei, escondida até a arma ir pra lá (suporteNasCostas.ts). */
-/** `maoAberta` e `maoFechada`: as mãos de sempre, abertas, e os punhos fechados da luta de mãos (punhos.ts). */
-type Camada = 'fixa' | 'naMao' | 'naBainha' | 'nasCostas' | 'suporte' | 'maoAberta' | 'maoFechada'
+type Camada = 'fixa' | 'naMao' | 'naBainha' | 'nasCostas' | 'nasCostas2' | 'suporte'
 
 /** A tira das costas do bispo, da rainha e do rei (escondida) e por onde ela passa, pra a presilha da arma achar onde
  * se apoiar. */
@@ -56,16 +56,16 @@ const ARMA_LONGE_DAS_COSTAS: Record<string, number> = { palha: 0.035 }
 
 /** O suporte da arma da torre (pedido do usuário, 8/12): a tira por baixo do cabo, nas costas, subindo pro ombro
  * esquerdo e descendo pela frente até o quadril direito, e duas presilhas abraçando o cabo, acima da pegada. */
-function suporteDaArmaDaTorre(noModelo: THREE.Matrix4, couraca: boolean): Parte[] {
+function suporteDaArmaDaTorre(noModelo: THREE.Matrix4, couraca: boolean, presilhas = [0.245, 0.345], raioDoCabo = raioDoCaboDaTorre): Parte[] {
   const base = new THREE.Vector3().setFromMatrixPosition(noModelo)
   const eixo = new THREE.Vector3().setFromMatrixColumn(noModelo, 1).normalize()
   // a tira segue a reta do cabo nas costas
   const talabarte: Talabarte = { ombro: eixo.x > 0 ? 1 : -1, yCostas: base.y - (base.x * eixo.y) / eixo.x, subidaCostas: Math.abs(eixo.y / eixo.x), couraca }
   const { tira, fivela } = geometriaDoTalabarte(talabarte)
   const partes: Parte[] = [noLugar(tira, 'detalhe', TRONCO), noLugar(fivela, 'coroa', TRONCO)]
-  for (const t of [0.245, 0.345]) {
+  for (const t of presilhas) {
     const centro = base.clone().addScaledVector(eixo, t)
-    for (const geo of geometriaDaPresilha(centro, eixo, raioDoCaboDaTorre(t), fundoDoTalabarte(talabarte, centro.y))) partes.push(noLugar(geo, 'coroa', 'Spine2'))
+    for (const geo of geometriaDaPresilha(centro, eixo, raioDoCabo(t), fundoDoTalabarte(talabarte, centro.y))) partes.push(noLugar(geo, 'coroa', 'Spine2'))
   }
   return partes
 }
@@ -77,11 +77,24 @@ function talabarteDaArmaDeMao(tipo: string, lado: 1 | -1, couraca: boolean): Tal
   return { ombro: lado, yCostas: 0.47, subidaCostas: 2, capa: CAPA_NAS_COSTAS[tipo], couraca }
 }
 
-/** A arma da torre nas costas, presa ao peito, `longe` a mais das costas. */
-function armaDaTorreNasCostas(arma: string, longe = 0): { partes: Parte[]; noModelo: THREE.Matrix4 } {
+/** A arma da torre nas costas, presa ao peito, `longe` a mais das costas. Os Martelos do Juízo são dois, em V (o da mão
+ * direita na camada `nasCostas` e o da esquerda na `nasCostas2`, pra cada um sumir sozinho quando sai na mão). */
+function armaDaTorreNasCostas(arma: string, longe = 0): { partes: Parte[]; noModelo: THREE.Matrix4; noModeloEsquerdo?: THREE.Matrix4 } {
+  const nasCostas = (noModelo: THREE.Matrix4, camada: Camada) =>
+    pedacosDaArmaDaTorre(arma).map(({ geo, papel, matriz }): Parte => ({ geo, papel, osso: 'Spine2', pos: [0, 0, 0], matriz: noModelo.clone().multiply(matriz), camada }))
+  if (arma === 'martelos') {
+    const noModelo = matrizDoMarteloNasCostas('Right', longe)
+    const noModeloEsquerdo = matrizDoMarteloNasCostas('Left', longe)
+    return { partes: [...nasCostas(noModelo, 'nasCostas'), ...nasCostas(noModeloEsquerdo, 'nasCostas2')], noModelo, noModeloEsquerdo }
+  }
   const noModelo = matrizNasCostasDaTorre(longe)
-  const partes = pedacosDaArmaDaTorre(arma).map(({ geo, papel, matriz }): Parte => ({ geo, papel, osso: 'Spine2', pos: [0, 0, 0], matriz: noModelo.clone().multiply(matriz), camada: 'nasCostas' }))
-  return { partes, noModelo }
+  return { partes: nasCostas(noModelo, 'nasCostas'), noModelo }
+}
+
+/** O suporte dos martelos: uma tira pra cada um, pela reta do cabo (as duas cruzam no peito e nas costas, como
+ * suspensórios), com as presilhas no aço, entre a corda e a cabeça. */
+function suporteDosMartelos(noModelo: THREE.Matrix4, noModeloEsquerdo: THREE.Matrix4, couraca: boolean): Parte[] {
+  return [noModelo, noModeloEsquerdo].flatMap((matriz) => suporteDaArmaDaTorre(matriz, couraca, [0.23, 0.29], raioDoCaboDoMartelo))
 }
 
 interface Parte {
@@ -523,48 +536,30 @@ const MAOS: Record<string, () => Parte[]> = {
   ],
 }
 
-/** As mãos de sempre (pedido do usuário, 5/12: o modelo não tinha mão, o braço acabava no punho): a palma, os quatro
- * dedos meio dobrados (os do meio mais compridos) e o polegar pra frente, em blocos como o resto da peça e na cor do
- * corpo. Presas no osso da mão: seguem os clipes, os golpes e as pegadas das armas. As manoplas e as garras cobrem a mão
- * e ficam no lugar delas. Sem `parte`: não são equipamento (a promoção não as esconde, a vitrine não as lista).
+/** As mãos de sempre (pedido do usuário, 5/12: o modelo não tinha mão, o braço acabava no punho): a palma e os cinco
+ * dedos em blocos como o resto da peça, na cor do corpo. Sem `parte`: não são equipamento (a promoção não as esconde, a
+ * vitrine não as lista). As manoplas e as garras cobrem a mão e ficam no lugar delas.
  *
- * Vêm também os punhos fechados (pedido do usuário, 9/12: os golpes com os punhos, de punho fechado), na camada
- * `maoFechada`, escondidos: a luta de mãos e a Dempsey Roll trocam uma pela outra (`fecharPunhos`, punhos.ts). A palma
- * é a mesma; os dedos dobrados por inteiro, a primeira falange pra fora e as outras duas viradas pra palma, embaixo; e o
- * polegar atravessado na frente delas. */
+ * Os dedos se mexem (pedido do usuário, 12/12, dedos.ts): cada falange é um bloco preso ao osso dela (três nos quatro
+ * dedos, os do meio mais compridos, e duas no polegar, pra frente), retas aqui, na pose de ligação; a curva vem dos
+ * ossos, pela pose da mão (solta, segurando, punho, aberta…). O punho fechado da luta de mãos é a mesma mão de dedos
+ * fechados (antes era uma segunda mão escondida, trocada de uma vez). Cada bloco é um tico mais comprido que a falange,
+ * pra junta dobrada não abrir uma fresta. */
 function maosDeSempre(): Parte[] {
-  // [z, comprimento] de cada dedo, do mínimo (atrás) ao indicador (na frente)
-  const dedos: [number, number][] = [
-    [-0.0225, 0.038],
-    [-0.0075, 0.046],
-    [0.0075, 0.047],
-    [0.0225, 0.042],
-  ]
   return porLado((s, lado) => {
-    const osso = `${lado}Hand`
-    const palma: Parte = { geo: caixa(0.062, 0.034, 0.064, 0.01), papel: 'armadura', osso, pos: [s * 0.356, 0.565, 0.002] }
-    const aberta: Parte[] = [
-      ...dedos.map(
-        ([z, comprimento]): Parte => ({ geo: caixa(comprimento, 0.021, 0.0142, 0.005), papel: 'armadura', osso, pos: [s * (0.381 + comprimento / 2), 0.558, z], rot: [0, 0, -s * 0.38], camada: 'maoAberta' }),
-      ),
-      { geo: caixa(0.04, 0.021, 0.017, 0.005), papel: 'armadura', osso, pos: [s * 0.35, 0.56, 0.04], rot: [0, -s * 0.6, 0], camada: 'maoAberta' },
-    ]
-    // a palma é pra baixo (-y) e os dedos saem pra fora do braço (+x na mão esquerda)
-    const fechada: Parte[] = [
-      ...dedos.flatMap(([z, comprimento]): Parte[] => {
-        const recuo = (0.047 - comprimento) * 0.35
-        return [
-          // a primeira falange, o nó do dedo na ponta de fora do punho
-          { geo: caixa(0.024, 0.026, 0.0148, 0.006), papel: 'armadura', osso, pos: [s * (0.397 - recuo), 0.565, z], camada: 'maoFechada' },
-          // as outras duas, dobradas pra palma
-          { geo: caixa(0.026, 0.024, 0.0146, 0.006), papel: 'armadura', osso, pos: [s * (0.392 - recuo), 0.54, z], camada: 'maoFechada' },
-        ]
+    const palma: Parte = { geo: caixa(0.062, 0.034, 0.064, 0.01), papel: 'armadura', osso: `${lado}Hand`, pos: [s * 0.356, 0.565, 0.002] }
+    const dedos = dedosNoModelo(lado).flatMap((dedo) =>
+      dedo.juntas.map((junta, j): Parte => {
+        const fim = dedo.juntas[j + 1] ?? dedo.ponta
+        const comprimento = junta.distanceTo(fim)
+        const meio = junta.clone().lerp(fim, 0.5)
+        // o polegar mais grosso; os outros afinando da base pra ponta
+        const [altura, largura] = dedo.dedo === 0 ? [0.019 - 0.002 * j, 0.018] : [0.021 - 0.0015 * j, 0.0142 - 0.0006 * j]
+        const giro = Math.atan2(dedo.rumo.z, Math.abs(dedo.rumo.x))
+        return { geo: caixa(comprimento + 0.004, altura, largura, 0.005), papel: 'armadura', osso: nomeDaFalange(lado, dedo.dedo, j), pos: [meio.x, meio.y, meio.z], rot: [0, -s * giro, 0] }
       }),
-      // o polegar sai da beira da palma e atravessa a frente das falanges dobradas
-      { geo: caixa(0.03, 0.019, 0.02, 0.006), papel: 'armadura', osso, pos: [s * 0.37, 0.548, 0.034], rot: [0, -s * 0.5, 0], camada: 'maoFechada' },
-      { geo: caixa(0.034, 0.017, 0.018, 0.006), papel: 'armadura', osso, pos: [s * 0.394, 0.527, 0.018], rot: [0, s * 1.15, 0], camada: 'maoFechada' },
-    ]
-    return [palma, ...aberta, ...fechada]
+    )
+    return [palma, ...dedos]
   })
 }
 
@@ -1324,6 +1319,8 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   })
   const corpo = malhas.find((m) => m.userData.material === 'Corpo')
   if (!corpo) return
+  // os ossos dos dedos entram no esqueleto antes de as partes se ligarem a eles
+  prepararDedos(grupo, corpo, malhas)
 
   const partes: Parte[] = []
   const regras: Esconder[] = []
@@ -1352,6 +1349,8 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   // sem escolha, a peça fica sem arma: as armas saem pela Loja. A katana e o cajado de sempre vêm no modelo
   const arma = escolha('arma') ?? 'nenhuma'
   const maoDoCajado = MAO_DO_CAJADO[tipo]
+  // a mão que segura a arma de mão, pros dedos (dedos.ts)
+  grupo.userData.maoDaArma = maoDoCajado?.[1]
   if (maoDoCajado && arma !== 'cajado') {
     regras.push(ESCONDER.cajado)
     // na camada da mão: a arma vai pras costas na luta de mãos (armaNasCostas.ts), e a malha dela fica à parte
@@ -1375,7 +1374,11 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   if (tipo === 'n' && arma === 'lanca') partes.push(...daParte(lanca(), 'arma'))
   // a arma da torre fica nas costas e sai delas no golpe (pedido do usuário, 6/12; antes só aparecia na mão, no golpe)
   const armaDaTorre = tipo === 'r' && ARMAS_DA_TORRE.includes(arma) ? armaDaTorreNasCostas(arma, ARMA_LONGE_DAS_COSTAS[escolha('cabeca')] ?? 0) : null
-  if (armaDaTorre) partes.push(...daParte([...armaDaTorre.partes, ...suporteDaArmaDaTorre(armaDaTorre.noModelo, escolha('peito') === 'brasao')], 'arma'))
+  if (armaDaTorre) {
+    const couraca = escolha('peito') === 'brasao'
+    const suporte = armaDaTorre.noModeloEsquerdo ? suporteDosMartelos(armaDaTorre.noModelo, armaDaTorre.noModeloEsquerdo, couraca) : suporteDaArmaDaTorre(armaDaTorre.noModelo, couraca)
+    partes.push(...daParte([...armaDaTorre.partes, ...suporte], 'arma'))
+  }
   // a tira que segura nas costas a arma de mão do bispo, da rainha e do rei, na luta de mãos: fora das partes da
   // personalização (a promoção mostra a parte inteira quando ela chega), escondida até a arma ir pra lá
   const talabarte = maoDoCajado && (arma === 'cajado' || CAJADOS[arma]) ? talabarteDaArmaDeMao(tipo, maoDoCajado[0], escolha('peito') === 'brasao') : undefined
@@ -1445,6 +1448,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   const naMao: THREE.Object3D[] = []
   const naBainha: THREE.Object3D[] = []
   const nasCostas: THREE.SkinnedMesh[] = []
+  const nasCostas2: THREE.SkinnedMesh[] = []
   const suporte: THREE.SkinnedMesh[] = []
   for (const { papel, camada, parte, geos } of porGrupo.values()) {
     const geo = mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g)))
@@ -1463,14 +1467,16 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     if (camada === 'naMao') naMao.push(malha)
     if (camada === 'naBainha') naBainha.push(malha)
     if (camada === 'nasCostas') nasCostas.push(malha)
+    if (camada === 'nasCostas2') nasCostas2.push(malha)
     if (camada === 'suporte') {
       malha.visible = false
       suporte.push(malha)
     }
-    if (camada === 'maoFechada') malha.visible = false
   }
   grupo.userData.suporteNasCostas = talabarte ? ({ malhas: suporte, talabarte } satisfies SuporteNasCostas) : undefined
   grupo.userData.armaDaTorreNasCostas = armaDaTorre ? ({ malhas: nasCostas, noModelo: armaDaTorre.noModelo } satisfies ArmaDaTorreNasCostas) : undefined
+  // o martelo da mão esquerda, nos Martelos do Juízo (o da direita é o `armaDaTorreNasCostas`)
+  grupo.userData.marteloEsquerdoNasCostas = armaDaTorre?.noModeloEsquerdo ? ({ malhas: nasCostas2, noModelo: armaDaTorre.noModeloEsquerdo } satisfies ArmaDaTorreNasCostas) : undefined
 
   // a arma de mão do bispo, da rainha e do rei (os cajados): o que vai pras costas na luta de mãos
   if (maoDoCajado) grupo.userData.armaNaMao = [...naMao, ...cajadoDoModeloNaMao]

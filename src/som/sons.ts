@@ -713,6 +713,64 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sino(s, 820, 0.5, 0.04, 0.1)
     return 0.7
   },
+  // os Martelos do Juízo (pedido do usuário, 12/12): os dois saindo das costas, um logo depois do outro, com o anel do aço
+  'martelos:saca': (s) => {
+    sopro(s, { dur: 0.03, vol: 0.14, freq: 900, q: 2 })
+    sopro(s, { inicio: 0.03, ataque: 0.05, dur: 0.22, vol: 0.15, freq: 420, ate: 1500, q: 1.6 })
+    sopro(s, { inicio: 0.12, ataque: 0.05, dur: 0.22, vol: 0.13, freq: 480, ate: 1700, q: 1.6 })
+    sino(s, 1480, 0.35, 0.03, 0.2)
+    sino(s, 1620, 0.35, 0.025, 0.3)
+    return 0.7
+  },
+  // o esquerdo sai da mão por baixo e sobe girando: o vento de cada volta, cada vez mais longe
+  'martelos:arremessa': (s) => {
+    sopro(s, { ataque: 0.04, dur: 0.18, vol: 0.24, freq: 500, ate: 2600, q: 1.3 })
+    for (let i = 0; i < 4; i++) sopro(s, { inicio: 0.16 + i * 0.13, ataque: 0.04, dur: 0.09, vol: 0.12 * (1 - i / 5), freq: 700, ate: 1600, q: 1.8 })
+    return 0.75
+  },
+  // lá no alto, parado, o juízo: a gema acende, um sino grave e o brilho subindo
+  'martelos:juizo': (s) => {
+    sino(s, 660, 1.1, 0.06)
+    sino(s, 990, 0.9, 0.035, 0.05)
+    sopro(s, { ataque: 0.25, dur: 0.6, vol: 0.08, freq: 2400, ate: 5200, q: 3 })
+    return 1.1
+  },
+  // a pancada no ombro: o baque do aço no corpo e o anel curto do martelo
+  'martelos:ombro': (s) => {
+    sopro(s, { ataque: 0.04, dur: 0.08, vol: 0.2, freq: 600, ate: 2400, q: 1.2 })
+    pancada(s, 150, 70, 0.2, 0.5, 0.06)
+    sino(s, 1250, 0.3, 0.03, 0.06)
+    return 0.45
+  },
+  // a do peito, mais pesada: derruba
+  'martelos:peito': (s) => {
+    sopro(s, { ataque: 0.05, dur: 0.1, vol: 0.26, freq: 420, ate: 2200, q: 1 })
+    pancada(s, 110, 40, 0.38, 0.7, 0.08)
+    sopro(s, { inicio: 0.08, dur: 0.25, vol: 0.2, filtro: 'lowpass', freq: 1400, ate: 200 })
+    sino(s, 980, 0.45, 0.035, 0.08)
+    return 0.7
+  },
+  // o martelo do alto descendo: o assobio que cai de tom, girando
+  'martelos:desce': (s) => {
+    tom(s, { freq: 1700, ate: 520, ataque: 0.05, dur: 0.7, vol: 0.04 })
+    for (let i = 0; i < 5; i++) sopro(s, { inicio: i * 0.13, ataque: 0.03, dur: 0.08, vol: 0.06 + i * 0.025, freq: 600 + i * 120, ate: 1800, q: 1.8 })
+    return 0.75
+  },
+  // cai no peito: o estrondo, o chão rachando e o aço vibrando muito tempo
+  'martelos:esmaga': (s) => {
+    sopro(s, { dur: 0.08, vol: 0.5, freq: 2400, q: 0.5 })
+    pancada(s, 90, 26, 0.85, 0.8)
+    pancada(s, 150, 60, 0.25, 0.35, 0.01)
+    for (let i = 0; i < 7; i++) sopro(s, { inicio: 0.03 + i * 0.07 + Math.random() * 0.03, dur: 0.02, vol: 0.12 - i * 0.012, freq: 1500 + Math.random() * 2200, q: 5 })
+    sino(s, 720, 1.2, 0.05, 0.02)
+    return 1.3
+  },
+  // o martelo volta pra mão: o tapa do cabo na palma
+  'martelos:pega': (s) => {
+    pancada(s, 260, 160, 0.05, 0.3)
+    sino(s, 1700, 0.3, 0.03, 0.01)
+    return 0.35
+  },
   // maça: os espinhos entrando, o tranco da peça presa e o chacoalhar até ela soltar
   'maca:espinhos': (s) => {
     pancada(s, 120, 50, 0.35, 0.62)

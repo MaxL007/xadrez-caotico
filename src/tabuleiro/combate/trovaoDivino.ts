@@ -5,6 +5,7 @@ import { apontarOsso, girarOssoNoMundo, levarBracoAte, ossoRPG, restaurarOssos, 
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { abrirCratera, type Cratera } from './cratera'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
+import { pedirMao, seguraArma } from '../pecas/dedos'
 
 // O Trovão Divino, habilidade do cavalo (ideia e descrição do usuário, 30/11). Vale com ou sem a arma: quem sobe e desce
 // é o cavalo inteiro, com o cavaleiro (o "peão dele").
@@ -489,6 +490,8 @@ function posarCavaleiro(c: Trovao, t: number, agora: number) {
   const desenho = Math.floor(agora / QUADRO_EM_DOIS)
   if (t > SOBE) mao.add(new THREE.Vector3(acaso(desenho) - 0.5, acaso(desenho + 3) - 0.5, acaso(desenho + 6) - 0.5).multiplyScalar(0.012 * cavalo.scale.x))
   levarBracoAte(cavalo, 'Right', mao, peso)
+  // a palma aberta pro céu chamando o raio; com o raio, os dedos crispados de força (com a lança, segura a lança)
+  if (peso > 0.05 && !seguraArma(cavalo, 'Right')) pedirMao(cavalo, 'Right', t < SOBE ? 'espalmada' : 'garra')
 }
 
 function posarVitima(c: Trovao, t: number, agora: number) {
@@ -512,6 +515,7 @@ function posarVitima(c: Trovao, t: number, agora: number) {
   girar('Head', lado, -0.36 * olha + treme)
   girar('LeftArm', frente, 0.32 * olha)
   girar('RightArm', frente, -0.32 * olha)
+  if (olha > 0.3) pedirMao(vitima, 'ambas', 'aberta')
 }
 
 function moverNuvem(c: Trovao, t: number, agora: number) {

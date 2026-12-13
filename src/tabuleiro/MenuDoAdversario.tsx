@@ -31,7 +31,7 @@ export function MenuDoAdversario({ t, codigo, nome }: { t: Traduzir; codigo: str
         type="button"
         onClick={() => setEtapa('aberto')}
         aria-label={t('adversario.opcoes', { nome })}
-        className="rounded-lg bg-white/70 px-2 py-0.5 text-xs font-bold text-[#5a4630] shadow"
+        className="rounded-lg border border-[#c9a24a]/45 bg-[#1c120a]/80 px-2 py-0.5 text-xs font-bold text-[#e6c675] shadow backdrop-blur transition hover:border-[#e6c675]"
         data-menu-adversario
       >
         ⋯

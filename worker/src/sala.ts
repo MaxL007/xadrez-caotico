@@ -16,6 +16,7 @@ import type { Ambiente } from './index'
 import type { Usuario } from './conta'
 import { avisar, type Acontecimento } from './push'
 import { tituloValido } from './titulos'
+import { lerPersonalizacao, type Escolhas } from './vestimentas'
 
 const SEM_LANCE_LIMITE_MS = 7 * 24 * 60 * 60 * 1000
 const CONVITE_VALE_MS = 3 * 24 * 60 * 60 * 1000
@@ -59,25 +60,16 @@ interface EstadoDaSala {
   automatica?: boolean
   /** O título que cada um escolheu mostrar embaixo do nome (lido junto com a vestimenta). */
   titulos?: Partial<Record<Cor, string | null>>
-  /** O que as peças de cada um vestem, lido do banco quando ele se conecta: o banco só guarda o que foi comprado. Cada
-   * um recebe o do outro, pra ver as armas, armaduras e habilidades dele. */
+  /** O que as peças de cada um vestem, lido do banco quando ele se conecta: o banco só guarda o que foi comprado, e cada
+   * um veste o bloco da cor em que joga. Cada um recebe o do outro, pra ver as armas, armaduras e habilidades dele. */
   vestimentas?: Partial<Record<Cor, Vestimenta>>
   /** O golpe de cada captura (o índice do lance → a habilidade ou o golpe de sempre conferido), pro replay. */
   golpes?: Record<number, string>
 }
 
-type Vestimenta = Record<string, Record<string, string>>
+type Vestimenta = Escolhas
 
 const BLOCOS_DE_HABILIDADE = ['golpe', 'golpe2', 'golpe3']
-
-function lerVestimenta(texto: string | null): Vestimenta {
-  try {
-    const lida = JSON.parse(texto ?? '{}')
-    return lida && typeof lida === 'object' && !Array.isArray(lida) ? (lida as Vestimenta) : {}
-  } catch {
-    return {}
-  }
-}
 
 /** Os golpes de sempre que quem joga pode escolher na captura, sem comprar nada (`GOLPES_DA_CAPTURA` em
  * src/conta/habilidades.ts): o da arma na mão, os socos e o chute; o cavalo, as patas no lugar das mãos. */
@@ -225,7 +217,8 @@ export class Sala extends DurableObject<Ambiente> {
     for (const linha of linhas) {
       const cor = this.corDe(atual, linha.id)
       if (!cor) continue
-      vestimentas[cor] = lerVestimenta(linha.personalizacao)
+      // o bloco da cor em que a pessoa joga nesta sala
+      vestimentas[cor] = lerPersonalizacao(linha.personalizacao)[cor]
       titulos[cor] = tituloValido(linha.titulo)
     }
     if (JSON.stringify(vestimentas) === JSON.stringify(atual.vestimentas ?? {}) && JSON.stringify(titulos) === JSON.stringify(atual.titulos ?? {})) return false

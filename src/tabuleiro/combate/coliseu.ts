@@ -2,8 +2,10 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { voltarAoDescanso } from '../animacoes/gestos'
 import { diferencaAngular, endireitarRumo } from '../animacoes/movimento'
+import { RITMO_DAS_CORRIDAS } from '../animacoes/ritmoDasCorridas'
 import { DESENHO_NA_MEMORIA } from '../casas'
 import { COMPRIMENTO_CABO_MARRETA } from '../pecas/armasDaTorre'
+import { maoNoCabo, pedirMao } from '../pecas/dedos'
 import type { ArmaDaTorreNasCostas } from '../pecas/equipamentos'
 import { materiaisDaPeca } from '../pecas/materiais'
 import { mostrarEspadaRPG, novaSequenciaRPG } from '../pecas/modelosRPG'
@@ -123,7 +125,7 @@ const PULO = 0.75
  * o comprimento de um passo (no tamanho do modelo, uns 2,5 passos por segundo) e quanto dele o pé fica no chão: o resto
  * é voo, os dois pés no ar. O pé pisa à frente do corpo e fica parado no chão enquanto o corpo passa por cima dele, sai
  * atrás e volta pelo alto, com o joelho subindo; o corpo desce no meio do passo e sobe no voo. */
-const VELOCIDADE = 2.0
+const VELOCIDADE = 2.0 * RITMO_DAS_CORRIDAS
 const ACELERA_MS = 450
 const PASSO = 0.8
 const PISADA = 0.55
@@ -179,16 +181,64 @@ const NO_CHAO = pose([0, 0.52, 0.3], [0, -0.55, 0.83], 0.5)
 /** Erguido acima da cabeça, a caminho das costas (o mesmo da marretada). */
 const ERGUIDO = pose([0, 0.52, 0.04], [0, 0.73, -0.68], -0.24)
 
-const lugarDa = (p: PoseDoMartelo): LugarDaArma => ({ pos: p.ponta.clone(), giro: new THREE.Quaternion().setFromUnitVectors(CIMA, p.rumo) })
+/** A maça bate com o cabo (pedido do usuário, 13/12: com a bola, os espinhos prenderiam a peça, como na maçada). As duas
+ * mãos levam o cabo deitado na frente do peito, a bola pro lado direito da torre, e o empurram de uma vez no peito da
+ * peça: o meio do cabo encosta, e a bola passa longe, do lado. Armada: o cabo puxado pro peito, o corpo pra trás. */
+const CABO_ARMADO = pose([0.27, 0.39, 0.15], [-1, 0.1, 0.04], -0.16)
+/** A caminho: o cabo já deitado, vindo pra frente. */
+const CABO_VINDO = pose([0.27, 0.4, 0.22], [-1, 0.06, 0.05], 0.04)
+/** No peito: o cabo atravessado, a bola longe, à direita. Baixo, na altura da barriga da torre: o pulo é só um impulso
+ * (`puloMinimo`), e o cabo fica no peito da peça, não na cabeça. */
+const CABO_NO_PEITO = pose([0.27, 0.4, 0.3], [-1, 0.03, 0.06], 0.24)
 
-function entrePoses(a: PoseDoMartelo, b: PoseDoMartelo, t: number): { lugar: LugarDaArma; tronco: number } {
-  const de = lugarDa(a)
-  const ate = lugarDa(b)
+/** Como a arma acerta o peito no Coliseu: as poses do balanço, o ponto dela que encosta (a fração do cabo a partir da
+ * ponta; 1 é a cabeça), quanto ela passa da linha desse ponto pra frente e se a lâmina vai de lado. */
+interface GolpeDaArma {
+  atras: PoseDoMartelo
+  embaixo: PoseDoMartelo
+  noPeito: PoseDoMartelo
+  contato: number
+  folga: number
+  /** O machado bate com a lateral da lâmina (pedido do usuário, 13/12): a lâmina virada pro lado direito da torre, de
+   * chapa pra peça, pra não cortar; a peça voa inteira. No pouso, a chapa bate no chão. */
+  deLado: boolean
+  /** Onde a mão direita pega no balanço (a fração do cabo a partir da ponta, como `PEGADA_MAO_DIREITA`). */
+  pegada: number
+  /** O pulo mais baixo, no tamanho do modelo. */
+  puloMinimo: number
+}
+/** A marreta (e a dos Martelos e a da habilidade) bate com a face; a cabeça vem de baixo. */
+const COM_A_FACE: GolpeDaArma = { atras: ATRAS, embaixo: EMBAIXO, noPeito: NO_PEITO, contato: 1, folga: 0.17, deLado: false, pegada: PEGADA_MAO_DIREITA, puloMinimo: 0.2 }
+/** O mesmo balanço, um tanto pro lado esquerdo da torre. */
+const pegoAEsquerda = (p: PoseDoMartelo, x: number): PoseDoMartelo => ({ ...p, ponta: p.ponta.clone().setX(p.ponta.x + x) })
+/** O machado: o mesmo balanço, de chapa (a cabeça e a lâmina deitada dão uns 0,1 pra frente do cabo). A lâmina sai uns
+ * 0,1 pro lado da cabeça: o balanço vem esse tanto pra esquerda, pra a chapa bater no meio do peito. */
+const COM_A_CHAPA: GolpeDaArma = { ...COM_A_FACE, atras: pegoAEsquerda(ATRAS, 0.1), embaixo: pegoAEsquerda(EMBAIXO, 0.1), noPeito: pegoAEsquerda(NO_PEITO, 0.1), folga: 0.1, deLado: true }
+/** O meio do cabo da maça na linha da peça: a bola (raio 0,15 com os espinhos) fica a mais de 0,4 do meio dela. As mãos
+ * se abrem no cabo, uma de cada lado do peito dela: a direita escorrega pra perto da bola no balanço. */
+const COM_O_CABO: GolpeDaArma = { atras: CABO_ARMADO, embaixo: CABO_VINDO, noPeito: CABO_NO_PEITO, contato: 0.27 / COMPRIMENTO_CABO_MARRETA, folga: 0.03, deLado: false, pegada: 0.5, puloMinimo: 0.06 }
+const golpeDaArma = (arma: string): GolpeDaArma => (arma === 'machado' ? COM_A_CHAPA : arma === 'maca' ? COM_O_CABO : COM_A_FACE)
+
+/** O lado da lâmina do machado na pose de chapa: o direito da torre. */
+const LADO_DA_LAMINA = new THREE.Vector3(-1, 0, 0)
+
+/** O lugar da arma numa pose: o cabo no rumo dela. De chapa, a lâmina (o +Z da arma) vai pro lado, e a chapa (o X) fica
+ * pra onde o cabo gira. */
+function lugarDa(p: PoseDoMartelo, deLado = false): LugarDaArma {
+  if (!deLado) return { pos: p.ponta.clone(), giro: new THREE.Quaternion().setFromUnitVectors(CIMA, p.rumo) }
+  const lamina = LADO_DA_LAMINA.clone().addScaledVector(p.rumo, -LADO_DA_LAMINA.dot(p.rumo)).normalize()
+  const chapa = new THREE.Vector3().crossVectors(p.rumo, lamina)
+  return { pos: p.ponta.clone(), giro: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(chapa, p.rumo, lamina)) }
+}
+
+function entrePoses(a: PoseDoMartelo, b: PoseDoMartelo, t: number, deLado = false): { lugar: LugarDaArma; tronco: number } {
+  const de = lugarDa(a, deLado)
+  const ate = lugarDa(b, deLado)
   return { lugar: { pos: de.pos.lerp(ate.pos, t), giro: de.giro.slerp(ate.giro, t) }, tronco: a.tronco + (b.tronco - a.tronco) * t }
 }
 
-/** Onde fica o centro da cabeça do martelo numa pose (no espaço da torre). */
-const cabecaNa = (p: PoseDoMartelo) => p.ponta.clone().addScaledVector(p.rumo, COMPRIMENTO_CABO_MARRETA)
+/** O ponto da arma que encosta no peito numa pose (no espaço da torre): a cabeça, ou o meio do cabo da maça. */
+const contatoNa = (p: PoseDoMartelo, golpe: GolpeDaArma) => p.ponta.clone().addScaledVector(p.rumo, golpe.contato * COMPRIMENTO_CABO_MARRETA)
 
 // --- as colunas, as correntes e a muralha (geometrias e texturas feitas uma vez) -----------------------------------
 function tela(largura: number, altura: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -687,7 +737,7 @@ interface Coliseu {
   noPulo: THREE.Vector3
   noAcerto: THREE.Vector3
   torreNoChao: THREE.Vector3
-  /** A altura do pulo no acerto (a cabeça do martelo na altura do peito). */
+  /** A altura do pulo no acerto (o ponto da arma que encosta, na altura do peito). */
   alturaDoPulo: number
   /** A vítima: onde estava, o giro de frente pro golpe e o de frente pra torre depois do voo, onde cai e onde para. */
   posVitima: THREE.Vector3
@@ -700,6 +750,8 @@ interface Coliseu {
   ossosDaTorre: OssoSalvo[]
   ossosDaVitima: OssoSalvo[]
   martelo: THREE.Group
+  /** Como a arma acerta: com a face, de chapa (o machado) ou com o cabo (a maça). */
+  golpeDaArma: GolpeDaArma
   /** A torre não tinha arma: a marreta é só da habilidade (surge e some num brilho). */
   marteloDaHabilidade: boolean
   marteloNaMao: boolean
@@ -772,12 +824,15 @@ export function coliseu(torre: THREE.Object3D, vitima: THREE.Object3D, cena: THR
   // o voo: no rumo da corrida, se couber no tabuleiro; senão, desviado pra dentro e longe das outras peças. O golpe já
   // vem um tanto no rumo do voo: a torre pula meio de lado
   const voo = escolherOVoo(posVitima, frente)
-  // onde o martelo pega: a cabeça dele na pose do acerto, na frente do peito da peça, na altura dele
-  const cabeca = cabecaNa(NO_PEITO)
+  // onde a arma pega: o ponto dela que encosta (a cabeça, ou o cabo da maça) na pose do acerto, na frente do peito da
+  // peça, na altura dele
+  const arma = String(torre.userData.arma ?? 'nenhuma')
+  const comoBate = golpeDaArma(arma)
+  const contato = contatoNa(comoBate.noPeito, comoBate)
   const alturaDaVitima = alturaDaPeca(vitima)
   const peito = ALTURA_DO_PEITO * alturaDaVitima
-  const alturaDoPulo = Math.max(0.2 * escala, peito - cabeca.y * escala)
-  const alcance = (cabeca.z + 0.17) * escala + bordaDaVitima(vitima, torre) * vitima.scale.x
+  const alturaDoPulo = Math.max(comoBate.puloMinimo * escala, peito - contato.y * escala)
+  const alcance = (contato.z + comoBate.folga) * escala + bordaDaVitima(vitima, torre) * vitima.scale.x
   // o golpe desviado pede a torre do outro lado da peça: com a peça na beira, desvia menos, pra ela não pular de fora do
   // tabuleiro (sem desvio, ela acerta da linha da corrida, de onde veio)
   const acertoCom = (desvio: number) => posVitima.clone().setY(0).addScaledVector(frente.clone().applyAxisAngle(CIMA, desvio), -alcance)
@@ -810,7 +865,6 @@ export function coliseu(torre: THREE.Object3D, vitima: THREE.Object3D, cena: THR
   const tempos: Tempos = { corrida: comeco, pulo, acerto, pousoT, pousoV, muralha, colunas, guarda, abaixa, agarra, arranca, estica, tomba, esmaga, afunda, fim }
   const lugares = lugaresDoVoo(posVitima, voo.rumo, voo.distancia)
   const colunasDaTorre: [Coluna, Coluna] = [0, 1].map((i) => criarColuna(cena, cor, lugares.bases[i], lugares.quedas[i], lugares.argolas[i], voo.rumo)) as [Coluna, Coluna]
-  const arma = String(torre.userData.arma ?? 'nenhuma')
   const martelo = criarMarreta(cor, ARMAS_DA_TORRE.includes(arma) ? arma : 'marreta')
   martelo.visible = false
   torre.add(martelo)
@@ -851,6 +905,7 @@ export function coliseu(torre: THREE.Object3D, vitima: THREE.Object3D, cena: THR
     ossosDaTorre: [],
     ossosDaVitima: [],
     martelo,
+    golpeDaArma: comoBate,
     marteloDaHabilidade: !ARMAS_DA_TORRE.includes(arma),
     marteloNaMao: false,
     colunas: colunasDaTorre,
@@ -916,6 +971,8 @@ interface QuadroDoMartelo {
 function quadroDoMartelo(c: Coliseu, t: number, balanco: number): QuadroDoMartelo | null {
   const { tempos } = c
   const costas = lugarNasCostas(c.torre)
+  const golpe = c.golpeDaArma
+  const de = golpe.deLado
   if (t < SACA_DE) return null
   if (t < ALCANCA_ATE) {
     // sem arma, a marreta surge já nas costas, num brilho, pra mão ir buscar
@@ -923,51 +980,51 @@ function quadroDoMartelo(c: Coliseu, t: number, balanco: number): QuadroDoMartel
   }
   if (t < SACADA_ATE) {
     const u = sobe(t, ALCANCA_ATE, SACADA_ATE)
-    const lugar = entreLugares(costas, lugarDa(CARREGA), u, true)
+    const lugar = entreLugares(costas, lugarDa(CARREGA, de), u, true)
     return { naMao: lugar, cabo: lugar, tronco: CARREGA.tronco * u, direita: 1, esquerda: suave(Math.min(1, Math.max(0, (u - 0.55) / 0.45))), pegada: THREE.MathUtils.lerp(PEGADA_NAS_COSTAS, PEGADA_MAO_DIREITA, u) }
   }
-  const segurando = (lugar: LugarDaArma, tronco: number): QuadroDoMartelo => ({ naMao: lugar, cabo: lugar, tronco, direita: 1, esquerda: 1, pegada: PEGADA_MAO_DIREITA })
+  const segurando = (lugar: LugarDaArma, tronco: number, pegada = PEGADA_MAO_DIREITA): QuadroDoMartelo => ({ naMao: lugar, cabo: lugar, tronco, direita: 1, esquerda: 1, pegada })
   if (t < tempos.pulo) {
     // correndo, o martelo balança com a passada
-    const lugar = lugarDa(CARREGA)
+    const lugar = lugarDa(CARREGA, de)
     lugar.pos.y += 0.015 * balanco
     return segurando(lugar, CARREGA.tronco)
   }
   if (t < tempos.acerto) {
     const u = fracao(t, tempos.pulo, tempos.acerto)
     if (u < ARMA_ATRAS) {
-      const { lugar, tronco } = entrePoses(CARREGA, ATRAS, suave(u / ARMA_ATRAS))
-      return segurando(lugar, tronco)
+      const { lugar, tronco } = entrePoses(CARREGA, golpe.atras, suave(u / ARMA_ATRAS), de)
+      return segurando(lugar, tronco, THREE.MathUtils.lerp(PEGADA_MAO_DIREITA, golpe.pegada, suave(u / ARMA_ATRAS)))
     }
     // o balanço acelera até o peito
     const w = Math.pow((u - ARMA_ATRAS) / (1 - ARMA_ATRAS), 1.6)
-    const { lugar, tronco } = w < 0.5 ? entrePoses(ATRAS, EMBAIXO, w / 0.5) : entrePoses(EMBAIXO, NO_PEITO, (w - 0.5) / 0.5)
-    return segurando(lugar, tronco)
+    const { lugar, tronco } = w < 0.5 ? entrePoses(golpe.atras, golpe.embaixo, w / 0.5, de) : entrePoses(golpe.embaixo, golpe.noPeito, (w - 0.5) / 0.5, de)
+    return segurando(lugar, tronco, golpe.pegada)
   }
   if (t < tempos.acerto + SEGUE_MS) {
     const u = fracao(t, tempos.acerto, tempos.acerto + SEGUE_MS)
-    const { lugar, tronco } = entrePoses(NO_PEITO, NO_ALTO, 1 - (1 - u) * (1 - u))
-    return segurando(lugar, tronco)
+    const { lugar, tronco } = entrePoses(golpe.noPeito, NO_ALTO, 1 - (1 - u) * (1 - u), de)
+    return segurando(lugar, tronco, THREE.MathUtils.lerp(golpe.pegada, PEGADA_MAO_DIREITA, suave(u)))
   }
   if (t < tempos.pousoT) {
     const u = fracao(t, tempos.acerto + SEGUE_MS, tempos.pousoT)
-    const { lugar, tronco } = entrePoses(NO_ALTO, NO_CHAO, u * u * u)
+    const { lugar, tronco } = entrePoses(NO_ALTO, NO_CHAO, u * u * u, de)
     return segurando(lugar, tronco)
   }
   const ergue = tempos.guarda
   if (t < ergue) {
     // batido no chão, o cabo ainda treme
-    const lugar = lugarDa(NO_CHAO)
+    const lugar = lugarDa(NO_CHAO, de)
     lugar.giro.multiply(new THREE.Quaternion().setFromAxisAngle(LADO, 0.05 * Math.exp(-(t - tempos.pousoT) / 90) * Math.sin((t - tempos.pousoT) / 22)))
     return segurando(lugar, NO_CHAO.tronco * (1 - 0.4 * sobe(t, tempos.pousoT + 150, ergue)))
   }
   if (t < ergue + ERGUE_MS) {
-    const { lugar, tronco } = entrePoses(NO_CHAO, ERGUIDO, sobe(t, ergue, ergue + ERGUE_MS))
+    const { lugar, tronco } = entrePoses(NO_CHAO, ERGUIDO, sobe(t, ergue, ergue + ERGUE_MS), de)
     return segurando(lugar, tronco * 0.6)
   }
   if (t < ergue + ERGUE_MS + COSTAS_MS) {
     const u = sobe(t, ergue + ERGUE_MS, ergue + ERGUE_MS + COSTAS_MS)
-    const lugar = entreLugares(lugarDa(ERGUIDO), costas, u, true)
+    const lugar = entreLugares(lugarDa(ERGUIDO, de), costas, u, true)
     return { naMao: lugar, cabo: lugar, tronco: ERGUIDO.tronco * 0.6 * (1 - u), direita: 1, esquerda: 1 - suave(Math.min(1, u / 0.4)), pegada: THREE.MathUtils.lerp(PEGADA_MAO_DIREITA, PEGADA_NAS_COSTAS, u) }
   }
   const largou = fracao(t, ergue + ERGUE_MS + COSTAS_MS, ergue + ERGUE_MS + COSTAS_MS + LARGA_MS)
@@ -1195,7 +1252,11 @@ function posarTorre(c: Coliseu, t: number, agora: number) {
       const vai = -0.5 * passada.esquerdo[0] * entra
       levarBracoAte(torre, 'Left', noMundo(new THREE.Vector3(0.13, 0.44 + 0.1 * Math.abs(vai), 0.02 + vai)), 1 - quadro.esquerda, new THREE.Vector3(0.3, -0.5, -1))
     }
-  }
+    // a direita abre indo às costas e fecha no cabo; a esquerda, correndo, vai meio fechada até pegar o cabo
+    maoNoCabo(torre, 'Right', quadro.direita, Boolean(quadro.naMao) || (t > ALCANCA_ATE * 0.8 && t < ALCANCA_ATE))
+    if (passada && quadro.esquerda < 0.5) pedirMao(torre, 'Left', 'corrida')
+    else maoNoCabo(torre, 'Left', quadro.esquerda)
+  } else if (passada) pedirMao(torre, 'ambas', 'corrida')
   if (noChao && t >= tempos.abaixa) {
     const segura = sobe(t, tempos.abaixa, tempos.agarra) * (1 - sobe(t, tempos.esmaga, tempos.esmaga + 450))
     if (segura > 0.001 && puxa) {
@@ -1206,6 +1267,8 @@ function posarTorre(c: Coliseu, t: number, agora: number) {
       const direita = pontas[1].clone().lerp(noMundo(puxa.direita), levanta)
       levarBracoAte(torre, 'Left', esquerda, segura, new THREE.Vector3(1, -0.6, -0.6))
       levarBracoAte(torre, 'Right', direita, segura, new THREE.Vector3(-1, -0.6, -0.6))
+      // abertas indo às pontas, fechadas com força nos elos, e abrem ao largar as correntes
+      pedirMao(torre, 'ambas', t < tempos.agarra - 40 || t > tempos.esmaga ? 'aberta' : 'punho')
     }
   }
 }
@@ -1259,6 +1322,7 @@ function posarVitima(c: Coliseu, t: number, agora: number) {
       corpoLargado(vitima, { pratras: -0.25 * medo, abertura: 0, arco: -0.3 * medo }, agora)
       levarBracoAte(vitima, 'Left', cabeca.clone().addScaledVector(lado, 0.05 * s), medo, new THREE.Vector3(1, -0.8, 0.2))
       levarBracoAte(vitima, 'Right', cabeca.clone().addScaledVector(lado, -0.05 * s), medo, new THREE.Vector3(-1, -0.8, 0.2))
+      if (medo > 0.3) pedirMao(vitima, 'ambas', 'espalmada')
     }
     return
   }
@@ -1281,6 +1345,7 @@ function posarVitima(c: Coliseu, t: number, agora: number) {
     const meio = de.lerp(ate, anda).addScaledVector(CIMA, 4 * ARCO_DO_VOO * u * (1 - u))
     colocarVitima(c, meio, GIRO_NO_AR * (1 - Math.pow(1 - u, 1.5)), c.giroDaVitima.clone().slerp(c.giroNoVoo, sobe(u, 0, 0.4)))
     corpoLargado(vitima, { pratras: 0.9, abertura: 0.25 + 0.2 * u, arco: 0.5 }, agora)
+    pedirMao(vitima, 'ambas', 'aberta')
     // o rastro, uns 25 por segundo
     if (!c.ultimoRastro || t - c.ultimoRastro.t >= 40) {
       if (c.ultimoRastro) c.avisos.aoRastro(meio, meio.clone().sub(c.ultimoRastro.ponto).multiplyScalar(1000 / (t - c.ultimoRastro.t)))
@@ -1322,7 +1387,8 @@ function posarVitima(c: Coliseu, t: number, agora: number) {
     const peito = ossoRPG(vitima, 'Spine2')?.getWorldPosition(new THREE.Vector3()) ?? vitima.position.clone()
     levarBracoAte(vitima, 'Left', peito.clone().add(new THREE.Vector3(0, 0.28 * s + treme, 0)).addScaledVector(ladoDela, 0.1 * s), terror)
     levarBracoAte(vitima, 'Right', peito.clone().add(new THREE.Vector3(0, 0.28 * s - treme, 0)).addScaledVector(ladoDela, -0.1 * s), terror)
-  }
+    pedirMao(vitima, 'ambas', 'espalmada')
+  } else if (ergue + tenta > 0.05) pedirMao(vitima, 'ambas', 'garra')
 }
 
 // --- as colunas, as correntes e a muralha, a cada quadro -----------------------------------------------------------

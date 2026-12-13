@@ -166,7 +166,8 @@ try {
     // começa uma partida sem o passeio; depois o passeio fica liberado e a página abre de novo
     const { contexto, page } = await abrir({ comPasseio: false })
     await page.locator('[data-passeio="novoJogo"]').click()
-    await page.getByRole('button', { name: /Brancas/ }).first().click()
+    await page.getByRole('radio', { name: 'Brancas', exact: true }).click()
+    await page.locator('[data-iniciar-partida]').click()
     await page.getByRole('button', { name: 'Menu', exact: true }).click()
     await page.getByRole('button', { name: 'Continuar partida' }).waitFor()
     const resumo = await page.locator('[data-resumo-da-partida]').innerText()

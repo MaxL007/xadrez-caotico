@@ -113,7 +113,8 @@ try {
     const { contexto, page } = await abrir({ width: 390, height: 844 }, { token: ana.token, usuario: ana.usuario }, [caio.idJogador])
     // uma partida em andamento: o "Continuar" com o lance
     await page.locator('[data-novo-jogo]').click()
-    await page.getByRole('button', { name: /Brancas/ }).first().click()
+    await page.getByRole('radio', { name: 'Brancas', exact: true }).click()
+    await page.locator('[data-iniciar-partida]').click()
     await page.waitForFunction(() => !window.__xadrez.cena().menu && !window.__xadrez.ocupado() && window.__xadrez.lancesDoJogador().length === 20, null, { timeout: 150000, polling: 500 })
     await h(page, 'jogar', 'e2', 'e4')
     await page.waitForFunction(() => window.__xadrez.fen().split(' ')[1] === 'w' && !window.__xadrez.ocupado(), null, { timeout: 150000, polling: 500 })

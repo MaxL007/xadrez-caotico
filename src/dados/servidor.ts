@@ -215,8 +215,10 @@ export const trocarConvite = () => pedir<{ meuConvite: string }>('POST', '/amigo
 
 /** O que cada peça veste: `{ p: { cabeca: 'elmo' } }`, só o que foge do padrão. */
 export type EscolhasDasPecas = Record<string, Record<string, string>>
+/** Brancas e pretas se vestem separadas (pedido do usuário, 13/12). */
+export type EscolhasPorCor = Record<'w' | 'b', EscolhasDasPecas>
 
-type MeuPerfil = Omit<Perfil, 'entreVoces'> & { tudoLiberado: boolean; personalizacao: EscolhasDasPecas; itens: string[]; pagos?: Record<string, number>; conquistas: string[]; titulo: string | null }
+type MeuPerfil = Omit<Perfil, 'entreVoces'> & { tudoLiberado: boolean; personalizacao: EscolhasDasPecas; personalizacaoPorCor?: EscolhasPorCor; itens: string[]; pagos?: Record<string, number>; conquistas: string[]; titulo: string | null }
 let perfilEmCurso: Promise<MeuPerfil> | null = null
 /** `tudoLiberado`: a conta pode usar o que ainda não está aberto pra todos, como as molduras e a personalização. Quem
  * pede enquanto um pedido está a caminho recebe a mesma resposta: ao abrir o jogo, o que as peças vestem e o título
@@ -229,8 +231,9 @@ export function lerMeuPerfil(): Promise<MeuPerfil> {
 }
 /** Compra um equipamento com óticoins; devolve o saldo e os itens comprados. */
 export const comprarNaLoja = (item: string) => pedir<{ oticoins: number; itens: string[]; pagos?: Record<string, number> }>('POST', '/loja/comprar', { item })
-export const salvarEscolhaDaPeca = (peca: string, parte: string, opcao: string) =>
-  pedir<{ personalizacao: EscolhasDasPecas }>('POST', '/perfil/personalizacao', { peca, parte, opcao })
+/** A escolha vale só pra cor pedida: brancas e pretas se vestem separadas. */
+export const salvarEscolhaDaPeca = (cor: 'w' | 'b', peca: string, parte: string, opcao: string) =>
+  pedir<{ personalizacaoPorCor: EscolhasPorCor }>('POST', '/perfil/personalizacao', { peca, parte, opcao, cor })
 export const mudarAparencia = (aparencia: { avatar?: string; moldura?: string }) => pedir('POST', '/perfil/aparencia', aparencia)
 /** O título embaixo do nome na partida (null tira); o servidor confere as conquistas. */
 export const mudarTitulo = (titulo: string | null) => pedir<{ titulo: string | null }>('POST', '/perfil/titulo', { titulo })

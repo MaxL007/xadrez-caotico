@@ -3,6 +3,8 @@ import { girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG, restaurarOssos
 import { fecharPunhos } from '../pecas/punhos'
 import { cabecaDoCavalo } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
+import { pedirMao } from '../pecas/dedos'
+import { RITMO_DAS_CORRIDAS } from '../animacoes/ritmoDasCorridas'
 
 // A luta de quem não tem arma (ou escolheu os socos ou o chute na captura). A pose vai por cima do clipe da peça, osso
 // por osso, como a marreta da torre, e o lugar e o giro da peça inteira também são da luta enquanto ela dura.
@@ -32,12 +34,12 @@ const ALCANCE: Record<GolpeSemArma, number> = { socos: 0.27, chute: 0.4 }
 const PULO: Record<GolpeSemArma, number> = { socos: 0.42, chute: 0.5 }
 /** A velocidade da corrida, em tamanhos do modelo por segundo: sai parada, chega nela em `ACELERA_MS` e segue nela até o
  * pulo (antes a corrida durava no máximo 1 s, e de longe a peça voaria). */
-const VELOCIDADE = 2.6
+const VELOCIDADE = 2.6 * RITMO_DAS_CORRIDAS
 const ACELERA_MS = 400
 /** A peça se agacha e inclina antes de sair correndo. */
 const PREPARO_MS = 120
 /** Os passos da corrida por segundo, no começo; rápida, a passada acompanha o chão (`PASSADA`), pro pé não deslizar. */
-const PASSOS_POR_S = 3.4
+const PASSOS_POR_S = 3.4 * RITMO_DAS_CORRIDAS
 /** O quanto o corpo anda numa volta das pernas (dois passos, no tamanho do modelo): os pés vão 0,13 pra frente e pra trás. */
 const PASSADA = 0.52
 /** O cavalo visto de cima (no tamanho do modelo): a cabeça vai até 0,45 na frente, o rabo até 0,32 atrás, e de lado ele
@@ -409,6 +411,8 @@ function posarVoadora(l: Luta, t: number) {
       const guarda = lado === 'Left' ? GUARDA_ESQ : GUARDA_DIR
       levarBracoAte(peca, lado, noMundo(entre(guarda, new THREE.Vector3(BRACO_ABERTO.x * x, BRACO_ABERTO.y, BRACO_ABERTO.z), abertos)), pulo)
     }
+    // os braços abertos pra trás no ar vão de mão aberta; na guarda, os punhos voltam a fechar
+    if (abertos > 0.5) pedirMao(peca, 'ambas', 'aberta')
   }
 }
 

@@ -9,6 +9,7 @@ import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { naDensidade } from '../sensacao/densidade'
 import { ARMAS_DA_TORRE, COMPRIMENTO_CABO_MARRETA, matrizNasCostasDaTorre, pedacosDaArmaDaTorre } from '../pecas/armasDaTorre'
 import type { ArmaDaTorreNasCostas } from '../pecas/equipamentos'
+import { maoNoCabo, pedirMao } from '../pecas/dedos'
 
 export { ARMAS_DA_TORRE }
 
@@ -46,6 +47,20 @@ export function criarMarreta(cor: 'w' | 'b', arma = 'marreta'): THREE.Group {
     marreta.add(parte)
   }
   return marreta
+}
+
+/** Os Martelos do Juízo pro expositor: os dois em V, como nas costas da torre, os pés dos cabos juntos embaixo e as
+ * cabeças abertas pros lados, um um pouco atrás do outro. */
+export function parDeMartelos(cor: 'w' | 'b'): THREE.Group {
+  const par = new THREE.Group()
+  for (const lado of [1, -1]) {
+    const martelo = criarMarreta(cor, 'martelos')
+    martelo.position.set(-lado * 0.03, 0, lado * 0.02)
+    // primeiro de lado em volta do cabo (o leque da cabeça de frente pra quem olha), depois inclinado pro lado
+    martelo.rotation.set(0, Math.PI / 2, lado * 0.38, 'ZYX')
+    par.add(martelo)
+  }
+  return par
 }
 
 /** A marreta vista de lado: `angulo` é o giro do cabo a partir da vertical (positivo pra frente);
@@ -122,8 +137,7 @@ function lugarDaPose(torre: THREE.Object3D, pose: PoseMarreta): LugarDaArma {
 
 /** A arma das costas agora, no espaço da torre: vai presa ao peito, que o clipe mexe, na conta da pele (osso no mundo ×
  * inverso da ligação × matriz de ligação). Sem ela vestida (a vitrine), o lugar dela no modelo parado. */
-export function lugarNasCostas(torre: THREE.Object3D): LugarDaArma {
-  const costas = torre.userData.armaDaTorreNasCostas as ArmaDaTorreNasCostas | undefined
+export function lugarNasCostas(torre: THREE.Object3D, costas = torre.userData.armaDaTorreNasCostas as ArmaDaTorreNasCostas | undefined): LugarDaArma {
   const noModelo = costas?.noModelo ?? matrizNasCostasDaTorre()
   let local = noModelo
   const malha = costas?.malhas[0]
@@ -283,6 +297,10 @@ export function atualizarMarretadas(agora: number) {
     if (m.naMao && !quadro.naMao) tocarSom('marreta:guarda')
     armaNaMao(m, Boolean(quadro.naMao))
     posarNoCabo(m.torre, quadro.cabo, quadro.tronco, quadro.direita, quadro.esquerda, quadro.pegada)
+    // a direita abre indo às costas e fecha no cabo; larga a arma abrindo. A esquerda pega quando chega
+    const pegouNasCostas = decorrido > ALCANCA_ATE_MS * 0.8 && decorrido < ALCANCA_ATE_MS
+    maoNoCabo(m.torre, 'Right', quadro.direita, Boolean(quadro.naMao) || pegouNasCostas)
+    if (!numaMaoSo(m.torre)) maoNoCabo(m.torre, 'Left', quadro.esquerda)
     const presa = pecasPresas.get(m.marreta)
     if (presa) pendurar(presa, agora)
     if (!m.acertou && decorrido >= MARRETA_PANCADA_MS) {
@@ -389,6 +407,7 @@ function pendurar(presa: PecaPresa, agora: number) {
   }
   const pescoco = ossoRPG(peca, 'Neck')
   if (pescoco) girarOssoNoMundo(pescoco, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0).transformDirection(peca.matrixWorld), 0.5 * peso))
+  pedirMao(peca, 'ambas', 'mole')
 }
 
 /** A maça soltou a peça (ou o golpe parou no meio): ela volta à pose dos clipes. */

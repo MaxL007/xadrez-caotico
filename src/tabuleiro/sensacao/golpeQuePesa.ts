@@ -46,14 +46,14 @@ export interface AreaDaLuta {
  * `alto`, o golpe sobe acima de quem ataca (a hélice do Puxão); `parada`, a que distância da vítima quem vai até ela
  * para (o cavalo de lança para no alcance dela); `praFora`, a vítima voa alto pra fora do tabuleiro (o Empurrão);
  * `recuo`, quem ataca recua até ali antes do golpe e golpeia de lá (a Ceifadora); `giro`, o raio do que gira em volta de
- * quem ataca (a foice na corrente).
+ * quem ataca (a foice na corrente); `martelos`, a peça cai de costas e o martelo do alto desce nela.
  */
 export function areaDaLuta(
   atacante: THREE.Object3D,
   vitima: THREE.Object3D,
   deLonge: boolean,
   joga: boolean,
-  jeito: { alto?: boolean; parada?: number; praFora?: boolean; espiral?: boolean; caixao?: boolean; trovao?: boolean; salto?: boolean; coliseu?: boolean; recuo?: { x: number; z: number }; giro?: number } = {},
+  jeito: { alto?: boolean; parada?: number; praFora?: boolean; espiral?: boolean; caixao?: boolean; trovao?: boolean; salto?: boolean; coliseu?: boolean; martelos?: boolean; recuo?: { x: number; z: number }; giro?: number } = {},
 ): AreaDaLuta {
   const distanciaDaParada = jeito.parada ?? 0.45
   const alturaDe = (peca: THREE.Object3D) => Math.max(0.5, new THREE.Box3().setFromObject(peca).max.y)
@@ -98,6 +98,9 @@ export function areaDaLuta(
   if (jeito.trovao) pontos.push(v.clone().setY(alturaV * 2.1 + 0.95), v.clone().addScaledVector(rumo, 0.7).setY(alturaV * 2.1 + 0.55), v.clone().addScaledVector(rumo, -0.7).setY(alturaV * 2.1 + 0.55))
   // o Coliseu: a torre pula com o martelo e acerta o peito da vítima de cima (os pés na altura do peito dela); o voo
   // depois e as colunas a câmera acompanha à parte (acompanharVoo e enquadrar)
+  // os Martelos do Juízo: a peça cai de costas pra longe da torre e o martelo do alto desce em cima dela (o alto da
+  // subida sai da tela, como no anime; a descida aparece)
+  if (jeito.martelos) pontos.push(v.clone().addScaledVector(rumo, 0.9 * alturaV).setY(0.05), v.clone().addScaledVector(rumo, 0.5 * alturaV).setY(alturaA * 1.9))
   if (jeito.coliseu) pontos.push(v.clone().addScaledVector(rumo, -1).setY(alturaA + 0.6), v.clone().addScaledVector(rumo, -1.6).setY(0.02))
   // o Empurrão: a barreira em volta de quem ataca (a bolha cobre o corpo inteiro e abre pros lados) e o começo do voo,
   // alto, pra fora do tabuleiro (o resto do voo sai da tela, como no anime)
@@ -164,6 +167,7 @@ const PESO_DA_ARMA: Record<string, number> = {
   cristal: 0.95,
   livro: 0.95,
   marreta: 1.3,
+  martelos: 1.3,
   machado: 1.25,
   maca: 1.2,
   retalhamento: 1.1,

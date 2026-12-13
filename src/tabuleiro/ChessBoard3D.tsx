@@ -1,10 +1,9 @@
 import { aquecerMestre } from '../jogo/mestre'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ouvirAvisosTocados } from '../app/notificacoes'
 import { sessaoAtual } from '../dados/servidor'
 import * as THREE from 'three'
 import { Chess, type Square } from 'chess.js'
-import { Button } from '../telas/ui/Basics'
 import { useFecharComEsc } from '../app/teclaEsc'
 import { carregarLivroDeAberturas, type LivroDeAberturas } from '../jogo/pgnBook'
 import { lanceDaDica, maquinaAceitaEmpate, pecasEmPerigo } from '../jogo/engine'
@@ -29,6 +28,8 @@ import { atualizarEmpurroes, desfazerPosesDosEmpurroes } from './combate/empurra
 import { atualizarLancas, desfazerPosesDasLancas } from './combate/lancaDoCavalo'
 import { atualizarIaidos, desfazerPosesDosIaidos } from './combate/iaido'
 import { atualizarCeifadoras, desfazerPosesDasCeifadoras } from './combate/ceifadora'
+import { atualizarMartelos, desfazerPosesDosMartelos } from './combate/martelosDoJuizo'
+import { atualizarDedos } from './pecas/dedos'
 import { desesmaecer, esmaecer } from './cena/esmaecer'
 import { definirMenosMovimento, menosMovimento, type SensacaoDaPartida } from './sensacao/golpeQuePesa'
 import { passarQuadro } from './sensacao/relogioDoJogo'
@@ -147,6 +148,40 @@ const PECAS_PROMOCAO: { peca: PecaPromocao; nome: ChaveTexto; branca: string; pr
   { peca: 'n', nome: 'promocao.cavalo', branca: '♘', preta: '♞' },
 ]
 
+// O que fica por cima da partida segue as cores do jogo (pedido do usuário, 13/12: melhorar a tela da partida), como o
+// menu e o novo jogo: o vidro escuro com o fio dourado, os botões com ícone e o dourado cheio pro que segue em frente.
+// Cada cor (a borda, o texto, a sombra) vai uma vez só em cada elemento: duas da mesma propriedade, quem ganha é a ordem
+// do CSS, não a das classes.
+const VIDRO_FUNDO = 'bg-[#1c120a]/80 backdrop-blur'
+const SOMBRA = 'shadow-[0_4px_14px_rgba(0,0,0,0.35)]'
+const VIDRO = `border border-[#c9a24a]/45 ${VIDRO_FUNDO} ${SOMBRA} text-[#f5e6c8]`
+const FORMA_DO_BOTAO = `inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold transition hover:bg-[#3a2614]/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675] disabled:opacity-60 ${VIDRO_FUNDO} ${SOMBRA}`
+const BOTAO_DA_PARTIDA = `${FORMA_DO_BOTAO} border-[#c9a24a]/45 text-[#f5e6c8] hover:border-[#e6c675]`
+const BOTAO_DA_DICA = `${FORMA_DO_BOTAO} border-[#c9a24a]/45 text-[#f7e7b8] hover:border-[#e6c675]`
+const BOTAO_DE_DESISTIR = `${FORMA_DO_BOTAO} border-rose-400/45 text-rose-200 hover:border-rose-300`
+const BOTAO_DOURADO =
+  'inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#f0d58a] bg-gradient-to-b from-[#f0d58a] to-[#c9a24a] px-3 py-1.5 text-sm font-bold text-[#1c120a] shadow-[0_4px_14px_rgba(230,198,117,0.3)] transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f7e7b8] disabled:opacity-60'
+/** Os avisos de baixo que pedem resposta (o convite, o empate, a revanche). */
+const CARTAO_DA_PARTIDA =
+  'pointer-events-auto flex w-full max-w-md flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6c675]/50 bg-gradient-to-b from-[#2b1c10]/95 to-[#130b05]/95 p-3 text-[#f5e6c8] shadow-[0_12px_32px_rgba(0,0,0,0.5)]'
+
+/** Os ícones dos botões da partida (traço, na cor do texto). */
+function IconeDaPartida({ nome }: { nome: 'menu' | 'voltar' | 'bandeira' | 'dica' | 'desfazer' | 'novo' }) {
+  const tracos: Record<typeof nome, ReactNode> = {
+    menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+    voltar: <path d="M15 5l-7 7 7 7" />,
+    bandeira: <path d="M6 21V4m0 0h10l-2 4 2 4H6" />,
+    dica: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z" />,
+    desfazer: <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />,
+    novo: <path d="M12 5v14M5 12h14" />,
+  }
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      {tracos[nome]}
+    </svg>
+  )
+}
+
 /** Desistir da partida — pede confirmação no próprio botão (funciona também na tela cheia do
  * navegador, onde as janelas de diálogo do site não aparecem). */
 function BotaoDesistir({
@@ -162,28 +197,28 @@ function BotaoDesistir({
   onConfirmar: () => void
   sobreTabuleiro?: boolean
 }) {
-  const base = sobreTabuleiro ? 'rounded-lg px-3 py-1.5 text-sm font-semibold shadow' : 'rounded-lg px-3 py-2 text-sm font-medium transition'
   if (!confirmando) {
     return (
       <button
         type="button"
         onClick={() => onPedir(true)}
-        className={`${base} ${sobreTabuleiro ? 'bg-white/90 text-rose-700' : 'border border-rose-300 text-rose-700 hover:bg-rose-50'}`}
+        className={sobreTabuleiro ? BOTAO_DE_DESISTIR : 'rounded-lg border border-rose-300 px-3 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-50'}
       >
+        {sobreTabuleiro && <IconeDaPartida nome="bandeira" />}
         {t('desistir.botao')}
       </button>
     )
   }
   return (
-    <span role="group" aria-label={t('desistir.pergunta')} className={`inline-flex items-center gap-1.5 ${sobreTabuleiro ? 'rounded-lg bg-white/90 px-2 py-1 shadow' : ''}`}>
-      <span className={`text-sm ${sobreTabuleiro ? 'text-[#3a2a1a]' : 'text-ink-700'}`}>{t('desistir.pergunta')}</span>
+    <span role="group" aria-label={t('desistir.pergunta')} className={`inline-flex items-center gap-1.5 ${sobreTabuleiro ? `rounded-lg border border-rose-400/60 px-2 py-1 ${VIDRO_FUNDO} ${SOMBRA}` : ''}`}>
+      <span className={`text-sm ${sobreTabuleiro ? 'font-medium text-[#f5e6c8]' : 'text-ink-700'}`}>{t('desistir.pergunta')}</span>
       <button type="button" onClick={onConfirmar} className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-500">
         {t('desistir.sim')}
       </button>
       <button
         type="button"
         onClick={() => onPedir(false)}
-        className={`rounded-lg px-2 py-1.5 text-sm font-medium ${sobreTabuleiro ? 'text-[#3a2a1a]' : 'text-ink-600 hover:bg-ink-100'}`}
+        className={`rounded-lg px-2 py-1.5 text-sm font-medium ${sobreTabuleiro ? 'text-[#c9b48a] hover:text-[#f5e6c8]' : 'text-ink-600 hover:bg-ink-100'}`}
       >
         {t('desistir.nao')}
       </button>
@@ -197,9 +232,14 @@ function BotaoEmpate({ t, onPedir, sobreTabuleiro = false }: { t: Traduzir; onPe
     <button
       type="button"
       onClick={onPedir}
-      className={sobreTabuleiro ? 'rounded-lg bg-white/90 px-3 py-1.5 text-sm font-semibold text-[#3a2a1a] shadow' : 'rounded-lg border border-ink-300 px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50'}
+      className={sobreTabuleiro ? BOTAO_DA_PARTIDA : 'rounded-lg border border-ink-300 px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50'}
       data-pedir-empate
     >
+      {sobreTabuleiro && (
+        <span aria-hidden className="font-display text-base leading-none text-[#e6c675]">
+          ½
+        </span>
+      )}
       {t('empate.botao')}
     </button>
   )
@@ -683,13 +723,24 @@ export function ChessBoard3D() {
      * os equipamentos voando). */
     function sincronizarPecas(recriar = false, porParteEm?: string) {
       // na partida contra outra pessoa, as peças dela vestem o que ela comprou e equipou (o servidor manda); contra a
-      // máquina, o que foi sorteado pra ela no começo da partida. Na tela inicial e na prévia da Loja, nada
-      // (no menu e na prévia não há partida aberta: partidaAtualRef fica vazia)
+      // máquina, o que foi sorteado pra ela no começo da partida. Na prévia da Loja, nada (no menu e na prévia não há
+      // partida aberta: partidaAtualRef fica vazia)
       const contraAMaquina = salaRef.current ? undefined : partidaAtualRef.current?.vestimentaDaMaquina
       // no replay, o que as peças vestiam na partida (a cor que ficou sem: quem joga, o de agora; o outro, nada)
       const doReplay = replay?.vestimentas() ?? null
-      const adversario = escolhasDaPrevia ? {} : doReplay ? (doReplay[corHumanoRef.current === 'w' ? 'b' : 'w'] ?? {}) : (salaRef.current?.estado?.vestimentaDoAdversario ?? contraAMaquina ?? {})
-      definirVestimenta({ cor: corHumanoRef.current, escolhas: escolhasDaPrevia ?? doReplay?.[corHumanoRef.current] ?? vestimentaDeTeste ?? personalizacaoAtual().escolhas, adversario })
+      // brancas e pretas se vestem separadas: quem joga veste o bloco da cor dele. Na tela inicial, as duas cores vestem
+      // o que a pessoa escolheu pra cada uma (pedido do usuário, 13/12: a tela inicial mais viva)
+      const minhas = personalizacaoAtual().porCor
+      const outra = corHumanoRef.current === 'w' ? 'b' : 'w'
+      const naTelaInicial = !partidaAtualRef.current && !salaRef.current && !doReplay && !escolhasDaPrevia && !aulaRef.current && !vestimentaDeTeste
+      const adversario = escolhasDaPrevia
+        ? {}
+        : doReplay
+          ? (doReplay[outra] ?? {})
+          : naTelaInicial
+            ? minhas[outra]
+            : (salaRef.current?.estado?.vestimentaDoAdversario ?? contraAMaquina ?? {})
+      definirVestimenta({ cor: corHumanoRef.current, escolhas: escolhasDaPrevia ?? doReplay?.[corHumanoRef.current] ?? vestimentaDeTeste ?? minhas[corHumanoRef.current], adversario })
       // os símbolos da escolha do golpe ficam prontos antes da primeira captura (desenhados com o jogo parado)
       if (!semDesenho3D()) agendarRetratos(retratosDaVestimenta())
       if (recriar) {
@@ -1339,7 +1390,7 @@ export function ChessBoard3D() {
         if (!cenaDaLoja || andamento.lancesEmAndamento > 0) return
         replayDaCena.encerrar()
         setPrevia(item)
-        escolhasDaPrevia = vestimentaDaPrevia(item, personalizacaoAtual().escolhas)
+        escolhasDaPrevia = vestimentaDaPrevia(item, personalizacaoAtual().porCor.w)
         const chess = chessRef.current
         try {
           chess.loadPgn(cenaDaLoja.pgn)
@@ -1712,6 +1763,7 @@ export function ChessBoard3D() {
       // as poses saem na ordem contrária à que entraram (a última posta é a primeira tirada)
       desfazerInercia()
       desfazerPosturas()
+      desfazerPosesDosMartelos()
       desfazerPosesDasCeifadoras()
       desfazerPosesDosIaidos()
       desfazerPosesDosNocautes()
@@ -1746,7 +1798,10 @@ export function ChessBoard3D() {
       atualizarNocautes(agoraDoCorpo)
       atualizarIaidos(agoraDoCorpo)
       atualizarCeifadoras(agoraDoCorpo)
+      atualizarMartelos(agoraDoCorpo)
       atualizarPosturas(agora)
+      // os dedos, depois de tudo que pede uma pose da mão neste quadro (no congelamento, ficam onde estão)
+      atualizarDedos(piecesGroup.children, congelado ? 0 : delta)
       // a inércia é a última pose: o tronco inclinando ao andar e balançando ao parar
       aplicarInercia(piecesGroup.children, congelado ? 0 : delta)
       // o livro de magia dos bispos que o têm, flutuando ao lado deles
@@ -2112,13 +2167,16 @@ export function ChessBoard3D() {
           // por cima do tabuleiro, no alto: o menu no canto, com as ações da partida logo abaixo. A situação da partida
           // fica embaixo, longe das peças
           <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-2 p-3" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
+            {/* uma sombra leve no alto, pra os botões se lerem em cima de qualquer parte do tabuleiro */}
+            <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-28 bg-gradient-to-b from-black/35 to-transparent" />
             <div className="pointer-events-auto flex items-start justify-between gap-2">
               <div className="flex min-w-0 items-start gap-2">
-                <button type="button" onClick={handleMenu} data-voltar-ao-perfil={voltarAoPerfil || undefined} className="shrink-0 rounded-lg bg-white/90 px-3 py-1.5 text-sm font-semibold text-[#3a2a1a] shadow backdrop-blur">
+                <button type="button" onClick={handleMenu} data-voltar-ao-perfil={voltarAoPerfil || undefined} className={`${BOTAO_DA_PARTIDA} shrink-0`}>
+                  <IconeDaPartida nome={voltarAoPerfil ? 'voltar' : 'menu'} />
                   {t(voltarAoPerfil ? 'menu.voltar' : 'menu.menu')}
                 </button>
-                {/* quem joga, com o título embaixo do nome (na partida online, o que a sala diz; senão, o do Perfil) */}
-                {sessao && <PlacaDoJogador nome={sessao.usuario.nome} titulo={sala ? (sala.titulos?.[sala.minhaCor] ?? null) : meuTitulo} t={t} />}
+                {/* quem joga, com a cor e o título embaixo do nome (na partida online, o que a sala diz; senão, o do Perfil) */}
+                {sessao && <PlacaDoJogador nome={sessao.usuario.nome} cor={corDoJogador} titulo={sala ? (sala.titulos?.[sala.minhaCor] ?? null) : meuTitulo} t={t} />}
               </div>
               {/* a blitz: o relógio no canto de cima, o da máquina em cima e o seu embaixo */}
               {ritmoNaTela && <RelogioDaPartida t={t} ritmo={ritmoNaTela} corDoJogador={corDoJogador} andar={andarRelogio} adversario={adversarioDaSala} />}
@@ -2127,17 +2185,20 @@ export function ChessBoard3D() {
               {podeDesistir && <BotaoDesistir t={t} confirmando={confirmandoDesistencia} onPedir={setConfirmandoDesistencia} onConfirmar={handleDesistir} sobreTabuleiro />}
               {podeEmpatar && <BotaoEmpate t={t} onPedir={handlePedirEmpate} sobreTabuleiro />}
               {ajudas.dica && (
-                <button type="button" onClick={() => acoesRef.current?.darDica()} disabled={dicaNaTela === 'pensando'} className="rounded-lg bg-[#1c120a]/85 px-3 py-1.5 text-sm font-semibold text-[#f5e6c8] shadow disabled:opacity-60" data-dica>
+                <button type="button" onClick={() => acoesRef.current?.darDica()} disabled={dicaNaTela === 'pensando'} className={BOTAO_DA_DICA} data-dica>
+                  <IconeDaPartida nome="dica" />
                   {t('ajuda.dica')}
                 </button>
               )}
               {ajudas.desfazer && (
-                <button type="button" onClick={() => acoesRef.current?.desfazer()} className="rounded-lg bg-[#1c120a]/85 px-3 py-1.5 text-sm font-semibold text-[#f5e6c8] shadow" data-desfazer>
-                  ↶ {t('ajuda.desfazer')}
+                <button type="button" onClick={() => acoesRef.current?.desfazer()} className={BOTAO_DA_PARTIDA} data-desfazer>
+                  <IconeDaPartida nome="desfazer" />
+                  {t('ajuda.desfazer')}
                 </button>
               )}
               {!podeDesistir && !resultadoOverlay && !aula && !replay && sala?.status !== 'aguardando' && (
-                <button type="button" onClick={handleNovoJogo} className="rounded-lg bg-white/90 px-3 py-1.5 text-sm font-semibold text-[#3a2a1a] shadow">
+                <button type="button" onClick={handleNovoJogo} className={BOTAO_DOURADO}>
+                  <IconeDaPartida nome="novo" />
                   {t('menu.novoJogo')}
                 </button>
               )}
@@ -2162,6 +2223,7 @@ export function ChessBoard3D() {
         {tela === 'jogo' && (
           // embaixo: o convite esperando o amigo, o pedido de empate, a revanche e a situação da partida
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 p-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+            <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-28 bg-gradient-to-t from-black/30 to-transparent" />
             {replay && <ControlesDoReplay t={t} replay={replay} comandos={comandosDoReplay} analise={analise} onAnalisar={handleAnalisar} />}
             {aula && (
               <CartaoDaAula
@@ -2186,53 +2248,63 @@ export function ChessBoard3D() {
               </div>
             )}
             {sala?.status === 'aguardando' && (
-              <div className="pointer-events-auto flex w-full max-w-md flex-wrap items-center justify-between gap-2 rounded-xl bg-white/95 p-3 shadow-lg" role="status" data-convite>
-                <p className="text-xs text-[#5a4630]">{t('online.esperaDica')}</p>
-                <Button variant="secondary" onClick={handleCancelarConvite} disabled={cancelandoConvite}>
+              <div className={CARTAO_DA_PARTIDA} role="status" data-convite>
+                <p className="flex items-center gap-2 text-xs text-[#c9b48a]">
+                  <span aria-hidden className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#e6c675]" />
+                  {t('online.esperaDica')}
+                </p>
+                <button type="button" className={BOTAO_DA_PARTIDA} onClick={handleCancelarConvite} disabled={cancelandoConvite}>
                   {t(cancelandoConvite ? 'online.cancelandoConvite' : 'online.cancelarConvite')}
-                </Button>
+                </button>
               </div>
             )}
             {empate?.tipo === 'recebido' && (
-              <div className="pointer-events-auto flex w-full max-w-md flex-wrap items-center justify-between gap-2 rounded-xl bg-white/95 p-3 shadow-lg" role="alertdialog" data-pedido-empate>
-                <p className="text-sm font-medium text-[#3a2a1a]">{t('empate.recebido', { nome: adversarioDaSala ?? '' })}</p>
+              <div className={CARTAO_DA_PARTIDA} role="alertdialog" data-pedido-empate>
+                <p className="text-sm font-medium">{t('empate.recebido', { nome: adversarioDaSala ?? '' })}</p>
                 <span className="flex gap-2">
-                  <Button variant="primary" onClick={() => handleResponderEmpate(true)}>
+                  <button type="button" className={BOTAO_DOURADO} onClick={() => handleResponderEmpate(true)}>
                     {t('empate.aceitar')}
-                  </Button>
-                  <Button variant="secondary" onClick={() => handleResponderEmpate(false)}>
+                  </button>
+                  <button type="button" className={BOTAO_DA_PARTIDA} onClick={() => handleResponderEmpate(false)}>
                     {t('empate.recusar')}
-                  </Button>
+                  </button>
                 </span>
               </div>
             )}
             {revanche && (
-              <div className="pointer-events-auto flex w-full max-w-md flex-wrap items-center justify-between gap-2 rounded-xl bg-white/95 p-3 shadow-lg" role="status" data-revanche>
-                <p className="text-sm font-medium text-[#3a2a1a]">{t(revanche.vencida ? 'amigos.erroPartidaVencida' : 'online.revancheRecebida', { nome: adversarioDaSala ?? '' })}</p>
+              <div className={CARTAO_DA_PARTIDA} role="status" data-revanche>
+                <p className="text-sm font-medium">{t(revanche.vencida ? 'amigos.erroPartidaVencida' : 'online.revancheRecebida', { nome: adversarioDaSala ?? '' })}</p>
                 <span className="flex gap-2">
                   {!revanche.vencida && (
-                    <Button variant="primary" onClick={() => void handleAceitarRevanche()}>
+                    <button type="button" className={BOTAO_DOURADO} onClick={() => void handleAceitarRevanche()}>
                       {t('amigos.jogar')}
-                    </Button>
+                    </button>
                   )}
-                  <Button variant="secondary" onClick={handleRecusarRevanche}>
+                  <button type="button" className={BOTAO_DA_PARTIDA} onClick={handleRecusarRevanche}>
                     {t(revanche.vencida ? 'resultado.fechar' : 'amigos.recusar')}
-                  </Button>
+                  </button>
                 </span>
               </div>
             )}
             {!resultadoOverlay && (statusTexto || avisoDoEmpate) && (
               <div className="pointer-events-auto flex max-w-full flex-col items-center gap-1" data-status-partida>
-                {statusTexto && <p className="rounded-lg bg-white/85 px-3 py-1.5 text-center text-sm font-medium text-[#3a2a1a] shadow backdrop-blur">{statusTexto}</p>}
+                {/* a situação: o vidro dourado, vermelho no xeque */}
+                {statusTexto && (
+                  <p
+                    className={`rounded-full border px-4 py-1.5 text-center text-sm font-semibold ${VIDRO_FUNDO} ${emXeque ? 'border-rose-400/80 text-rose-100 shadow-[0_0_18px_rgba(244,63,94,0.35)]' : `border-[#c9a24a]/45 text-[#f5e6c8] ${SOMBRA}`}`}
+                  >
+                    {statusTexto}
+                  </p>
+                )}
                 {/* na partida com um amigo, contra quem é (ficava na barra da tela normal, que não existe mais) */}
                 {adversarioDaSala && sala && (
                   <div className="flex flex-col items-center gap-1">
                     <span className="flex items-center gap-1.5">
-                      <p className="rounded-lg bg-white/70 px-2.5 py-0.5 text-center text-xs font-medium text-[#5a4630] shadow" data-adversario>
+                      <p className={`${VIDRO} rounded-lg px-2.5 py-0.5 text-center text-xs font-medium`} data-adversario>
                         {t('online.contra', { nome: adversarioDaSala })}
                         {/* o título do amigo, embaixo do nome dele */}
                         {sala.titulos?.[sala.minhaCor === 'w' ? 'b' : 'w'] && (
-                          <span className="block text-[0.6rem] font-bold tracking-[0.2em] text-[#8a6a20]" data-titulo-do-adversario>
+                          <span className="block text-[0.6rem] font-bold tracking-[0.2em] text-[#e6c675]" data-titulo-do-adversario>
                             {t(`titulo.${sala.titulos[sala.minhaCor === 'w' ? 'b' : 'w']}` as ChaveTexto)}
                           </span>
                         )}
@@ -2278,9 +2350,9 @@ export function ChessBoard3D() {
             aria-label={t('promocao.rotulo')}
             className="absolute inset-0 z-20 flex items-center justify-center bg-black/60 backdrop-blur-sm rounded-xl p-4"
           >
-            <div className="w-full max-w-sm rounded-xl bg-surface p-4 shadow-xl text-center">
-              <h3 className="font-display text-base font-semibold text-ink-900 mb-1">{t('promocao.titulo')}</h3>
-              <p className="text-xs text-ink-400 mb-4">{t('promocao.texto')}</p>
+            <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-[#e6c675]/45 bg-gradient-to-b from-[#2b1c10] via-[#1c120a] to-[#130b05] p-4 text-center text-[#f5e6c8] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+              <h3 className="mb-1 font-display text-base font-semibold text-[#e6c675]">{t('promocao.titulo')}</h3>
+              <p className="mb-4 text-xs text-[#c9b48a]">{t('promocao.texto')}</p>
               <div className="grid grid-cols-4 gap-2">
                 {PECAS_PROMOCAO.map(({ peca, nome, branca, preta }, i) => (
                   <button
@@ -2288,19 +2360,19 @@ export function ChessBoard3D() {
                     type="button"
                     autoFocus={i === 0}
                     onClick={() => resolverPromocaoRef.current?.(peca)}
-                    className="flex flex-col items-center gap-1 rounded-xl border border-ink-200 py-3 transition hover:border-ink-400 hover:bg-ink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+                    className="flex flex-col items-center gap-1 rounded-xl border border-[#c9a24a]/30 bg-[#24170d]/70 py-3 transition hover:border-[#e6c675] hover:bg-[#3a2614] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675]"
                   >
-                    <span aria-hidden className="text-3xl leading-none text-ink-900">
+                    <span aria-hidden className="text-3xl leading-none text-[#f7e7b8] drop-shadow-[0_2px_3px_rgba(0,0,0,0.6)]">
                       {promocaoPendente === 'w' ? branca : preta}
                     </span>
-                    <span className="text-xs font-medium text-ink-800">{t(nome)}</span>
+                    <span className="text-xs font-medium">{t(nome)}</span>
                   </button>
                 ))}
               </div>
               <button
                 type="button"
                 onClick={() => resolverPromocaoRef.current?.(null)}
-                className="mt-4 text-xs text-ink-400 underline hover:text-ink-600"
+                className="mt-4 text-xs text-[#c9b48a] underline hover:text-[#f5e6c8]"
               >
                 {t('promocao.voltar')}
               </button>
@@ -2351,7 +2423,7 @@ export function ChessBoard3D() {
             adversario={sala ? (adversarioDaSala ?? '') : null}
             revancheFalhou={revancheFalhou}
             emPartida={tela === 'jogo'}
-            onEscolher={(cor) => void handleEscolherCor(cor)}
+            onIniciar={(cor) => handleEscolherCor(cor)}
             onVoltar={() => setEscolhendoCor(false)}
           />
         )}
@@ -2361,16 +2433,24 @@ export function ChessBoard3D() {
   )
 }
 
-/** O nome de quem joga, no alto da partida, com o título escolhido embaixo. */
-function PlacaDoJogador({ nome, titulo, t }: { nome: string; titulo: string | null; t: (chave: ChaveTexto) => string }) {
+/** O nome de quem joga, no alto da partida, com a cor dele ao lado e o título escolhido embaixo. */
+function PlacaDoJogador({ nome, cor, titulo, t }: { nome: string; cor: 'w' | 'b'; titulo: string | null; t: (chave: ChaveTexto) => string }) {
   return (
-    <div className="pointer-events-none min-w-0 rounded-lg bg-[#1c120a]/80 px-3 py-1 leading-tight shadow backdrop-blur" data-placa-do-jogador>
-      <p className="truncate text-sm font-semibold text-[#f5e6c8]">{nome}</p>
+    <div className={`${VIDRO} pointer-events-none flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1 leading-tight`} data-placa-do-jogador>
+      <span
+        aria-hidden
+        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-base leading-none ${cor === 'w' ? 'border-[#9c9384] bg-[#f7f1e4] text-[#3a2a1a]' : 'border-[#b8975a] bg-[#0d0b09] text-[#e6c675]'}`}
+      >
+        ♟
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-semibold text-[#f5e6c8]">{nome}</span>
       {titulo && (
-        <p className="truncate font-display text-[0.65rem] font-bold tracking-[0.25em] text-[#e6c675]" data-titulo-na-partida={titulo}>
+        <span className="block truncate font-display text-[0.65rem] font-bold tracking-[0.25em] text-[#e6c675]" data-titulo-na-partida={titulo}>
           {t(`titulo.${titulo}` as ChaveTexto)}
-        </p>
+        </span>
       )}
+      </span>
     </div>
   )
 }

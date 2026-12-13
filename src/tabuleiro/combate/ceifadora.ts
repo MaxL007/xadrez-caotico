@@ -6,10 +6,16 @@ import type { EspadaRPG } from '../pecas/modelosRPG'
 import { levarBracoAte, levarPernaAte, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { faisca, linhasDeVelocidade, rastroDeBrilho, redemoinhoDeAr } from './efeitosDeAnime'
+import { pedirMao } from '../pecas/dedos'
 
 // O golpe da Ceifadora (pedido do usuário, 12/12). O peão gira no lugar com a arma: o braço direito estendido segura o
 // aro e a foice roda na ponta da corrente, que vai saindo; duas voltas de preparação, acelerando, e a terceira é o
 // "parafuso" da capoeira: ele salta girando, o corpo inclinado, uma perna chutando pra fora e a outra recolhida.
+//
+// O giro é inclinado (pedido do usuário, 12/12: mais dinâmico): a foice roda num círculo deitado de lado, rente ao chão
+// num ponto e, do lado oposto, tão acima do ombro quanto lá ficou abaixo. O ponto baixo fica parado no mundo enquanto o
+// corpo gira, como no lançamento de martelo, e o corpo rola junto com ela (o ombro da mão desce quando ela desce), um
+// pouco agachado, com os pés firmes no chão.
 //
 // - Até duas casas (`PERTO`): terminando o giro, ele ergue o braço e a foice passa por cima e desce num arco inclinado
 //   até o chão, com a corrente do tamanho da distância (quanto mais longe, mais ela estica): atravessa a peça na
@@ -64,7 +70,18 @@ const ARCO_COMECA = THREE.MathUtils.degToRad(-120)
 const ARCO_NO_MAXIMO = THREE.MathUtils.degToRad(170)
 /** A corrente no giro: de quanto a quanto ela sai. */
 const RAIO_DO_GIRO_DE = 0.2
-const RAIO_DO_GIRO_ATE = 0.5
+const RAIO_DO_GIRO_ATE = 0.62
+/** O círculo inclinado do giro (no espaço da peça): o centro na altura do ombro, o pé do cabo no ponto mais baixo (a
+ * cabeça da foice passa mais rente ainda) e a distância do eixo do corpo até a mão estendida. */
+const CENTRO_DO_GIRO = 0.58
+const PE_NO_PONTO_BAIXO = 0.11
+const ATE_A_MAO = 0.28
+/** O corpo no giro: o quanto rola de lado (o tanto de sempre, pra longe da foice, e o que acompanha a altura dela),
+ * inclina pra trás e agacha. */
+const ROLA = 0.12
+const ROLA_COM_A_FOICE = 0.3
+const PRA_TRAS = 0.06
+const AGACHA = 0.035
 /** O tampo, onde a foice crava. */
 const CHAO = 0.06
 
@@ -375,12 +392,18 @@ const diferenca = (de: number, para: number) => Math.atan2(Math.sin(para - de), 
 /** O corpo: o giro em volta do eixo, o salto e a inclinação do parafuso. */
 function posarCorpo(g: Golpe, t: number) {
   const { peca } = g
+  const s = peca.scale.y
   const pulo = Math.sin(Math.PI * fracao(t, PULO_DE, PULO_ATE))
+  // no giro, o corpo rola com a foice: pra longe dela quando ela sobe (o ombro da mão em cima), pro lado dela quando
+  // desce rente ao chão; um pouco pra trás e agachado. Entra com a corrente saindo e sai no fim do giro
+  const gira = sobe(t, GIRO_DE, GIRO_DE + 600) * (1 - sobe(t, GIRO_ATE - 150, GIRO_ATE + 200))
+  const altura = pontoDoGiro(g, t).altura
   peca.position.copy(g.lugar)
-  peca.position.y += ALTURA_DO_PULO * peca.scale.y * pulo
+  peca.position.y += ALTURA_DO_PULO * s * pulo - AGACHA * s * gira * (1.3 - 0.3 * altura)
   const giro = new THREE.Quaternion().setFromAxisAngle(CIMA, g.rumo + giroEm(t))
   // o parafuso: o corpo inclina pra frente e de lado, e o eixo dele roda junto com o giro
-  const inclinado = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.32 * pulo, 0, -0.42 * pulo))
+  const rola = -(ROLA + ROLA_COM_A_FOICE * altura) * gira
+  const inclinado = new THREE.Quaternion().setFromEuler(new THREE.Euler(-PRA_TRAS * gira + 0.32 * pulo, 0, rola - 0.3 * pulo))
   peca.quaternion.copy(giro.multiply(inclinado))
   peca.updateWorldMatrix(true, true)
   if (!g.saltou && t >= PULO_DE) {
@@ -391,17 +414,24 @@ function posarCorpo(g: Golpe, t: number) {
     g.pousou = true
     g.avisos.aoPousar()
   }
-  // as pernas no parafuso
-  if (pulo > 0.01) {
-    levarPernaAte(peca, 'Right', peca.localToWorld(PE_CHUTANDO.clone()), 0.9 * pulo)
-    levarPernaAte(peca, 'Left', peca.localToWorld(PE_RECOLHIDO.clone()), pulo)
+  // as pernas: no chão, firmes onde o clipe as põe (o corpo inclinado e agachado dobra os joelhos); no parafuso, a direita
+  // chutando e a esquerda recolhida
+  // peso inteiro: sem inclinação, o alvo no chão é o próprio pé do clipe (e com meio peso, o pé do lado que desce
+  // entrava no chão)
+  if (gira < 1e-3 && pulo < 1e-3) return
+  for (const [lado, noAr] of [['Right', PE_CHUTANDO], ['Left', PE_RECOLHIDO]] as const) {
+    const pe = ossoRPG(peca, `${lado}Foot`)
+    if (!pe) continue
+    const noCorpo = peca.worldToLocal(pe.getWorldPosition(new THREE.Vector3()))
+    const noChao = peca.localToWorld(noCorpo.clone()).setY(g.lugar.y + noCorpo.y * s)
+    levarPernaAte(peca, lado, noChao.lerp(peca.localToWorld(noAr.clone()), pulo), 1)
   }
 }
 
 /** Onde a mão direita vai (no espaço da peça) e com que peso. */
 function maoDireita(g: Golpe, t: number): { alvo: THREE.Vector3; peso: number } {
   const entra = sobe(t, 0, 200)
-  const noGiro = MAO_NO_GIRO.clone().add(new THREE.Vector3(0, 0.02 * Math.sin(t / 90), 0))
+  const noGiro = maoNoGiro(g, t)
   if (g.volta) {
     // puxando a corrente e, com a foice chegando, a mão volta pro clipe
     const u = fracao(t, g.volta.inicio, g.volta.inicio + g.volta.ms)
@@ -432,6 +462,9 @@ function posar(g: Golpe, t: number) {
   const pesoDaOutra = 0.85 * sobe(t, 0, 250) * (g.volta ? 1 - fracao(t, g.volta.inicio, g.volta.inicio + g.volta.ms) : 1)
   levarBracoAte(peca, 'Left', peca.localToWorld(outra), pesoDaOutra)
   peca.updateWorldMatrix(true, true)
+  // a direita fechada no aro e na corrente; a esquerda aberta no giro, pro equilíbrio, e fechada na guarda
+  if (mao.peso > 0.05) pedirMao(peca, 'Right', 'segura')
+  if (pesoDaOutra > 0.05) pedirMao(peca, 'Left', emGuarda > 0.5 ? 'punho' : 'aberta')
 
   // o aro na mão e de onde a corrente sai
   const aroNoMundo = aroNaMao(conta)
@@ -476,28 +509,69 @@ function posar(g: Golpe, t: number) {
     g.meiasVoltas = meias
     const rapidez = Math.min(1, giroEm(t) / (VOLTAS * Math.PI * 2) + 0.3)
     g.avisos.aoGirar(meias - 1)
-    const centro = new THREE.Vector3(g.lugar.x, maoNoMundo.y, g.lugar.z)
-    redemoinhoDeAr(g.cena, centro, (0.35 + raioDoGiro(t)) * s, g.rumo + giroEm(t), 1, 0.25 + 0.5 * rapidez, g.cor, 320)
+    const circulo = pontoDoGiro(g, t)
+    redemoinhoDeAr(g.cena, circulo.centro, circulo.raio + 0.06 * s, g.rumo + giroEm(t), 1, 0.25 + 0.5 * rapidez, g.cor, 320, circulo.normal)
   }
+}
+
+/** A mão no giro (no espaço da peça): o braço estendido do ombro pra foice, que o puxa (sobe e desce com ela). */
+function maoNoGiro(g: Golpe, t: number): THREE.Vector3 {
+  const { peca } = g
+  const ombro = ossoRPG(peca, 'RightArm')
+  if (!ombro) return MAO_NO_GIRO.clone()
+  const noOmbro = ombro.getWorldPosition(new THREE.Vector3())
+  const rumo = pontoDoGiro(g, t).pe.sub(noOmbro)
+  if (rumo.lengthSq() < 1e-8) return MAO_NO_GIRO.clone()
+  const alvo = peca.worldToLocal(noOmbro.addScaledVector(rumo.normalize(), 0.185 * peca.scale.x))
+  // no começo, com a foice ainda saindo da mão, o braço vai de lado
+  return MAO_NO_GIRO.clone().lerp(alvo, sobe(t, GIRO_DE, GIRO_DE + 300))
 }
 
 /** O raio da corrente no giro: vai saindo. */
 const raioDoGiro = (t: number) => RAIO_DO_GIRO_DE + (RAIO_DO_GIRO_ATE - RAIO_DO_GIRO_DE) * sobe(t, GIRO_DE, 1400)
 
-/** A foice no giro: na ponta da corrente, pra fora da mão, atrasada um pouco em relação a ela, a lâmina na frente. */
-function lugarNoGiro(g: Golpe, t: number, mao: THREE.Vector3): Lugar {
+/** Um ponto do círculo inclinado do giro: o pé do cabo, o rumo em que ele anda, a altura (de -1, rente ao chão, a 1, no
+ * alto) e o círculo (o centro, a normal e o raio). */
+interface PontoDoGiro {
+  pe: THREE.Vector3
+  rumo: THREE.Vector3
+  altura: number
+  centro: THREE.Vector3
+  normal: THREE.Vector3
+  raio: number
+}
+
+/**
+ * Onde a foice está no giro, no instante `t`. Ela fica do lado da mão (a direita do peão), atrasada (a velocidade a puxa
+ * pra trás), e a distância do eixo do corpo é o braço mais a corrente. O círculo inclina conforme a corrente sai: o
+ * ponto mais baixo fica parado no mundo, um quarto de volta antes do fim do giro (no fim, ela está subindo, como o
+ * martelo antes de ser solto), com o pé do cabo a `PE_NO_PONTO_BAIXO` da base; o mais alto, do outro lado, fica tão
+ * acima do ombro quanto o baixo ficou abaixo. No parafuso, o círculo sobe junto com o corpo.
+ */
+function pontoDoGiro(g: Golpe, t: number): PontoDoGiro {
   const s = g.peca.scale.x
-  const eixo = new THREE.Vector3(g.lugar.x, mao.y, g.lugar.z)
-  const fora = mao.clone().sub(eixo).setY(0)
-  if (fora.lengthSq() < 1e-8) fora.set(Math.sin(g.rumo), 0, Math.cos(g.rumo))
-  fora.normalize()
-  // atrasada: a velocidade do giro puxa a foice pra trás da mão
-  const atraso = 0.5 + 0.25 * fracao(t, GIRO_DE, GIRO_ATE)
-  fora.applyAxisAngle(CIMA, -atraso)
-  const devagar = 1 - fracao(t, GIRO_DE, GIRO_DE + 900)
-  const pe = mao.clone().addScaledVector(fora, raioDoGiro(t) * s).addScaledVector(CIMA, -(0.04 + 0.12 * devagar) * s)
-  const rumoDoGiro = new THREE.Vector3().crossVectors(CIMA, fora)
-  return lugarComRumos(pe, pe.clone().sub(mao), rumoDoGiro)
+  const pulo = Math.sin(Math.PI * fracao(t, PULO_DE, PULO_ATE))
+  const centro = g.lugar.clone().addScaledVector(CIMA, (CENTRO_DO_GIRO + ALTURA_DO_PULO * pulo) * s)
+  const lado = (rumo: number, atraso: number) => new THREE.Vector3(-Math.cos(rumo), 0, Math.sin(rumo)).applyAxisAngle(CIMA, -atraso)
+  const atrasoNoFim = 0.75
+  const fora = lado(g.rumo + giroEm(t), 0.5 + (atrasoNoFim - 0.5) * fracao(t, GIRO_DE, GIRO_ATE))
+  const embaixo = lado(g.rumo, atrasoNoFim).applyAxisAngle(CIMA, -Math.PI / 2)
+  const raio = (ATE_A_MAO + raioDoGiro(t)) * s
+  const desce = (CENTRO_DO_GIRO - PE_NO_PONTO_BAIXO) * s * sobe(t, GIRO_DE + 100, 1150)
+  const cos = fora.dot(embaixo)
+  const sen = new THREE.Vector3().crossVectors(embaixo, fora).y
+  // devagar, no começo, a corrente ainda curta cai um pouco
+  const cai = 0.1 * s * (1 - fracao(t, GIRO_DE, GIRO_DE + 900))
+  const pe = centro.clone().addScaledVector(fora, raio).addScaledVector(CIMA, -desce * cos - cai)
+  const rumo = new THREE.Vector3().crossVectors(CIMA, fora).multiplyScalar(raio).addScaledVector(CIMA, desce * sen).normalize()
+  const normal = CIMA.clone().addScaledVector(embaixo, desce / raio).normalize()
+  return { pe, rumo, altura: desce > 1e-6 ? -cos * (desce / ((CENTRO_DO_GIRO - PE_NO_PONTO_BAIXO) * s)) : 0, centro, normal, raio }
+}
+
+/** A foice no giro: no círculo inclinado, o cabo na linha da corrente (pra fora da mão) e a lâmina na frente. */
+function lugarNoGiro(g: Golpe, t: number, mao: THREE.Vector3): Lugar {
+  const { pe, rumo } = pontoDoGiro(g, t)
+  return lugarComRumos(pe, pe.clone().sub(mao), rumo)
 }
 
 function lugarDaFoice(g: Golpe, t: number, mao: THREE.Vector3): Lugar {

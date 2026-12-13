@@ -78,6 +78,8 @@ try {
   await page.waitForFunction(() => window.__xadrez.somLiberado?.() ?? true, null, { timeout: 10000, polling: 200 }).catch(() => {})
 
   // =================== torre ===================
+  // os sons em ordem (cada um depois do anterior)
+  const naOrdem = (tocados, sons) => sons.every((som, i) => i === 0 || tocados.indexOf(sons[i - 1]) < tocados.indexOf(som)) && sons.every((som) => tocados.includes(som))
   const COM_TORRE = { pgn: '1. a4 h5 2. a5 h4 3. a6 bxa6', de: 'a1', para: 'a6' }
   const marreta = await capturar('marreta', { ...COM_TORRE, vestir: { r: { arma: 'marreta' } } })
   conferir('marreta: a pancada com rachaduras e tremor, e o tabuleiro em ordem', marreta.tocados.includes('marreta:impacto') && marreta.problemas.length === 0, `${marreta.tocados.join(' ')} | ${marreta.problemas.join('; ')}`)
@@ -96,6 +98,22 @@ try {
     `${macaNoCavalo.tocados.join(' ')} | ${macaNoCavalo.problemas.join('; ')}`,
   )
   conferir('numa peça que não é cavalo, nada foge', !maca.tocados.includes('fuga:n'), maca.tocados.join(' '))
+  // os Martelos do Juízo: de longe (a1xa6), ombro e peito; de perto (o cavalo em h2, vizinho da torre), o golpe a mais no
+  // outro ombro, pra dar tempo ao martelo do alto
+  const ordemDosMartelos = ['martelos:saca', 'martelos:arremessa', 'martelos:ombro', 'martelos:peito', 'martelos:desce', 'martelos:esmaga', 'martelos:pega', 'marreta:guarda']
+  const ombros = (tocados) => tocados.filter((som) => som === 'martelos:ombro').length
+  const martelos = await capturar('martelos de longe', { ...COM_TORRE, vestir: { r: { arma: 'martelos' } } })
+  conferir(
+    'martelos de longe: saca, arremessa, corre, bate no ombro e no peito, o do alto esmaga, volta pra mão e guarda',
+    naOrdem(martelos.tocados, ordemDosMartelos) && ombros(martelos.tocados) === 1 && martelos.problemas.length === 0,
+    `${martelos.tocados.join(' ')} | ${martelos.problemas.join('; ')}`,
+  )
+  const martelosDePerto = await capturar('martelos de perto', { pgn: '1. Nc3 Nf6 2. Nb1 Ng4 3. Nc3 Nxh2', de: 'h1', para: 'h2', vestir: { r: { arma: 'martelos' } } })
+  conferir(
+    'martelos de perto (num cavalo): o golpe a mais no outro ombro',
+    naOrdem(martelosDePerto.tocados, ordemDosMartelos) && ombros(martelosDePerto.tocados) === 2 && martelosDePerto.problemas.length === 0,
+    `${martelosDePerto.tocados.join(' ')} | ${martelosDePerto.problemas.join('; ')}`,
+  )
   await h('forcarGolpeSemArma', 'chute')
   const torreSemArma = await capturar('torre sem arma', { ...COM_TORRE, vestir: {} })
   conferir('torre sem arma: chuta, sem marreta', chutou(torreSemArma) && !torreSemArma.tocados.includes('marreta:impacto') && torreSemArma.problemas.length === 0, `${torreSemArma.tocados.join(' ')} | ${torreSemArma.problemas.join('; ')}`)
@@ -121,7 +139,6 @@ try {
   conferir('a espada tem outro som ao sair da bainha', espada.tocados.includes('espada:saca') && !espada.tocados.includes('katana:saca'), espada.tocados.join(' '))
   // a kunai (29/11): uma em cada mão, sacadas das bolsas das coxas e arremessadas de longe, com o som delas
   // os sons na ordem dada (cada um depois do anterior), todos tocados
-  const naOrdem = (tocados, sons) => sons.every((som, i) => i === 0 || tocados.indexOf(sons[i - 1]) < tocados.indexOf(som)) && sons.every((som) => tocados.includes(som))
   const kunai = await capturar('kunai', { ...COM_PEAO, vestir: { p: { arma: 'kunai' } } })
   conferir(
     'a kunai é de longe: o peão saca as duas, arremessa e elas cravam na peça (sem o som da katana nem da espada)',

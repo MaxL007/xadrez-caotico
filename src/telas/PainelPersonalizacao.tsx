@@ -495,16 +495,18 @@ export function PainelPersonalizacao({
   const [selecionada, setSelecionada] = useState('cabeca')
   const [erro, setErro] = useState(false)
   const parte = partesDaPeca(peca).find((p) => p.parte === selecionada) ?? partesDaPeca(peca)[0]
-  const atual = escolhaDaParte(personalizacao.escolhas, peca, parte)
+  // a cor escolhida no seletor é o bloco que se edita: brancas e pretas se vestem separadas
+  const escolhas = personalizacao.porCor[corDaVitrine]
+  const atual = escolhaDaParte(escolhas, peca, parte)
   const parteDaArma = partesDaPeca(peca).find((p) => p.parte === 'arma')
   // a habilidade da peça (a equipada, ou a primeira à venda) e, se ela pede uma arma, se essa arma está na mão
   const habilidadeMostrada = parte.parte === 'golpe' ? (atual !== 'nenhuma' ? atual : parte.opcoes.find((opcao) => opcao !== 'nenhuma')) : undefined
   const armaDaHabilidade = habilidadeMostrada ? HABILIDADES[habilidadeMostrada]?.arma : undefined
-  const faltaAArma = atual !== 'nenhuma' && !!armaDaHabilidade && (!parteDaArma || escolhaDaParte(personalizacao.escolhas, peca, parteDaArma) !== armaDaHabilidade.opcao)
+  const faltaAArma = atual !== 'nenhuma' && !!armaDaHabilidade && (!parteDaArma || escolhaDaParte(escolhas, peca, parteDaArma) !== armaDaHabilidade.opcao)
   const ehHabilidade = parte.parte === 'golpe'
   /** Os botões das opções de uma parte (um bloco de habilidade é uma parte). */
   const opcoesDaParte = (daParte: ParteDaPeca) => {
-    const escolhida = escolhaDaParte(personalizacao.escolhas, peca, daParte)
+    const escolhida = escolhaDaParte(escolhas, peca, daParte)
     return daParte.opcoes.map((opcao) => {
       const liberada = opcaoLiberada(personalizacao, peca, daParte.parte, opcao)
       const acesso = acessoDaOpcao(peca, daParte.parte, opcao)
@@ -512,7 +514,7 @@ export function PainelPersonalizacao({
       // a habilidade que já está noutro bloco: escolher aqui muda ela de bloco
       const emOutroBloco =
         numeroDoBloco(daParte.parte) > 0 && opcao !== 'nenhuma'
-          ? BLOCOS_DE_HABILIDADE.find((outro) => outro !== daParte.parte && personalizacao.escolhas[peca]?.[outro] === opcao)
+          ? BLOCOS_DE_HABILIDADE.find((outro) => outro !== daParte.parte && escolhas[peca]?.[outro] === opcao)
           : undefined
       return (
         <button
@@ -523,7 +525,7 @@ export function PainelPersonalizacao({
           disabled={!liberada}
           onClick={() => {
             setErro(false)
-            escolherOpcao(peca, daParte, opcao).catch(() => setErro(true))
+            escolherOpcao(corDaVitrine, peca, daParte, opcao).catch(() => setErro(true))
           }}
           className={`rounded-lg border px-2.5 py-2 text-left transition disabled:cursor-not-allowed ${
             escolhida === opcao ? 'border-[#e6c675] bg-[#c9a24a] text-[#1c120a]' : 'border-[#c9a24a]/40 text-[#f5e6c8] enabled:hover:bg-[#3a2614]'
@@ -548,7 +550,7 @@ export function PainelPersonalizacao({
     })
   }
   // quantas habilidades a peça leva pra captura: com duas ou mais, quem joga escolhe na hora
-  const equipadas = new Set(BLOCOS_DE_HABILIDADE.map((bloco) => personalizacao.escolhas[peca]?.[bloco]).filter((id) => id && id !== 'nenhuma')).size
+  const equipadas = new Set(BLOCOS_DE_HABILIDADE.map((bloco) => escolhas[peca]?.[bloco]).filter((id) => id && id !== 'nenhuma')).size
 
   return (
     <div className="space-y-3">
@@ -567,12 +569,17 @@ export function PainelPersonalizacao({
         ))}
       </div>
 
-      <SeletorDeCor t={t} />
+      <div className="space-y-1">
+        <SeletorDeCor t={t} />
+        <p className="text-right text-[0.65rem] leading-snug text-[#c9b48a]" data-bloco-da-cor={corDaVitrine}>
+          {t(corDaVitrine === 'w' ? 'personalizacao.soDasBrancas' : 'personalizacao.soDasPretas')}
+        </p>
+      </div>
 
       <Vitrine
         t={t}
         peca={peca}
-        escolhas={personalizacao.escolhas[peca] ?? {}}
+        escolhas={escolhas[peca] ?? {}}
         selecionada={parte.parte}
         onSelecionar={setSelecionada}
         montarVitrine={montarVitrine}

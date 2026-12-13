@@ -7,6 +7,7 @@ import { chaoSemBeira } from '../cena/arenaDaHabilidade'
 import { corpoLargado, ehCavalo, OSSOS_DO_CORPO_LARGADO, realismo, type PoseLargada } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { linhasDeVelocidade } from './efeitosDeAnime'
+import { pedirMao } from '../pecas/dedos'
 
 // O nocaute (pedido do usuário: golpes intensos, de um jeito que a queda faça sentido). A vítima dos golpes simples (os
 // socos, o chute, a espada, os poderes de longe) não cai mais no lugar: a força do golpe joga o corpo, como um corpo de
@@ -265,6 +266,8 @@ function atualizarNocaute(n: Nocaute, agora: number): boolean {
   // os membros batem no chão e se esparramam
   const esparrama = Math.min(1, noChao / 120)
   corpoLargado(n.vitima, { pratras: n.pose.pratras * (1 - esparrama), deLado: (n.pose.deLado ?? 0) * (1 - esparrama), abertura: 0.45 + 0.5 * esparrama, arco: n.pose.arco * (1 - esparrama) }, agora)
+  // estirada no chão, as mãos amolecem
+  if (esparrama >= 1) pedirMao(n.vitima, 'ambas', 'mole')
   const sumindo = (noChao - DESLIZE_MS - ESTIRADA_MS) / SUMIR_MS
   if (sumindo > 0) {
     n.sumir ??= prepararParaSumir(n.vitima)

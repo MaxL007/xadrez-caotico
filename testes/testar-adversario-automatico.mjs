@@ -173,7 +173,8 @@ try {
   // =================== o bilhete da partida contra a máquina ===================
   await a.locator('[data-novo-jogo]').click()
   await a.locator('[data-modo-opcao="normal"]').click()
-  await a.getByRole('button', { name: /Brancas/ }).first().click()
+  await a.getByRole('radio', { name: 'Brancas', exact: true }).click()
+  await a.locator('[data-iniciar-partida]').click()
   await a.waitForFunction(() => window.__xadrez.partidaAtual()?.bilhete === true, null, { timeout: 30000, polling: 300 })
   conferir('a partida contra a máquina pede o bilhete ao começar', true)
 

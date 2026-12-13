@@ -273,7 +273,7 @@ export function PainelLoja({
   /** No fim das armaduras, os atalhos pras armas e as habilidades daquela peça. */
   const atalhos = (['armas', 'habilidades'] as AbaPorPeca[]).filter((a) => POR_PECA[a].some((daPeca) => daPeca.peca === peca))
   const listaDoPalco = aba === 'armaduras' ? armaduras.map(([item]) => item) : TODOS_POR_PECA[aba]
-  const { vistasRef, giroManualRef, giroAtualRef, toqueRef } = usePalco(raizRef, montarExpositor, vistaDoAberto?.endsWith(NA_PECA) ? [...listaDoPalco, vistaDoAberto] : listaDoPalco, montarVitrine, personalizacao.escolhas, corDaVitrine)
+  const { vistasRef, giroManualRef, giroAtualRef, toqueRef } = usePalco(raizRef, montarExpositor, vistaDoAberto?.endsWith(NA_PECA) ? [...listaDoPalco, vistaDoAberto] : listaDoPalco, montarVitrine, personalizacao.porCor[corDaVitrine], corDaVitrine)
 
   useEffect(() => {
     if (!rolarAte) return

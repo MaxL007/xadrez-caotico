@@ -98,6 +98,21 @@ try {
   await fotografar('marreta', { ...TORRE, vestir: { r: { arma: 'marreta' } }, momentos: [['marreta:impacto', 120, 'marreta.png'], ['marreta:impacto', 900, 'marreta-rachaduras.png']] })
   await fotografar('machado', { ...TORRE, vestir: { r: { arma: 'machado' } }, momentos: [['marreta:ergue', 700, 'machado-erguido.png'], ['machado:corte', 300, 'machado-corte.png'], ['machado:corte', 800, 'machado-tombando.png'], ['machado:corte', 1400, 'machado-no-chao.png']] })
   await fotografar('maca', { ...TORRE, camera: [3.6, -90, 70], vestir: { r: { arma: 'maca' } }, momentos: [['maca:espinhos', 60, 'maca-no-peito.png'], ['maca:espinhos', 700, 'maca-presa.png'], ['maca:espinhos', 1250, 'maca-sacudindo.png'], ['maca:solta', 250, 'maca-solta.png']] })
+  // os Martelos do Juízo: o arremesso, o ombro, o peito, o martelo do alto no peito, a pega e a pose
+  await fotografar('martelos', {
+    ...TORRE,
+    vestir: { r: { arma: 'martelos' } },
+    momentos: [['martelos:arremessa', 0, 'martelos-arremesso.png'], ['martelos:ombro', 30, 'martelos-ombro.png'], ['martelos:peito', 30, 'martelos-peito.png'], ['martelos:desce', 450, 'martelos-descendo.png'], ['martelos:esmaga', 60, 'martelos-esmaga.png'], ['martelos:pega', 600, 'martelos-pose.png']],
+  })
+  // de perto, num cavalo: o golpe a mais no outro ombro, e o cavalo tomba de lado
+  await fotografar('martelos-perto', {
+    pgn: '1. Nc3 Nf6 2. Nb1 Ng4 3. Nc3 Nxh2',
+    de: 'h1',
+    para: 'h2',
+    camera: [3.8, 60, 58],
+    vestir: { r: { arma: 'martelos' } },
+    momentos: [['martelos:ombro', 30, 'martelos-perto-ombro.png'], ['martelos:peito', 30, 'martelos-perto-cabeca.png'], ['martelos:esmaga', 60, 'martelos-perto-esmaga.png']],
+  })
   // a maça num cavalo: o cavaleiro fica preso, e o cavalo foge pra fora do tabuleiro
   await fotografar('maca-cavalo', {
     pgn: '1. a4 Nc6 2. a5 Nxa5',

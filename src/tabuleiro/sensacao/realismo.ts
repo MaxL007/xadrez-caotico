@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { girarOssoNoMundo, ossoRPG } from '../pecas/ossos'
+import { pedirMao } from '../pecas/dedos'
 import { menosMovimento } from './golpeQuePesa'
 
 // O realismo das ações (pedido do usuário): quanto da física de verdade cada ação segue. 100% seria um boneco de pano
@@ -89,6 +90,8 @@ function girar(peca: THREE.Object3D, nome: string, eixo: THREE.Vector3, angulo: 
 export function corpoLargado(peca: THREE.Object3D, pose: PoseLargada, agora: number, fase = 0) {
   const r = realismo()
   if (r <= 0) return
+  // o corpo jogado abre as mãos (quem chama depois pode pedir outra: os punhos da guarda, a palma no rosto)
+  if (Math.abs(pose.pratras) + pose.abertura > 0.25) pedirMao(peca, 'ambas', 'aberta')
   peca.updateWorldMatrix(true, true)
   const lado = LADO.clone().transformDirection(peca.matrixWorld)
   const frente = FRENTE.clone().transformDirection(peca.matrixWorld)

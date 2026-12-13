@@ -7,6 +7,7 @@ import { corpoLargado, OSSOS_DO_CORPO_LARGADO } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
 import { naDensidade } from '../sensacao/densidade'
+import { pedirMao } from '../pecas/dedos'
 
 // O Caixão de Areia, habilidade do bispo (ideia e descrição do usuário, 29/11, com a do Gaara de Naruto como referência).
 // Vale com ou sem a arma: o bispo não sai do lugar e usa a mão esquerda (a direita fica com a arma).
@@ -473,6 +474,8 @@ function posarBispo(c: Caixao, t: number, agora: number) {
     mao.add(new THREE.Vector3(acaso(desenho) - 0.5, acaso(desenho + 5) - 0.5, acaso(desenho + 11) - 0.5).multiplyScalar(0.012 * bispo.scale.x))
   }
   levarBracoAte(bispo, 'Left', mao, peso)
+  // a palma aberta pra peça; no "ma", os dedos já curvados, segurando a areia; no aperto, o punho fecha de uma vez
+  if (peso > 0.05) pedirMao(bispo, 'Left', t < SOBE_ATE ? 'espalmada' : t < MA_ATE ? 'garra' : t < DESFAZ_DE ? 'punho' : 'aberta')
   // o tronco vai um pouco pra frente com a mão, e no aperto puxa pra trás, com força
   const inclina = 0.12 * sobe(t, 0, BRILHO) - 0.22 * (t < MA_ATE ? 0 : 1 - (1 - fracao(t, MA_ATE, APERTA)) ** 3) * (1 - sobe(t, APERTA + 150, DESFAZ_DE))
   const eixo = LADO.clone().transformDirection(bispo.matrixWorld)
@@ -497,6 +500,8 @@ function posarVitima(c: Caixao, t: number, agora: number) {
   const tronco = ossoRPG(vitima, 'Spine')
   const eixo = LADO.clone().transformDirection(vitima.matrixWorld)
   if (tronco) girarOssoNoMundo(tronco, new THREE.Quaternion().setFromAxisAngle(eixo, -0.18 * medo + treme))
+  // encolhida, os punhos fechados de medo
+  if (medo > 0.3) pedirMao(vitima, 'ambas', 'punho')
 }
 
 function moverFragmentos(c: Caixao, t: number) {

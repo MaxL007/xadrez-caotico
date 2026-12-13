@@ -4,10 +4,11 @@ import * as THREE from 'three'
 
 type EscolhasDasPecas = Record<string, Record<string, string>>
 
-/** Quem joga veste as próprias peças com o que escolheu na Personalização. Na partida contra outra pessoa, as peças do
- * adversário vestem o que ele escolheu (o servidor manda, e só deixa equipar o que foi comprado): as armas, as
- * armaduras e as habilidades dele aparecem pra quem joga contra. A máquina não veste nada. No menu, as vestidas são
- * as brancas. */
+/** Quem joga veste as próprias peças com o que escolheu na Personalização pra cor em que joga (brancas e pretas se
+ * vestem separadas). Na partida contra outra pessoa, as peças do adversário vestem o que ele escolheu pra cor dele (o
+ * servidor manda, e só deixa equipar o que foi comprado): as armas, as armaduras e as habilidades dele aparecem pra quem
+ * joga contra. A máquina veste o sorteio da partida. Na tela inicial, as brancas e as pretas vestem o que quem joga
+ * escolheu pra cada uma (`adversario` é o bloco das pretas). */
 export let vestimenta: { cor: 'w' | 'b'; escolhas: EscolhasDasPecas; adversario: EscolhasDasPecas } = { cor: 'w', escolhas: {}, adversario: {} }
 /** Troca o que as peças vestem (quem importa lê `vestimenta`, mas só daqui ela muda). */
 export function definirVestimenta(nova: { cor: 'w' | 'b'; escolhas: EscolhasDasPecas; adversario?: EscolhasDasPecas }) {

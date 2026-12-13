@@ -706,6 +706,20 @@ try {
   conferir('o bloco 4 não existe', (await personalizar({ peca: 'p', parte: 'golpe4', opcao: 'dempsey' })).status === 422)
   const semElmo = (await personalizar({ peca: 'p', parte: 'cabeca', opcao: 'padrao' })).json?.personalizacao
   conferir('voltar ao padrão apaga a escolha e mantém as outras', semElmo?.p?.cabeca === undefined && semElmo?.p?.arma === 'espada', JSON.stringify(semElmo))
+  // brancas e pretas em blocos separados (pedido do usuário, 13/12): com a cor, a escolha vale só pra ela; sem a cor (o
+  // site antigo), pras duas, como acima
+  const soPretas = (await personalizar({ peca: 'r', parte: 'arma', opcao: 'machado', cor: 'b' })).json?.personalizacaoPorCor
+  conferir('a escolha das pretas não vale pras brancas', soPretas?.b?.r?.arma === 'machado' && soPretas?.w?.r?.arma === undefined && soPretas?.b?.p?.arma === 'espada', JSON.stringify(soPretas))
+  const soBrancas = (await personalizar({ peca: 'r', parte: 'arma', opcao: 'maca', cor: 'w' })).json?.personalizacaoPorCor
+  conferir('e a das brancas não muda as pretas', soBrancas?.w?.r?.arma === 'maca' && soBrancas?.b?.r?.arma === 'machado', JSON.stringify(soBrancas))
+  const perfilPorCor = (await api('GET', '/perfil', { token: ana.token })).json
+  conferir('o perfil traz os dois blocos', perfilPorCor?.personalizacaoPorCor?.w?.r?.arma === 'maca' && perfilPorCor?.personalizacaoPorCor?.b?.r?.arma === 'machado' && perfilPorCor?.personalizacao?.r?.arma === 'maca', JSON.stringify(perfilPorCor?.personalizacaoPorCor))
+  conferir('cor inventada não entra', (await personalizar({ peca: 'r', parte: 'arma', opcao: 'maca', cor: 'x' })).status === 422)
+  // a personalização de antes, de um bloco só, vale pras duas cores
+  noBanco(`UPDATE usuarios SET personalizacao = '{"p":{"cabeca":"elmo"}}' WHERE id_jogador = '${idBia}'`)
+  const antiga = (await api('GET', '/perfil', { token: bia.token })).json?.personalizacaoPorCor
+  conferir('a personalização antiga vale pras brancas e pras pretas', antiga?.w?.p?.cabeca === 'elmo' && antiga?.b?.p?.cabeca === 'elmo', JSON.stringify(antiga))
+  noBanco(`UPDATE usuarios SET personalizacao = NULL WHERE id_jogador = '${idBia}'`)
   const invalidas = [
     ['peça que não existe', { peca: 'x', parte: 'cabeca', opcao: 'elmo' }],
     ['sela fora do cavalo', { peca: 'p', parte: 'sela', opcao: 'guerra' }],
@@ -737,6 +751,7 @@ try {
   const biaVendo = await conectar(salaVestida.codigo, bia.token)
   const estadoDaBia = await biaVendo.esperar((m) => m.t === 'estado')
   conferir('a Bia recebe o que as peças da Ana vestem', estadoDaBia.vestimentaDoAdversario?.p?.golpe === 'dempsey' && estadoDaBia.vestimentaDoAdversario?.p?.arma === 'espada', JSON.stringify(estadoDaBia.vestimentaDoAdversario))
+  conferir('a Ana veste o bloco das brancas, a cor em que joga', estadoDaBia.vestimentaDoAdversario?.r?.arma === 'maca', JSON.stringify(estadoDaBia.vestimentaDoAdversario?.r))
   const estadoDaAna = await anaVestida.esperar((m) => m.t === 'estado')
   conferir('a Ana não recebe a própria vestimenta como se fosse da Bia', !estadoDaAna.vestimentaDoAdversario?.p?.golpe, JSON.stringify(estadoDaAna.vestimentaDoAdversario))
   anaVestida.enviar(lance('e2', 'e4', 0))

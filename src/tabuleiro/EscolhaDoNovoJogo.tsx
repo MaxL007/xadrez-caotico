@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { PREMIO_DA_VITORIA } from '../conta/conquistas'
 import type { ConfigXadrez } from '../jogo/configXadrez'
 import { DIFICULDADES } from '../jogo/engine'
@@ -17,7 +17,8 @@ const SOLTA = 'border-[#c9a24a]/25 bg-[#24170d]/70 hover:border-[#c9a24a]/70 hov
 /**
  * O "Novo jogo": a cor e, contra a máquina, a dificuldade (com o que a vitória paga) e o modo (normal ou blitz, com o
  * ritmo). Na revanche contra outra pessoa, só a cor. Redesenhada a pedido do usuário (12/12) nas cores do jogo: o fundo
- * escuro com o dourado, como a pergunta do nível.
+ * escuro com o dourado, como a pergunta do nível. Tocar na cor só a escolhe (pedido do usuário, 13/12): a partida começa
+ * no "Iniciar partida" (`data-iniciar-partida`), com o resumo do que foi escolhido em cima.
  */
 export function EscolhaDoNovoJogo({
   t,
@@ -26,7 +27,7 @@ export function EscolhaDoNovoJogo({
   adversario,
   revancheFalhou,
   emPartida,
-  onEscolher,
+  onIniciar,
   onVoltar,
 }: {
   t: Traduzir
@@ -37,12 +38,25 @@ export function EscolhaDoNovoJogo({
   revancheFalhou: boolean
   /** Tem partida aberta atrás: o Voltar volta pra ela, não pro menu. */
   emPartida: boolean
-  onEscolher: (cor: 'w' | 'b') => void
+  /** Começa a partida (ou chama o amigo, na revanche) com a cor escolhida. */
+  onIniciar: (cor: 'w' | 'b') => Promise<void> | void
   onVoltar: () => void
 }) {
   const id = useId()
   const contraAMaquina = adversario === null
   const [minutos, segundos] = config.ritmo.split('+')
+  const cor = config.cor
+  // na revanche o pedido vai ao servidor: um toque só
+  const [iniciando, setIniciando] = useState(false)
+  const iniciar = () => {
+    if (iniciando) return
+    setIniciando(true)
+    void Promise.resolve(onIniciar(cor)).finally(() => setIniciando(false))
+  }
+  const resumo = [
+    t(cor === 'w' ? 'cor.brancas' : 'cor.pretas'),
+    ...(contraAMaquina ? [t(`dificuldade.${config.dificuldade}`), config.modo === 'blitz' ? `${t('modo.blitz')} ${config.ritmo}` : t('modo.normal')] : []),
+  ]
   return (
     <div
       className="absolute inset-0 z-20 flex items-center justify-center bg-[rgba(10,6,3,0.72)] p-3 backdrop-blur-sm sm:p-4"
@@ -151,30 +165,56 @@ export function EscolhaDoNovoJogo({
             </Secao>
           )}
 
-          <Secao titulo={t('cor.suaCor')}>
-            <div className="grid grid-cols-2 gap-3">
-              {(['w', 'b'] as const).map((cor) => (
-                <button
-                  key={cor}
-                  type="button"
-                  onClick={() => onEscolher(cor)}
-                  aria-label={t(cor === 'w' ? 'cor.brancas' : 'cor.pretas')}
-                  aria-describedby={`${id}-${cor}`}
-                  className={`${OPCAO} group flex flex-col items-center gap-1 rounded-xl px-3 pb-3 pt-2.5 ${SOLTA} hover:border-[#e6c675] hover:shadow-[0_0_0_1px_#e6c675,0_8px_22px_rgba(230,198,117,0.2)] active:scale-[0.98]`}
-                >
-                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[radial-gradient(circle_at_50%_40%,rgba(230,198,117,0.22),transparent_70%)] transition group-hover:scale-105">
-                    <Peao cor={cor} />
-                  </span>
-                  <span className="font-display text-base font-semibold text-[#f5e6c8]">{t(cor === 'w' ? 'cor.brancas' : 'cor.pretas')}</span>
-                  <span id={`${id}-${cor}`} className="text-[0.68rem] text-[#c9b48a]">
-                    {t(cor === 'w' ? 'cor.brancasDica' : 'cor.pretasDica')}
-                  </span>
-                </button>
-              ))}
+          <Secao titulo={t('cor.suaCor')} data-cor-do-novo-jogo>
+            <div role="radiogroup" aria-label={t('cor.suaCor')} className="grid grid-cols-2 gap-3">
+              {(['w', 'b'] as const).map((opcao) => {
+                const marcada = cor === opcao
+                return (
+                  <button
+                    key={opcao}
+                    type="button"
+                    role="radio"
+                    aria-checked={marcada}
+                    onClick={() => mudarConfig({ cor: opcao })}
+                    aria-label={t(opcao === 'w' ? 'cor.brancas' : 'cor.pretas')}
+                    aria-describedby={`${id}-${opcao}`}
+                    className={`${OPCAO} group relative flex flex-col items-center gap-1 rounded-xl px-3 pb-3 pt-2.5 active:scale-[0.98] ${marcada ? MARCADA : SOLTA}`}
+                  >
+                    {marcada && (
+                      <span aria-hidden className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#e6c675] text-[0.6rem] font-bold text-[#1c120a]">
+                        ✓
+                      </span>
+                    )}
+                    <span
+                      className={`flex h-14 w-14 items-center justify-center rounded-full transition ${marcada ? 'scale-105 bg-[radial-gradient(circle_at_50%_40%,rgba(230,198,117,0.38),transparent_70%)]' : 'bg-[radial-gradient(circle_at_50%_40%,rgba(230,198,117,0.16),transparent_70%)] group-hover:scale-105'}`}
+                    >
+                      <Peao cor={opcao} />
+                    </span>
+                    <span className={`font-display text-base font-semibold ${marcada ? 'text-[#f7e7b8]' : 'text-[#f5e6c8]'}`}>{t(opcao === 'w' ? 'cor.brancas' : 'cor.pretas')}</span>
+                    <span id={`${id}-${opcao}`} className="text-[0.68rem] text-[#c9b48a]">
+                      {t(opcao === 'w' ? 'cor.brancasDica' : 'cor.pretasDica')}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           </Secao>
 
-          <button type="button" onClick={onVoltar} className="mx-auto mt-1 block rounded px-2 py-1 text-xs text-[#c9b48a] underline-offset-4 transition hover:text-[#f5e6c8] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675]">
+          <p className="mb-2 text-center text-[0.7rem] text-[#c9b48a]" data-resumo-do-novo-jogo>
+            {resumo.join(' · ')}
+          </p>
+          <button
+            type="button"
+            onClick={iniciar}
+            disabled={iniciando}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#f0d58a] bg-gradient-to-b from-[#f0d58a] to-[#c9a24a] px-4 py-3 font-display text-base font-bold text-[#1c120a] shadow-[0_6px_20px_rgba(230,198,117,0.35)] transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f7e7b8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1c120a] active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
+            data-iniciar-partida
+          >
+            <IconeIniciar />
+            {contraAMaquina ? t('cor.iniciar') : t('cor.chamarAmigo', { nome: adversario ?? '' })}
+          </button>
+
+          <button type="button" onClick={onVoltar} className="mx-auto mt-3 block rounded px-2 py-1 text-xs text-[#c9b48a] underline-offset-4 transition hover:text-[#f5e6c8] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675]">
             {t(emPartida ? 'cor.voltarPartida' : 'cor.voltarMenu')}
           </button>
         </div>
@@ -247,6 +287,15 @@ function IconeSemRelogio() {
   return (
     <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
       <path d="M12 12c-2-2.6-3.6-4-5.5-4a4 4 0 0 0 0 8c1.9 0 3.5-1.4 5.5-4Zm0 0c2 2.6 3.6 4 5.5 4a4 4 0 0 0 0-8c-1.9 0-3.5 1.4-5.5 4Z" />
+    </svg>
+  )
+}
+
+/** O começo da partida: o triângulo do "tocar". */
+function IconeIniciar() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+      <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z" />
     </svg>
   )
 }

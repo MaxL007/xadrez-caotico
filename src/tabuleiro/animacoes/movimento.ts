@@ -1,4 +1,5 @@
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
+import { RITMO_DAS_CORRIDAS } from './ritmoDasCorridas'
 import * as THREE from 'three'
 import { ossoRPG } from '../pecas/ossos'
 import { ritmoDosPassos, tocarSom, tocarUmPasso } from '../../som/sons'
@@ -113,8 +114,9 @@ export function deslocarRPG(mesh: THREE.Object3D, de: { x: number; z: number }, 
   const escala = mesh.scale.x
   const corre = galope || (distancia / escala > DISTANCIA_PRA_CORRER && Boolean(acoes.Run))
   const clipe = corre && acoes.Run ? acoes.Run : acoes.Walk
-  const velocidade = (galope && !acoes.Run ? GALOPE.velocidade : corre ? dados.velocidadeRun : dados.velocidadeWalk) * escala
-  const ritmoDoClipe = galope && !acoes.Run ? GALOPE.ritmo : 1
+  const ritmoDaCorrida = corre ? RITMO_DAS_CORRIDAS : 1
+  const velocidade = (galope && !acoes.Run ? GALOPE.velocidade : corre ? dados.velocidadeRun : dados.velocidadeWalk) * escala * ritmoDaCorrida
+  const ritmoDoClipe = (galope && !acoes.Run ? GALOPE.ritmo : 1) * ritmoDaCorrida
   if (!clipe || distancia < 1e-3) {
     depois()
     return

@@ -35,6 +35,8 @@ export interface ConfigXadrez {
   /** O modo do último "Novo jogo": normal, sem relógio, ou blitz, com o relógio no `ritmo`. */
   modo: 'normal' | 'blitz'
   ritmo: Ritmo
+  /** A cor do último "Novo jogo": a escolha já abre com ela marcada, e a partida só começa no "Iniciar partida". */
+  cor: 'w' | 'b'
   /** A resposta da pergunta da primeira vez (pedido do usuário, 9/12): quanto a pessoa sabe de xadrez. Sem resposta,
    * quem já jogava antes dela existir. */
   nivel?: Nivel
@@ -81,6 +83,7 @@ const PADRAO: ConfigXadrez = {
   dificuldade: 'intermediario',
   modo: 'normal',
   ritmo: RITMO_PADRAO,
+  cor: 'w',
   ajudas: false,
 }
 

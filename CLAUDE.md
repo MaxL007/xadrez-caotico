@@ -44,7 +44,7 @@ As pastas de `src` são por função:
   - `tabuleiro/combate/`: `golpes.ts` (a espada do peão, o alcance, o impacto), `poderes.ts` (orbe, raio, onda),
     `marreta.ts` (marreta, machado e maça, com a peça presa), `efeitosDasArmas.ts` (os efeitos de cada arma) e
     `lutaSemArma.ts` (socos e chute), `nocaute.ts` (a vítima jogada pela força), `lancaDoCavalo.ts` (a estocada da
-    lança) e as habilidades (`habilidades.ts`, com um módulo pra cada uma que tem pose própria).
+    lança), `martelosDoJuizo.ts` (os Martelos do Juízo da torre) e as habilidades (`habilidades.ts`, com um módulo pra cada uma que tem pose própria).
 - `telas/`: `MenuXadrez.tsx` (tela inicial, painéis e a pergunta do nível), `PasseioInicial.tsx` (o passeio da primeira vez),
   `PainelPrivacidade.tsx` (texto em `textos/privacidade.ts`), `AdversarioAutomatico.tsx`, `PainelConta.tsx`, `PainelAmigos.tsx`, `PainelPerfil.tsx`,
   `PainelConquistas.tsx`, `PainelLoja.tsx`, `PainelPersonalizacao.tsx`, `QrCode.tsx` e `ui/`. `ElementosDoJogador.tsx`
@@ -149,6 +149,13 @@ As pastas de `src` são por função:
 - Embaixo, o botão grande: com partida em andamento, "Continuar" com o lance e a máquina (ou o ritmo da blitz) embaixo
   (`partidaEmAndamento`, a mesma que ele retoma; nome acessível "Continuar partida") e o "Novo jogo" menor; sem partida,
   "Jogar", que é o novo jogo. Os testes acham o novo jogo por `[data-novo-jogo]` (o que estiver na tela).
+- A escolha do novo jogo (`EscolhaDoNovoJogo.tsx`) não começa a partida ao tocar na cor (pedido do usuário, 13/12): a cor
+  é um botão de escolha (`role="radio"`, lembrada em `config.cor`), e a partida começa no "Iniciar partida"
+  (`data-iniciar-partida`; na revanche, "Chamar <nome>"), com o resumo do que foi escolhido em cima
+  (`data-resumo-do-novo-jogo`). Os testes escolhem a cor pelo radio e tocam no `[data-iniciar-partida]`.
+- O tabuleiro da tela inicial veste as duas cores (pedido do usuário, 13/12: a tela mais viva): as brancas com o bloco
+  das brancas da Personalização e as pretas com o das pretas (`naTelaInicial` em `sincronizarPecas`: sem partida, sala,
+  replay, prévia, aula nem vestimenta de teste).
 - A barra de atalhos (`data-barra-do-menu`, cada botão com `data-atalho`): Amigos (o selo das novidades e quantos
   amigos estão online), Loja, Personalização, Conquistas e Configurações. Conquistas e Configurações abrem painéis
   próprios, e só ali ficam: o Perfil não os repete (pedido do usuário, 6/12). A conta (sair, trocar a senha, excluir)
@@ -156,6 +163,17 @@ As pastas de `src` são por função:
   conquistas voltam pra tela de onde foram abertas (`abrirPorCima`, `voltarPara`).
 - Celular em pé: o título logo acima da faixa do tabuleiro. Tela baixa (celular deitado): o título no alto e o botão de
   jogar ao lado da barra.
+
+## A tela da partida
+
+- Nas cores do jogo (pedido do usuário, 13/12: melhorar a tela da partida), como o menu e o novo jogo: tudo por cima do
+  tabuleiro é o vidro escuro com o fio dourado (`VIDRO`, `BOTAO_DA_PARTIDA` em ChessBoard3D). No alto, o Menu (ou
+  Voltar) com o ícone, a placa de quem joga com a cor dele (`PlacaDoJogador`) e o título, e as ações com ícone
+  (Desistir em vermelho, Empate com o ½, Dica, Desfazer, o Novo jogo em dourado cheio, `BOTAO_DOURADO`); embaixo, a
+  situação (vermelha no xeque) e o "Contra <nome>", e os cartões que pedem resposta (o convite, o empate, a revanche,
+  `CARTAO_DA_PARTIDA`). A escolha da promoção também é escura e dourada. Uma sombra leve no alto e embaixo deixa os
+  botões legíveis em cima de qualquer casa. Cada elemento leva uma cor só de cada propriedade (borda, texto, sombra):
+  duas da mesma, quem ganha é a ordem do CSS do Tailwind, não a das classes.
 
 ## Primeira vez: o nível, as aulas e as ajudas
 
@@ -327,9 +345,16 @@ momentos com a análise.
   ela: a migração 0017 a registrou como comprada, em cada peça que a usava (pedido do usuário: o que foi ganho continua). A conta com
   `tudo_liberado` usa tudo. A escolha fica em `usuarios.personalizacao`, só o que foge do padrão; opção que saiu do
   catálogo é ignorada.
+- Brancas e pretas se vestem separadas (pedido do usuário, 13/12: a configuração de uma não vale pra outra). O banco
+  guarda `{ brancas, pretas }` (`worker/src/vestimentas.ts`); a personalização de antes, de um bloco só, vale pras duas
+  até a primeira mudança, que grava os dois blocos. `POST /perfil/personalizacao` leva a `cor`; sem ela (o site antigo),
+  muda as duas. `/perfil` e a resposta da mudança trazem `personalizacaoPorCor` (e `personalizacao`, a das brancas, pro
+  site antigo). No aparelho, `porCor` em `conta/personalizacao.ts`. O que se compra continua valendo pras duas cores. Na
+  partida, quem joga veste o bloco da cor em que joga, e a sala manda ao outro o bloco da cor de cada um.
 - A Personalização e a Loja mostram as peças e os equipamentos nas brancas ou nas pretas (pedido do usuário, 30/11): o
   seletor "Cor das peças" (`telas/SeletorDeCor.tsx`) fica nas duas telas, e a escolha é uma só pras duas, guardada no
-  aparelho (`telas/corDaVitrine.ts`, `xadrezCaotico:corDaVitrine`). `montarVitrine` e `montarExpositor` recebem a cor
+  aparelho (`telas/corDaVitrine.ts`, `xadrezCaotico:corDaVitrine`). Na Personalização, ela diz qual bloco se edita
+  (`data-bloco-da-cor`, com o aviso de que vale só praquela cor); a Loja mostra o item vestido no bloco da cor à vista. `montarVitrine` e `montarExpositor` recebem a cor
   (os materiais da facção, a marreta e os cajados do modelo); os símbolos das habilidades não mudam.
 - Habilidade especial é uma parte própria (`golpe`, catálogo `habilidades`, por peça): o peão, com o
   retalhamento. Comprar não basta, tem de equipar na Personalização. O retalhamento deixou de ser da katana (pedido do
@@ -595,6 +620,12 @@ momentos com a análise.
   De longe (`aDistancia`: o lance só a vira pra peça; a corrida é da habilidade), com a arma da torre ou, sem nenhuma,
   uma marreta que surge nas costas num brilho e some no fim. As duas peças por cima do clipe, no relógio do jogo
   (`combate/coliseu.ts`, desfeito e refeito no laço):
+  - Cada arma acerta o peito do seu jeito (`GolpeDaArma`; pedido do usuário, 13/12): a marreta (e a dos Martelos, e a da
+    habilidade) com a face; o machado com a lateral da lâmina (`deLado`: o cabo no mesmo balanço, um tanto pra
+    esquerda, e a lâmina virada pro lado direito da torre, de chapa pra peça, sem cortar; no pouso, a chapa bate no
+    chão); a maça com o cabo (`COM_O_CABO`: as duas mãos abertas no cabo deitado na frente da barriga, a bola longe, do
+    lado direito, e o meio do cabo empurrado no peito; o pulo é só um impulso, `puloMinimo`), pra os espinhos não
+    prenderem a peça. O ponto que encosta (`contatoNa`) dá a altura do pulo e onde a torre para.
   - O voo é escolhido antes (`escolherOVoo`): no rumo da corrida e 3,3 casas, se couber; senão, desviado (até 105°) e
     mais curto (até 1,8), pelo que sai do tabuleiro (a peça, a torre, o pé das colunas e as argolas nas casas ou na
     borda; as colunas deitadas podem passar um pouco da borda). As outras peças não contam (saem do tabuleiro, abaixo).
@@ -606,7 +637,7 @@ momentos com a análise.
     o `atualizarGestoRPG` respeita), e as aliadas comemoram só na volta (`comemorarAliadas` no fim, não no esmagamento).
     Com outro tabuleiro no meio, voltam na hora (`encerrar`).
   - O brilho nos olhos; a torre sai correndo em passadas longas e pesadas (pedido do usuário, 10/12: `PASSO` 0,8 do
-    modelo, uns 2,5 passos por segundo, a 2 do tamanho por segundo): o pé pisa à frente e fica parado no chão enquanto o
+    modelo, uns 2,5 passos por segundo, a 1,44 do tamanho por segundo: 2 × `RITMO_DAS_CORRIDAS`): o pé pisa à frente e fica parado no chão enquanto o
     corpo passa por cima, sai atrás e volta pelo alto com o joelho subindo; o corpo desce no meio do passo e sobe no voo
     (`passadaEm`). Correndo, saca a arma das costas por cima do ombro direito e a leva atravessada nas duas mãos
     (`CARREGA`). Perto demais (a peça vizinha), ela antes recua num pulinho pra tomar distância (`recuo`).
@@ -893,7 +924,7 @@ momentos com a análise.
      (`habilidadesIncompletas`).
 - Toda peça começa sem arma: as armas aparecem só em quem liberou e vestiu. O adversário online veste o que comprou, e a
   máquina veste o sorteio da partida (ver abaixo).
-  Peão: katana, espada, kunai ou Ceifadora. Torre: marreta, machado (lâmina em meia-lua) ou maça. Cavalo: lança. Bispo: cajado ou livro de
+  Peão: katana, espada, kunai ou Ceifadora. Torre: marreta, machado (lâmina em meia-lua), maça ou os Martelos do Juízo. Cavalo: lança. Bispo: cajado ou livro de
   magia. Rainha: cristal ou lua. Rei: cetro. (Pedido do usuário, 30/11: o cajado ficou só do bispo e o cristal só da rainha;
   a migração 0018 tirou as compras que deixaram de existir, todas vindas de conquistas, sem óticoin paga, devolvendo o que
   tivesse sido pago, e desvestiu quem as usava. O cajado de sempre da rainha e do rei, que vem no modelo, fica escondido.)
@@ -938,9 +969,16 @@ momentos com a análise.
     (desfeito e refeito no laço, como o iaido). A foice da mão some e uma solta (`foiceSoltaDaCeifadora`) faz o golpe,
     com o aro na palma e a corrente do aro ao pé do cabo; no fim a solta volta pro lugar da da mão e as duas trocam.
   - O giro: duas voltas de preparação e a terceira, o parafuso da capoeira (o salto girando, o corpo inclinado, a perna
-    direita chutando e a esquerda recolhida). O braço direito estendido de lado e a foice na ponta da corrente, atrasada
-    em relação à mão, a corrente saindo de 0,2 a 0,5 e o giro acelerando (`giroEm`), com o rastro de luz e o vento a
-    cada meia volta.
+    direita chutando e a esquerda recolhida). A foice vai na ponta da corrente, atrasada em relação à mão, a corrente
+    saindo de 0,2 a 0,62 e o giro acelerando (`giroEm`), com o rastro de luz e o vento a cada meia volta.
+  - O giro inclinado (pedido do usuário, 12/12: mais dinâmico): a órbita da foice é um plano inclinado em volta de um
+    centro à altura do peito (`CENTRO_DO_GIRO`, `pontoDoGiro`). O ponto baixo fica parado no mundo, um quarto de volta
+    antes do fim, e passa a um palmo do chão (`PE_NO_PONTO_BAIXO`); o alto fica do outro lado, à mesma distância do
+    centro, então quanto mais a corrente sai, mais perto do chão e mais alto no ar. A inclinação cresce com o giro, e o
+    vento gira no plano da órbita. A mão vai pro lado da foice (`maoNoGiro`), e o corpo rola pro lado dela, mais quando
+    ela está no alto (`ROLA`, `ROLA_COM_A_FOICE`), um pouco pra trás e agachado. Os pés ficam presos no chão pela IK com
+    peso inteiro (com meio peso, o pé do lado que desce entrava no tampo). Medido fora do navegador: a cabeça da foice
+    vai de 0,11 a 1,16 de altura em volta do centro (0,63), e os pés ficam na altura de antes do golpe.
   - O recuo (pedido do usuário, 12/12: a captura do peão é sempre na casa vizinha, e o arremesso nunca aparecia): com as
     casas de trás do peão livres (até duas, em seguida), um sorteio decide se ele usa dali ou recua todas elas e usa de
     lá (`casaDoRecuo`, metade das vezes). O sorteio sai do lance (o número dele e as casas, num hash), pra dar o mesmo
@@ -966,6 +1004,36 @@ momentos com a análise.
   peça virada pra vítima no fim e o lance cortado no meio sem deixar nada. Fotos:
   `SO=ceifadora,ceifadora-longe node testes/fotos-armas.mjs`; `testar-armas` confere os sons na ordem nos dois ramos (o
   dxe3 com a dama atrás, de perto; o d5xc6, que o sorteio faz recuar pra d3, de longe).
+- Os Martelos do Juízo da torre (pedido do usuário, 12/12, com a imagem dele; `r:arma:martelos`, 90 óticoins): dois
+  martelos de uma mão (`pedacosDoMartelo`, em `pecas/armasDaTorre.ts`: a cabeça em pé com as duas faces em leque e
+  dentadas, o aro e a gema no meio, o cabo de aço com os anéis dourados, a pegada de corda e a ponta dourada). A forma é
+  a da imagem, nas cores da peça; da imagem, que é de outro jogo, só a forma. Nas costas, em V
+  (`matrizDoMarteloNasCostas`): o direito é o `armaDaTorreNasCostas` e o esquerdo, o `marteloEsquerdoNasCostas`. O
+  expositor mostra o par em V (`parDeMartelos`).
+  - O golpe (`combate/martelosDoJuizo.ts`, por cima do clipe e no relógio do jogo, desfeito e refeito no laço, como a
+    Ceifadora): as duas mãos sacam os martelos; o esquerdo é armado atrás do quadril e arremessado por baixo, girando
+    pra cima, rumo à peça. A torre corre até ela (a corrida é do golpe, no `RITMO_DAS_CORRIDAS`: o lance só a vira) e
+    para com o ombro da peça na mão (`paradaDosMartelos`). O direito bate no ombro esquerdo da peça, de cima e de fora
+    (ela cambaleia e fica tonta), e no peito, por cima da cabeça: ela cai de costas (o cavalo, comprido, tomba de lado).
+  - Logo depois de ela bater no chão, o martelo do alto cai em cima do peito, com o rastro de luz: a cabeça, os braços e
+    as pernas dela sobem com o impacto, e o chão cede numa cratera, como no Puxão (`afundarNaCratera`, com `deLado` no
+    cavalo, que achata no eixo que ficou de pé). O martelo quica e volta voando pra mão esquerda; a torre fica com os
+    dois cruzados na frente do peito enquanto a peça afunda e guarda os dois nas costas. O lance segue com a peça fora e
+    os martelos guardados.
+  - O tempo do martelo no ar sai da corrida (`agendar`): ele sobe de 1,1 a 2,6 s (mais alto quanto mais tempo tem), fica
+    girando devagar lá em cima e cai em 0,72 s, deitado, com a face pra baixo e o cabo apontando pra torre. De perto, sem
+    tempo pra subir e cair (menos de 1,45 s entre sair da mão e começar a descer), entra um golpe a mais, com as costas
+    da mão, no ombro oposto, antes do peito (pedido do usuário).
+  - Cada golpe é medido na peça de pé quando o primeiro começa (`montarGolpe`): a face no ponto (os ombros e o peito; no
+    cavalo, os lados do pescoço e a testa), a mão dentro do alcance do braço e o cabo entre as duas, em ângulo reto com o
+    rumo da face. Armando e batendo, o martelo gira em volta de um ponto entre o ombro e a mão (`giradoNoGolpe`), pra a
+    mão nunca sair do alcance.
+  - Os sons são `martelos:saca`, `:arremessa`, `:juizo` (lá no alto), `:ombro`, `:peito`, `:desce`, `:esmaga` e `:pega`,
+    e `marreta:guarda`. Pesa 1,3 no golpe que pesa, e a câmera inclui onde a peça cai e a descida do martelo
+    (`martelos` em `areaDaLuta`). No Coliseu, a torre leva o martelo direito nas duas mãos, e o esquerdo fica nas costas.
+  - Conferido fora do navegador, em quadros desenhados: de perto (três golpes), de longe (dois), num cavalo e com a torre
+    das pretas. `testar-armas` confere os sons na ordem nos dois casos (a1xa6, de longe; h1xh2, num cavalo, com o outro
+    ombro). Fotos: `SO=martelos,martelos-perto node testes/fotos-armas.mjs`.
 - A katana é feita em código (pedido do usuário, 30/11: "siga o padrão de uma katana"; a do modelo era larga e afinava
   até a ponta, como uma cimitarra, com o cabo curto). A lâmina estreita de largura quase igual, com a curva leve pro dorso
   (sori) e a ponta angulada (kissaki); a habaki, a tsuba redonda, o cabo longo (um terço da lâmina) trançado em
@@ -982,13 +1050,21 @@ momentos com a análise.
   do saque ficavam, e os gestos sacavam e guardavam com a mão vazia. Agora `espadaRPG.semLamina` (em `vestirPeca`) faz o
   sacar e o guardar não acontecerem, e ele só faz os gestos de mão livre (os outros são feitos segurando a espada).
 - As peças têm mãos (pedido do usuário, 5/12; o modelo acabava no punho): `maosDeSempre`, em equipamentos.ts, a palma,
-  os quatro dedos meio dobrados e o polegar, em blocos na cor do corpo, presos ao osso da mão. As manoplas e as garras
-  ficam no lugar delas. A espada e as kunais andaram pra frente pra o cabo ficar dentro da mão.
-- O punho fechado (pedido do usuário, 9/12: quem luta com os punhos fecha a mão): `maosDeSempre` também faz o punho (os
-  nós dos dedos e os dedos dobrados por baixo, e o polegar por cima), na camada `maoFechada`, escondida; a mão aberta é a
-  camada `maoAberta`, e a palma (`fixa`) serve às duas. Na malha juntada, as duas ficam no fim (aberta, depois o punho;
-  `userData.punhos`), e `fecharPunhos` (`pecas/punhos.ts`) troca o `drawRange` da geometria, sem desenho a mais; fora da
-  junção, troca a visibilidade. Fecham nos socos, no chute e na Dempsey Roll, e abrem no fim.
+  os quatro dedos e o polegar, em blocos na cor do corpo. As manoplas e as garras ficam no lugar delas. A espada e as
+  kunais andaram pra frente pra o cabo ficar dentro da mão.
+- Os dedos se mexem (pedido do usuário, 12/12: "as mãos e os dedos devem se mover de acordo com tudo que for
+  executado"), em `pecas/dedos.ts`. Cada dedo tem ossos próprios, filhos do osso da mão (três falanges nos quatro dedos,
+  duas no polegar), no esqueleto da peça (o mesmo de todas as malhas, pra continuarem numa malha só, juntarMalhas.ts), e
+  cada pedaço do dedo segue a falange dele (`prepararDedos`). A mão tem poses (`POSES`: solta, mole, segura, punho,
+  corrida, aberta, espalmada, garra), e os dedos vão de uma pra outra a cada quadro (`atualizarDedos`, no laço do
+  ChessBoard3D, depois de todas as poses; no congelamento ficam onde estão). A pose de cada mão é a pedida no quadro
+  (`pedirMao`; `maoNoCabo` pra mão que vai a um cabo e o pega) ou a de sempre (`poseDeSempre`: o punho da luta de mãos,
+  a mão que segura a arma, a peça derrotada de mão mole e o clipe que está tocando). Pedem as habilidades, as armas da
+  torre, a Ceifadora, o iaido, as kunais, a lança, a montaria da promoção e o corpo largado (`corpoLargado` abre as
+  mãos; quem chama pode pedir outra depois). Os ossos dos dedos não estão nos clipes: a pose fica até a próxima mudança.
+- O punho fechado (pedido do usuário, 9/12: quem luta com os punhos fecha a mão): `fecharPunhos` (`pecas/punhos.ts`)
+  marca `userData.punhosFechados`, e a pose de sempre das duas mãos vira o punho (os dedos dobram cada junta; antes, uma
+  segunda mão já fechada aparecia no lugar da aberta). Fecham nos socos, no chute e na Dempsey Roll, e abrem no fim.
 - A arma nas costas (pedido do usuário, 5/12): nos socos e no chute escolhidos com uma arma na mão, a do bispo, da
   rainha e do rei (cajado, cristal, lua, cetro; não têm bainha) vai pras costas, atravessada, com o enfeite pra cima, e
   volta pra mão quando a peça chega na casa (`chegou` em lanceAnimado). Fica em `pecas/armaNasCostas.ts`: as malhas da
@@ -1017,7 +1093,7 @@ momentos com a análise.
   o ataque sem arma, ficaram sem uso no código.
 - Os dois golpes são uma corrida com um pulo no fim (pedido do usuário, 9/12; antes, um jab e um direto, ou um chute de
   frente, parados). Quem bate corre desde a casa dela até acertar a vítima (pedido do usuário, 9/12; antes andava até
-  perto e só corria o fim): vira pra vítima e sai correndo, acelerando em 0,4 s até 2,6 do tamanho por segundo
+  perto e só corria o fim): vira pra vítima e sai correndo, acelerando em 0,4 s até 1,9 do tamanho por segundo (2,6 × `RITMO_DAS_CORRIDAS`)
   (`duracaoDaCorrida`, `andadoNaCorrida`), com os braços e as pernas no ritmo da passada (`PASSADA`); o pulo cobre o
   fim. A peça inteira (o lugar, o giro e, na voadora, a inclinação em volta dos pés) é da luta enquanto ela dura, e os
   ossos vão pelo IK:
@@ -1148,7 +1224,8 @@ momentos com a análise.
     `MateriaisDaPeca`, pro que não é metal nem tecido. O resto segue as cores da peça.
   - A máscara da serpente e a do capacete da lua cobrem o rosto (`COBREM_O_ROSTO`): o visor que brilha na cara da torre
     some (`ESCONDER.rosto`, que guarda a joia da coroa da rainha, atrás da cabeça).
-- Quem joga veste as próprias peças (`tabuleiro/pecas/vestimenta.ts`); no menu, as brancas. Na partida contra outra
+- Quem joga veste as próprias peças (`tabuleiro/pecas/vestimenta.ts`), com o bloco da cor em que joga; na tela inicial,
+  as duas cores, cada uma com o seu bloco. Na partida contra outra
   pessoa, as peças do adversário vestem o que ele comprou e equipou (`vestimenta.adversario`, `escolhasDaCor`): pedido
   do usuário (25/11), pra quem não comprou ver as armas e as habilidades e ter vontade de jogar pra comprar. A sala lê a
   personalização dos dois no banco a cada conexão (`lerVestimentas` em `sala.ts`; o banco só guarda o que foi comprado)
@@ -1368,6 +1445,10 @@ sem interface). Os .fbx e o .blend ficam só nesta máquina e não vão pro git.
 - Regras do usuário: cada tipo de peça tem golpes próprios; golpe só na captura, sorteado; mortais precisam parecer
   mortais de verdade. A rendição com honra (o peão capturado por outro peão se curvava e tombava entre pétalas, 15%
   das vezes) saiu em 26/11, a pedido do usuário; os clipes `Reverencia` e `Sacrificio` continuam nos modelos, sem uso.
+- As corridas são mais lentas (pedido do usuário, 12/12: proporcionais à execução das habilidades): `RITMO_DAS_CORRIDAS`
+  (0,72, em `animacoes/ritmoDasCorridas.ts`, um módulo à parte porque gestos → lutaSemArma → movimento → gestos é um
+  ciclo de importação) multiplica a velocidade e o ritmo do clipe da corrida em `deslocarRPG` (o galope do cavalo também;
+  a caminhada não), na luta sem arma e no Coliseu. Os Martelos do Juízo correm nele.
 - Os passos soam quando o pé encosta no chão (`ouvidoDosPes`: o pé tem de subir de verdade antes de pisar de novo); o
   cavalo, sem esses ossos, galopa pela distância. O saque da katana e o da espada têm sons diferentes, no instante em
   que a lâmina sai da bainha.

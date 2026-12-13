@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { emblemaDaHabilidade, emblemaDoBloco } from './emblemas'
 import { noMedalhao } from './medalhao'
 import { cajadoDoModelo, equipamentoSozinho, vestirPeca, type VitrineDaPeca } from './equipamentos'
-import { ARMAS_DA_TORRE, criarMarreta } from '../combate/marreta'
+import { ARMAS_DA_TORRE, criarMarreta, parDeMartelos } from '../combate/marreta'
+import { atualizarDedos } from './dedos'
 import { materiaisDaPeca } from './materiais'
 import { buildPecaRPG, modelosRPG, mostrarEspadaRPG } from './modelosRPG'
 import { moverLivro } from './livroFlutuante'
@@ -24,6 +25,8 @@ export function montarVitrine(tipo: string, escolhas: Record<string, string>, co
       mixer.update(delta)
       // o livro de magia do bispo flutuando ao lado dele
       moverLivro(grupo, performance.now())
+      // os dedos seguem o clipe e a arma na mão (dedos.ts)
+      atualizarDedos([grupo], delta)
     },
   }
 }
@@ -31,7 +34,7 @@ export function montarVitrine(tipo: string, escolhas: Record<string, string>, co
 /** O equipamento sozinho, pro expositor da Personalização: a marreta vem de criarMarreta, a katana e os cajados de
  * sempre são recortados do próprio modelo, e o resto é montado em código. */
 export function montarExpositor(tipo: string, parte: string, opcao: string, cor: 'w' | 'b' = 'w'): THREE.Object3D | null {
-  if (parte === 'arma' && tipo === 'r') return ARMAS_DA_TORRE.includes(opcao) ? criarMarreta(cor, opcao) : null
+  if (parte === 'arma' && tipo === 'r') return opcao === 'martelos' ? parDeMartelos(cor) : ARMAS_DA_TORRE.includes(opcao) ? criarMarreta(cor, opcao) : null
   // a habilidade especial aparece como o símbolo dela, e o bloco como as placas, num medalhão claro (no fundo escuro dos
   // cartões, o aço do símbolo sumia)
   if (parte === 'golpe') {

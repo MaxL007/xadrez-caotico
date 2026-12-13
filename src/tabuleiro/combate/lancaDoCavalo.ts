@@ -3,6 +3,7 @@ import { apontarOsso, girarOssoNoMundo, ossoRPG, restaurarOssos, salvarOssos, ty
 import { corpoLargado, OSSOS_DO_CORPO_LARGADO } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
+import { pedirMao } from '../pecas/dedos'
 
 // O golpe do cavalo com a lança (pedido do usuário): ele vem a galope até a lança alcançar a vítima (o galope é o
 // deslocarRPG; este arquivo faz o resto). O cavaleiro mira o antebraço da lança no peito dela, o cavalo investe e a
@@ -171,6 +172,8 @@ function posar(l: Lancada, t: number, agora: number) {
     vitima.position.copy(l.vitimaBase).addScaledVector(frente, empurra + treme)
     vitima.updateWorldMatrix(true, true)
     corpoLargado(vitima, { pratras: -0.55, abertura: 0.25, arco: -0.7 }, agora)
+    // os dedos crispados, as mãos pra frente sobre a lança
+    pedirMao(vitima, 'ambas', 'garra')
     const pescoco = ossoRPG(vitima, 'Neck')
     if (pescoco) girarOssoNoMundo(pescoco, new THREE.Quaternion().setFromAxisAngle(LADO.clone().transformDirection(vitima.matrixWorld), 0.35))
   }

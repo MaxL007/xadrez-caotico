@@ -21,6 +21,8 @@ import { nocautear, sacudir } from '../combate/nocaute'
 import { lancarFeiticoDoLivro } from '../combate/feiticoDoLivro'
 import { arremessarKunais } from '../combate/kunaiArremessada'
 import { casaDoRecuo, usarACeifadora } from '../combate/ceifadora'
+import { paradaDosMartelos, temOsMartelos, usarOsMartelos } from '../combate/martelosDoJuizo'
+import { abrirCratera, afundarNaCratera } from '../combate/cratera'
 import { massaDaPeca } from '../sensacao/realismo'
 import { squareToPosPeca } from '../casas'
 import { ALCANCE_GOLPE, animarAtaqueEspada, animarImpacto, type EstiloAtaque } from '../combate/golpes'
@@ -454,8 +456,11 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // o cavalo de lança vem a galope e para no alcance dela (pedido do usuário): espeta pelo peito, puxa, e a vítima cai
       const comLanca = tipoAtacante === 'n' && ehRPG && armaNoGolpe === 'lanca' && !habilidade
       const paradaDoCavalo = comLanca ? paradaDaLanca(atacante, vitima) : undefined
+      // os Martelos do Juízo (combate/martelosDoJuizo.ts): a torre arremessa um pra cima daqui mesmo e corre até a peça
+      // (a corrida é do golpe, no relógio do jogo); a câmera a espera na parada dela
+      const comMartelos = tipoAtacante === 'r' && ehRPG && armaNoGolpe === 'martelos' && !habilidade
       const comEfeitoProprio =
-        ['marreta', 'machado', 'maca', 'cetro', 'lua'].includes(armaNoGolpe) || (armaNoGolpe === 'ceifadora' && !habilidade) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || habilidade === 'coliseu' || comLanca
+        ['marreta', 'machado', 'maca', 'martelos', 'cetro', 'lua'].includes(armaNoGolpe) || (armaNoGolpe === 'ceifadora' && !habilidade) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || habilidade === 'coliseu' || comLanca
       // os socos e o chute (sem arma, ou escolhidos na captura): o cavalo luta com as patas
       const lutaDeMaos = ehRPG && tipoAtacante !== 'n' && !habilidade && armaNoGolpe === 'nenhuma'
       // a arena da habilidade (cena/arenaDaHabilidade.ts): a que pede um campo maior que o tabuleiro (`arena: true` no
@@ -465,7 +470,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // a luta, do jeito de sempre: na hora, ou com a arena já aberta (as peças ficam onde estão, só o resto some)
       const lutar = () => {
         sensacao.comecarLuta(
-          areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao' || (armaNoGolpe === 'ceifadora' && !habilidade), recuo: recuoDaCeifadora, giro: armaNoGolpe === 'ceifadora' && !habilidade ? 0.85 : undefined, parada: paradaDoCavalo ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', coliseu: habilidade === 'coliseu', salto: lutaDeMaos }),
+          areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao' || (armaNoGolpe === 'ceifadora' && !habilidade), recuo: recuoDaCeifadora, giro: armaNoGolpe === 'ceifadora' && !habilidade ? 0.85 : undefined, martelos: comMartelos, parada: paradaDoCavalo ?? (comMartelos ? paradaDosMartelos(atacante, vitima) : undefined) ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', coliseu: habilidade === 'coliseu', salto: lutaDeMaos }),
           peso,
           tomDaTroca(andamento.capturasSeguidas),
         )
@@ -825,6 +830,77 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           }, recuoDaCeifadora)
         }
 
+        /** Os Martelos do Juízo (combate/martelosDoJuizo.ts, pedido do usuário, 12/12): a torre saca os dois, arremessa o
+         * esquerdo pra cima, corre até a peça e bate com o direito no ombro (e, de perto, no outro ombro) e no peito; a peça
+         * cai de costas e o martelo do alto cai em cima dela. O chão cede e a peça afunda, como no Puxão; o lance segue com
+         * a peça fora e os dois martelos de volta nas costas. False se ela não os tem vestidos (a marretada de sempre). */
+        const martelar = () => {
+          pararRPG(atacante)
+          const cor = materiaisPorFaccao[corAtacante].brilho.color
+          let falta = 2
+          const umaParte = () => {
+            falta--
+            if (falta === 0 && vigente()) {
+              removerVitima()
+              seguirParaDestino()
+            }
+          }
+          virarSuave(vitima, rumoEntre(posVitima, atacante.position), 450)
+          return usarOsMartelos(atacante, vitima, scene, cor, () => vigente() && sequenciaRPGValida(atacante, senha), {
+            aoSacar: () => tocarSom('martelos:saca'),
+            aoArremessar: (ponto) => {
+              tocarSom('martelos:arremessa')
+              faisca(scene, ponto, cor, 0.3 * atacante.scale.x, 160)
+            },
+            aoChegarNoAlto: (ponto) => {
+              tocarSom('martelos:juizo')
+              faisca(scene, ponto, cor, 0.8 * atacante.scale.x, 360)
+            },
+            aoGolpear: (numero, ponto, rumo, derruba) => {
+              tocarSom(derruba ? 'martelos:peito' : 'martelos:ombro', 0, 1 + 0.06 * numero)
+              faisca(scene, ponto, 0xffffff, (derruba ? 0.5 : 0.38) * vitima.scale.x, 200)
+              anelDeImpacto(scene, ponto, rumo, cor, (derruba ? 0.42 : 0.3) * vitima.scale.x, 240)
+              estouroDeRiscos(scene, ponto, derruba ? 10 : 6, 0.18 * vitima.scale.x, cor)
+              if (derruba) sensacao.socoNaCamera(1.5, 220)
+              impacto(derruba ? 0.8 : 0.45, derruba, derruba)
+            },
+            aoCair: (meio) => {
+              tocarSom(`queda:${tipoVitima}`)
+              animarImpacto(scene, meio.x, meio.z)
+              tremerTabuleiro(scene, 0.02 + 0.004 * massaDaPeca(tipoVitima), 200)
+            },
+            aoDescer: () => tocarSom('martelos:desce'),
+            aoEsmagar: (queda) => {
+              // a pancada pesa o que a peça pesa, como no Puxão: rachaduras, tremor e cratera crescem com a massa dela
+              const massa = massaDaPeca(tipoVitima)
+              tocarSom('martelos:esmaga')
+              faisca(scene, queda.ponto, 0xffffff, 0.7 * vitima.scale.x, 260)
+              anelDeImpacto(scene, queda.ponto, new THREE.Vector3(0, 1, 0), cor, 0.75 * vitima.scale.x, 300)
+              estouroDeRiscos(scene, queda.ponto, 14, 0.3 * vitima.scale.x, cor)
+              sensacao.linhasDeFoco(queda.ponto, 320)
+              sensacao.socoNaCamera(2.5, 280)
+              animarImpacto(scene, queda.meio.x, queda.meio.z)
+              ondaDaMarretada(scene, queda.meio.x, queda.meio.z, cor)
+              // rentes ao tampo: no buraco aparece o fundo da cratera, não as rachaduras por cima dele
+              rachadurasNoTabuleiro(scene, queda.meio.x, queda.meio.z, 1.1 + 0.09 * massa, 2200, 0.001)
+              poeiraDaPancada(scene, queda.meio.x, queda.meio.z)
+              tremerTabuleiro(scene, 0.1 + 0.013 * massa)
+              depoisDoCongelamento(impacto(1, false, false), () => {
+                if (!vigente()) return
+                // o chão cede, a peça achata deitada e afunda; o lance segue quando o chão já voltou
+                const cratera = abrirCratera(scene, vitima, queda.meio, queda.rumo, queda.comprimento, massa)
+                afundarNaCratera(vitima, cratera, queda.meio, queda.meiaGrossura, () => {
+                  window.setTimeout(() => cratera.fechar(umaParte), 220)
+                }, queda.deLado)
+              })
+              comemorarAliadas()
+            },
+            aoPegar: () => tocarSom('martelos:pega'),
+            aoGuardar: () => tocarSom('marreta:guarda'),
+            aoTerminar: umaParte,
+          })
+        }
+
         const golpear = () => {
           // a habilidade de perto: o atacante já chegou na vítima com a arma na mão
           if (habilidade) {
@@ -833,6 +909,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           }
           // a torre só bate de marreta (ou machado, ou maça) se tiver uma na mão; sem arma, golpeia como as outras
           if (tipoAtacante === 'r' && ehRPG && ARMAS_DA_TORRE.includes(armaNoGolpe)) {
+            if (comMartelos && martelar()) return
             pararRPG(atacante)
             // a arma sai das costas (combate/marreta.ts): a força de erguer casa com o tempo de chegar no alto
             tocarSom('marreta:ergue', 0.06)
@@ -1024,7 +1101,8 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
             golpear()
             return
           }
-          if (aDistancia) {
+          // os Martelos do Juízo também começam daqui: o arremesso sai antes da corrida, que é do golpe
+          if (aDistancia || (comMartelos && temOsMartelos(atacante))) {
             virarRPG(atacante, rumoEntre(atacante.position, posVitima), golpear)
             return
           }

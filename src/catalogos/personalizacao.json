@@ -50,7 +50,8 @@
       "nenhuma",
       "marreta",
       "machado",
-      "maca"
+      "maca",
+      "martelos"
     ],
     "n": [
       "nenhuma",
@@ -155,6 +156,7 @@
       "arma:marreta": 35,
       "arma:machado": 35,
       "arma:maca": 40,
+      "arma:martelos": 90,
       "golpe:coliseu": 1000
     },
     "n": {

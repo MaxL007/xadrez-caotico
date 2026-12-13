@@ -7,6 +7,7 @@ import { girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG, restaurarOssos
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, faisca, QUADRO_EM_DOIS, rastroDeBrilho, redemoinhoDeAr } from './efeitosDeAnime'
 import { texturaBrilho } from './poderes'
+import { pedirMao } from '../pecas/dedos'
 
 // O iaido do retalhamento com a katana (pedido do usuário, 12/12, com a imagem do peão samurai). Antes de ir até a
 // vítima, o peão carrega a habilidade: desce numa base larga, o pé esquerdo à frente e o corpo virado (a saya pro lado
@@ -305,6 +306,8 @@ function posar(p: Postura, t: number, agora: number) {
 
   // a esquerda segura a saya perto da boca
   if (esquerdaNoClipe) levarBracoAte(peca, 'Left', esquerdaNoClipe.lerp(BASE.maoNaSaya.clone().applyMatrix4(saya), pesoDosBracos), pesoDosBracos)
+  // as duas fechadas: a direita no cabo, a esquerda na saya
+  if (pesoDosBracos > 0.05) pedirMao(peca, 'ambas', 'segura')
 
   // a cabeça olha a vítima, sem acompanhar o tronco; sobe um pouco com o fôlego
   if (cabeca && giroDaCabeca) giroNoMundo(cabeca, cabeca.getWorldQuaternion(new THREE.Quaternion()).slerp(new THREE.Quaternion().setFromAxisAngle(lado, -0.16 * folego).multiply(giroDaCabeca), peso))
@@ -454,6 +457,7 @@ function posarGiro(g: Giro, t: number) {
   // a mão pro lado, rodando um pouco com a katana (o punho é que a leva)
   const alvo = peca.localToWorld(MAO_NO_GIRO.clone()).addScaledVector(frente, Math.cos(angulo) * 0.012 * s * Math.sin(Math.PI * u)).addScaledVector(cima, Math.sin(angulo) * 0.012 * s * Math.sin(Math.PI * u))
   levarBracoAte(peca, 'Right', maoNoClipe.lerp(alvo, peso), peso)
+  if (peso > 0.05) pedirMao(peca, 'Right', 'segura')
   // a katana deitada à frente, a ponta um pouco abaixo, o dorso pra cima: gira no plano dela, do lado do corpo
   const rumo = frente.clone().addScaledVector(cima, -0.2).normalize()
   const dorso = cima.clone().addScaledVector(rumo, -cima.dot(rumo)).normalize()

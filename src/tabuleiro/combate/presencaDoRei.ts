@@ -6,6 +6,7 @@ import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { abrirCratera, type Cratera } from './cratera'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
 import { naDensidade } from '../sensacao/densidade'
+import { pedirMao, seguraArma } from '../pecas/dedos'
 
 // A Presença do Rei, habilidade do rei (ideia e descrição do usuário, 1/12). Vale com ou sem o cetro: o rei não sai do
 // lugar, estende a mão pra peça e a gravidade daquele lugar vai aumentando aos poucos.
@@ -367,6 +368,9 @@ function posarRei(p: Presenca, t: number, agora: number) {
     mao.add(new THREE.Vector3(acaso(desenho) - 0.5, acaso(desenho + 2) - 0.5, acaso(desenho + 5) - 0.5).multiplyScalar(0.01 * rei.scale.x))
   }
   levarBracoAte(rei, 'Right', mao, peso)
+  // a palma pra baixo bem aberta; a gravidade crescendo, os dedos vão se curvando como quem aperta, e no esmagamento a
+  // mão fecha num tranco (com o cetro na mão, segura o cetro)
+  if (peso > 0.05 && !seguraArma(rei, 'Right')) pedirMao(rei, 'Right', t < PESA_DE + 600 ? 'espalmada' : t < ESMAGA ? 'garra' : 'punho')
 }
 
 /** Um rumo no plano da frente: `abaixo` radianos abaixo da horizontal, pra frente. */
@@ -492,6 +496,8 @@ function posarVitima(p: Presenca, t: number, agora: number) {
   const maosNosJoelhos = sobe(t, PESA_DE + 200, CURVA_ATE) * (1 - maosNoChao)
   const peso = Math.max(maosNoChao, maosNosJoelhos)
   if (peso <= 0.01) return
+  // agarrando os joelhos, depois as palmas no chão
+  pedirMao(vitima, 'ambas', maosNoChao > 0.5 ? 'espalmada' : 'garra')
   for (const [ladoDoCorpo, sinal] of [
     ['Left', 1],
     ['Right', -1],
@@ -592,6 +598,8 @@ function posarCavalo(p: Presenca, pernas: PernasDoCavalo, t: number, agora: numb
       if (ombro && alvo.distanceTo(ombro) > ALCANCE * p.braco) alvo.sub(ombro).setLength(ALCANCE * p.braco).add(ombro)
       levarBracoAte(vitima, ladoDoCorpo, alvo, aperta, new THREE.Vector3(sinal, 0.2, -0.6))
     }
+    // agarrado ao pescoço do cavalo
+    if (aperta > 0.3) pedirMao(vitima, 'ambas', 'segura')
   }
 }
 

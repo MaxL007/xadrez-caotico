@@ -5,6 +5,7 @@ import { novaSequenciaRPG } from '../pecas/modelosRPG'
 import { cabecaDoCavalo, corpoLargado, ehCavalo, OSSOS_DO_CORPO_LARGADO, realismo } from '../sensacao/realismo'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
+import { pedirMao } from '../pecas/dedos'
 import { andarMola } from '../sensacao/mola'
 import { fecharPunhos } from '../pecas/punhos'
 
@@ -454,6 +455,7 @@ function posarVitima(d: Dempsey, t: number, dt: number, agora: number) {
   if (guarda > 0.01) {
     levarBracoAte(vitima, 'Left', vitima.localToWorld(MEDO_ESQ.clone()), guarda)
     levarBracoAte(vitima, 'Right', vitima.localToWorld(MEDO_DIR.clone()), guarda)
+    if (guarda > 0.3) pedirMao(vitima, 'ambas', 'espalmada')
   }
   // os pés ficam no chão onde estavam (andando junto com o recuo): os joelhos dobram quando o corpo cede
   const andou = vitima.position.clone().sub(d.vitimaBase).setY(0)

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { ossoRPG } from '../pecas/ossos'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { faisca, linhasDeVelocidade, rastroDeBrilho } from './efeitosDeAnime'
+import { pedirMao } from '../pecas/dedos'
 
 // A kunai é arma de arremesso, de longe (pedido do usuário, 29/11: "faça jus a isso"). Na captura o peão não vai até a
 // vítima: vira pra ela, saca as duas e arremessa uma de cada mão, a da direita e logo depois a da esquerda. Cada uma voa
@@ -87,6 +88,8 @@ export function arremessarKunais(
       falta = true
       const u = (agora - v.inicio) / v.ms
       if (u < 0) return
+      // a mão que arremessou abre, os dedos esticados pra vítima
+      pedirMao(peao, numero === 0 ? 'Right' : 'Left', 'aberta')
       if (!v.kunai.visible) {
         v.kunai.visible = true
         avisos.aoArremessar(numero)

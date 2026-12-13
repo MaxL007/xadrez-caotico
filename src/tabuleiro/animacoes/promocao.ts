@@ -10,6 +10,7 @@ import { buildPecaRPG, desligarClipesRPG, modelosRPG } from '../pecas/modelosRPG
 import { girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG } from '../pecas/ossos'
 import { deslocarRPG, diferencaAngular, pararRPG, rumoDeDescanso, virarRPG } from './movimento'
 import { adicionarPostura } from './posturas'
+import { pedirMao } from '../pecas/dedos'
 
 // A promoção com os equipamentos. A peça nova nasce sem eles, e cada um surge em volta dela, voa e se prende na sua
 // parte. No cavalo é uma cena maior: o equipamento do cavaleiro voa pro próprio peão, um cavalo sem ninguém chega a
@@ -511,6 +512,8 @@ function montarNoCavalo(peao: THREE.Group, cavalo: THREE.Group, continua: () => 
     const pegar = suave(entre(t, 0, 260))
     levarBracoAte(peao, 'Left', pomo.clone().addScaledVector(esquerda, 0.04 * s).lerp(redeaEsq, sentando), pegar)
     levarBracoAte(peao, 'Right', pomo.clone().addScaledVector(esquerda, -0.04 * s).lerp(redeaDir, sentando), pegar)
+    // abertas indo à sela, fechadas na sela e nas rédeas
+    pedirMao(peao, 'ambas', pegar > 0.6 ? 'segura' : 'aberta')
 
     // o pé esquerdo sobe no estribo e fica nele
     levarPernaAte(peao, 'Left', estriboEsq, suave(entre(t, 80, PE_NO_ESTRIBO_MS)))

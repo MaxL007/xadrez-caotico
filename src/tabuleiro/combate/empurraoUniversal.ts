@@ -5,6 +5,7 @@ import { corpoLargado, OSSOS_DO_CORPO_LARGADO, realismo } from '../sensacao/real
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, emDois, QUADRO_EM_DOIS } from './efeitosDeAnime'
 import { naDensidade } from '../sensacao/densidade'
+import { pedirMao } from '../pecas/dedos'
 
 // O Empurrão Universal, habilidade da rainha (bilhete e símbolo do usuário): ela vai até a casa da outra peça e, as duas
 // no mesmo lugar, carrega a habilidade como uma bolha de vento e repele a peça pra fora do tabuleiro. A bolha é uma
@@ -265,6 +266,8 @@ function posarRainha(e: Empurrao, t: number, agora: number): THREE.Vector3 {
   const direita = SEGURA_DIR.clone().lerp(EMPURRA_DIR, empurra)
   levarBracoAte(rainha, 'Left', rainha.localToWorld(esquerda), peso)
   levarBracoAte(rainha, 'Right', rainha.localToWorld(direita), peso)
+  // as palmas em concha segurando a bolha (como quem segura uma bola) e bem abertas no empurrão
+  if (peso > 0.05) pedirMao(rainha, 'ambas', t < CARGA_ATE ? 'garra' : 'espalmada')
   const maoEsq = ossoRPG(rainha, 'LeftHand')
   const maoDir = ossoRPG(rainha, 'RightHand')
   if (maoEsq && maoDir) return maoEsq.getWorldPosition(new THREE.Vector3()).lerp(maoDir.getWorldPosition(new THREE.Vector3()), 0.5).addScaledVector(e.frente, 0.05 * e.escala)
@@ -360,6 +363,8 @@ function posarVitima(e: Empurrao, t: number, agora: number) {
   const tronco = ossoRPG(vitima, 'Spine')
   if (tronco) girarOssoNoMundo(tronco, new THREE.Quaternion().setFromAxisAngle(lado, -0.3 * vento))
   corpoLargado(vitima, { pratras: -0.6 * vento, abertura: 0.15 * vento, arco: -0.3 * vento, deLado: 0.2 * Math.sin(agora / 70) * vento }, agora)
+  // as palmas contra o vento, na frente do rosto
+  if (vento > 0.2) pedirMao(vitima, 'ambas', 'espalmada')
 }
 
 function encerrar(e: Empurrao) {

@@ -166,16 +166,20 @@ export function abrirCratera(cena: THREE.Object3D, quemCaiu: THREE.Object3D, mei
 /**
  * A peça deitada de costas no buraco: achata a grossura (o eixo z dela, que agora aponta pra cima) enquanto o chão cede,
  * fica assim um instante e a gravidade a puxa pra dentro do chão até sumir. `meio` é o meio do corpo (onde a cratera é
- * mais funda); `meiaGrossura`, a metade da grossura do corpo antes de achatar.
+ * mais funda); `meiaGrossura`, a metade da grossura do corpo antes de achatar; `deLado`, a peça deitada de lado (o x
+ * dela pra cima, como o cavalo dos Martelos do Juízo).
  */
-export function afundarNaCratera(vitima: THREE.Object3D, cratera: Cratera, meio: THREE.Vector3, meiaGrossura: number, aoSumir: () => void) {
+export function afundarNaCratera(vitima: THREE.Object3D, cratera: Cratera, meio: THREE.Vector3, meiaGrossura: number, aoSumir: () => void, deLado = false) {
   const base = vitima.scale.clone()
   const alturaInicial = vitima.position.y
   const inicio = performance.now()
   const passo = (agora: number) => {
     const decorrido = agora - inicio
     const a = Math.min(1, decorrido / ACHATAR_MS)
-    vitima.scale.set(base.x * (1 + 0.4 * a), base.y * (1 + 0.08 * a), base.z * (1 - (1 - ACHATADA) * a))
+    // deitada de lado (o cavalo, comprido, tomba assim), o eixo que ficou de pé é o x dela
+    const achata = 1 - (1 - ACHATADA) * a
+    if (deLado) vitima.scale.set(base.x * achata, base.y * (1 + 0.08 * a), base.z * (1 + 0.15 * a))
+    else vitima.scale.set(base.x * (1 + 0.4 * a), base.y * (1 + 0.08 * a), base.z * achata)
     // o corpo acompanha o chão cedendo (acelerando, como quem cai)
     const deitada = cratera.fundoEm(meio.x, meio.z) + meiaGrossura * (1 - (1 - ACHATADA) * a)
     let altura = alturaInicial + (deitada - alturaInicial) * a * a

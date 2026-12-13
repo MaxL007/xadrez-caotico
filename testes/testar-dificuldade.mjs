@@ -68,7 +68,16 @@ try {
   conferir('começa marcado no intermediário', (await page.getByRole('radio', { name: 'Intermediário' }).getAttribute('aria-checked')) === 'true')
   await page.getByRole('radio', { name: 'Fácil' }).click()
   conferir('a explicação muda com a escolha', (await page.locator('[data-dificuldade]').innerText()).includes('bom para aprender'))
-  await page.getByRole('button', { name: /Brancas/ }).first().click()
+  await page.getByRole('radio', { name: 'Pretas', exact: true }).click()
+  await page.getByRole('radio', { name: 'Brancas', exact: true }).click()
+  // tocar na cor só a escolhe (pedido do usuário, 13/12): a partida começa no "Iniciar partida"
+  conferir(
+    'a cor só se escolhe: a escolha continua aberta, com o resumo',
+    (await page.locator('[data-escolha-do-novo-jogo]').count()) === 1 &&
+      (await page.getByRole('radio', { name: 'Brancas', exact: true }).getAttribute('aria-checked')) === 'true' &&
+      (await page.locator('[data-resumo-do-novo-jogo]').innerText()).includes('Fácil'),
+  )
+  await page.locator('[data-iniciar-partida]').click()
   await page.waitForFunction(() => !window.__xadrez.cena().menu && !window.__xadrez.ocupado() && window.__xadrez.lancesDoJogador().length === 20, null, { timeout: 120000, polling: 300 })
   conferir('a partida guarda a dificuldade escolhida', (await h('dificuldadeDaPartida')) === 'facil')
   await h('jogar', 'e2', 'e4')

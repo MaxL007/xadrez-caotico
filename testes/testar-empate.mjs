@@ -108,7 +108,7 @@ try {
   // o "Novo jogo" da taça (na tela cheia, é o que aparece): a escolha de cor não pode ficar embaixo dela
   await vitoria.getByRole('button', { name: 'Novo jogo', exact: true }).click()
   await page.getByRole('heading', { name: 'Com qual peça você quer jogar?' }).waitFor()
-  await page.getByRole('button', { name: /Brancas/ }).first().click({ trial: true, timeout: 10000 })
+  await page.locator('[data-iniciar-partida]').click({ trial: true, timeout: 10000 })
   conferir('o novo jogo tira a taça e deixa escolher a cor', (await vitoria.count()) === 0)
   await page.getByRole('button', { name: 'Cancelar e voltar pra partida atual' }).click()
   await h('carregarTeste', '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6', 'w')

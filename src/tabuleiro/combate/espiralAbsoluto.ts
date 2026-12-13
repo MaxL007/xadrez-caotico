@@ -5,6 +5,7 @@ import { mostrarEspadaRPG, novaSequenciaRPG } from '../pecas/modelosRPG'
 import { corpoLargado, OSSOS_DO_CORPO_LARGADO, type PoseLargada } from '../sensacao/realismo'
 import { agoraDoJogo, congelar } from '../sensacao/relogioDoJogo'
 import { acaso, emDois, linhasDeVelocidade, QUADRO_EM_DOIS } from './efeitosDeAnime'
+import { pedirMao } from '../pecas/dedos'
 
 // O Espiral Absoluto, habilidade do peão (a ideia, a descrição e um vídeo de referência são do usuário, 25/11). Vale com
 // ou sem arma: luta com o corpo, como a Dempsey Roll. Segue a mecânica do vídeo (o chute que joga pro alto, a pegada
@@ -453,6 +454,8 @@ function abracarPelasCostas(e: Espiral, peso: number) {
   levarBracoAte(peca, 'Right', vitima.localToWorld(MAOS_NO_PEITO.direita.clone()), peso)
   levarPernaAte(peca, 'Left', vitima.localToWorld(PES_NAS_PERNAS.esquerdo.clone()), peso)
   levarPernaAte(peca, 'Right', vitima.localToWorld(PES_NAS_PERNAS.direito.clone()), peso)
+  // as mãos agarradas no peito dela
+  if (peso > 0.3) pedirMao(peca, 'ambas', 'segura')
 }
 
 function posarPeao(e: Espiral, t: number, agora: number) {
@@ -487,6 +490,8 @@ function posarPeao(e: Espiral, t: number, agora: number) {
     girarTronco(peca, LADO, (inclina + (0.25 * agacha) / 0.1) * peso)
     levarBracoAte(peca, 'Left', daBase(e, MAOS_DO_EQUILIBRIO.esquerda), peso)
     levarBracoAte(peca, 'Right', daBase(e, MAOS_DO_EQUILIBRIO.direita), peso)
+    // as mãos abertas no equilíbrio; carregando o chute, fechadas
+    if (peso > 0.05) pedirMao(peca, 'ambas', t >= BASE_ATE && t < CARREGA_ATE ? 'punho' : 'aberta')
     return
   }
   if (t < AGARRA) {
@@ -505,6 +510,7 @@ function posarPeao(e: Espiral, t: number, agora: number) {
     levarPernaAte(peca, 'Right', peca.localToWorld(new THREE.Vector3(-0.06, 0.12, 0.12)), encolhe)
     levarBracoAte(peca, 'Left', peca.localToWorld(MAOS_PRA_CIMA.esquerda.clone()), 1)
     levarBracoAte(peca, 'Right', peca.localToWorld(MAOS_PRA_CIMA.direita.clone()), 1)
+    pedirMao(peca, 'ambas', 'aberta')
     if (u > 0.85) abracarPelasCostas(e, sobe(u, 0.85, 1))
     return
   }
@@ -528,6 +534,8 @@ function posarPeao(e: Espiral, t: number, agora: number) {
     levarPernaAte(peca, 'Right', peca.localToWorld(new THREE.Vector3(-0.06, 0.2, 0.12)), encolhe)
     levarBracoAte(peca, 'Left', peca.localToWorld(new THREE.Vector3(0.08, 0.3, 0.16)), encolhe)
     levarBracoAte(peca, 'Right', peca.localToWorld(new THREE.Vector3(-0.08, 0.3, 0.16)), encolhe)
+    // as mãos agarram as canelas no meio do mortal e abrem pra pousar
+    pedirMao(peca, 'ambas', encolhe > 0.5 ? 'segura' : 'aberta')
     return
   }
   // a queda meio agachada: os pés no chão, a mão direita no chão e a esquerda no ar; parada, tremendo em dois, e
@@ -554,6 +562,11 @@ function posarPeao(e: Espiral, t: number, agora: number) {
   }
   levarBracoAte(peca, 'Right', mao, peso)
   levarBracoAte(peca, 'Left', noAr, peso)
+  // a palma direita espalmada no chão; a esquerda no ar, aberta
+  if (peso > 0.05) {
+    pedirMao(peca, 'Right', 'espalmada')
+    pedirMao(peca, 'Left', 'aberta')
+  }
 }
 
 // --- os avisos ---------------------------------------------------------------------------------------------------------

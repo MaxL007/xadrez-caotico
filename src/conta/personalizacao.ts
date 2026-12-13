@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react'
-import { comprarNaLoja, lerMeuPerfil, ouvirSessao, salvarEscolhaDaPeca, sessaoAtual, type EscolhasDasPecas } from '../dados/servidor'
+import { comprarNaLoja, lerMeuPerfil, ouvirSessao, salvarEscolhaDaPeca, sessaoAtual, type EscolhasDasPecas, type EscolhasPorCor } from '../dados/servidor'
 import catalogo from '../catalogos/personalizacao.json'
 import { BLOCOS_DE_HABILIDADE, habilidadesDaPeca, numeroDoBloco, PRECO_DO_BLOCO } from './habilidades'
 
 // O que cada peça de quem joga veste e o que a conta pode usar. O catálogo é o mesmo JSON que o servidor confere:
 // o básico é livre, o resto libera com uma conquista ou com a compra na Loja. As escolhas ficam guardadas também no
-// aparelho, pra peça já nascer vestida enquanto o servidor responde.
+// aparelho, pra peça já nascer vestida enquanto o servidor responde. Brancas e pretas se vestem separadas (pedido do
+// usuário, 13/12: a configuração de uma não vale pra outra); o que se compra continua valendo pras duas.
 
 export type Peca = 'p' | 'r' | 'n' | 'b' | 'q' | 'k'
 export const PECAS = catalogo.pecas as Peca[]
@@ -62,7 +63,8 @@ interface Estado {
   conta: boolean
   /** A conta usa tudo, sem conquista nem compra. */
   tudoLiberado: boolean
-  escolhas: EscolhasDasPecas
+  /** O que as peças de cada cor vestem. */
+  porCor: EscolhasPorCor
   /** Comprados na Loja. */
   itens: string[]
   /** O preço pago em cada item comprado (os comprados antes de o servidor guardar o preço não estão aqui). */
@@ -71,13 +73,15 @@ interface Estado {
   conquistas: string[]
 }
 
-const SEM_CONTA: Estado = { conta: false, tudoLiberado: false, escolhas: {}, itens: [], pagos: {}, conquistas: [] }
+const SEM_CONTA: Estado = { conta: false, tudoLiberado: false, porCor: { w: {}, b: {} }, itens: [], pagos: {}, conquistas: [] }
 
 function lerDoAparelho(): Estado {
   try {
-    const salvo = JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as (Estado & { usuario?: string }) | null
+    const salvo = JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as (Partial<Estado> & { usuario?: string; escolhas?: EscolhasDasPecas }) | null
     if (salvo && sessaoAtual() && salvo.usuario === sessaoAtual()?.usuario.id) {
-      return { conta: true, tudoLiberado: Boolean(salvo.tudoLiberado), escolhas: salvo.escolhas ?? {}, itens: salvo.itens ?? [], pagos: salvo.pagos ?? {}, conquistas: salvo.conquistas ?? [] }
+      // guardado antes dos dois blocos: o bloco único vale pras duas cores, como no servidor
+      const porCor = salvo.porCor ?? { w: salvo.escolhas ?? {}, b: salvo.escolhas ?? {} }
+      return { conta: true, tudoLiberado: Boolean(salvo.tudoLiberado), porCor, itens: salvo.itens ?? [], pagos: salvo.pagos ?? {}, conquistas: salvo.conquistas ?? [] }
     }
   } catch {
     // sem localStorage: tudo chega do servidor
@@ -144,7 +148,9 @@ export async function carregarPersonalizacao() {
   if (!sessaoAtual()) return
   try {
     const perfil = await lerMeuPerfil()
-    mudarEstado({ conta: true, tudoLiberado: perfil.tudoLiberado, escolhas: perfil.personalizacao, itens: perfil.itens, pagos: perfil.pagos ?? {}, conquistas: perfil.conquistas })
+    // o servidor de antes, de um bloco só, manda só `personalizacao`: vale pras duas cores
+    const porCor = perfil.personalizacaoPorCor ?? { w: perfil.personalizacao, b: perfil.personalizacao }
+    mudarEstado({ conta: true, tudoLiberado: perfil.tudoLiberado, porCor, itens: perfil.itens, pagos: perfil.pagos ?? {}, conquistas: perfil.conquistas })
   } catch {
     // sem conexão: fica o que estava no aparelho
   }
@@ -152,21 +158,22 @@ export async function carregarPersonalizacao() {
 
 let fila: Promise<unknown> = Promise.resolve()
 
-/** Veste na hora e salva na conta, uma escolha de cada vez, pra uma não passar por cima da outra no servidor. */
-export function escolherOpcao(peca: Peca, parte: ParteDaPeca, opcao: string): Promise<void> {
-  const daPeca = { ...estado.escolhas[peca] }
+/** Veste na hora as peças daquela cor e salva na conta, uma escolha de cada vez, pra uma não passar por cima da outra no
+ * servidor. */
+export function escolherOpcao(cor: 'w' | 'b', peca: Peca, parte: ParteDaPeca, opcao: string): Promise<void> {
+  const daPeca = { ...estado.porCor[cor][peca] }
   if (opcao === parte.opcoes[0]) delete daPeca[parte.parte]
   else daPeca[parte.parte] = opcao
   // a habilidade escolhida num bloco sai do outro em que estava (o servidor faz o mesmo)
   if (numeroDoBloco(parte.parte) > 0 && opcao !== parte.opcoes[0]) {
     for (const outro of BLOCOS_DE_HABILIDADE) if (outro !== parte.parte && daPeca[outro] === opcao) delete daPeca[outro]
   }
-  const escolhas = { ...estado.escolhas }
+  const escolhas = { ...estado.porCor[cor] }
   if (Object.keys(daPeca).length > 0) escolhas[peca] = daPeca
   else delete escolhas[peca]
-  mudarEstado({ ...estado, escolhas })
+  mudarEstado({ ...estado, porCor: { ...estado.porCor, [cor]: escolhas } })
 
-  const salvar = fila.then(() => salvarEscolhaDaPeca(peca, parte.parte, opcao))
+  const salvar = fila.then(() => salvarEscolhaDaPeca(cor, peca, parte.parte, opcao))
   fila = salvar.catch(() => undefined)
   return salvar.then(
     () => undefined,

@@ -29,6 +29,7 @@ import aparencia from '../../src/catalogos/aparencia.json'
 import personalizacao from '../../src/catalogos/personalizacao.json'
 import conquistas from '../../src/catalogos/conquistas.json'
 import { TITULOS, tituloValido } from './titulos'
+import { gravarPersonalizacao, lerPersonalizacao, type Cor, type PersonalizacaoPorCor } from './vestimentas'
 
 export { Sala } from './sala'
 import { avisar, deBase64Url, enderecoDePushValido, idiomaValido, type Acontecimento } from './push'
@@ -558,7 +559,8 @@ async function lerMeuPerfil(pedido: Request, env: Ambiente) {
     desde: eu.criado_em,
     geral: comDerrotas(geral),
     tudoLiberado: eu.tudo_liberado === 1,
-    personalizacao: lerPersonalizacao(eu.personalizacao),
+    // `personalizacao`, a das brancas, fica pro site antigo que ainda estiver aberto, de um bloco só
+    ...personalizacaoNaResposta(lerPersonalizacao(eu.personalizacao)),
     ...itensComprados(itens.results),
     conquistas: recebidas.results.map((c) => c.conquista),
     titulo: tituloValido(eu.titulo),
@@ -566,15 +568,7 @@ async function lerMeuPerfil(pedido: Request, env: Ambiente) {
 }
 
 // --- personalização das peças ------------------------------------------------------------
-type Personalizacao = Record<string, Record<string, string>>
-
-const lerPersonalizacao = (texto: string | null): Personalizacao => {
-  try {
-    return JSON.parse(texto ?? '{}') as Personalizacao
-  } catch {
-    return {}
-  }
-}
+// brancas e pretas em blocos separados: vestimentas.ts
 
 /** O que a parte aceita naquela peça; a primeira opção é a de sempre. Só o cavalo tem montaria, e só quem tem
  * habilidade especial tem a parte 'golpe'. */
@@ -615,12 +609,16 @@ function precoNaLoja(peca: string, parte: string, opcao: string): number | undef
   return daPeca && Object.hasOwn(daPeca, `${parte}:${opcao}`) ? daPeca[`${parte}:${opcao}`] : undefined
 }
 
-/** Livre, liberado pela conquista ou comprado; a conta com tudo liberado usa tudo. Guarda só o que foge do padrão. */
+const personalizacaoNaResposta = (porCor: PersonalizacaoPorCor) => ({ personalizacao: porCor.w, personalizacaoPorCor: porCor })
+
+/** Livre, liberado pela conquista ou comprado; a conta com tudo liberado usa tudo. Guarda só o que foge do padrão. A
+ * escolha vale pra cor pedida (`cor`); sem ela (o site antigo, de um bloco só), pras duas. */
 async function mudarPersonalizacao(pedido: Request, env: Ambiente) {
   const usuario = await exigirUsuario(pedido, env)
-  const { peca, parte, opcao } = await lerCorpo<{ peca?: unknown; parte?: unknown; opcao?: unknown }>(pedido)
+  const { peca, parte, opcao, cor } = await lerCorpo<{ peca?: unknown; parte?: unknown; opcao?: unknown; cor?: unknown }>(pedido)
   const opcoes = typeof peca === 'string' && typeof parte === 'string' ? opcoesDaParte(peca, parte) : undefined
   if (!opcoes || typeof opcao !== 'string' || !opcoes.includes(opcao)) throw new Falha(422, 'opcao-invalida')
+  if (cor !== undefined && cor !== 'w' && cor !== 'b') throw new Falha(422, 'opcao-invalida')
   const conta = await env.DB.prepare('SELECT tudo_liberado, personalizacao FROM usuarios WHERE id = ?1')
     .bind(usuario.id)
     .first<{ tudo_liberado: number; personalizacao: string | null }>()
@@ -645,18 +643,22 @@ async function mudarPersonalizacao(pedido: Request, env: Ambiente) {
     }
   }
 
-  const atual = lerPersonalizacao(conta.personalizacao)
-  const daPeca = { ...atual[peca as string] }
-  if (opcao === opcoes[0]) delete daPeca[parte as string]
-  else daPeca[parte as string] = opcao
-  // a habilidade escolhida num bloco sai do outro em que estava: a mesma não fica em dois
-  if (/^golpe[23]?$/.test(parte as string) && opcao !== opcoes[0]) {
-    for (const outro of ['golpe', 'golpe2', 'golpe3']) if (outro !== parte && daPeca[outro] === opcao) delete daPeca[outro]
+  const porCor = lerPersonalizacao(conta.personalizacao)
+  const cores: Cor[] = cor === 'w' || cor === 'b' ? [cor] : ['w', 'b']
+  for (const daCor of cores) {
+    const atual = porCor[daCor]
+    const daPeca = { ...atual[peca as string] }
+    if (opcao === opcoes[0]) delete daPeca[parte as string]
+    else daPeca[parte as string] = opcao
+    // a habilidade escolhida num bloco sai do outro em que estava: a mesma não fica em dois
+    if (/^golpe[23]?$/.test(parte as string) && opcao !== opcoes[0]) {
+      for (const outro of ['golpe', 'golpe2', 'golpe3']) if (outro !== parte && daPeca[outro] === opcao) delete daPeca[outro]
+    }
+    if (Object.keys(daPeca).length > 0) atual[peca as string] = daPeca
+    else delete atual[peca as string]
   }
-  if (Object.keys(daPeca).length > 0) atual[peca as string] = daPeca
-  else delete atual[peca as string]
-  await env.DB.prepare('UPDATE usuarios SET personalizacao = ?1 WHERE id = ?2').bind(JSON.stringify(atual), usuario.id).run()
-  return responder({ personalizacao: atual })
+  await env.DB.prepare('UPDATE usuarios SET personalizacao = ?1 WHERE id = ?2').bind(gravarPersonalizacao(porCor), usuario.id).run()
+  return responder(personalizacaoNaResposta(porCor))
 }
 
 /** Escolher um avatar do jogo apaga a foto: ela não fica guardada à toa. As molduras, por enquanto, só pra conta com
