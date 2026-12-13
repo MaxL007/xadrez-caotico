@@ -58,13 +58,58 @@ function vigiar(page) {
   })
 }
 /**
+ * O que a página fez com o processador durante `ms`: as funções com mais amostras (o tempo delas mesmas), cada uma com
+ * quem a chamou, e quanto ficou à toa. Pelo protocolo do Chrome (o perfilador do V8).
+ */
+async function perfilDoProcessador(page, ms) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Profiler.enable')
+  await cdp.send('Profiler.setSamplingInterval', { interval: 1000 })
+  await cdp.send('Profiler.start')
+  await espera(ms)
+  const { profile } = await cdp.send('Profiler.stop')
+  await cdp.detach().catch(() => undefined)
+  const porId = new Map(profile.nodes.map((no) => [no.id, no]))
+  const pai = new Map()
+  for (const no of profile.nodes) for (const filho of no.children ?? []) pai.set(filho, no.id)
+  const nomeDo = (no) => {
+    const f = no.callFrame
+    const arquivo = f.url.replace(/^.*?\/(src|node_modules)\//, '$1/').replace(/\?.*$/, '')
+    return `${f.functionName || '(anônima)'}${arquivo ? ` ${arquivo}:${f.lineNumber + 1}` : ''}`
+  }
+  const amostras = new Map()
+  for (const id of profile.samples) amostras.set(id, (amostras.get(id) ?? 0) + 1)
+  const total = profile.samples.length || 1
+  return [...amostras]
+    .sort((x, y) => y[1] - x[1])
+    .slice(0, 8)
+    .map(([id, n]) => {
+      const cadeia = []
+      for (let atual = pai.get(id); atual && cadeia.length < 5; atual = pai.get(atual)) {
+        const no = porId.get(atual)
+        if (no.callFrame.functionName !== '(root)') cadeia.push(nomeDo(no))
+      }
+      return `${Math.round((100 * n) / total)}% ${nomeDo(porId.get(id))}${cadeia.length ? ` ← ${cadeia.join(' ← ')}` : ''}`
+    })
+}
+
+/**
  * Recarrega a página no site e espera o jogo abrir. Se não abrir, conta como falha, diz o que ficou pendente e abre uma
  * página nova da mesma conta (o tempo dela separa o que a página trazia da máquina lenta), pra o resto do teste seguir.
  */
 async function recarregar(page, nome, conta) {
-  const comeco = Date.now()
-  await page.goto(SITE, { waitUntil: 'commit' })
+  // antes de sair: o que ocupa a página (o perfil do processador) e o que ela avisou no console
+  const { avisos: avisosAntes } = vigiadas.get(page)
   try {
+    const perfil = await perfilDoProcessador(page, 3000)
+    console.log(`  ${nome}, antes de recarregar (avisos no console: ${avisosAntes.length}):\n    ${perfil.join('\n    ')}`)
+    if (avisosAntes.length) console.log(`    últimos avisos: ${avisosAntes.slice(-6).join(' | ')}`)
+  } catch (erro) {
+    console.log(`  ${nome}: sem o perfil do processador (${String(erro).split('\n')[0]})`)
+  }
+  const comeco = Date.now()
+  try {
+    await page.goto(SITE, { waitUntil: 'commit', timeout: 60000 })
     await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { polling: 300, timeout: 60000 })
   } catch (erro) {
     const { pedidos, avisos } = vigiadas.get(page)
