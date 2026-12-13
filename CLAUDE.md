@@ -1316,6 +1316,11 @@ momentos com a análise.
   Desfazer (`vitoriasSemAjuda`, pelo `usouAjuda` da partida: 5, 25 e 100, pagando 10, 35 e 120; título Autodidata). No
   Difícil e no Mestre não há as duas, então toda vitória ali conta; a partida de antes do `usouAjuda` conta como sem
   ajuda, como no nível contra a máquina. O texto de cada conquista nos cartões quebra a linha em vez de cortar.
+- Habilidades e Arsenal (pedido do usuário, 13/12, o 4º passo): as capturas de quem joga com uma habilidade, pelo golpe
+  guardado de cada captura (`golpes`, só as partidas desde o replay; `capturasComHabilidade`: 25, 100 e 300, pagando
+  15, 60 e 200; título Prodígio) e quantas habilidades diferentes já capturaram (`habilidadesDiferentes`: 3, 6 e 9,
+  pagando 30, 80 e 200; título Versátil). As diferentes não se somam partida a partida: `contarPartida` devolve as
+  habilidades usadas, e `contarPartidas` junta num conjunto. Os golpes de sempre (normal, socos, chute, patas) não contam.
 - Vitória contra a máquina paga pela dificuldade: 1 no fácil, 2 no intermediário, 5 no difícil e 7 no Mestre (pedido do
   usuário, 12/12; eram 3 e 5; `PREMIO_DA_VITORIA`, no aparelho e no servidor; a escolha do novo jogo mostra o de cada
   uma) (`POST /vitorias/receber`,

@@ -4,9 +4,10 @@ import { renovarReservas } from './bilhete'
 import type { Dificuldade } from '../jogo/engine'
 import { resultadoDaPartida, type PartidaXadrez } from '../dados/xadrezRepo'
 import catalogo from '../catalogos/conquistas.json'
+import { HABILIDADES } from './habilidades'
 
 // Conquistas e óticoins. Só contam as partidas contra a máquina: as com amigos ficam de fora. Capturas, xeques, roques,
-// ascensões (as promoções de quem joga), as jogadas especiais e as vitórias (todas, as do Difícil pra cima, as do Mestre e
+// ascensões (as promoções de quem joga), as jogadas especiais, as capturas com habilidade e as vitórias (todas, as do Difícil pra cima, as do Mestre e
 // as sem ajuda) saem das partidas
 // salvas na conta; os convites aceitos, o servidor conta. Cada conquista paga uma vez só,
 // e quem guarda o que já foi pago é o servidor.
@@ -31,6 +32,8 @@ export type Medida =
   | 'ascensaoACavalo'
   | 'mateComAscensao'
   | 'mateComRoque'
+  | 'capturasComHabilidade'
+  | 'habilidadesDiferentes'
   | 'convites'
 export type Nivel = 'basicas' | 'intermediarias' | 'avancadas'
 
@@ -71,17 +74,26 @@ const vazia = (): Contagem => ({
   ascensaoACavalo: 0,
   mateComAscensao: 0,
   mateComRoque: 0,
+  capturasComHabilidade: 0,
+  habilidadesDiferentes: 0,
   convites: 0,
 })
 
-// refazer uma partida custa: cada uma é contada uma vez só, enquanto não muda
-const contadas = new Map<string, Contagem>()
+/** O que uma partida soma, e as habilidades que quem joga usou nela (as diferentes não se somam: se juntam). */
+interface ContadoNaPartida {
+  contagem: Contagem
+  habilidades: string[]
+}
 
-function contarPartida(partida: PartidaXadrez): Contagem {
+// refazer uma partida custa: cada uma é contada uma vez só, enquanto não muda
+const contadas = new Map<string, ContadoNaPartida>()
+
+function contarPartida(partida: PartidaXadrez): ContadoNaPartida {
   const chave = `${partida.id}:${partida.pgn.length}:${partida.status}`
   const pronta = contadas.get(chave)
   if (pronta) return pronta
   const contagem = vazia()
+  const habilidades = new Set<string>()
   try {
     const chess = new Chess()
     if (partida.pgn) chess.loadPgn(partida.pgn)
@@ -95,6 +107,12 @@ function contarPartida(partida: PartidaXadrez): Contagem {
       // a ascensão: o peão que chega na última casa e vira outra peça
       if (lance.flags.includes('p')) contagem.ascensoes++
       // as jogadas especiais (pedido do usuário, 13/12): uma coleção, cada uma vale uma vez
+      // a habilidade da captura: o golpe guardado pelo índice do lance (as partidas de antes do replay não têm)
+      const golpe = partida.golpes?.[indice]
+      if (lance.captured && golpe && Object.prototype.hasOwnProperty.call(HABILIDADES, golpe)) {
+        contagem.capturasComHabilidade++
+        habilidades.add(golpe)
+      }
       if (lance.flags.includes('e')) contagem.enPassant++
       if (lance.promotion === 'n') contagem.ascensaoACavalo++
       if (lance.san.endsWith('#')) {
@@ -120,18 +138,22 @@ function contarPartida(partida: PartidaXadrez): Contagem {
     // por conta própria: do Intermediário pra cima, sem a Dica nem o Desfazer (no Difícil e no Mestre não há os dois)
     if (dificuldade !== 'facil' && !partida.usouAjuda) contagem.vitoriasSemAjuda++
   }
-  contadas.set(chave, contagem)
-  return contagem
+  const contado = { contagem, habilidades: [...habilidades] }
+  contadas.set(chave, contado)
+  return contado
 }
 
 /** Soma as partidas contra a máquina, dando uma folga ao navegador a cada punhado. */
 export async function contarPartidas(partidas: PartidaXadrez[]): Promise<Contagem> {
   const total = vazia()
+  const habilidades = new Set<string>()
   for (const [i, partida] of partidas.entries()) {
-    const contagem = contarPartida(partida)
-    for (const medida of Object.keys(total) as Medida[]) total[medida] += contagem[medida]
+    const contado = contarPartida(partida)
+    for (const medida of Object.keys(total) as Medida[]) total[medida] += contado.contagem[medida]
+    for (const habilidade of contado.habilidades) habilidades.add(habilidade)
     if (i % 25 === 24) await new Promise((pronto) => setTimeout(pronto))
   }
+  total.habilidadesDiferentes = habilidades.size
   return total
 }
 
