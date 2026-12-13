@@ -93,7 +93,7 @@ function ConquistaComPatamares({ t, titulo, situacao, recebida }: { t: Traduzir;
       {!completa && (
         <>
           <div className="mt-2.5 flex items-center justify-between gap-3">
-            <p className="min-w-0 truncate text-xs">{nomeDaConquista(t, atual)}</p>
+            <p className="min-w-0 text-xs">{nomeDaConquista(t, atual)}</p>
             <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-[#e6c675]">
               <Oticoin tamanho={14} figura={atual.nivel === 'basicas' ? 'peao' : 'rei'} />
               {atual.oticoins}
@@ -162,7 +162,7 @@ function ConquistaDeColecao({ t, titulo, situacao, recebida }: { t: Traduzir; ti
                 >
                   {feita ? '✓' : ''}
                 </span>
-                <span className="truncate">{nomeDaConquista(t, c)}</span>
+                <span className="min-w-0">{nomeDaConquista(t, c)}</span>
               </span>
               <span className={`flex shrink-0 items-center gap-1 font-semibold ${feita ? 'text-[#c9b48a]' : 'text-[#e6c675]'}`}>
                 <Oticoin tamanho={14} figura={c.nivel === 'basicas' ? 'peao' : 'rei'} />

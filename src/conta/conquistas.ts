@@ -6,7 +6,8 @@ import { resultadoDaPartida, type PartidaXadrez } from '../dados/xadrezRepo'
 import catalogo from '../catalogos/conquistas.json'
 
 // Conquistas e óticoins. Só contam as partidas contra a máquina: as com amigos ficam de fora. Capturas, xeques, roques,
-// ascensões (as promoções de quem joga) e vitórias (todas, as do Difícil pra cima e as do Mestre) saem das partidas
+// ascensões (as promoções de quem joga), as jogadas especiais e as vitórias (todas, as do Difícil pra cima, as do Mestre e
+// as sem ajuda) saem das partidas
 // salvas na conta; os convites aceitos, o servidor conta. Cada conquista paga uma vez só,
 // e quem guarda o que já foi pago é o servidor.
 
@@ -22,6 +23,7 @@ export type Medida =
   | 'vitorias'
   | 'vitoriasDificil'
   | 'vitoriasMestre'
+  | 'vitoriasSemAjuda'
   | 'enPassant'
   | 'mateRelampago'
   | 'mateComCavalo'
@@ -61,6 +63,7 @@ const vazia = (): Contagem => ({
   vitorias: 0,
   vitoriasDificil: 0,
   vitoriasMestre: 0,
+  vitoriasSemAjuda: 0,
   enPassant: 0,
   mateRelampago: 0,
   mateComCavalo: 0,
@@ -114,6 +117,8 @@ function contarPartida(partida: PartidaXadrez): Contagem {
     const dificuldade = partida.dificuldade ?? 'dificil'
     if (dificuldade === 'dificil' || dificuldade === 'mestre') contagem.vitoriasDificil++
     if (dificuldade === 'mestre') contagem.vitoriasMestre++
+    // por conta própria: do Intermediário pra cima, sem a Dica nem o Desfazer (no Difícil e no Mestre não há os dois)
+    if (dificuldade !== 'facil' && !partida.usouAjuda) contagem.vitoriasSemAjuda++
   }
   contadas.set(chave, contagem)
   return contagem

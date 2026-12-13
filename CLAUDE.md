@@ -1312,6 +1312,10 @@ momentos com a análise.
   joga (`contarPartida`): o en passant (10), o mate até o 20º lance da partida (10, `LANCE_DO_MATE_RELAMPAGO`), o mate
   com o cavalo (15), com o peão (20), a ascensão a cavalo (20), o mate com uma ascensão (25) e com o roque (50). O mate
   é da peça que andou (um mate descoberto pelo cavalo conta como do cavalo).
+- Por conta própria (pedido do usuário, 13/12, o 3º passo): as vitórias do Intermediário pra cima sem a Dica nem o
+  Desfazer (`vitoriasSemAjuda`, pelo `usouAjuda` da partida: 5, 25 e 100, pagando 10, 35 e 120; título Autodidata). No
+  Difícil e no Mestre não há as duas, então toda vitória ali conta; a partida de antes do `usouAjuda` conta como sem
+  ajuda, como no nível contra a máquina. O texto de cada conquista nos cartões quebra a linha em vez de cortar.
 - Vitória contra a máquina paga pela dificuldade: 1 no fácil, 2 no intermediário, 5 no difícil e 7 no Mestre (pedido do
   usuário, 12/12; eram 3 e 5; `PREMIO_DA_VITORIA`, no aparelho e no servidor; a escolha do novo jogo mostra o de cada
   uma) (`POST /vitorias/receber`,

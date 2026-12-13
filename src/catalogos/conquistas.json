@@ -47,7 +47,10 @@
     { "id": "mate-com-peao", "nivel": "intermediarias", "medida": "mateComPeao", "meta": 1, "oticoins": 20 },
     { "id": "ascensao-a-cavalo", "nivel": "intermediarias", "medida": "ascensaoACavalo", "meta": 1, "oticoins": 20 },
     { "id": "mate-com-ascensao", "nivel": "intermediarias", "medida": "mateComAscensao", "meta": 1, "oticoins": 25 },
-    { "id": "mate-com-roque", "nivel": "intermediarias", "medida": "mateComRoque", "meta": 1, "oticoins": 50 }
+    { "id": "mate-com-roque", "nivel": "intermediarias", "medida": "mateComRoque", "meta": 1, "oticoins": 50 },
+    { "id": "sem-ajuda-5", "nivel": "intermediarias", "medida": "vitoriasSemAjuda", "meta": 5, "oticoins": 10 },
+    { "id": "sem-ajuda-25", "nivel": "intermediarias", "medida": "vitoriasSemAjuda", "meta": 25, "oticoins": 35 },
+    { "id": "sem-ajuda-100", "nivel": "avancadas", "medida": "vitoriasSemAjuda", "meta": 100, "oticoins": 120 }
   ],
   "titulos": [
     { "id": "metamorfo", "serie": "ascensao", "conquistas": ["ascensoes-50", "ascensoes-200", "ascensoes-500"] },
@@ -60,6 +63,7 @@
     { "id": "rei", "serie": "vitorias", "conquistas": ["vitorias-100", "vitorias-250", "vitorias-600", "vitorias-1000"] },
     { "id": "desafiante", "serie": "dificil", "conquistas": ["dificil-1", "dificil-10", "dificil-50"] },
     { "id": "cacador-de-mestres", "serie": "mestre", "conquistas": ["mestre-1", "mestre-5", "mestre-20"] },
+    { "id": "autodidata", "serie": "semAjuda", "conquistas": ["sem-ajuda-5", "sem-ajuda-25", "sem-ajuda-100"] },
     { "id": "virtuoso", "serie": "especiais", "colecao": true, "conquistas": ["en-passant", "mate-relampago", "mate-com-cavalo", "mate-com-peao", "ascensao-a-cavalo", "mate-com-ascensao", "mate-com-roque"] },
     { "id": "coracao-de-ferro", "serie": "amigos", "conquistas": ["convite-1", "convites-5", "convites-10"] },
     { "id": "astuto", "serie": "roques", "conquistas": ["roque-1", "roques-15", "roques-50"] }
