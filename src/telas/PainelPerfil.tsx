@@ -7,7 +7,8 @@ import { resultadoDaPartida, type PartidaXadrez } from '../dados/xadrezRepo'
 import { type PartidaParaAssistir, replayDaPartida, replayDaSala } from '../dados/replay'
 import type { SituacaoDasConquistas } from '../conta/conquistas'
 import { CONQUISTAS, maisPerto } from '../conta/conquistas'
-import { Avatar, MeuId, Oticoin } from './ElementosDoJogador'
+import { Avatar, MeuId, Oticoin, RatingDoJogador } from './ElementosDoJogador'
+import { variacaoNaTela } from '../jogo/rating'
 import { BarraDaConquista, nomeDaConquista, romano } from './PainelConquistas'
 import { escolherTitulo, guardarMeuTitulo, tituloLiberado, TITULOS, useMeuTitulo } from '../conta/titulos'
 import { guardarMinhaAparencia } from '../conta/minhaAparencia'
@@ -350,7 +351,8 @@ export function PainelPerfil({
       ...(token ? salas : []).map((s) => ({
         id: s.codigo,
         quando: s.atualizadaEm,
-        adversario: (s.minhaCor === 'w' ? s.pretas : s.brancas) ?? '…',
+        // a ranqueada aparece com quanto o rating mudou (sem o número, a que não contou)
+        adversario: [(s.minhaCor === 'w' ? s.pretas : s.brancas) ?? '…', ...(s.ranqueada ? [[t('adversario.ranqueada'), ...(s.minhaVariacao != null ? [variacaoNaTela(s.minhaVariacao)] : [])].join(' ')] : [])].join(' · '),
         desfecho: desfechoDaSala(s),
         contra: 'amigos' as const,
         abrir: () => onAbrirSala(s.codigo),
@@ -558,6 +560,8 @@ export function PainelPerfil({
           )}
         </p>
       )}
+
+      <RatingDoJogador t={t} rating={perfil?.rating} />
 
       {resumoDasConquistas}
 

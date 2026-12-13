@@ -12,7 +12,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Chess, type Square } from 'chess.js'
 import { semMaterialParaMate, temposDoRitmo, type Ritmo } from '../../src/jogo/relogio'
-import { LANCES_PARA_CONTAR, PARTIDAS_POR_DUPLA_POR_DIA, RATING_MINIMO, variacaoDoRating } from '../../src/jogo/rating'
+import { LANCES_PARA_CONTAR, PARTIDAS_POR_DUPLA_POR_DIA, RATING_MINIMO, variacaoDoRating, type RatingNaConta, type RatingNoFim } from '../../src/jogo/rating'
 import type { Ambiente } from './index'
 import type { Usuario } from './conta'
 import { avisar, type Acontecimento } from './push'
@@ -29,10 +29,6 @@ const UM_DIA_MS = 24 * 60 * 60 * 1000
 type Cor = 'w' | 'b'
 type Status = 'aguardando' | 'andamento' | 'fim' | 'expirada' | 'recusada'
 type Resultado = 'brancas' | 'pretas' | 'empate'
-/** O rating de alguém: o valor e quantas ranqueadas já jogou (as primeiras aparecem como provisórias). */
-type RatingDaSala = { valor: number; partidas: number }
-/** O que a partida ranqueada fez com o rating: o de antes e o quanto mudou, de cada cor; ou por que não contou. */
-type RatingNoFim = { contou: true; antes: Record<Cor, number>; variacao: Record<Cor, number> } | { contou: false; porque: 'poucos-lances' | 'mesma-dupla' }
 type Motivo = 'xeque-mate' | 'afogamento' | 'repeticao' | 'material' | 'cinquenta-lances' | 'desistencia' | 'tempo' | 'acordo'
 
 interface RelogioDaSala {
@@ -65,7 +61,7 @@ interface EstadoDaSala {
   /** Partida do adversário automático: as duas pessoas não precisam ser amigas e ela começa na hora. */
   automatica?: boolean
   /** Partida ranqueada: o rating de cada um no começo (o que aparece na partida) e, no fim, o que ela fez com ele. */
-  ratings?: Record<Cor, RatingDaSala>
+  ratings?: Record<Cor, RatingNaConta>
   rating?: RatingNoFim
   /** O título que cada um escolheu mostrar embaixo do nome (lido junto com a vestimenta). */
   titulos?: Partial<Record<Cor, string | null>>
@@ -112,7 +108,7 @@ export class Sala extends DurableObject<Ambiente> {
     return escala > 0 ? escala : 1
   }
 
-  async criar(codigo: string, brancas: Usuario, pretas: Usuario, corDoCriador: Cor, opcoes: { ritmo?: Ritmo | null; automatica?: boolean; ratings?: Record<Cor, RatingDaSala> } = {}) {
+  async criar(codigo: string, brancas: Usuario, pretas: Usuario, corDoCriador: Cor, opcoes: { ritmo?: Ritmo | null; automatica?: boolean; ratings?: Record<Cor, RatingNaConta> } = {}) {
     const fen = new Chess().fen()
     const escala = this.escala()
     const tempos = opcoes.ritmo ? temposDoRitmo(opcoes.ritmo) : null

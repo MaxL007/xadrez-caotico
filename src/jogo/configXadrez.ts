@@ -37,6 +37,9 @@ export interface ConfigXadrez {
   ritmo: Ritmo
   /** A cor do último "Novo jogo": a escolha já abre com ela marcada, e a partida só começa no "Iniciar partida". */
   cor: 'w' | 'b'
+  /** Contra quem foi o último "Novo jogo": a máquina ou a busca online (ranqueada ou clássica, no `ritmo`). A busca
+   * online só vale com ela aberta (`modoAvancado`); trancada, é a máquina. */
+  adversario: 'maquina' | 'ranqueada' | 'classica'
   /** A resposta da pergunta da primeira vez (pedido do usuário, 9/12): quanto a pessoa sabe de xadrez. Sem resposta,
    * quem já jogava antes dela existir. */
   nivel?: Nivel
@@ -84,6 +87,7 @@ const PADRAO: ConfigXadrez = {
   modo: 'normal',
   ritmo: RITMO_PADRAO,
   cor: 'w',
+  adversario: 'maquina',
   ajudas: false,
 }
 

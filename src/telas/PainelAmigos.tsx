@@ -1,18 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ChaveTexto, Idioma, Traduzir } from '../textos/idiomas'
 import { convidarAmigo, criarSala, desbloquear, entrarEmSala, ErroDoServidor, listarSalas, recusarSala, removerAmigo, trocarConvite, useSessao, verPerfil, type Amigos, type Jogador, type Perfil, type SalaNaLista } from '../dados/servidor'
-import { Avatar, MeuId, Placar } from './ElementosDoJogador'
+import { Avatar, MeuId, Placar, RatingDoJogador } from './ElementosDoJogador'
 import { PainelConta } from './PainelConta'
 import { LeitorDeQrCode, QrCode } from './QrCode'
 import { linkDoConvite, receberConviteLido, type ResultadoDoConvite } from '../conta/conviteDeAmizade'
 import { PainelConquistas } from './PainelConquistas'
 import { PainelPrivacidade } from './PainelPrivacidade'
-import { AdversarioAutomatico } from './AdversarioAutomatico'
-
-/** A partida automática (o adversário automático, a fila) fica guardada pra um momento mais avançado do jogo (pedido do
- * usuário, 26/11): some da aba Amigos e só aparece com ?avancado=1 no endereço, que é o que o teste dela usa. Pra
- * voltar a oferecer a todos, é só esta função devolver true. */
-const modoAvancado = () => new URLSearchParams(location.search).has('avancado')
 import { RITMOS, type Ritmo } from '../jogo/relogio'
 import { CONQUISTAS, type Contagem } from '../conta/conquistas'
 
@@ -323,6 +317,7 @@ function PerfilDoAmigo({
                 <p className="mb-1 text-sm font-medium">{t('amigos.perfilAmistosas')}</p>
                 <Placar t={t} retrospecto={perfil.geral} />
               </div>
+              <RatingDoJogador t={t} rating={perfil.rating} />
               <p className="text-xs text-[#c9b48a]">
                 {t('amigos.perfilEntreVoces', { minhas: perfil.entreVoces.derrotas, nome: amigo.nome, deles: perfil.entreVoces.vitorias, empates: perfil.entreVoces.empates })}
               </p>
@@ -475,7 +470,6 @@ export function PainelAmigos({
           ))}
         </div>
       )}
-      {modoAvancado() && <AdversarioAutomatico t={t} onAbrirSala={onAbrirSala} />}
       {amigos && <MeuId t={t} id={amigos.meuId} />}
       {amigos && <ConvitePorLink t={t} codigo={amigos.meuConvite} onAtualizar={onAtualizar} />}
       <ConvidarAmigos t={t} onConvidou={onAtualizar} />

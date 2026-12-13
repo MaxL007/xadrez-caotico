@@ -70,6 +70,8 @@ import { criarLanceAnimado } from './fluxo/lanceAnimado'
 import { cenaDaPrevia, vestimentaDaPrevia } from './fluxo/previaDaLoja'
 import { criarPartidaOnline } from './fluxo/partidaOnline'
 import { EscolhaDoNovoJogo } from './EscolhaDoNovoJogo'
+import { modoAvancado } from '../app/modoAvancado'
+import { ratingNaPartida } from '../jogo/rating'
 import { MenuDoAdversario } from './MenuDoAdversario'
 import { type EstadoDoEmpate, useSalaOnline } from './fluxo/useSalaOnline'
 import { conferirMeuTitulo, useMeuTitulo } from '../conta/titulos'
@@ -2177,7 +2179,15 @@ export function ChessBoard3D() {
                   {t(voltarAoPerfil ? 'menu.voltar' : 'menu.menu')}
                 </button>
                 {/* quem joga, com a cor e o título embaixo do nome (na partida online, o que a sala diz; senão, o do Perfil) */}
-                {sessao && <PlacaDoJogador nome={sessao.usuario.nome} cor={corDoJogador} titulo={sala ? (sala.titulos?.[sala.minhaCor] ?? null) : meuTitulo} t={t} />}
+                {sessao && (
+                  <PlacaDoJogador
+                    nome={sessao.usuario.nome}
+                    cor={corDoJogador}
+                    titulo={sala ? (sala.titulos?.[sala.minhaCor] ?? null) : meuTitulo}
+                    rating={sala ? ratingNaPartida(sala, sala.minhaCor) : null}
+                    t={t}
+                  />
+                )}
               </div>
               {/* a blitz: o relógio no canto de cima, o da máquina em cima e o seu embaixo */}
               {ritmoNaTela && <RelogioDaPartida t={t} ritmo={ritmoNaTela} corDoJogador={corDoJogador} andar={andarRelogio} adversario={adversarioDaSala} />}
@@ -2303,6 +2313,12 @@ export function ChessBoard3D() {
                     <span className="flex items-center gap-1.5">
                       <p className={`${VIDRO} rounded-lg px-2.5 py-0.5 text-center text-xs font-medium`} data-adversario>
                         {t('online.contra', { nome: adversarioDaSala })}
+                        {/* na ranqueada, o rating dele ao lado do nome */}
+                        {ratingNaPartida(sala, sala.minhaCor === 'w' ? 'b' : 'w') && (
+                          <span className="ml-1.5 font-mono text-[0.7rem] font-bold text-[#e6c675]" title={t('rating.titulo')} data-rating-do-adversario>
+                            {ratingNaPartida(sala, sala.minhaCor === 'w' ? 'b' : 'w')}
+                          </span>
+                        )}
                         {/* o título do amigo, embaixo do nome dele */}
                         {sala.titulos?.[sala.minhaCor === 'w' ? 'b' : 'w'] && (
                           <span className="block text-[0.6rem] font-bold tracking-[0.2em] text-[#e6c675]" data-titulo-do-adversario>
@@ -2340,6 +2356,7 @@ export function ChessBoard3D() {
             // sem internet, o prêmio fica "a receber" (com o bilhete de reserva, entra quando ela voltar)
             aReceber={recompensa?.paga === true && !!recompensa.aReceber}
             semPremio={recompensa && !recompensa.paga ? ('semBilhete' in recompensa ? { semBilhete: true } : { limite: RECOMPENSAS_POR_HORA, liberaEm: recompensa.liberaEm }) : null}
+            rating={sala?.rating ? { fim: sala.rating, cor: sala.minhaCor } : null}
             onNovoJogo={handleNovoJogo}
             onFechar={() => setResultadoOverlay(null)}
           />
@@ -2424,7 +2441,15 @@ export function ChessBoard3D() {
             adversario={sala ? (adversarioDaSala ?? '') : null}
             revancheFalhou={revancheFalhou}
             emPartida={tela === 'jogo'}
+            onlineLiberado={modoAvancado()}
+            logado={!!sessao}
             onIniciar={(cor) => handleEscolherCor(cor)}
+            onAbrirSala={(codigo) => {
+              // a busca online achou alguém: a partida nova não é a do Perfil
+              setVoltarAoPerfil(false)
+              setEscolhendoCor(false)
+              abrirSala(codigo)
+            }}
             onVoltar={() => setEscolhendoCor(false)}
           />
         )}
@@ -2435,7 +2460,7 @@ export function ChessBoard3D() {
 }
 
 /** O nome de quem joga, no alto da partida, com a cor dele ao lado e o título escolhido embaixo. */
-function PlacaDoJogador({ nome, cor, titulo, t }: { nome: string; cor: 'w' | 'b'; titulo: string | null; t: (chave: ChaveTexto) => string }) {
+function PlacaDoJogador({ nome, cor, titulo, rating, t }: { nome: string; cor: 'w' | 'b'; titulo: string | null; rating: string | null; t: (chave: ChaveTexto) => string }) {
   return (
     <div className={`${VIDRO} pointer-events-none flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1 leading-tight`} data-placa-do-jogador>
       <span
@@ -2445,7 +2470,15 @@ function PlacaDoJogador({ nome, cor, titulo, t }: { nome: string; cor: 'w' | 'b'
         ♟
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold text-[#f5e6c8]">{nome}</span>
+        <span className="flex min-w-0 items-baseline gap-1.5">
+          <span className="truncate text-sm font-semibold text-[#f5e6c8]">{nome}</span>
+          {/* na ranqueada, o rating (com o "?" enquanto é provisório) */}
+          {rating && (
+            <span className="shrink-0 font-mono text-[0.7rem] font-bold text-[#e6c675]" title={t('rating.titulo')} data-meu-rating-na-partida={rating}>
+              {rating}
+            </span>
+          )}
+        </span>
       {titulo && (
         <span className="block truncate font-display text-[0.65rem] font-bold tracking-[0.25em] text-[#e6c675]" data-titulo-na-partida={titulo}>
           {t(`titulo.${titulo}` as ChaveTexto)}

@@ -1,7 +1,10 @@
-// O adversário automático na tela, com duas pessoas em dois navegadores: as duas procuram no mesmo ritmo e caem na
-// mesma partida, com o relógio do servidor (o nome do outro no lugar de "Máquina"); quem não faz o primeiro lance a
-// tempo perde no relógio; denunciar e bloquear pelo menu do adversário, e desbloquear na aba Amigos. Também: a partida
-// amistosa em blitz (o convite chega com o ritmo e a partida abre com o relógio) e o bilhete da partida contra a máquina.
+// O adversário automático na tela, com duas pessoas em dois navegadores. Na escolha do novo jogo, a busca online
+// aparece trancada com o cadeado (sem ?avancado=1) e, aberta, a ranqueada e a clássica não se misturam; as duas procuram
+// na ranqueada no mesmo ritmo e caem na mesma partida, com o relógio do servidor (o nome do outro no lugar de
+// "Máquina") e o rating dos dois; quem não faz o primeiro lance a tempo perde no relógio, e a partida não conta pro
+// rating; denunciar e bloquear pelo menu do adversário, e desbloquear na aba Amigos. Também: a partida amistosa em blitz
+// (o convite chega com o ritmo e a partida abre com o relógio) e o bilhete da partida contra a máquina. A conta do
+// rating (quem ganha sobe) fica no testar-servidor: aqui o primeiro lance tem só 2 s.
 // Precisa do site (npm run dev) e do servidor local (npm run dev em worker/) com ACELERAR_RELOGIO=30 em worker/.dev.vars.
 import { createRequire } from 'module'
 import crypto from 'crypto'
@@ -9,8 +12,9 @@ import crypto from 'crypto'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
-// a partida automática fica fora da aba Amigos (um modo pra mais tarde): ?avancado=1 a mostra
-const SITE = 'http://127.0.0.1:5184/xadrez-caotico/?avancado=1'
+// a busca online fica trancada com o cadeado (um modo pra mais tarde): ?avancado=1 a abre
+const SITE_TRANCADO = 'http://127.0.0.1:5184/xadrez-caotico/'
+const SITE = `${SITE_TRANCADO}?avancado=1`
 const API = 'http://127.0.0.1:8787'
 let falhas = 0
 const conferir = (nome, cond, extra = '') => {
@@ -38,7 +42,7 @@ const novaConta = async (nome) => (await api('POST', '/contas', { corpo: { nome,
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const erros = []
 
-async function jogador(conta) {
+async function jogador(conta, site = SITE) {
   const page = await (await browser.newContext({ viewport: { width: 1000, height: 760 } })).newPage()
   page.setDefaultTimeout(120000)
   page.on('pageerror', (e) => erros.push(e.message.slice(0, 300)))
@@ -47,10 +51,18 @@ async function jogador(conta) {
     localStorage.setItem('xadrez:config', JSON.stringify({ qualidade: 'baixa', qualidadeEscolhida: true, som: false, ambiente: false }))
     localStorage.setItem('xadrezCaotico:sessao', JSON.stringify(sessao))
   }, { token: conta.token, usuario: conta.usuario })
-  await page.goto(SITE, { waitUntil: 'load' })
+  await page.goto(site, { waitUntil: 'load' })
   await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { polling: 300 })
   return page
 }
+/** Abre o novo jogo e começa a busca online no modo e no ritmo. */
+async function procurarOnline(page, modo, ritmo) {
+  if (!(await page.locator('[data-escolha-do-novo-jogo]').count())) await page.locator('[data-novo-jogo]').click()
+  await page.locator(`[data-adversario-opcao="${modo}"]`).click()
+  await page.locator(`[data-ritmo-automatico="${ritmo}"]`).click()
+  await page.locator('[data-procurar]').click()
+}
+const espera = (ms) => new Promise((r) => setTimeout(r, ms))
 const abrirAmigos = (page) => page.locator('main').getByRole('button', { name: /^Amigos/ }).click()
 const h = (page, fn, ...args) => page.evaluate(({ fn, args }) => window.__xadrez[fn](...args), { fn, args })
 
@@ -66,20 +78,43 @@ try {
   a = await jogador(contaA)
   b = await jogador(contaB)
 
-  // =================== as duas procuram e caem na mesma partida ===================
-  await abrirAmigos(a)
-  await abrirAmigos(b)
-  await a.locator('[data-ritmo-automatico="5+0"]').click()
-  await a.locator('[data-procurar]').click()
+  // =================== trancada: o cadeado (pedido do usuário, 13/12) ===================
+  const trancado = await jogador(contaA, SITE_TRANCADO)
+  await trancado.locator('[data-novo-jogo]').click()
+  await trancado.locator('[data-adversario-opcao="maquina"]').waitFor()
+  conferir('a busca online aparece, com o cadeado na ranqueada e na clássica', (await trancado.locator('[data-trancada] [data-cadeado]').count()) === 2 && (await trancado.locator('[data-adversario-opcao="ranqueada"][aria-disabled="true"]').count()) === 1)
+  await trancado.locator('[data-adversario-opcao="ranqueada"]').click()
+  await trancado.locator('[data-aviso-do-cadeado]').waitFor()
+  conferir(
+    'tocar nela só explica: a máquina continua escolhida e não há busca',
+    (await trancado.locator('[data-adversario-opcao="maquina"]').getAttribute('aria-checked')) === 'true' && (await trancado.locator('[data-procurar]').count()) === 0 && (await trancado.locator('[data-iniciar-partida]').count()) === 1,
+  )
+  await trancado.context().close()
+
+  // =================== a ranqueada e a clássica não se misturam ===================
+  await procurarOnline(a, 'ranqueada', '5+0')
   await a.locator('[data-procurando]').waitFor()
   conferir('quem procura sozinho fica esperando, com o ritmo', (await a.locator('[data-procurando]').innerText()).includes('5+0'))
-  await b.locator('[data-ritmo-automatico="5+0"]').click()
-  await b.locator('[data-procurar]').click()
+  // o rating vem do perfil, que pode chegar depois da tela
+  await a.waitForFunction(() => document.querySelector('[data-meu-rating]')?.getAttribute('data-meu-rating'), null, { polling: 300, timeout: 15000 })
+  conferir('a ranqueada mostra o meu rating, provisório', (await a.locator('[data-meu-rating]').getAttribute('data-meu-rating')) === '1200?', await a.locator('[data-meu-rating]').innerText())
+  conferir('e as cores são sorteadas: sem a escolha da cor', (await a.locator('[data-cor-do-novo-jogo]').count()) === 0)
+  await procurarOnline(b, 'classica', '5+0')
+  await b.locator('[data-procurando]').waitFor()
+  await espera(6000)
+  conferir('quem está na clássica não acha quem está na ranqueada', (await a.locator('[data-procurando]').count()) === 1 && (await b.locator('[data-procurando]').count()) === 1 && !(await h(a, 'sala')))
+
+  // =================== as duas na ranqueada caem na mesma partida ===================
+  await b.locator('[data-procurando]').getByRole('button', { name: 'Parar' }).click()
+  await b.locator('[data-procurar]').waitFor()
+  await procurarOnline(b, 'ranqueada', '5+0')
   await Promise.all([a.locator('[data-relogio="5+0"]').waitFor({ timeout: 30000 }), b.locator('[data-relogio="5+0"]').waitFor({ timeout: 30000 })])
   conferir('as duas entram na mesma partida, com o relógio da blitz', true)
   const salaA = await h(a, 'sala')
   const salaB = await h(b, 'sala')
   conferir('a mesma sala, com cores diferentes', salaA?.codigo === salaB?.codigo && salaA.minhaCor !== salaB.minhaCor && salaA.automatica === true, `${salaA?.codigo} ${salaA?.minhaCor} / ${salaB?.codigo} ${salaB?.minhaCor}`)
+  conferir('ranqueada, com o rating dos dois', salaA.ranqueada === true && salaA.ratings?.w?.valor === 1200 && salaA.ratings?.b?.valor === 1200, JSON.stringify(salaA.ratings))
+  conferir('o meu rating na placa e o do outro ao lado do nome', (await a.locator('[data-meu-rating-na-partida="1200?"]').count()) === 1 && (await a.locator('[data-rating-do-adversario]').innerText()) === '1200?')
   const relogioA = await a.locator('[data-relogio]').innerText()
   conferir('o relógio mostra o nome de quem joga do outro lado', relogioA.includes(nomeB) && !relogioA.includes('Máquina'), relogioA.replace(/\s+/g, ' '))
 
@@ -90,7 +125,10 @@ try {
   for (const page of [brancas, pretas]) await page.waitForFunction(() => window.__xadrez.sala()?.status === 'fim', null, { timeout: 30000, polling: 300 })
   const fimDaSala = await h(pretas, 'sala')
   conferir('quem não jogou perde no relógio, e quem esperou vence', fimDaSala.motivo === 'tempo' && fimDaSala.resultado === 'pretas', JSON.stringify({ motivo: fimDaSala.motivo, resultado: fimDaSala.resultado }))
+  conferir('sem um lance de cada um, a ranqueada não conta pro rating', fimDaSala.rating?.contou === false && fimDaSala.rating.porque === 'poucos-lances', JSON.stringify(fimDaSala.rating))
   for (const page of [brancas, pretas]) {
+    // a taça (quando aparece) diz que o rating não mudou
+    if (await page.locator('[data-resultado]').count()) conferir('o resultado diz que o rating não mudou', (await page.locator('[data-rating-no-fim="poucos-lances"]').count()) === 1)
     const fechar = page.locator('[data-resultado]').getByRole('button', { name: 'Fechar', exact: true })
     if (await fechar.count()) await fechar.click()
   }
@@ -172,6 +210,7 @@ try {
 
   // =================== o bilhete da partida contra a máquina ===================
   await a.locator('[data-novo-jogo]').click()
+  await a.locator('[data-adversario-opcao="maquina"]').click()
   await a.locator('[data-modo-opcao="normal"]').click()
   await a.getByRole('radio', { name: 'Brancas', exact: true }).click()
   await a.locator('[data-iniciar-partida]').click()

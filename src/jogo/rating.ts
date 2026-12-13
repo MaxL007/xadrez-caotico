@@ -34,3 +34,23 @@ export function variacaoDoRating(rating: number, adversario: number, pontos: num
 
 /** O rating como aparece: com "?" enquanto é provisório. */
 export const ratingNaTela = (rating: number, partidas: number) => `${rating}${partidas < PARTIDAS_PROVISORIAS ? '?' : ''}`
+
+/** O rating de quem joga: o valor e quantas ranqueadas já contaram (o perfil e a sala ranqueada trazem os dois). */
+export type RatingNaConta = { valor: number; partidas: number }
+
+/** O que a partida ranqueada fez com o rating, no fim: quanto cada cor tinha e quanto mudou, ou por que não contou. */
+export type RatingNoFim =
+  | { contou: true; antes: Record<'w' | 'b', number>; variacao: Record<'w' | 'b', number> }
+  | { contou: false; porque: 'poucos-lances' | 'mesma-dupla' }
+
+/** O rating de uma cor na partida ranqueada (null nas outras): o do começo e, depois do fim que contou, o novo. */
+export function ratingNaPartida(sala: { ratings?: Record<'w' | 'b', RatingNaConta> | null; rating?: RatingNoFim | null }, cor: 'w' | 'b'): string | null {
+  const comeco = sala.ratings?.[cor]
+  if (!comeco) return null
+  const fim = sala.rating
+  if (fim?.contou) return ratingNaTela(fim.antes[cor] + fim.variacao[cor], comeco.partidas + 1)
+  return ratingNaTela(comeco.valor, comeco.partidas)
+}
+
+/** A variação com o sinal: "+20", "−20", "±0". */
+export const variacaoNaTela = (variacao: number) => (variacao > 0 ? `+${variacao}` : variacao < 0 ? `−${-variacao}` : '±0')

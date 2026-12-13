@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { derivarChave } from '../conta/senha'
+import type { RatingNaConta } from '../jogo/rating'
 import type { Ritmo } from '../jogo/relogio'
 
 // Conversa com o servidor público do jogo, na Cloudflare. Quem não entrou numa conta joga contra a
@@ -198,6 +199,8 @@ export interface Perfil extends Jogador {
   entreVoces: Retrospecto
   /** As conquistas do amigo: as recebidas e quanto ele já contou de cada medida. */
   conquistas: { recebidas: string[]; contagem: Record<string, number> }
+  /** O rating das ranqueadas (o servidor de antes não manda). */
+  rating?: RatingNaConta
 }
 
 export const listarAmigos = () => pedir<Amigos>('GET', '/amigos')
@@ -350,6 +353,9 @@ export interface SalaNaLista {
   ritmo?: Ritmo | null
   /** Partida do adversário automático. */
   automatica?: boolean
+  /** Partida ranqueada (vale rating) e quanto o meu mudou nela (null: não contou). */
+  ranqueada?: boolean
+  minhaVariacao?: number | null
   atualizadaEm: number
 }
 
@@ -376,8 +382,8 @@ export const enderecoDaSala = (codigo: string) => `${API.replace(/^http/, 'ws')}
 
 // --- adversário automático, bloquear e denunciar ---------------------------------------------
 export type SituacaoNaFila = { estado: 'procurando' | 'fora' } | { estado: 'achou'; codigo: string; cor: 'w' | 'b' }
-/** Entra na fila do adversário automático (blitz no ritmo escolhido). */
-export const entrarNaFila = (ritmo: Ritmo) => pedir<SituacaoNaFila>('POST', '/fila', { ritmo })
+/** Entra na fila do adversário automático (blitz no ritmo escolhido): a ranqueada vale rating, a clássica não. */
+export const entrarNaFila = (ritmo: Ritmo, ranqueada: boolean) => pedir<SituacaoNaFila>('POST', '/fila', { ritmo, ranqueada })
 /** Continua na fila e diz se já achou alguém. */
 export const verFila = () => pedir<SituacaoNaFila>('GET', '/fila')
 export const sairDaFila = () => pedir('POST', '/fila/sair')

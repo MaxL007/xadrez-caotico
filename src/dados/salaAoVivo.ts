@@ -1,4 +1,5 @@
 import { enderecoDaSala } from './servidor'
+import type { RatingNaConta, RatingNoFim } from '../jogo/rating'
 import type { Ritmo } from '../jogo/relogio'
 
 // A conexão ao vivo com uma partida entre duas pessoas. Se a internet cair ela volta sozinha, e ao
@@ -41,6 +42,10 @@ export interface EstadoDaSala {
   vestimentaDoAdversario?: Record<string, Record<string, string>> | null
   /** O título que cada um escolheu mostrar embaixo do nome. */
   titulos?: Partial<Record<'w' | 'b', string | null>>
+  /** Partida ranqueada: o rating de cada um no começo e, no fim, o que ela fez com ele. */
+  ranqueada?: boolean
+  ratings?: Record<'w' | 'b', RatingNaConta> | null
+  rating?: RatingNoFim | null
 }
 
 export interface LanceDaSala {
@@ -57,7 +62,7 @@ export interface LanceDaSala {
 export interface AoReceberDaSala {
   estado: (estado: EstadoDaSala) => void
   lance: (lance: LanceDaSala) => void
-  fim: (resultado: ResultadoDaSala, motivo: string, relogio: RelogioDaSala | null) => void
+  fim: (resultado: ResultadoDaSala, motivo: string, relogio: RelogioDaSala | null, rating: RatingNoFim | null) => void
   presenca: (conectado: boolean) => void
   conexao: (ligada: boolean) => void
   /** O servidor recusou a entrada (sessão vencida, sem lugar na sala). */
@@ -102,7 +107,7 @@ export function abrirConexaoDaSala(codigo: string, token: string, ao: AoReceberD
       if (m.relogio) m.relogio.recebidoEm = Date.now()
       if (m.t === 'estado') ao.estado(m as EstadoDaSala)
       else if (m.t === 'lance') ao.lance(m as LanceDaSala)
-      else if (m.t === 'fim') ao.fim(m.resultado, m.motivo, m.relogio ?? null)
+      else if (m.t === 'fim') ao.fim(m.resultado, m.motivo, m.relogio ?? null, m.rating ?? null)
       else if (m.t === 'presenca') ao.presenca(m.adversarioConectado)
       else if (m.t === 'revanche') ao.revanche(m.codigo)
       else if (m.t === 'empate') ao.empate(m.de)

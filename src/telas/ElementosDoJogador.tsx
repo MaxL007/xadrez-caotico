@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Traduzir } from '../textos/idiomas'
 import { ANEL_DA_MOLDURA, imagemDoJogador } from '../conta/aparencia'
 import type { Jogador, Retrospecto } from '../dados/servidor'
+import { ratingNaTela, type RatingNaConta } from '../jogo/rating'
 
 // Peças que o perfil próprio e o perfil dos amigos têm em comum.
 
@@ -68,6 +69,21 @@ function Quadro({ rotulo, valor }: { rotulo: string; valor: number }) {
       <p className="text-lg font-semibold">{valor}</p>
       <p className="text-[0.65rem] text-[#c9b48a]">{rotulo}</p>
     </div>
+  )
+}
+
+/** O rating das ranqueadas, no perfil e no do amigo: só depois da primeira que contou (antes, todo mundo tem 1200). */
+export function RatingDoJogador({ t, rating }: { t: Traduzir; rating: RatingNaConta | undefined }) {
+  if (!rating || rating.partidas === 0) return null
+  return (
+    <p className="flex items-center gap-2 text-sm font-semibold" data-rating-do-perfil={ratingNaTela(rating.valor, rating.partidas)}>
+      <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 text-[#e6c675]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M7 3.5h10v5a5 5 0 0 1-10 0v-5Z" />
+        <path d="M7 5.5H4v1.5a3.5 3.5 0 0 0 3.6 3.5M17 5.5h3v1.5a3.5 3.5 0 0 1-3.6 3.5M12 13.5v3.5m-4 3.5h8l-1-3.5H9l-1 3.5Z" />
+      </svg>
+      {t('perfil.rating', { rating: ratingNaTela(rating.valor, rating.partidas) })}
+      <span className="text-xs font-medium text-[#c9b48a]">{t('perfil.ratingPartidas', { n: rating.partidas })}</span>
+    </p>
   )
 }
 

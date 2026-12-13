@@ -4,6 +4,7 @@ import { reflexoDoAmbiente } from './cena/reflexoDoAmbiente'
 import type { Traduzir } from '../textos/idiomas'
 import { desenhoDosPaineis } from '../jogo/configXadrez'
 import { Oticoin } from '../telas/ElementosDoJogador'
+import { PARTIDAS_POR_DUPLA_POR_DIA, variacaoNaTela, type RatingNoFim } from '../jogo/rating'
 
 // O fim da partida no centro da tela. Na vitória, uma taça 3D com "Vitória" embaixo; na derrota e no empate, só a
 // palavra. A taça tem renderizador próprio, na resolução da tela e com fundo transparente: não mexe na qualidade do
@@ -146,6 +147,7 @@ export function ResultadoDaPartida({
   premio = 0,
   aReceber = false,
   semPremio = null,
+  rating = null,
   onNovoJogo,
   onFechar,
 }: {
@@ -159,6 +161,8 @@ export function ResultadoDaPartida({
   /** A vitória não paga: as recompensas da hora já foram usadas, e voltam a pagar em `liberaEm` (hora deste aparelho);
    * ou a partida começou sem o servidor saber (`semBilhete`). */
   semPremio?: { limite: number; liberaEm: number } | { semBilhete: true } | null
+  /** Na partida ranqueada, o que ela fez com o rating de quem joga (a cor dele). */
+  rating?: { fim: RatingNoFim; cor: 'w' | 'b' } | null
   onNovoJogo: () => void
   onFechar: () => void
 }) {
@@ -210,6 +214,7 @@ export function ResultadoDaPartida({
                 })}
           </p>
         )}
+        {rating && <RatingNoResultado t={t} fim={rating.fim} cor={rating.cor} />}
         <p className="mt-1 max-w-[18rem] text-center text-xs font-medium text-[#f5e6c8] [text-shadow:0_2px_8px_rgba(0,0,0,0.9)]">{detalhe}</p>
         <button
           type="button"
@@ -220,5 +225,23 @@ export function ResultadoDaPartida({
         </button>
       </div>
     </div>
+  )
+}
+
+/** O rating depois da ranqueada: de quanto a quanto (verde se subiu, vermelho se desceu), ou por que não contou. */
+function RatingNoResultado({ t, fim, cor }: { t: Traduzir; fim: RatingNoFim; cor: 'w' | 'b' }) {
+  const variacao = fim.contou ? fim.variacao[cor] : 0
+  const tom = !fim.contou || variacao === 0 ? 'text-[#e6c675]' : variacao > 0 ? 'text-emerald-300' : 'text-rose-300'
+  return (
+    <p
+      className={`mt-1 max-w-[18rem] rounded-xl bg-[#1c120a]/80 px-3 py-1 text-center text-xs font-bold shadow ${tom}`}
+      data-rating-no-fim={fim.contou ? variacaoNaTela(variacao) : fim.porque}
+    >
+      {fim.contou
+        ? t('rating.mudou', { antes: fim.antes[cor], depois: fim.antes[cor] + variacao, variacao: variacaoNaTela(variacao) })
+        : fim.porque === 'poucos-lances'
+          ? t('rating.poucosLances')
+          : t('rating.mesmaDupla', { n: PARTIDAS_POR_DUPLA_POR_DIA })}
+    </p>
   )
 }

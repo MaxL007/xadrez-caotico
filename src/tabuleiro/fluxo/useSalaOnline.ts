@@ -80,13 +80,14 @@ export function useSalaOnline({
         if (lance.relogio && atual?.estado) atual.estado = { ...atual.estado, relogio: lance.relogio }
         acoesRef.current?.receberLanceDaSala(lance)
       },
-      fim(resultado, motivo, relogio) {
+      fim(resultado, motivo, relogio, rating) {
         if (salaRef.current?.conexao !== conexao) return
         setEmpate(null)
         const atual = salaRef.current
         if (relogio && atual.estado) atual.estado = { ...atual.estado, relogio }
+        if (rating && atual.estado) atual.estado = { ...atual.estado, rating }
         acoesRef.current?.receberFimDaSala(resultado, motivo)
-        setSala((atual) => atual && { ...atual, status: 'fim', resultado, motivo })
+        setSala((atual) => atual && { ...atual, status: 'fim', resultado, motivo, ...(rating ? { rating } : {}) })
       },
       presenca(adversarioConectado) {
         const atual = salaRef.current

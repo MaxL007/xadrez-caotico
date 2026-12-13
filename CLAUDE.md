@@ -46,7 +46,7 @@ As pastas de `src` são por função:
     `lutaSemArma.ts` (socos e chute), `nocaute.ts` (a vítima jogada pela força), `lancaDoCavalo.ts` (a estocada da
     lança), `martelosDoJuizo.ts` (os Martelos do Juízo da torre) e as habilidades (`habilidades.ts`, com um módulo pra cada uma que tem pose própria).
 - `telas/`: `MenuXadrez.tsx` (tela inicial, painéis e a pergunta do nível), `PasseioInicial.tsx` (o passeio da primeira vez),
-  `PainelPrivacidade.tsx` (texto em `textos/privacidade.ts`), `AdversarioAutomatico.tsx`, `PainelConta.tsx`, `PainelAmigos.tsx`, `PainelPerfil.tsx`,
+  `PainelPrivacidade.tsx` (texto em `textos/privacidade.ts`), `PainelConta.tsx`, `PainelAmigos.tsx`, `PainelPerfil.tsx`,
   `PainelConquistas.tsx`, `PainelLoja.tsx`, `PainelPersonalizacao.tsx`, `QrCode.tsx` e `ui/`. `ElementosDoJogador.tsx`
   tem o avatar com moldura, o ID e o placar que amigos e perfil dividem.
 - `conta/`: `senha.ts` (PBKDF2 no aparelho; a fórmula do sal não pode mudar sem migrar as contas), `personalizacao.ts`,
@@ -55,11 +55,11 @@ As pastas de `src` são por função:
   `minhaAparencia.ts` (o avatar e a moldura da conta, pro cartão da tela inicial).
 - `dados/`: `db.ts` (salva primeiro no aparelho, IndexedDB com um banco por conta, e depois na nuvem, com fila),
   `servidor.ts` (chamadas ao servidor e sessão), `salaAoVivo.ts` (WebSocket da partida, com reconexão; o token vai como
-  subprotocolo) e os repositórios das partidas e do aprendizado.
-- `jogo/` (regras, a máquina, `mestre.ts` com o Stockfish, o livro de aberturas e as configurações), `som/sons.ts`,
+  subprotocolo), `procuraOnline.ts` (a busca de adversário online) e os repositórios das partidas e do aprendizado.
+- `jogo/` (regras, a máquina, `mestre.ts` com o Stockfish, o livro de aberturas, `rating.ts` e as configurações), `som/sons.ts`,
   `textos/idiomas.ts` (e `maiusculas.ts`) e `app/`
-  (`aplicativo.ts`, o jogo instalado como aplicativo: service worker, instalar, versão nova; `registroDeErros.ts`; e
-  utilidades).
+  (`aplicativo.ts`, o jogo instalado como aplicativo: service worker, instalar, versão nova; `registroDeErros.ts`;
+  `modoAvancado.ts`, o que está pronto mas trancado; e utilidades).
 - `worker/src/index.ts` (rotas), `conta.ts` (senhas e limites), `sala.ts` (Durable Object, o árbitro).
 - A maiúscula vai no começo de cada texto e de cada frase; o resto segue as regras normais (pedido do usuário, 11/12, no
   lugar da maiúscula em toda palavra de 9/12): "Novo jogo", "Criar uma conta", "Metamorfo". `comMaiusculas`
@@ -1548,14 +1548,46 @@ sem interface). Os .fbx e o .blend ficam só nesta máquina e não vão pro git.
   partida (`vestimentaDaMaquina`, em `xadrezRepo.ts`): continuando a partida, a máquina veste o mesmo. Vai em
   `vestimenta.adversario` (só com partida aberta e sem sala), então as capturas da máquina usam a habilidade sorteada.
   As partidas de antes e as de teste (`carregarTeste`) ficam sem nada.
-- Adversário automático (`POST/GET /fila`, tabela `fila`): fora da aba Amigos desde 26/11 (pedido do usuário: um modo
-  pra um momento mais avançado). Só aparece com `?avancado=1` no endereço (`modoAvancado` em `PainelAmigos.tsx`), que
-  é o que `testar-adversario-automatico` usa; pra voltar a oferecer, `modoAvancado` devolve true. O servidor continua
-  igual. Só blitz. O aparelho pergunta a cada 2,5 s; o
+- Adversário automático (`POST/GET /fila`, tabela `fila`): a busca online, na escolha do novo jogo (ver "A busca online
+  e o rating"). Só blitz. O aparelho pergunta a cada 2,5 s (`dados/procuraOnline.ts`); o
   par é reservado numa transação só (os dois lugares juntos) e a sala nasce antes de a fila mostrar o código. Quem
   bloqueou (ou foi bloqueado) não se encontra (tabela `bloqueios`); bloquear também desfaz a amizade e faz os convites
   responderem como se a pessoa não existisse. Denúncias (`POST /salas/:codigo/denunciar`, tabela `denuncias`, uma por
   pessoa em cada sala) se leem pelo wrangler. O id de ninguém sai do servidor: bloquear e denunciar vão pela sala.
+
+## A busca online e o rating
+
+Pedido do usuário, 13/12: deixar pronto pra quando a busca de adversário online abrir. A partida contra alguém
+aleatório tem dois modos, a ranqueada (vale rating, como um ranking) e a clássica (não vale); um rating só por enquanto,
+pra todos os ritmos.
+
+- A escolha do novo jogo (`EscolhaDoNovoJogo.tsx`) começa por "Adversário": Máquina, Ranqueada e Clássica
+  (`data-adversario-opcao`, lembrado em `config.adversario`). As duas online aparecem pra todos, trancadas com o cadeado
+  (`data-trancada`, `aria-disabled`, "Em breve"): tocar só mostra o aviso (`data-aviso-do-cadeado`) e a máquina continua
+  escolhida. Abrem com `?avancado=1` no endereço (`modoAvancado`, em `app/modoAvancado.ts`), que é o que os testes
+  usam; pra abrir a todos, ela devolve true. Antes (26/11), a busca ficava escondida na aba Amigos, e saiu de lá.
+- Online, a escolha mostra só o ritmo da blitz (`data-ritmo-automatico`, o mesmo `config.ritmo` da blitz contra a
+  máquina), a explicação do modo e, na ranqueada, o meu rating (`data-meu-rating`, do `/perfil`); as cores são
+  sorteadas. O botão vira "Procurar adversário" (`data-procurar`, precisa da conta), e a procura fica no lugar dele com o
+  Parar (`data-procurando`) até achar: a escolha fecha e a partida abre (`abrirSala`). Sair da escolha tira da fila.
+- O rating (`src/jogo/rating.ts`, que o servidor também importa) é o Elo da FIDE: todo mundo começa em 1200, nunca
+  desce de 100, K 40 nas 30 primeiras ranqueadas, depois 20, e 10 a partir de 2400. Nas 10 primeiras aparece como
+  provisório ("1200?", `ratingNaTela`).
+- A fila separa os modos (`fila.ranqueada`, migração 0024; sem o campo, o site antigo, é clássica). A ranqueada junta o
+  rating mais perto dentro de uma faixa que alarga com a espera de quem pergunta: 150, mais 100 a cada 10 s, e qualquer
+  um depois de 60 s (`faixaDoRating`). A sala guarda o rating de cada um no começo (`ratings`, também em `salas`).
+- A sala conta o rating no fim (`contarORating`, em sala.ts), com o rating de agora do banco, e grava a partida e os
+  dois ratings no mesmo lote. Não conta (o fim diz por quê, `rating.porque`): com menos de 2 lances, a partida
+  abandonada (`poucos-lances`), e a 4ª ranqueada da mesma dupla em 24 h (`mesma-dupla`, contra duas contas da mesma
+  pessoa inflando uma delas). A clássica, a amistosa e a máquina não mexem no rating.
+- Na partida: o rating ao lado do meu nome na placa (`data-meu-rating-na-partida`) e do nome do outro no "Contra"
+  (`data-rating-do-adversario`); no fim, de quanto a quanto (verde se subiu, vermelho se desceu) ou por que não contou
+  (`data-rating-no-fim`). O Perfil e o perfil do amigo mostram o rating depois da primeira ranqueada que contou
+  (`RatingDoJogador`), e o histórico diz "Ranqueada +20" (`/salas` traz `ranqueada` e `minhaVariacao`).
+- Testes: `testar-servidor` confere os modos separados, o ±20 entre dois de 1200, a abandonada e o rating no perfil e
+  na lista; `testar-adversario-automatico`, o cadeado, os modos na tela, o rating na partida e a que não contou (lá o
+  primeiro lance tem só 2 s, no relógio acelerado). A fila e a conta também foram conferidas fora do navegador, com o
+  D1 no SQLite do node: a faixa, o mais perto, o limite da dupla e o 1800 que perde pro 1200 (−39).
 
 ## O golpe que pesa
 
