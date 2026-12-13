@@ -36,28 +36,12 @@
       #carregamento.saindo { opacity: 0; pointer-events: none; }
       #carregamento .palco {
         --largura: min(94vw, 720px, 89.6vh);
-        position: relative; width: var(--largura); height: calc(var(--largura) * 0.625);
-        animation: tremorDoChoque 2.8s linear infinite;
+        position: relative; width: var(--largura); height: calc(var(--largura) * 0.625); overflow: hidden;
       }
-      #carregamento .palco > * { position: absolute; overflow: visible; }
-      #carregamento .chao { inset: 0; width: 100%; height: 100%; }
-      #carregamento .brilho { border-radius: 50%; animation: brilhoDoLado 2.8s ease-in-out infinite; }
-      #carregamento .respira { animation: respira 1.9s ease-in-out infinite alternate; }
-      #carregamento .lutador.b { animation: ataqueDasBrancas 2.8s infinite; }
-      #carregamento .lutador.p { animation: ataqueDasPretas 2.8s infinite; }
-      #carregamento .lutador svg { display: block; width: 100%; height: 100%; overflow: visible; animation: emDois 0.17s steps(1) infinite; }
-      #carregamento .riscos { animation: riscos 2.8s linear infinite; }
-      #carregamento .clarao {
-        border-radius: 50%; animation: clarao 2.8s ease-out infinite;
-        background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0, rgba(255, 236, 178, 0.75) 16%, rgba(230, 198, 117, 0.28) 38%, rgba(230, 198, 117, 0) 68%);
-      }
-      #carregamento .onda {
-        border-radius: 50%; border: 3px solid rgba(255, 242, 205, 0.9); box-shadow: 0 0 14px rgba(255, 214, 140, 0.8);
-        animation: onda 2.8s ease-out infinite;
-      }
-      #carregamento .faiscas { animation: faiscas 2.8s ease-out infinite; }
-      #carregamento .atrito { animation: atrito 2.8s linear infinite; }
-      #carregamento .atrito svg { width: 100%; height: 100%; overflow: visible; animation: piscar 0.12s steps(1) infinite; }
+      #carregamento .cena { position: absolute; left: 0; top: 0; width: 640px; height: 400px; transform-origin: 0 0; }
+      #carregamento .cena div { position: absolute; transform-origin: 0 0; }
+      #carregamento .cena svg { position: absolute; display: block; overflow: visible; }
+      #carregamento .espelho { transform: scaleX(-1); transform-origin: 320px 0 !important; }
       #carregamento .titulo {
         margin-top: 4px; font-size: clamp(22px, 5.2vw, 34px); font-weight: 800; color: #e6c675; letter-spacing: 0.01em;
         text-shadow: 0 2px 14px rgba(230, 198, 117, 0.35);
@@ -81,61 +65,6 @@
         font: inherit; font-weight: 700; color: #1c120a; background: linear-gradient(#f2d98a, #c9a24a); border: 0;
         border-radius: 10px; padding: 8px 18px; cursor: pointer;
       }
-      /* menos movimento (o pedido do sistema ou o do jogo): as peças paradas no choque, sem tremer */
-      #carregamento.calmo .palco, #carregamento.calmo .palco *, #carregamento.calmo .lutador svg { animation: none !important; }
-      #carregamento.calmo .clarao { opacity: 0.45; }
-      #carregamento.calmo .onda, #carregamento.calmo .riscos, #carregamento.calmo .atrito, #carregamento.calmo .faiscas { opacity: 0; }
-
-      /* a luta, em 2,8 s: guarda, recua carregando, avança de uma vez, o choque das lâminas, a força de um contra o outro
-         tremendo, o empurrão de volta pra guarda */
-      @keyframes ataqueDasBrancas {
-        0%, 20% { transform: translateX(-29.6%) rotate(0deg); }
-        33% { transform: translateX(-35%) rotate(-5deg); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
-        40% { transform: translateX(0) rotate(4deg); }
-        43%, 66% { transform: translateX(0) rotate(0deg); }
-        77% { transform: translateX(-32%) rotate(-3deg); animation-timing-function: ease-out; }
-        86%, 100% { transform: translateX(-29.6%) rotate(0deg); }
-      }
-      @keyframes ataqueDasPretas {
-        0%, 20% { transform: translateX(29.6%) rotate(0deg); }
-        33% { transform: translateX(35%) rotate(5deg); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
-        40% { transform: translateX(0) rotate(-4deg); }
-        43%, 66% { transform: translateX(0) rotate(0deg); }
-        77% { transform: translateX(32%) rotate(3deg); animation-timing-function: ease-out; }
-        86%, 100% { transform: translateX(29.6%) rotate(0deg); }
-      }
-      /* parado, tremendo "em dois", como as poses paradas das lutas do jogo */
-      @keyframes emDois { 0% { transform: translate(0.35%, 0); } 50% { transform: translate(-0.35%, 0.25%); } }
-      @keyframes piscar { 0% { opacity: 1; } 50% { opacity: 0.25; } }
-      @keyframes respira { from { transform: translateY(0); } to { transform: translateY(-1.6%); } }
-      @keyframes tremorDoChoque {
-        0%, 40% { transform: translate(0, 0); }
-        41% { transform: translate(0.6%, -0.5%); }
-        42.5% { transform: translate(-0.6%, 0.5%); }
-        44% { transform: translate(0.35%, 0.3%); }
-        46%, 100% { transform: translate(0, 0); }
-      }
-      @keyframes clarao {
-        0%, 39% { opacity: 0; transform: scale(0.3); }
-        41% { opacity: 1; transform: scale(1); }
-        52% { opacity: 0.45; transform: scale(1.12); }
-        64% { opacity: 0.3; transform: scale(1.05); }
-        74%, 100% { opacity: 0; transform: scale(1.3); }
-      }
-      @keyframes onda {
-        0%, 40% { opacity: 0; transform: scale(0.2); }
-        41% { opacity: 1; transform: scale(0.45); }
-        60%, 100% { opacity: 0; transform: scale(3.4); }
-      }
-      @keyframes faiscas {
-        0%, 40% { opacity: 0; transform: scale(0.3) rotate(0deg); }
-        41% { opacity: 1; transform: scale(0.75) rotate(0deg); }
-        52% { opacity: 0.8; transform: scale(1.4) rotate(8deg); }
-        58%, 100% { opacity: 0; transform: scale(1.65) rotate(10deg); }
-      }
-      @keyframes atrito { 0%, 46% { opacity: 0; } 49%, 64% { opacity: 1; } 69%, 100% { opacity: 0; } }
-      @keyframes riscos { 0%, 32% { opacity: 0; } 35%, 40% { opacity: 0.9; } 45%, 100% { opacity: 0; } }
-      @keyframes brilhoDoLado { 0%, 38% { opacity: 0.4; } 42% { opacity: 0.95; } 70% { opacity: 0.6; } 100% { opacity: 0.4; } }
     </style>
   </head>
   <body>
@@ -194,188 +123,869 @@
         } catch (e) {}
         if (calmo) raiz.classList.add('calmo')
 
-        // ---- o desenho: as peças do jogo de lado, viradas pra direita, com os pés em (0, 0) ----
-        // as cores de cada lado: o corpo, o detalhe, a cabeça e o brilho (as brancas com o azul, as pretas com o vermelho)
-        var ESCURO = { b: '#9aa0ab', p: '#0b0b0e' }
-        var MEDIO = { b: '#c9cdd5', p: '#2c2c33' }
-        var BRILHO = { b: '#9cc0ff', p: '#ff5a52' }
+        // o navegador automático dos testes não espera os modelos nem a preparação (como o passeio, que ele não vê), e nem
+        // monta a luta: sem placa de vídeo, as animações pesariam no processo da placa simulada
+        var automatico = navigator.webdriver && !window.__comCarregamento
+        var chamarTropas = function () {}
+        var pararLuta = function () {}
+        if (!automatico) (function () {
+        // ---- a luta: as peças do jogo de perfil (como os modelos, de lado), cada uma montada em partes ----
+        // Cada parte é um elemento da página com o desenho dela, girando no próprio eixo (o quadril, o ombro, a mão): tudo
+        // o que anda é transform e opacity, e o navegador anima fora da linha principal, então a luta continua lisa
+        // enquanto o jogo prepara os efeitos (que travam a página por instantes). A cena tem 640 × 400 e é escalada pro
+        // tamanho do palco; as pretas ficam num espelho, então toda luta é escrita como se as duas viessem da esquerda.
         var NS = 'http://www.w3.org/2000/svg'
-        function linear(id, cores, vertical) {
-          return '<linearGradient id="' + id + '" x1="0" y1="0" x2="' + (vertical ? 0 : 1) + '" y2="' + (vertical ? 1 : 0) + '">' +
-            cores.map(function (c, i) { return '<stop offset="' + i / (cores.length - 1) + '" stop-color="' + c + '"/>' }).join('') + '</linearGradient>'
-        }
-        function radial(id, cores) {
-          return '<radialGradient id="' + id + '" cx="0.36" cy="0.3" r="0.78">' +
-            cores.map(function (c, i) { return '<stop offset="' + i / (cores.length - 1) + '" stop-color="' + c + '"/>' }).join('') + '</radialGradient>'
-        }
-        var DEFS =
-          linear('cdb', ['#ffffff', '#d9dce2', '#8f95a1']) + linear('cdp', ['#5a5a64', '#26262c', '#060607']) +
-          linear('ddb', ['#86aaff', '#2a5bd6', '#163579']) + linear('ddp', ['#ff7a72', '#cc1f27', '#5e0a0d']) +
-          radial('hdb', ['#ffffff', '#d3d7de', '#7b818c']) + radial('hdp', ['#80808a', '#26262b', '#000000']) +
-          linear('lamina', ['#ffffff', '#cfd7e2', '#7d8796'], true) + linear('ouro', ['#fff0b8', '#e0b24a', '#8a6414'], true)
-        function sombra(rx) {
-          return '<ellipse cx="0" cy="1" rx="' + rx + '" ry="' + rx * 0.17 + '" fill="#000" opacity="0.5"/>'
-        }
-        function perna(d, cor, largura) {
-          return '<path d="' + d + '" stroke="' + cor + '" stroke-width="' + (largura || 13) + '" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
-        }
-        // o peão de katana, na base de luta, a lâmina erguida pra frente
-        function peao(f) {
-          var e = ESCURO[f], m = MEDIO[f]
-          return sombra(46) +
-            perna('M-6 -50 L-22 -25 L-34 -3', e) + '<ellipse cx="-38" cy="-3" rx="11" ry="4.5" fill="' + e + '"/>' +
-            perna('M-18 -98 L30 -80', e, 9) +
-            '<circle cx="-17" cy="-100" r="10" fill="url(#dd' + f + ')"/>' +
-            '<rect x="-22" y="-110" width="42" height="66" rx="9" fill="url(#cd' + f + ')"/>' +
-            '<rect x="-22" y="-56" width="42" height="7" fill="url(#dd' + f + ')"/>' +
-            '<ellipse cx="-1" cy="-110" rx="21" ry="5" fill="' + m + '"/>' +
-            perna('M8 -50 L24 -28 L28 -3', m) + '<ellipse cx="33" cy="-3" rx="11" ry="4.5" fill="' + e + '"/>' +
-            '<circle cx="1" cy="-132" r="20" fill="url(#hd' + f + ')"/>' +
-            '<path d="M3 -186 L-12 -149 Q2 -143 17 -149 Z" fill="url(#dd' + f + ')" transform="rotate(10 2 -148)"/>' +
-            '<ellipse cx="15" cy="-133" rx="3.4" ry="1.9" fill="' + BRILHO[f] + '"/>' +
-            '<path d="M52 -94 Q93 -128 131 -164" stroke="url(#lamina)" stroke-width="5" fill="none" stroke-linecap="round"/>' +
-            '<path d="M54 -96 Q94 -130 129 -162" stroke="#ffffff" stroke-width="1.3" fill="none" opacity="0.85"/>' +
-            '<ellipse cx="51" cy="-92" rx="3.6" ry="8.5" fill="url(#ouro)" transform="rotate(48 51 -92)"/>' +
-            '<path d="M33 -77 L49 -90" stroke="#1b120c" stroke-width="7" stroke-linecap="round"/>' +
-            '<path d="M34 -78 L48 -89" stroke="#5a4129" stroke-width="7" stroke-dasharray="2.5 2.5"/>' +
-            perna('M14 -98 Q30 -88 38 -82', m, 10) +
-            '<circle cx="15" cy="-100" r="12" fill="url(#dd' + f + ')"/>' +
-            '<circle cx="36" cy="-80" r="5.5" fill="' + m + '"/><circle cx="45" cy="-87" r="5.5" fill="' + m + '"/>'
-        }
-        // o cavalo: o cavaleiro montado, com a lança apontada pro outro lado
-        function cavalo(f) {
-          var e = ESCURO[f], m = MEDIO[f]
-          return sombra(52) +
-            perna('M-42 -66 Q-60 -58 -55 -32', 'url(#dd' + f + ')', 7) +
-            perna('M-28 -46 L-32 -3', e, 10) + perna('M22 -46 L28 -3', e, 10) +
-            '<rect x="-46" y="-80" width="82" height="38" rx="15" fill="url(#cd' + f + ')"/>' +
-            perna('M-18 -46 L-20 -3', m, 10) + perna('M30 -48 L40 -25 L36 -3', m, 10) +
-            '<path d="M18 -74 L28 -116 Q32 -127 43 -125 L66 -108 Q71 -101 64 -97 L48 -97 L44 -86 L38 -66 Z" fill="url(#cd' + f + ')"/>' +
-            '<path d="M24 -100 L13 -101 L22 -92 Z M28 -112 L17 -115 L25 -104 Z M34 -122 L26 -130 L37 -124 Z" fill="url(#dd' + f + ')"/>' +
-            '<path d="M40 -126 L39 -138 L47 -127 Z" fill="' + m + '"/>' +
-            '<circle cx="52" cy="-112" r="2.6" fill="' + BRILHO[f] + '"/>' +
-            '<rect x="-17" y="-87" width="32" height="9" rx="3" fill="url(#dd' + f + ')"/>' +
-            '<rect x="-14" y="-124" width="26" height="40" rx="7" fill="url(#cd' + f + ')"/>' +
-            '<circle cx="-1" cy="-138" r="14" fill="url(#hd' + f + ')"/>' +
-            '<path d="M1 -174 L-9 -148 Q1 -144 12 -148 Z" fill="url(#dd' + f + ')" transform="rotate(8 1 -148)"/>' +
-            perna('M-22 -94 L118 -116', e, 4) +
-            '<path d="M134 -119 L115 -111 L113 -122 Z" fill="url(#lamina)"/>' +
-            '<circle cx="9" cy="-118" r="8" fill="url(#dd' + f + ')"/>' +
-            '<circle cx="18" cy="-104" r="4.6" fill="' + m + '"/>'
-        }
-        // a torre: a marreta nas costas, as ombreiras quadradas, o visor aceso e a coroa de ameias
-        function torre(f) {
-          var e = ESCURO[f], m = MEDIO[f]
-          return sombra(44) +
-            perna('M-30 -40 L4 -166', e, 6) +
-            '<rect x="-14" y="-184" width="36" height="22" rx="3" fill="url(#cd' + f + ')" transform="rotate(-16 4 -173)"/>' +
-            perna('M-12 -42 L-14 -3', e, 14) + perna('M12 -42 L16 -3', m, 14) +
-            '<rect x="-26" y="-104" width="52" height="66" rx="8" fill="url(#cd' + f + ')"/>' +
-            '<rect x="-26" y="-50" width="52" height="7" fill="url(#dd' + f + ')"/>' +
-            perna('M-31 -92 L-35 -52', m, 11) + perna('M31 -92 L37 -54', m, 11) +
-            '<rect x="-41" y="-109" width="19" height="15" rx="2" fill="url(#dd' + f + ')"/>' +
-            '<rect x="22" y="-109" width="19" height="15" rx="2" fill="url(#dd' + f + ')"/>' +
-            '<circle cx="0" cy="-122" r="19" fill="url(#hd' + f + ')"/>' +
-            '<rect x="2" y="-126" width="15" height="4.5" rx="2" fill="' + BRILHO[f] + '"/>' +
-            '<path d="M-21 -134 V-154 H-12 V-146 H-4 V-154 H4 V-146 H12 V-154 H21 V-134 Z" fill="url(#dd' + f + ')"/>'
-        }
-
+        var LARG = 640, ALT = 400, CHAO = 352, CICLO = 12
         var palco = raiz.querySelector('.palco')
-        var L = 640, A = 400
-        function pct(v, total) { return (v / total) * 100 + '%' }
-        // um desenho no palco: o ponto (0, 0) dele vai em (x, y) do palco, no tamanho `s`; as pretas viram de lado
-        function pecaNoPalco(classe, desenho, f, caixa, x, y, s) {
-          var minX = f === 'p' ? -(caixa[0] + caixa[2]) : caixa[0]
+        function div(pai, x, y, classe) {
           var el = document.createElement('div')
-          el.className = classe + ' ' + f
-          el.style.left = pct(x + minX * s, L)
-          el.style.top = pct(y + caixa[1] * s, A)
-          el.style.width = pct(caixa[2] * s, L)
-          el.style.height = pct(caixa[3] * s, A)
-          el.style.transformOrigin = pct(-minX, caixa[2]) + ' ' + pct(-caixa[1], caixa[3])
-          el.innerHTML = '<svg viewBox="' + [minX, caixa[1], caixa[2], caixa[3]].join(' ') + '" width="100%" height="100%" style="overflow:visible;display:block">' +
-            (f === 'p' ? '<g transform="scale(-1 1)">' + desenho(f) + '</g>' : desenho(f)) + '</svg>'
-          palco.appendChild(el)
+          if (classe) el.className = classe
+          el.style.left = x + 'px'
+          el.style.top = y + 'px'
+          pai.appendChild(el)
           return el
         }
-        function caixaNoPalco(classe, cx, cy, largura, altura, html) {
-          var el = document.createElement('div')
-          el.className = classe
-          el.style.left = pct(cx - largura / 2, L)
-          el.style.top = pct(cy - altura / 2, A)
-          el.style.width = pct(largura, L)
-          el.style.height = pct(altura, A)
-          if (html) el.innerHTML = html
-          palco.appendChild(el)
+        // o desenho de uma parte, com a origem (o eixo dela) no canto do elemento: caixa = [x, y, largura, altura]
+        function desenho(pai, svg, caixa) {
+          var el = div(pai, 0, 0)
+          el.innerHTML = '<svg viewBox="' + caixa.join(' ') + '" width="' + caixa[2] + '" height="' + caixa[3] + '" style="left:' + caixa[0] + 'px;top:' + caixa[1] + 'px">' + svg + '</svg>'
           return el
+        }
+        var cena = div(palco, 0, 0, 'cena')
+        function escalar() {
+          cena.style.transform = 'scale(' + (palco.clientWidth / LARG).toFixed(4) + ')'
+        }
+        escalar()
+        addEventListener('resize', escalar)
+        pararLuta = function () { removeEventListener('resize', escalar) }
+
+        // as cores dos modelos (materiaisPorFaccao): o aço claro com o azul e o brilho ciano; o aço escuro com o vermelho
+        function mudar(hex, k) {
+          var n = parseInt(hex.slice(1), 16)
+          var c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k))) })
+          return '#' + c.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16) }).join('')
+        }
+        var COR = {
+          b: { a: '#dfe3ea', d: '#2a4d8f', g: '#8fe3ff', luz: '#4f86ff', borda: '' },
+          p: { a: '#2c2d33', d: '#8a2222', g: '#ff7a5c', luz: '#ff3b2e', borda: ' stroke="#ff7a5c" stroke-opacity="0.32" stroke-width="1.1"' },
+        }
+        var OURO = '#e0b93d'
+        function paradas(cores) {
+          return cores.map(function (c, i) {
+            var cor = c.split('@')
+            return '<stop offset="' + (cor[2] || i / (cores.length - 1)) + '" stop-color="' + cor[0] + '"' + (cor[1] ? ' stop-opacity="' + cor[1] + '"' : '') + '/>'
+          }).join('')
+        }
+        function cilindro(id, base) {
+          return '<linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="0">' + paradas([mudar(base, 1.06), mudar(base, 1.35) + '@@0.3', base + '@@0.62', mudar(base, 0.45)]) + '</linearGradient>'
+        }
+        function esfera(id, base) {
+          return '<radialGradient id="' + id + '" cx="0.36" cy="0.3" r="0.78">' + paradas([mudar(base, 1.45), base + '@@0.48', mudar(base, 0.4)]) + '</radialGradient>'
+        }
+        function brilho(id, cor) {
+          return '<radialGradient id="' + id + '" cx="0.5" cy="0.5" r="0.5">' + paradas([cor + '@0.85', cor + '@0.35@0.4', cor + '@0']) + '</radialGradient>'
+        }
+        var DEFS = ''
+        ;['b', 'p'].forEach(function (f) {
+          var c = COR[f]
+          // as partes de longe (o braço e a perna do outro lado) um pouco mais escuras
+          ;[['', 1], ['l', 0.68]].forEach(function (v) {
+            DEFS += cilindro('ca' + f + v[0], mudar(c.a, v[1])) + cilindro('cd' + f + v[0], mudar(c.d, v[1])) +
+              esfera('ea' + f + v[0], mudar(c.a, v[1])) + esfera('ed' + f + v[0], mudar(c.d, v[1]))
+          })
+          DEFS += '<radialGradient id="eg' + f + '" cx="0.4" cy="0.35" r="0.7">' + paradas(['#ffffff', c.g + '@@0.5', mudar(c.g, 0.6)]) + '</radialGradient>' +
+            brilho('gl' + f, c.g) + brilho('luz' + f, c.luz)
+        })
+        DEFS += cilindro('ouro', OURO) + esfera('eo', OURO) +
+          '<linearGradient id="lam" x1="0" y1="0" x2="0" y2="1">' + paradas(['#ffffff', '#d5dde8', '#7d8796']) + '</linearGradient>' +
+          '<radialGradient id="clarao" cx="0.5" cy="0.5" r="0.5">' + paradas(['#ffffff@1', '#fff1c4@0.8@0.16', '#e6c675@0.3@0.4', '#e6c675@0@0.72', '#e6c675@0']) + '</radialGradient>' +
+          '<radialGradient id="poeira" cx="0.5" cy="0.5" r="0.5">' + paradas(['#b39470@0.75', '#8a6d4c@0.4@0.55', '#6b5139@0']) + '</radialGradient>'
+        var u = function (id) { return 'url(#' + id + ')' }
+
+        // ---- as partes, cada uma no espaço dela: o eixo na origem, a frente em +x, pra baixo +y ----
+        function perna(f, longe) {
+          var l = longe ? 'l' : '', b = longe ? '' : COR[f].borda
+          return '<rect x="-8" y="-5" width="16" height="37" rx="7" fill="' + u('ca' + f + l) + '"' + b + '/>' +
+            '<rect x="-7.5" y="27" width="15" height="31" rx="6.5" fill="' + u('ca' + f + l) + '"' + b + '/>' +
+            '<rect x="-9" y="55" width="25" height="11" rx="4" fill="' + u('ca' + f + l) + '"' + b + '/>'
+        }
+        function braco(tipo, f, longe) {
+          var l = longe ? 'l' : '', b = longe ? '' : COR[f].borda
+          var ombro = tipo === 'torre'
+            ? '<circle cx="0" cy="3" r="8" fill="' + u('ed' + f + l) + '"/><rect x="-12.5" y="-9" width="25" height="13" rx="2.5" fill="' + u('cd' + f + l) + '"' + b + '/>'
+            : '<circle cx="0" cy="0" r="9" fill="' + u('ed' + f + l) + '"' + b + '/>'
+          return '<rect x="-5.5" y="0" width="11" height="44" rx="5" fill="' + u('ca' + f + l) + '"' + b + '/>' +
+            '<rect x="-6.5" y="41" width="13" height="13" rx="3.5" fill="' + u('ca' + f + l) + '"' + b + '/>' + ombro
+        }
+        // o punho fechado em volta do cabo, por cima da arma
+        function punho(f) {
+          return '<rect x="-6.5" y="-6.5" width="13" height="13" rx="3.5" fill="' + u('ca' + f) + '"' + COR[f].borda + '/>'
+        }
+        function chapeuDeCone(f, x, y, raio, altura) {
+          return '<path d="M' + (x - raio) + ' ' + y + ' L' + (x + raio) + ' ' + y + ' L' + (x + 1) + ' ' + (y - altura) + ' Z" fill="' + u('cd' + f) + '"' + COR[f].borda + '/>' +
+            '<ellipse cx="' + x + '" cy="' + y + '" rx="' + raio + '" ry="2.6" fill="' + mudar(COR[f].d, 0.5) + '"/>'
+        }
+        function cabeca(f, x, y, r) {
+          return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + u('ea' + f) + '"' + COR[f].borda + '/>'
+        }
+        // o tronco (com a cabeça e o que vai nela), do quadril pra cima
+        function tronco(tipo, f) {
+          var b = COR[f].borda, a = u('ca' + f), d = u('cd' + f)
+          if (tipo === 'peao') {
+            return '<path d="M-14 3 L14 3 L19.5 -57 Q19.5 -62 15 -62 L-15 -62 Q-19.5 -62 -19.5 -57 Z" fill="' + a + '"' + b + '/>' +
+              '<ellipse cx="0" cy="-60.5" rx="17" ry="3" fill="' + mudar(COR[f].a, 1.3) + '" opacity="0.55"/>' +
+              cabeca(f, 2, -76, 14) + chapeuDeCone(f, 2, -86, 11, 29) +
+              // a saya da katana no quadril, a boca dourada
+              '<path d="M3 -15 Q-19 -6 -45 9 L-42 14 Q-17 0 5 -9 Z" fill="#0c0c10" stroke="' + mudar(COR[f].d, 1.2) + '" stroke-width="0.8"/>' +
+              '<path d="M1 -16.5 L6.5 -13 L4.5 -7.5 L-1 -11 Z" fill="' + u('ouro') + '"/>'
+          }
+          if (tipo === 'torre') {
+            return '<path d="M-16 3 L16 3 L22 -59 Q22 -65 17 -65 L-17 -65 Q-22 -65 -22 -59 Z" fill="' + a + '"' + b + '/>' +
+              '<ellipse cx="0" cy="-63.5" rx="19" ry="3.2" fill="' + mudar(COR[f].a, 1.3) + '" opacity="0.55"/>' +
+              cabeca(f, 2, -80, 14.5) +
+              // o visor que brilha na frente da cabeça
+              '<circle cx="12" cy="-81" r="9" fill="' + u('gl' + f) + '"/><rect x="7" y="-83.2" width="10" height="4.4" rx="2.2" fill="' + COR[f].g + '"/>' +
+              // as ameias da coroa
+              '<path d="M-15 -89 L19 -89 L19 -108 L12.5 -108 L12.5 -102 L5.5 -102 L5.5 -108 L-1.5 -108 L-1.5 -102 L-8.5 -102 L-8.5 -108 L-15 -108 Z" fill="' + d + '"' + b + '/>'
+          }
+          var manto = '<path d="M-16 13 L16 13 L18 -55 Q18 -60 13.5 -60 L-13.5 -60 Q-18 -60 -18 -55 Z" fill="' + d + '"' + b + '/>' +
+            '<rect x="-16" y="7" width="32" height="6" rx="2" fill="' + mudar(COR[f].d, 0.6) + '"/>'
+          if (tipo === 'bispo') return manto + cabeca(f, 2, -74, 13.5) + chapeuDeCone(f, 2, -83, 12.5, 54)
+          if (tipo === 'dama') {
+            return manto + '<ellipse cx="1" cy="-60" rx="14.5" ry="3.6" fill="' + u('ouro') + '"/>' + cabeca(f, 2, -76, 14) +
+              '<path d="M-9 -86 L-6 -98 L-3 -87 Z M-1 -88 L2.5 -102 L6 -88 Z M7 -87 L10 -98 L13 -86 Z" fill="' + u('ouro') + '"/>' +
+              '<ellipse cx="2" cy="-86.5" rx="13" ry="3.4" fill="none" stroke="' + OURO + '" stroke-width="3.2"/>' +
+              '<circle cx="2.5" cy="-105" r="3.6" fill="' + u('eg' + f) + '"/>'
+          }
+          // o rei: o losango no peito, o anel dourado e a cruz
+          return manto + '<path d="M13 -45 L16.5 -39.5 L13 -34 L9.5 -39.5 Z" fill="' + COR[f].g + '"/>' + cabeca(f, 2, -75, 14) +
+            '<ellipse cx="2" cy="-93" rx="13.5" ry="3.4" fill="none" stroke="' + OURO + '" stroke-width="3.2"/>' +
+            '<rect x="0" y="-123" width="4.5" height="28" rx="1" fill="' + u('ouro') + '"/><rect x="-5.5" y="-116" width="15.5" height="4.5" rx="1" fill="' + u('ouro') + '"/>'
+        }
+        function capa(f) {
+          return '<path d="M-9 -58 L-18 -57 Q-29 0 -37 54 L-13 58 Q-11 0 -9 -58 Z" fill="' + u('cd' + f + 'l') + '"/>'
+        }
+        // as armas, na mão: o cabo passa pela origem e a arma aponta pra +x
+        function arma(tipo, f) {
+          var d = u('cd' + f), a = u('ca' + f), b = COR[f].borda
+          if (tipo === 'peao') {
+            var losangos = ''
+            for (var x = -11; x < 10; x += 6) losangos += '<path d="M' + x + ' 0 L' + (x + 2.6) + ' -2.3 L' + (x + 5.2) + ' 0 L' + (x + 2.6) + ' 2.3 Z" fill="' + OURO + '" opacity="0.85"/>'
+            return '<rect x="-15" y="-2.8" width="28" height="5.6" rx="2.2" fill="' + mudar(COR[f].d, 0.55) + '"/>' + losangos +
+              '<rect x="-17.5" y="-3.3" width="3.5" height="6.6" rx="1" fill="' + u('ouro') + '"/>' +
+              '<path d="M18 -2.5 Q48 -4.4 77 -9.6 L83.5 -10.8 L79.5 -6.2 Q48 0.7 18 2.5 Z" fill="' + u('lam') + '"/>' +
+              '<path d="M19 1.2 Q48 -0.8 78 -6.8" stroke="#ffffff" stroke-width="0.9" fill="none" opacity="0.8"/>' +
+              '<ellipse cx="13.5" cy="0" rx="2.6" ry="7.4" fill="' + u('ouro') + '"/><rect x="15.5" y="-2.7" width="3.5" height="5.4" fill="' + u('ouro') + '"/>' + punho(f)
+          }
+          if (tipo === 'torre') {
+            // a marreta: o cabo, a pegada, a ponteira, a cabeça com a cinta dourada, as faces com as ameias e as gemas
+            return '<rect x="-26" y="-3.4" width="136" height="6.8" rx="3" fill="' + d + '"/>' +
+              '<rect x="-24" y="-4.8" width="40" height="9.6" rx="3.5" fill="' + a + '"/>' +
+              '<circle cx="-28" cy="0" r="6.2" fill="' + u('eo') + '"/>' +
+              '<rect x="107" y="-30" width="42" height="60" rx="5" fill="' + a + '"' + b + '/>' +
+              '<rect x="105" y="-40" width="46" height="10" rx="2.5" fill="' + d + '"' + b + '/><rect x="105" y="30" width="46" height="10" rx="2.5" fill="' + d + '"' + b + '/>' +
+              '<rect x="106" y="-47.5" width="12" height="8.5" rx="2" fill="' + d + '"/><rect x="138" y="-47.5" width="12" height="8.5" rx="2" fill="' + d + '"/>' +
+              '<rect x="106" y="39" width="12" height="8.5" rx="2" fill="' + d + '"/><rect x="138" y="39" width="12" height="8.5" rx="2" fill="' + d + '"/>' +
+              '<rect x="106" y="-3.6" width="44" height="7.2" rx="2" fill="' + u('ouro') + '"/>' +
+              '<circle cx="128" cy="0" r="12" fill="' + u('gl' + f) + '"/><circle cx="128" cy="0" r="5.8" fill="' + u('eg' + f) + '"/>' + punho(f)
+          }
+          if (tipo === 'cavalo') {
+            // a lança: a haste, a guarda em cone logo à frente da mão, os anéis e a ponta dourada
+            return '<path d="M-36 -2.6 L152 -3.2 L152 3.2 L-36 2.6 Z" fill="' + d + '"/>' +
+              '<path d="M13 -12 L42 -3.8 L42 3.8 L13 12 Z" fill="' + a + '"' + b + '/><ellipse cx="13" cy="0" rx="2.4" ry="12" fill="' + mudar(COR[f].a, 0.6) + '"/>' +
+              '<rect x="45" y="-4.2" width="4.5" height="8.4" rx="1" fill="' + u('ouro') + '"/><rect x="147" y="-4" width="5" height="8" rx="1" fill="' + u('ouro') + '"/>' +
+              '<path d="M152 -4.6 L182 0 L152 4.6 Z" fill="' + u('ouro') + '"/>' + punho(f)
+          }
+          if (tipo === 'bispo') {
+            return '<rect x="-44" y="-2.6" width="100" height="5.2" rx="2.4" fill="' + a + '"/>' +
+              '<rect x="54" y="-4.4" width="6" height="8.8" rx="1.5" fill="' + u('ouro') + '"/>' +
+              '<circle cx="68" cy="0" r="18" fill="' + u('gl' + f) + '"/><circle cx="68" cy="0" r="8" fill="' + u('eg' + f) + '"/>' + punho(f)
+          }
+          if (tipo === 'dama') {
+            return '<rect x="-44" y="-2.6" width="102" height="5.2" rx="2.4" fill="' + d + '"/>' +
+              '<path d="M57 -4.5 L73 -13 L62 -2 Z M57 4.5 L73 13 L62 2 Z" fill="' + u('ouro') + '"/>' +
+              '<rect x="55" y="-5.6" width="6" height="11.2" rx="1.5" fill="' + u('ouro') + '"/>' +
+              '<circle cx="78" cy="0" r="22" fill="' + u('gl' + f) + '"/>' +
+              '<path d="M61 0 L75 -10.5 L97 0 L75 10.5 Z" fill="' + u('eg' + f) + '"/><path d="M61 0 L75 -10.5 L78 0 Z" fill="#ffffff" opacity="0.35"/>' + punho(f)
+          }
+          // o cetro do rei
+          return '<rect x="-36" y="-2.6" width="90" height="5.2" rx="2.4" fill="' + u('ouro') + '"/>' +
+            '<rect x="45" y="-9.5" width="4.5" height="19" rx="1.2" fill="' + u('ouro') + '"/>' +
+            '<circle cx="62" cy="0" r="16" fill="' + u('gl' + f) + '"/><circle cx="62" cy="0" r="7.8" fill="' + u('eg' + f) + '"/>' +
+            '<ellipse cx="62" cy="0" rx="2.6" ry="9.2" fill="none" stroke="' + OURO + '" stroke-width="2.2"/>' + punho(f)
+        }
+        // a ponta da arma (onde o golpe encosta ou o raio sai), no espaço da arma
+        var PONTA = { peao: [56, -6], torre: [128, 0], cavalo: [182, 0], bispo: [68, 0], dama: [97, 0], rei: [62, 0] }
+
+        // ---- os bonecos: a árvore das partes (o eixo de cada uma no espaço da mãe) ----
+        // cada nó com nome gira; os desenhos entram na ordem da lista (o que vem antes fica atrás)
+        var CAIXA = { perna: [-12, -8, 32, 78], tronco: [-48, -150, 92, 170], braco: [-14, -12, 28, 70], capa: [-40, -62, 34, 124] }
+        function humano(tipo, f) {
+          var robe = tipo === 'bispo' || tipo === 'dama' || tipo === 'rei'
+          var tr = { nome: 'tr', piv: [0, -66], filhos: [
+            { nome: 'bL', piv: [-4, -53], filhos: [{ svg: braco(tipo, f, true), caixa: CAIXA.braco }] },
+            { svg: tronco(tipo, f), caixa: CAIXA.tronco },
+            { nome: 'bA', piv: [3, -53], filhos: [
+              { svg: braco(tipo, f, false), caixa: CAIXA.braco },
+              { nome: 'ar', piv: [0, 48], filhos: [{ svg: arma(tipo, f), caixa: [-50, -60, 250, 120] }] },
+            ] },
+          ] }
+          var filhos = [
+            { nome: 'pT', piv: [-3, -66], filhos: [{ svg: perna(f, true), caixa: CAIXA.perna }] },
+            { nome: 'pF', piv: [3, -66], filhos: [{ svg: perna(f, false), caixa: CAIXA.perna }] },
+            tr,
+          ]
+          // a capa da dama e do rei acompanha o tronco, atrás das pernas
+          if (tipo === 'dama' || tipo === 'rei') filhos.unshift({ nome: 'capa', piv: [0, -66], segue: 'tr', filhos: [{ svg: capa(f), caixa: CAIXA.capa }] })
+          return { tipo: tipo, f: f, humano: true, robe: robe, filhos: filhos }
+        }
+        function patas(f) {
+          var l = u('ca' + f + 'l'), a = u('ca' + f), b = COR[f].borda
+          return '<rect x="-9" y="-2" width="8" height="58" rx="3.5" fill="' + l + '"/><rect x="-10.5" y="54" width="11" height="9" rx="2" fill="' + u('cd' + f + 'l') + '"/>' +
+            '<rect x="-1" y="-2" width="8.5" height="58" rx="3.5" fill="' + a + '"' + b + '/><rect x="-2" y="54" width="11.5" height="9" rx="2" fill="' + u('cd' + f) + '"' + b + '/>'
+        }
+        // o cavalo, como o modelo: o corpo em bloco, o pescoço e a cabeça da peça do xadrez, a crina e o rabo no detalhe
+        function cavaleiro(f) {
+          var a = u('ca' + f), d = u('cd' + f), b = COR[f].borda
+          return '<path d="M-44 -88 L-38 -81 Q-58 -66 -67 -42 L-74 -46 Q-64 -73 -44 -88 Z" fill="' + d + '"' + b + '/>' +
+            '<rect x="-48" y="-93" width="96" height="33" rx="9" fill="' + a + '"' + b + '/>' +
+            '<path d="M27 -89 L41 -131 L53 -142 L91 -118 L88 -106 L64 -110 L55 -86 L47 -64 Z" fill="' + a + '"' + b + '/>' +
+            '<path d="M49 -140 L49 -154 L57 -142 Z" fill="' + a + '"/>' +
+            '<path d="M27 -89 L41 -131 L53 -142 L48 -129 L37 -92 Z" fill="' + d + '"/>' +
+            '<rect x="-19" y="-99" width="36" height="9" rx="3" fill="' + d + '"/>' +
+            // o cavaleiro: a perna na sela, o tronco, o braço de longe, a cabeça e o chapéu
+            '<rect x="-14" y="-142" width="10" height="38" rx="5" fill="' + u('ca' + f + 'l') + '" transform="rotate(28 -9 -140)"/>' +
+            '<path d="M-13 -95 L13 -95 L15 -137 Q15 -142 11 -142 L-12 -142 Q-16 -142 -15 -137 Z" fill="' + a + '"' + b + '/>' +
+            '<path d="M2 -97 L19 -80 L15 -60" stroke="' + COR[f].a + '" stroke-width="11.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
+            '<rect x="11" y="-62" width="17" height="8" rx="3" fill="' + a + '"/>' +
+            cabeca(f, 2, -155, 12.5) + chapeuDeCone(f, 2, -164, 9.5, 26)
+        }
+        function cavalo(f) {
+          return { tipo: 'cavalo', f: f, filhos: [
+            { nome: 'pT', piv: [-34, -64], filhos: [{ svg: patas(f), caixa: [-14, -6, 28, 74] }] },
+            { nome: 'pF', piv: [34, -64], filhos: [{ svg: patas(f), caixa: [-14, -6, 28, 74] }] },
+            { nome: 'co', piv: [0, -76], filhos: [
+              { svg: '<g transform="translate(0 76)">' + cavaleiro(f) + '</g>', caixa: [-80, -120, 180, 140] },
+              { nome: 'bA', piv: [4, -58], filhos: [
+                { svg: braco('cavalo', f, false), caixa: CAIXA.braco },
+                { nome: 'ar', piv: [0, 48], filhos: [{ svg: arma('cavalo', f), caixa: [-40, -16, 226, 32] }] },
+              ] },
+            ] },
+          ] }
         }
 
+        // a pose de cada parte (graus, no sentido do relógio; braço e perna pendurados = 0, pra frente é negativo)
+        var POSES = {
+          guarda: { pT: 18, pF: -16, tr: 6, bL: 18, bA: -40, ar: 8 },
+          carrega: { pT: 24, pF: -26, tr: -10, bL: 34, bA: -168, ar: 30 },
+          estocada: { pT: 44, pF: -40, tr: 20, bL: 50, bA: -84, ar: 44 },
+          recua: { pT: 8, pF: -34, tr: -8, bL: 10, bA: -62, ar: 14 },
+          agacha: { pT: 46, pF: -52, tr: 24, bL: 30, bA: -50, ar: 20 },
+          salto: { pT: 30, pF: -70, tr: 12, bL: 50, bA: -160, ar: 36 },
+          aterrissa: { pT: 52, pF: -56, tr: 28, bL: 40, bA: -60, ar: 30 },
+          corte: { pT: 40, pF: -46, tr: 26, bL: 40, bA: -70, ar: 86 },
+          bloqueioAlto: { pT: 30, pF: -30, tr: -4, bL: 20, bA: -158, ar: 140 },
+          golpeDeCima: { pT: 24, pF: -62, tr: 18, bL: 46, bA: -138, ar: 164 },
+          defesa: { pT: 26, pF: -22, tr: -6, bL: 24, bA: -58, ar: -42 },
+          baixo: { pT: 30, pF: -30, tr: 4, bL: 30, bA: 30, ar: -20 },
+          // a torre e a marreta
+          marreta: { pT: 16, pF: -14, tr: 4, bL: 14, bA: -50, ar: -74 },
+          pouso: { pT: 52, pF: -56, tr: 22, bL: 40, bA: -192, ar: 14 },
+          ergue: { pT: 20, pF: -24, tr: -14, bL: 30, bA: -196, ar: 12 },
+          martelada: { pT: 46, pF: -40, tr: 34, bL: 40, bA: -60, ar: 92 },
+          lado: { pT: 26, pF: -22, tr: -10, bL: 20, bA: 34, ar: -96 },
+          varrida: { pT: 44, pF: -38, tr: 18, bL: 40, bA: -100, ar: 82 },
+          giro: { pT: 30, pF: -30, tr: 6, bL: 30, bA: -280, ar: 82 },
+          vitoria: { pT: 14, pF: -14, tr: -4, bL: -20, bA: -172, ar: 84 },
+          // os que lançam pelo cajado e pelo cristal
+          magia: { pT: 16, pF: -14, tr: 2, bL: 16, bA: -36, ar: -54 },
+          conjura: { pT: 22, pF: -24, tr: -10, bL: 40, bA: -150, ar: 70 },
+          raio: { pT: 34, pF: -30, tr: 12, bL: 46, bA: -96, ar: 92 },
+          aguenta: { pT: 40, pF: -26, tr: -6, bL: 60, bA: -78, ar: 92 },
+          atordoado: { pT: 14, pF: -30, tr: -16, bL: -30, bA: -20, ar: 30 },
+          // o cavalo: as patas da frente e de trás, o corpo e o braço da lança
+          cGuarda: { pT: 4, pF: -4, co: 0, bA: -66, ar: 58 },
+          cA: { pT: 30, pF: -34, co: -4, bA: -76, ar: 70 },
+          cB: { pT: -26, pF: 22, co: 5, bA: -72, ar: 66 },
+          cEmpina: { pT: 12, pF: -62, co: 0, bA: -130, ar: 100 },
+          cInveste: { pT: 34, pF: -40, co: -3, bA: -84, ar: 80 },
+        }
+        // o quanto o quadril desce pras pernas abertas pisarem no chão
+        function descida(p) {
+          return p.pT === undefined ? 0 : 66 - 66 * Math.max(Math.cos((p.pT * Math.PI) / 180), Math.cos((p.pF * Math.PI) / 180))
+        }
+
+        // ---- as trilhas: o tempo (s), a raiz (x, y, giro, escala, opacidade) e a pose de cada parte ----
+        var animacoes = []
+        function transformacao(v) {
+          return 'translate(' + v.x.toFixed(1) + 'px,' + v.y.toFixed(1) + 'px) rotate(' + v.r.toFixed(1) + 'deg) scale(' + v.sx.toFixed(3) + ',' + v.sy.toFixed(3) + ')'
+        }
+        function animar(el, quadros, duracao, atraso) {
+          if (!el.animate) return
+          animacoes.push(el.animate(quadros, { duration: duracao * 1000, iterations: Infinity, delay: (atraso || 0) * 1000 }))
+        }
+        // chaves: [tempo, valores, curva até a próxima]; cada valor que falta repete o da chave anterior
+        function trilha(el, chaves, partes) {
+          chaves.sort(function (a, b) { return a[0] - b[0] })
+          var v = { x: 0, y: 0, r: 0, sx: 1, sy: 1, o: 1 }
+          var quadros = []
+          chaves.forEach(function (c) {
+            var n = {}
+            for (var k in v) n[k] = c[1][k] === undefined ? v[k] : c[1][k]
+            if (c[1].s !== undefined) n.sx = n.sy = c[1].s
+            v = n
+            var q = { offset: Math.min(1, Math.max(0, c[0] / CICLO)), easing: c[2] || 'linear' }
+            if (partes) q.transform = 'rotate(' + n.r.toFixed(1) + 'deg)'
+            else { q.transform = transformacao(n); q.opacity = n.o }
+            quadros.push(q)
+          })
+          if (quadros[0].offset > 0) quadros.unshift(Object.assign({}, quadros[0], { offset: 0 }))
+          if (quadros[quadros.length - 1].offset < 1) quadros.push(Object.assign({}, quadros[quadros.length - 1], { offset: 1 }))
+          animar(el, quadros, CICLO)
+        }
+
+        // monta um boneco na cena: os elementos de cada parte e o lugar onde ele pisa
+        function montar(pai, boneco, escala) {
+          var raizEl = div(pai, 0, CHAO, 'boneco')
+          raizEl.style.opacity = '0'
+          var partes = {}
+          function ramo(paiEl, nos) {
+            nos.forEach(function (n) {
+              if (n.svg) return desenho(paiEl, n.svg, n.caixa)
+              var el = div(paiEl, n.piv[0], n.piv[1])
+              partes[n.nome] = el
+              ramo(el, n.filhos)
+            })
+          }
+          ramo(raizEl, boneco.filhos)
+          return { boneco: boneco, raiz: raizEl, partes: partes, escala: escala || 1, chaves: [], poses: {} }
+        }
+        // uma chave do lutador: a raiz e a pose (o nome em POSES, ou os ângulos)
+        function em(l, t, raizV, pose, curva) {
+          var p = typeof pose === 'string' ? POSES[pose] : pose || l.ultima
+          if (pose) l.ultima = p
+          var r = {}
+          for (var k in raizV) r[k] = raizV[k]
+          if (r.y !== undefined) r.y += descida(p) * l.escala
+          var s = r.s
+          delete r.s
+          r.sx = (s !== undefined ? s : r.sx !== undefined ? r.sx : 1) * l.escala
+          r.sy = (s !== undefined ? s : r.sy !== undefined ? r.sy : 1) * l.escala
+          l.chaves.push([t, r, curva])
+          if (raizV.sx !== undefined || raizV.sy !== undefined || raizV.s !== undefined) { l.ultimoSx = r.sx / l.escala; l.ultimoSy = r.sy / l.escala }
+          else { l.ultimoSx = 1; l.ultimoSy = 1 }
+          if (pose) for (var nome in p) (l.poses[nome] = l.poses[nome] || []).push([t, { r: p[nome] }, curva])
+        }
+        // tremendo "em dois" (como as poses paradas das lutas do jogo): a raiz vai e volta a cada 1/12 s
+        function tremer(l, t0, t1, x, y, amp) {
+          for (var t = t0, i = 0; t < t1 - 0.01; t += 1 / 12, i++) em(l, t, { x: x + (i % 2 ? amp : -amp), y: y + (i % 2 ? -amp * 0.5 : 0), sx: l.ultimoSx, sy: l.ultimoSy }, null, 'steps(1, end)')
+        }
+        function fechar(l) {
+          // a raiz anda sempre com o y do chão
+          trilha(l.raiz, l.chaves)
+          for (var nome in l.partes) {
+            var chaves = l.poses[nome] || []
+            var n = l.boneco.filhos.filter(function (f) { return f.nome === nome })[0]
+            if (n && n.segue) chaves = l.poses[n.segue] || []
+            if (chaves.length) trilha(l.partes[nome], chaves.map(function (c) { return [c[0], { r: c[1].r }, c[2]] }), true)
+          }
+        }
+        // onde fica um ponto de uma parte na cena, numa pose (pra pôr o choque na ponta das armas)
+        function pontoNaCena(l, raizV, pose, parte, ponto, espelho) {
+          var p = typeof pose === 'string' ? POSES[pose] : pose
+          var caminho = []
+          ;(function busca(nos, acima) {
+            nos.forEach(function (n) {
+              if (!n.nome) return
+              var aqui = acima.concat([n])
+              if (n.nome === parte) caminho = aqui
+              busca(n.filhos, aqui)
+            })
+          })(l.boneco.filhos, [])
+          var q = ponto.slice()
+          for (var i = caminho.length - 1; i >= 0; i--) {
+            var a = ((p[caminho[i].nome] || 0) * Math.PI) / 180
+            q = [caminho[i].piv[0] + q[0] * Math.cos(a) - q[1] * Math.sin(a), caminho[i].piv[1] + q[0] * Math.sin(a) + q[1] * Math.cos(a)]
+          }
+          var sx = l.escala * (raizV.s || raizV.sx || 1), sy = l.escala * (raizV.s || raizV.sy || 1)
+          var g = ((raizV.r || 0) * Math.PI) / 180
+          q = [q[0] * sx, q[1] * sy]
+          q = [q[0] * Math.cos(g) - q[1] * Math.sin(g), q[0] * Math.sin(g) + q[1] * Math.cos(g)]
+          var x = raizV.x + q[0], y = CHAO + (raizV.y || 0) + descida(p) * l.escala + q[1]
+          return [espelho ? LARG - x : x, y]
+        }
+        // a ponta da arma de um lutador, na cena
+        function ponta(l, raizV, pose, espelho) {
+          return pontoNaCena(l, raizV, pose, 'ar', PONTA[l.boneco.tipo], espelho)
+        }
+        // o x da raiz pra ponta da arma (ou um ponto dela) cair em x na cena
+        function xPara(l, pose, alvoX, ponto, espelho) {
+          var aqui = pontoNaCena(l, { x: 0 }, pose, 'ar', ponto || PONTA[l.boneco.tipo], false)
+          return (espelho ? LARG - alvoX : alvoX) - aqui[0]
+        }
+
+        // onde a raiz de um lutador fica pro ponto da arma dele cair num ponto da cena (só o x, se pedido)
+        function encaixar(l, pose, ponto, alvo, soX) {
+          var aqui = pontoNaCena(l, { x: 0, y: 0 }, pose, 'ar', ponto, false)
+          return { x: (l.espelho ? LARG - alvo[0] : alvo[0]) - aqui[0], y: soX ? 0 : alvo[1] - aqui[1] }
+        }
+        // o giro em volta do meio do corpo (o mortal): o quanto a raiz anda pro corpo girar no lugar
+        function girar(l, x, y, graus) {
+          var a = (graus * Math.PI) / 180, cy = -92 * l.escala
+          return { x: x + cy * Math.sin(a), y: y + cy - cy * Math.cos(a), r: graus }
+        }
+        // acerta o giro da arma de uma pose pro ponto dela pisar no chão (a marreta batendo de face)
+        function mirarNoChao(l, nome, ponto) {
+          var p = POSES[nome], base = p.bA + p.tr, a = -20 - base, b = 85 - base
+          for (var k = 0; k < 30; k++) {
+            p.ar = (a + b) / 2
+            if (pontoNaCena(l, { x: 0, y: 0 }, p, 'ar', ponto)[1] < CHAO) a = p.ar
+            else b = p.ar
+          }
+        }
+        // ---- a cena ----
+        var camera = div(cena, 0, 0, 'camera')
+        camera.style.transformOrigin = '320px 250px'
         // o chão: as casas do tabuleiro em perspectiva, sumindo no escuro
         var casas = ''
-        var linhas = [0.97, 1.13, 1.31, 1.53, 1.79, 2.1]
+        var linhas = [0.97, 1.13, 1.31, 1.53, 1.79, 2.1, 2.5]
         for (var i = 0; i < linhas.length - 1; i++) {
-          for (var c = -8; c < 8; c++) {
+          for (var c = -9; c < 9; c++) {
             var z0 = linhas[i], z1 = linhas[i + 1]
-            var y0 = 120 + 272 / z0, y1 = 120 + 272 / z1
+            var y0 = 108 + 272 / z0, y1 = 108 + 272 / z1
             var pontos = [[c, z0, y0], [c + 1, z0, y0], [c + 1, z1, y1], [c, z1, y1]].map(function (p) {
-              return (320 + (p[0] * 62) / p[1]).toFixed(1) + ',' + p[2].toFixed(1)
+              return (320 + (p[0] * 64) / p[1]).toFixed(1) + ',' + p[2].toFixed(1)
             })
             casas += '<polygon points="' + pontos.join(' ') + '" fill="' + ((i + c) % 2 ? '#c9a46a' : '#2e1d10') + '"/>'
           }
         }
-        var chao = document.createElementNS(NS, 'svg')
-        chao.setAttribute('class', 'chao')
-        chao.setAttribute('viewBox', '0 0 640 400')
-        chao.setAttribute('preserveAspectRatio', 'none')
-        chao.innerHTML = '<defs>' + DEFS +
-          '<radialGradient id="someChao" cx="0.5" cy="0.95" r="0.62"><stop offset="0.35" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>' +
-          '<mask id="mascaraChao"><rect width="640" height="400" fill="url(#someChao)"/></mask></defs>' +
-          '<g mask="url(#mascaraChao)" opacity="0.55">' + casas + '</g>'
-        palco.appendChild(chao)
+        desenho(camera, '<defs>' + DEFS +
+          '<radialGradient id="someChao" cx="0.5" cy="0.92" r="0.6"><stop offset="0.3" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>' +
+          '<mask id="mascaraChao"><rect x="-100" y="0" width="840" height="420" fill="url(#someChao)"/></mask></defs>' +
+          '<g mask="url(#mascaraChao)" opacity="0.6">' + casas + '</g>' +
+          '<ellipse cx="150" cy="250" rx="170" ry="130" fill="url(#luzb)" opacity="0.5"/><ellipse cx="490" cy="250" rx="170" ry="130" fill="url(#luzp)" opacity="0.5"/>', [-100, 0, 840, 420])
 
-        caixaNoPalco('brilho', 150, 240, 300, 230).style.background = 'radial-gradient(closest-side, rgba(70, 120, 255, 0.42), rgba(70, 120, 255, 0))'
-        caixaNoPalco('brilho', 490, 240, 300, 230).style.background = 'radial-gradient(closest-side, rgba(255, 50, 50, 0.4), rgba(255, 50, 50, 0))'
-
-        // atrás, as tropas dos dois lados: a torre mais longe, o cavalo mais perto
-        var TORRE = [-48, -192, 96, 200], CAVALO = [-62, -180, 200, 188], PEAO = [-56, -192, 196, 200]
-        var tropas = [
-          pecaNoPalco('respira', torre, 'b', TORRE, 60, 300, 0.62), pecaNoPalco('respira', torre, 'p', TORRE, 580, 300, 0.62),
-          pecaNoPalco('respira', cavalo, 'b', CAVALO, 118, 320, 0.7), pecaNoPalco('respira', cavalo, 'p', CAVALO, 522, 320, 0.7),
-        ]
-        tropas.forEach(function (el, n) { el.style.animationDelay = -n * 0.45 + 's' })
-
-        // os riscos de velocidade atrás de quem avança
-        function riscos(lado) {
-          var html = '<svg viewBox="0 0 200 160" width="100%" height="100%" preserveAspectRatio="none">'
-          for (var r = 0; r < 8; r++) {
-            var y = 12 + r * 19 + (r % 2) * 5, x0 = (r * 37) % 60, x1 = 120 + ((r * 53) % 70)
-            html += '<line x1="' + (lado === 'b' ? x0 : 200 - x1) + '" y1="' + y + '" x2="' + (lado === 'b' ? x1 : 200 - x0) + '" y2="' + y + '" stroke="' + (lado === 'b' ? '#bcd2ff' : '#ffb0a8') + '" stroke-width="' + (1.4 + (r % 3) * 0.7) + '" stroke-linecap="round" opacity="0.8"/>'
-          }
-          return html + '</svg>'
+        // atrás, as tropas: cada tipo de peça entra quando o modelo dele carrega (a barra "3 de 6")
+        var ORDEM_DAS_TROPAS = ['peao', 'torre', 'cavalo', 'bispo', 'dama', 'rei']
+        var POSE_DA_TROPA = {
+          peao: { pT: 10, pF: -8, tr: 2, bL: 10, bA: -150, ar: 40 }, torre: { pT: 8, pF: -8, tr: 0, bL: 8, bA: -24, ar: -80 },
+          bispo: { pT: 6, pF: -6, tr: 0, bL: 10, bA: -30, ar: -60 }, dama: { pT: 6, pF: -6, tr: 0, bL: 10, bA: -30, ar: -62 },
+          rei: { pT: 6, pF: -6, tr: 0, bL: 10, bA: -150, ar: 60 }, cavalo: { pT: 4, pF: -4, co: 0, bA: -120, ar: 60 },
         }
-        caixaNoPalco('riscos', 150, 262, 200, 160, riscos('b'))
-        caixaNoPalco('riscos', 490, 262, 200, 160, riscos('p'))
+        function estatico(boneco, pose) {
+          function ramo(nos) {
+            return nos.map(function (n) {
+              if (n.svg) return n.svg
+              var giro = pose[n.segue || n.nome] || 0
+              return '<g transform="translate(' + n.piv[0] + ' ' + n.piv[1] + ') rotate(' + giro + ')">' + ramo(n.filhos) + '</g>'
+            }).join('')
+          }
+          return ramo(boneco.filhos)
+        }
+        var tropas = []
+        var LUGAR_DAS_TROPAS = [204, 30, 64, 100, 134, 168]
+        var espelhoDasTropas = div(camera, 0, 0, 'espelho')
+        ORDEM_DAS_TROPAS.forEach(function (tipo, n) {
+          ;['b', 'p'].forEach(function (f) {
+            var boneco = tipo === 'cavalo' ? cavalo(f) : humano(tipo, f)
+            var x = LUGAR_DAS_TROPAS[n], y = 246 - (n === 0 ? 0 : (n % 2) * 5)
+            var fora = div(f === 'b' ? camera : espelhoDasTropas, x, y, 'tropa')
+            fora.style.opacity = '0'
+            var dentro = div(fora, 0, 0)
+            var desenhoEl = desenho(dentro, estatico(boneco, POSE_DA_TROPA[tipo]), [-90, -200, 280, 220])
+            desenhoEl.style.transform = 'scale(' + (tipo === 'cavalo' ? 0.35 : 0.38) + ')'
+            desenhoEl.style.transformOrigin = '0 0'
+            // parados no lugar, respirando, cada um num tempo
+            if (dentro.animate && !calmo) {
+              dentro.animate([{ transform: 'translateY(0px)' }, { transform: 'translateY(-3px)' }, { transform: 'translateY(0px)' }],
+                { duration: 1500 + n * 130, iterations: Infinity, delay: -n * 270 - (f === 'p' ? 600 : 0), easing: 'ease-in-out' })
+            }
+            tropas.push({ n: n, el: fora })
+          })
+        })
+        var tropasAVista = 0
+        chamarTropas = function (ate) {
+          for (; tropasAVista < Math.min(ate, ORDEM_DAS_TROPAS.length); tropasAVista++) {
+            tropas.forEach(function (t) {
+              if (t.n !== tropasAVista) return
+              t.el.style.opacity = '1'
+              if (t.el.animate && !calmo) {
+                t.el.animate([{ opacity: 0, transform: 'translate(0px,-70px)' }, { opacity: 1, transform: 'translate(0px,4px)', offset: 0.72 }, { opacity: 1, transform: 'translate(0px,0px)' }],
+                  { duration: 520, easing: 'ease-in' })
+              }
+            })
+          }
+        }
 
-        // os dois peões no choque (a guarda é a animação que os afasta)
-        pecaNoPalco('lutador', peao, 'b', PEAO, 208, 354, 1)
-        pecaNoPalco('lutador', peao, 'p', PEAO, 432, 354, 1)
+        // os lutadores (as pretas no espelho: escritas como se viessem da esquerda)
+        var espelho = div(camera, 0, 0, 'espelho')
+        var peaoB = montar(camera, humano('peao', 'b'), 1)
+        var peaoP = montar(espelho, humano('peao', 'p'), 1)
+        var torreB = montar(camera, humano('torre', 'b'), 0.98)
+        var cavaloP = montar(espelho, cavalo('p'), 0.92)
+        var bispoB = montar(camera, humano('bispo', 'b'), 0.98)
+        var damaP = montar(espelho, humano('dama', 'p'), 1)
+        peaoP.espelho = cavaloP.espelho = damaP.espelho = true
 
-        // o choque das lâminas: o clarão, a onda, as faíscas e o atrito enquanto uma força a outra
-        var CHOQUE = [320, 199]
-        caixaNoPalco('clarao', CHOQUE[0], CHOQUE[1], 230, 230)
-        caixaNoPalco('onda', CHOQUE[0], CHOQUE[1], 64, 64)
-        function faiscas(n, raio, grossura) {
-          var html = '<svg viewBox="-100 -100 200 200" width="100%" height="100%">'
+        // os efeitos: cada um volta pro começo quando some, e é reusado em outro choque
+        function efeito(svg, caixa, pai) {
+          var el = div(pai || camera, 0, 0, 'efeito')
+          el.style.opacity = '0'
+          desenho(el, svg, caixa)
+          return { el: el, chaves: [] }
+        }
+        function faiscas(n, raio, grossura, corA, corB) {
+          var html = ''
           for (var k = 0; k < n; k++) {
             var ang = (k / n) * Math.PI * 2 + (k % 2) * 0.17
-            var r0 = raio * 0.18, r1 = raio * (0.55 + ((k * 7) % 5) * 0.11)
-            var cor = k % 3 === 0 ? '#fff7d6' : Math.cos(ang) < 0 ? '#a9c6ff' : '#ff9a8a'
+            var r0 = raio * 0.2, r1 = raio * (0.55 + ((k * 7) % 5) * 0.11)
+            var cor = k % 3 === 0 ? '#fff7d6' : Math.cos(ang) < 0 ? corA : corB
             html += '<line x1="' + (Math.cos(ang) * r0).toFixed(1) + '" y1="' + (Math.sin(ang) * r0).toFixed(1) + '" x2="' + (Math.cos(ang) * r1).toFixed(1) + '" y2="' + (Math.sin(ang) * r1).toFixed(1) + '" stroke="' + cor + '" stroke-width="' + grossura + '" stroke-linecap="round"/>'
           }
-          return html + '<circle r="' + raio * 0.12 + '" fill="#fffbe8"/></svg>'
+          return html + '<circle r="' + raio * 0.13 + '" fill="#fffbe8"/>'
         }
-        caixaNoPalco('faiscas', CHOQUE[0], CHOQUE[1], 150, 150, faiscas(14, 100, 4))
-        caixaNoPalco('atrito', CHOQUE[0], CHOQUE[1] - 4, 60, 60, faiscas(7, 70, 5))
+        function riscos(cor) {
+          var html = ''
+          for (var r = 0; r < 8; r++) {
+            var y = -64 + r * 17 + (r % 2) * 5, x0 = -110 + ((r * 37) % 50), x1 = -10 - ((r * 53) % 40)
+            html += '<line x1="' + x0 + '" y1="' + y + '" x2="' + x1 + '" y2="' + y + '" stroke="' + cor + '" stroke-width="' + (1.4 + (r % 3) * 0.8) + '" stroke-linecap="round" opacity="0.85"/>'
+          }
+          return html
+        }
+        function rachaduras() {
+          var html = ''
+          var bracos = [[-70, 6], [-40, -4], [-10, 9], [25, -5], [55, 7], [80, -2]]
+          bracos.forEach(function (b, k) {
+            var meio = [b[0] * 0.5 + (k % 2 ? 6 : -6), b[1] * 0.5 + (k % 2 ? -3 : 3)]
+            html += '<path d="M0 0 L' + meio[0] + ' ' + meio[1] + ' L' + b[0] + ' ' + b[1] + '" stroke="#120a05" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
+              '<path d="M0 0 L' + meio[0] + ' ' + meio[1] + ' L' + b[0] + ' ' + b[1] + '" stroke="#ffb35c" stroke-width="1.1" fill="none" opacity="0.8"/>'
+          })
+          return html
+        }
+        function pedras() {
+          var html = ''
+          for (var k = 0; k < 9; k++) {
+            var x = -60 + k * 15 + (k % 3) * 4, y = -18 - ((k * 29) % 46), s = 3 + (k % 3) * 2
+            html += '<path d="M' + (x - s) + ' ' + y + ' L' + x + ' ' + (y - s) + ' L' + (x + s) + ' ' + (y + 1) + ' L' + (x + 1) + ' ' + (y + s) + ' Z" fill="' + (k % 2 ? '#6b4a2c' : '#a98257') + '"/>'
+          }
+          return html
+        }
+        var clarao = efeito('<circle r="100" fill="url(#clarao)"/>', [-100, -100, 200, 200])
+        var onda = efeito('<circle r="30" fill="none" stroke="#fff2cd" stroke-width="3"/><circle r="30" fill="none" stroke="#ffd68c" stroke-width="7" opacity="0.3"/>', [-40, -40, 80, 80])
+        var estouro = efeito(faiscas(16, 90, 4, '#a9c6ff', '#ff9a8a'), [-100, -100, 200, 200])
+        var atrito = efeito(faiscas(8, 40, 3.5, '#cfe0ff', '#ffc1b4'), [-45, -45, 90, 90])
+        var ondaChao = efeito('<ellipse rx="60" ry="11" fill="none" stroke="#fff0c8" stroke-width="3"/><ellipse rx="60" ry="11" fill="none" stroke="#ffcf7a" stroke-width="9" opacity="0.3"/>', [-70, -16, 140, 32])
+        var racha = efeito(rachaduras(), [-90, -20, 180, 40])
+        var pedrinhas = efeito(pedras(), [-70, -70, 140, 80])
+        var poeiraB = efeito('<ellipse cx="-14" cy="-6" rx="22" ry="11" fill="url(#poeira)"/><ellipse cx="14" cy="-8" rx="20" ry="12" fill="url(#poeira)"/><ellipse cx="0" cy="-14" rx="18" ry="11" fill="url(#poeira)"/>', [-40, -30, 80, 40])
+        var poeiraP = efeito('<ellipse cx="-14" cy="-6" rx="22" ry="11" fill="url(#poeira)"/><ellipse cx="14" cy="-8" rx="20" ry="12" fill="url(#poeira)"/><ellipse cx="0" cy="-14" rx="18" ry="11" fill="url(#poeira)"/>', [-40, -30, 80, 40])
+        var riscosB = efeito(riscos('#bcd2ff'), [-120, -70, 130, 140])
+        var riscosP = efeito(riscos('#ffb0a8'), [-120, -70, 130, 140], espelho)
+        // os raios do bispo e da dama, do cajado e do cristal até o encontro no meio
+        function feixe(f) {
+          var c = COR[f]
+          return '<rect x="0" y="-11" width="200" height="22" rx="11" fill="' + c.g + '" opacity="0.3"/>' +
+            '<rect x="0" y="-5.5" width="200" height="11" rx="5.5" fill="' + c.g + '"/><rect x="0" y="-2" width="200" height="4" rx="2" fill="#ffffff"/>'
+        }
+        var feixeB = efeito(feixe('b'), [0, -12, 200, 24])
+        var feixeP = efeito(feixe('p'), [0, -12, 200, 24], espelho)
+        var bola = efeito('<circle r="34" fill="url(#glb)" opacity="0.9"/><circle r="30" fill="url(#glp)" opacity="0.8"/>' + faiscas(10, 34, 2.5, '#cfe8ff', '#ffc9bd') + '<circle r="11" fill="#ffffff"/>', [-40, -40, 80, 80])
+        var fumaca = efeito('<circle cx="-18" cy="0" r="22" fill="#5b4a3d" opacity="0.55"/><circle cx="14" cy="-8" r="26" fill="#6e5b4b" opacity="0.5"/><circle cx="2" cy="12" r="20" fill="#4a3b30" opacity="0.55"/>', [-45, -40, 90, 80])
+        var lampejo = efeito('<rect x="-400" y="-300" width="800" height="600" fill="#fff6dc"/>', [-400, -300, 800, 600], cena)
+        // a carga de cada um (os anéis que se fecham na ponta do cajado e do cristal)
+        function carga(lutador, f) {
+          var p = PONTA[lutador.boneco.tipo]
+          var el = div(lutador.partes.ar, p[0], p[1], 'efeito')
+          el.style.opacity = '0'
+          desenho(el, '<circle r="26" fill="none" stroke="' + COR[f].g + '" stroke-width="2.4"/><circle r="15" fill="url(#gl' + f + ')"/>', [-30, -30, 60, 60])
+          return { el: el, chaves: [] }
+        }
+        var cargaB = carga(bispoB, 'b'), cargaP = carga(damaP, 'p')
+        var portais = []
+
+        // um efeito que aparece em (x, y) no tempo t, cresce de s0 a s1 e some em dur
+        function surgir(ef, t, x, y, s0, s1, dur, o, extra) {
+          extra = extra || {}
+          ef.chaves.push([t - 0.001, { x: x, y: y, s: s0, o: 0, r: extra.r0 || 0 }])
+          ef.chaves.push([t, { x: x, y: y, s: s0, o: o === undefined ? 1 : o, r: extra.r0 || 0 }, 'ease-out'])
+          if (extra.meio) ef.chaves.push([t + extra.meio[0], { x: x + (extra.dx || 0) * 0.6, y: y + (extra.dy || 0) * 0.6, s: s0 + (s1 - s0) * 0.6, o: extra.meio[1], r: (extra.r1 || 0) * 0.6 }, 'ease-in'])
+          ef.chaves.push([t + dur, { x: x + (extra.dx || 0), y: y + (extra.dy || 0), s: s1, o: 0, r: extra.r1 || 0 }])
+        }
+        // o choque: o clarão, a onda, o estouro das faíscas, o lampejo da tela e a câmera tremendo
+        var cam = []
+        function tremorDaCamera(t, forca, zoom) {
+          var passos = [[0, 1, -0.6], [0.04, -0.9, 0.7], [0.08, 0.7, 0.4], [0.12, -0.45, -0.4], [0.17, 0.25, 0.2], [0.23, 0, 0]]
+          cam.push([t - 0.001, { x: 0, y: 0, s: 1 }])
+          passos.forEach(function (p, i) {
+            cam.push([t + p[0], { x: p[1] * forca, y: p[2] * forca, s: 1 + (zoom || 0) * (1 - i / passos.length) }, i === passos.length - 1 ? 'ease-out' : 'linear'])
+          })
+          cam.push([t + 0.6, { x: 0, y: 0, s: 1 }])
+        }
+        function choque(t, ponto, forca) {
+          forca = forca || 1
+          surgir(clarao, t, ponto[0], ponto[1], 0.35 * forca, 1.25 * forca, 0.55, 1, { meio: [0.12, 0.6] })
+          surgir(onda, t, ponto[0], ponto[1], 0.4, 3.2 * forca, 0.32, 1)
+          surgir(estouro, t, ponto[0], ponto[1], 0.4 * forca, 1.35 * forca, 0.3, 1, { meio: [0.12, 0.9], r1: 12 })
+          surgir(lampejo, t, 320, 200, 1, 1, 0.09, 0.32 * Math.min(1, forca))
+          tremorDaCamera(t, 3.2 * forca, 0.05 * forca)
+        }
+        // as faíscas piscando enquanto uma lâmina força a outra
+        function friccao(t0, t1, ponto) {
+          atrito.chaves.push([t0 - 0.001, { x: ponto[0], y: ponto[1], s: 0.8, o: 0 }])
+          for (var t = t0, i = 0; t < t1; t += 0.06, i++) atrito.chaves.push([t, { x: ponto[0] + (i % 2) * 2, y: ponto[1] - (i % 3), s: i % 2 ? 1.05 : 0.8, o: i % 2 ? 1 : 0.35, r: i * 23 }, 'steps(1, end)'])
+          atrito.chaves.push([t1, { x: ponto[0], y: ponto[1], s: 0.8, o: 0 }])
+        }
+        function poeira(ef, t, x, forca) {
+          surgir(ef, t, x, CHAO + 2, 0.5, 1.5 * (forca || 1), 0.55, 0.9, { meio: [0.15, 0.7], dy: -6 })
+        }
+
+        // ===== 1º duelo, 0 a 3,9 s: peão contra peão, de katana =====
+        var CRUZA = 0.72 // o ponto da lâmina que encosta na outra (do comprimento a partir da guarda)
+        var meioDaLamina = [18 + 64 * CRUZA, -2 - 6 * CRUZA]
+        var xChoque1 = xPara(peaoB, 'estocada', 320, meioDaLamina)
+        var choque1 = pontoNaCena(peaoB, { x: xChoque1 }, 'estocada', 'ar', meioDaLamina)
+        // o corte de cima encontra a lâmina erguida das brancas; o contra-ataque, a defesa das pretas
+        function naLamina(f) { return [18 + 64 * f, -2 - 8 * f * f] }
+        var choque2 = pontoNaCena(peaoB, { x: 204, y: 0, sx: 1.04, sy: 0.9 }, 'bloqueioAlto', 'ar', naLamina(0.72))
+        var cimaDoChoque2 = encaixar(peaoP, 'golpeDeCima', naLamina(0.5), choque2)
+        var choque3 = pontoNaCena(peaoB, { x: 282 }, 'corte', 'ar', naLamina(0.42))
+        var defesa3 = encaixar(peaoP, 'defesa', naLamina(0.45), choque3, true)
+        ;[peaoB, peaoP].forEach(function (l) {
+          var espelhado = l === peaoP
+          em(l, 0, { x: 206, y: 0, o: 1 }, 'guarda', 'ease-in-out')
+          em(l, 0.26, { x: 200, y: 0 }, 'guarda', 'ease-out')
+          em(l, 0.42, { x: 194, y: 0 }, 'carrega', 'cubic-bezier(0.7, 0, 1, 0.5)')
+          em(l, 0.62, { x: xChoque1, y: 0 }, 'estocada', 'linear')
+          tremer(l, 0.66, 1.3, xChoque1, 0, 1.6)
+          em(l, 1.3, { x: xChoque1, y: 0 }, 'estocada', 'ease-out')
+          em(l, 1.55, { x: 196, y: 0 }, 'recua', 'ease-in-out')
+          if (!espelhado) {
+            // as brancas esperam e aparam o corte que vem de cima
+            em(l, 1.85, { x: 200, y: 0 }, 'bloqueioAlto', 'linear')
+            em(l, 2.1, { x: 204, y: 0, sx: 1.04, sy: 0.9 }, 'bloqueioAlto', 'ease-out')
+            tremer(l, 2.16, 2.45, 204, 0, 1.4)
+            em(l, 2.45, { x: 204, y: 0 }, 'bloqueioAlto', 'ease-in')
+            em(l, 2.56, { x: 198, y: 0 }, 'baixo', 'cubic-bezier(0.7, 0, 1, 0.5)')
+            em(l, 2.76, { x: 282, y: 0 }, 'corte', 'ease-out')
+            em(l, 3.1, { x: 286, y: 0 }, 'corte', 'ease-in-out')
+          } else {
+            // as pretas tomam distância e vêm num mortal (o corpo girando no lugar), cortando de cima
+            em(l, 1.7, { x: 186, y: 0 }, 'agacha', 'ease-in')
+            for (var k = 0; k <= 6; k++) {
+              var s = k / 6
+              var bx = 192 + (cimaDoChoque2.x - 192) * s, by = cimaDoChoque2.y * s - 150 * s * (1 - s)
+              em(l, 1.78 + 0.32 * s, girar(l, bx, by, 60 * k), k < 6 ? 'salto' : 'golpeDeCima', k < 5 ? 'linear' : 'ease-in')
+            }
+            tremer(l, 2.14, 2.42, cimaDoChoque2.x, cimaDoChoque2.y, 1.4)
+            em(l, 2.42, { x: cimaDoChoque2.x, y: cimaDoChoque2.y, r: 360 }, 'golpeDeCima', 'ease-out')
+            // salta pra trás e cai na defesa, onde o contra-ataque das brancas chega
+            em(l, 2.52, { x: cimaDoChoque2.x - 26, y: -44, r: 360 }, 'salto', 'ease-in')
+            em(l, 2.64, { x: defesa3.x, y: 0, r: 360 }, 'defesa', 'linear')
+            em(l, 2.76, { x: defesa3.x, y: 0, r: 360 }, 'defesa', 'ease-out')
+            // a defesa segura, mas o corte a joga longe
+            em(l, 3.0, { x: defesa3.x - 86, y: -16, r: 346 }, 'recua', 'ease-out')
+            em(l, 3.2, { x: defesa3.x - 96, y: 0, r: 360 }, 'agacha', 'ease-in-out')
+          }
+          em(l, 3.42, { x: espelhado ? defesa3.x - 92 : 250, y: 0, r: espelhado ? 360 : 0 }, 'guarda', 'ease-in')
+          em(l, 3.56, { x: espelhado ? defesa3.x - 96 : 244, y: 0 }, 'agacha', 'ease-out')
+          // os dois saltam de volta pras tropas
+          em(l, 3.75, { x: espelhado ? 40 : 140, y: -120, r: espelhado ? 340 : -20 }, 'salto', 'ease-in')
+          em(l, 3.92, { x: -70, y: -40, r: espelhado ? 330 : -30, o: 1 }, 'salto', 'linear')
+          em(l, 3.93, { x: -70, y: -40, r: 0, o: 0 }, 'salto', 'linear')
+          // e voltam no fim, pra luta começar de novo
+          em(l, 11.26, { x: -70, y: -40, r: 0, o: 0 }, 'salto', 'linear')
+          em(l, 11.27, { x: -70, y: -40, o: 1 }, 'salto', 'ease-out')
+          em(l, 11.46, { x: 90, y: -130, r: 20 }, 'salto', 'ease-in')
+          em(l, 11.62, { x: 206, y: 0, r: 0, sx: 1.06, sy: 0.88 }, 'aterrissa', 'ease-out')
+          em(l, 11.82, { x: 206, y: 0, r: 0 }, 'guarda', 'ease-in-out')
+          em(l, 12, { x: 206, y: 0, r: 0, o: 1 }, 'guarda')
+          fechar(l)
+        })
+        choque(0.62, choque1, 1.1)
+        friccao(0.66, 1.3, choque1)
+        surgir(riscosB, 0.44, 250, CHAO - 90, 1, 1.1, 0.24, 0.9)
+        surgir(riscosP, 0.44, 250, CHAO - 90, 1, 1.1, 0.24, 0.9)
+        choque(2.1, choque2, 0.9)
+        friccao(2.14, 2.45, choque2)
+        poeira(poeiraB, 2.1, 210, 1.1)
+        var choque3 = pontoNaCena(peaoB, { x: 282 }, 'corte', 'ar', [40, -3])
+        choque(2.76, choque3, 1)
+        poeira(poeiraP, 3.0, LARG - 150, 1.2)
+        poeira(poeiraB, 11.62, 212, 1)
+        poeira(poeiraP, 11.62, LARG - 212, 1)
+
+        // ===== 2º duelo, 3,9 a 7,9 s: a torre de marreta contra o cavalo de lança =====
+        var TO = torreB, CA = cavaloP
+        em(TO, 0, { x: -90, y: -40, o: 0 }, 'ergue')
+        em(TO, 3.82, { x: -90, y: -40, o: 0 }, 'ergue')
+        em(TO, 3.83, { x: -90, y: -60, o: 1 }, 'ergue', 'ease-out')
+        em(TO, 3.98, { x: 60, y: -150, r: 8 }, 'ergue', 'ease-in')
+        em(TO, 4.12, { x: 168, y: 0, r: 0, sx: 1.1, sy: 0.84 }, 'pouso', 'ease-out')
+        em(TO, 4.32, { x: 168, y: 0 }, 'marreta', 'ease-in-out')
+        em(TO, 4.7, { x: 166, y: 0 }, 'marreta', 'ease-in-out')
+        em(TO, 4.95, { x: 162, y: 0 }, 'ergue', 'linear')
+        tremer(TO, 5.0, 5.2, 162, 0, 1.2)
+        em(TO, 5.2, { x: 162, y: 0 }, 'ergue', 'cubic-bezier(0.8, 0, 1, 0.6)')
+        mirarNoChao(TO, 'martelada', [128, 40])
+        var xMartelada = xPara(TO, 'martelada', 300, [128, 40])
+        em(TO, 5.34, { x: xMartelada, y: 0 }, 'martelada', 'linear')
+        em(TO, 5.7, { x: xMartelada, y: 0 }, 'martelada', 'ease-in-out')
+        em(TO, 6.0, { x: 172, y: 0 }, 'marreta', 'ease-in-out')
+        em(TO, 6.3, { x: 166, y: 0 }, 'lado', 'cubic-bezier(0.7, 0, 1, 0.5)')
+        em(TO, 6.52, { x: 196, y: 0 }, 'varrida', 'linear')
+        em(TO, 6.76, { x: 200, y: 0 }, 'giro', 'ease-out')
+        em(TO, 7.05, { x: 196, y: 0 }, 'vitoria', 'ease-in-out')
+        em(TO, 7.45, { x: 196, y: 0 }, 'vitoria', 'ease-in')
+        em(TO, 7.58, { x: 190, y: 0 }, 'agacha', 'ease-out')
+        em(TO, 7.76, { x: 70, y: -130, r: -16 }, 'ergue', 'ease-in')
+        em(TO, 7.92, { x: -90, y: -40, r: -20, o: 1 }, 'ergue')
+        em(TO, 7.93, { x: -90, y: -40, r: 0, o: 0 }, 'ergue')
+        fechar(TO)
+        var chaoDaMarreta = pontoNaCena(TO, { x: xMartelada, y: 0 }, 'martelada', 'ar', [128, 40])
+        choque(5.34, [chaoDaMarreta[0], CHAO - 4], 1.35)
+        surgir(ondaChao, 5.34, chaoDaMarreta[0], CHAO, 0.3, 2.6, 0.5, 1)
+        surgir(racha, 5.34, chaoDaMarreta[0], CHAO, 0.6, 1.15, 1.6, 1, { meio: [1.1, 1] })
+        surgir(pedrinhas, 5.34, chaoDaMarreta[0], CHAO, 0.6, 1.25, 0.55, 1, { meio: [0.3, 1], dy: -46 })
+        poeira(poeiraB, 4.12, 172, 1.3)
+        choque(4.12, [172, CHAO - 10], 0.5)
+
+        // o cavalo, no espelho: entra a galope pela direita
+        function galope(l, t0, t1, x0, x1, passo, virado) {
+          passo = passo || 0.17
+          var n = Math.max(1, Math.round((t1 - t0) / passo))
+          for (var k = 0; k <= n; k++) {
+            var t = t0 + ((t1 - t0) * k) / n
+            em(l, t, { x: x0 + ((x1 - x0) * k) / n, y: k % 2 ? -7 : 0, sx: virado ? -1 : 1, r: 0 }, k % 2 ? 'cB' : 'cA', 'ease-in-out')
+          }
+        }
+        // empinar: o giro em volta das patas de trás
+        function empinado(x, graus, y) {
+          var a = (graus * Math.PI) / 180, q = [-34 * CA.escala, 0]
+          return { x: x + q[0] - (q[0] * Math.cos(a)), y: (y || 0) - q[0] * Math.sin(a), r: graus }
+        }
+        em(CA, 0, { x: -160, y: 0, o: 0 }, 'cA')
+        em(CA, 3.86, { x: -160, y: 0, o: 0 }, 'cA')
+        em(CA, 3.87, { x: -160, y: 0, o: 1 }, 'cA')
+        galope(CA, 3.87, 4.4, -160, 150)
+        em(CA, 4.55, empinado(152, -24), 'cEmpina', 'ease-in-out')
+        em(CA, 4.7, empinado(152, -30), Object.assign({}, POSES.cEmpina, { pF: -30 }), 'ease-in-out')
+        em(CA, 4.85, empinado(152, -20), 'cEmpina', 'ease-in')
+        em(CA, 4.98, { x: 152, y: 0, r: 0 }, 'cGuarda', 'ease-out')
+        galope(CA, 4.98, 5.32, 152, 222, 0.11)
+        // a marretada racha o chão na frente dele: o cavalo empina de susto e é jogado pra trás
+        em(CA, 5.36, empinado(220, -18, -6), 'cEmpina', 'ease-out')
+        em(CA, 5.6, empinado(196, -34, -26), 'cEmpina', 'ease-in')
+        em(CA, 5.82, { x: 176, y: 0, r: 0 }, 'cGuarda', 'ease-out')
+        em(CA, 6.02, { x: 168, y: 0 }, 'cB', 'ease-in-out')
+        galope(CA, 6.06, 6.48, 168, 226, 0.105)
+        em(CA, 6.52, { x: 234, y: 0 }, 'cInveste', 'linear')
+        // a marreta acerta a lança: ela sobe e o cavalo vai pra trás
+        em(CA, 6.62, empinado(218, -14), Object.assign({}, POSES.cEmpina, { bA: -150 }), 'ease-out')
+        em(CA, 6.9, empinado(170, -26, -10), 'cEmpina', 'ease-in-out')
+        em(CA, 7.15, { x: 160, y: 0, r: 0 }, 'cGuarda', 'ease-in-out')
+        em(CA, 7.35, empinado(158, -26), 'cEmpina', 'ease-in-out')
+        em(CA, 7.55, { x: 156, y: 0, r: 0, sx: 1 }, 'cGuarda', 'linear')
+        // vira e sai a galope
+        em(CA, 7.62, { x: 152, y: 0, sx: -1 }, 'cA', 'linear')
+        galope(CA, 7.62, 7.94, 152, -40, 0.1, true)
+        em(CA, 7.95, { x: -40, y: 0, sx: -1, o: 0 }, 'cA')
+        em(CA, 12, { x: -160, y: 0, sx: 1, o: 0 }, 'cA')
+        fechar(CA)
+        var batida = pontoNaCena(TO, { x: 196 }, 'varrida', 'ar', [128, -30])
+        choque(6.52, [batida[0] + 10, batida[1]], 1.15)
+        poeira(poeiraP, 5.62, LARG - 200, 1.2)
+        poeira(poeiraP, 6.9, LARG - 175, 1)
+
+        // ===== 3º duelo, 7,9 a 11,5 s: o bispo de cajado contra a dama de cristal =====
+        var BI = bispoB, DA = damaP
+        // a dama um pouco mais longe: o cristal alcança mais que o cajado, e os dois raios ficam do mesmo tamanho
+        var LUGAR_DO_MAGO = { b: 112, p: 84 }
+        // a disputa: [tempo, onde o encontro está, o passo do bispo, o da dama]; o passo negativo perde terreno e se curva
+        var DISPUTA = [[8.98, 320, 6, 6], [9.2, 318, 4, 4], [9.5, 350, 6, -10], [9.95, 296, -12, 6], [10.3, 338, 6, -16], [10.62, 326, 4, -14]]
+        function poseNaDisputa(passo) { return passo < 0 ? 'aguenta' : 'raio' }
+        ;[BI, DA].forEach(function (l) {
+          var dama = l === DA, x0 = dama ? LUGAR_DO_MAGO.p : LUGAR_DO_MAGO.b, coluna = dama ? 3 : 2
+          em(l, 0, { x: x0, y: 0, o: 0, s: 0.2 }, 'magia')
+          em(l, 8.0, { x: x0, y: 0, o: 0, s: 0.2 }, 'magia', 'ease-out')
+          em(l, 8.22, { x: x0, y: 0, o: 1, s: 1.08 }, 'magia', 'ease-in-out')
+          em(l, 8.36, { x: x0, y: 0, s: 1 }, 'magia', 'ease-in-out')
+          em(l, 8.62, { x: x0 - 4, y: 0 }, 'conjura', 'linear')
+          tremer(l, 8.66, 8.84, x0 - 4, 0, 1)
+          em(l, 8.84, { x: x0 - 4, y: 0 }, 'conjura', 'cubic-bezier(0.7, 0, 1, 0.5)')
+          DISPUTA.forEach(function (d, k) {
+            if (k === DISPUTA.length - 1) tremer(l, 10.34, d[0], x0 + DISPUTA[k - 1][coluna], 0, 1.2)
+            em(l, k ? d[0] : 8.94, { x: x0 + d[coluna], y: 0 }, poseNaDisputa(d[coluna]), k ? 'ease-in-out' : 'ease-out')
+          })
+          // a explosão joga os dois pra trás
+          em(l, 10.86, { x: x0 - 40, y: -16, r: -10 }, 'atordoado', 'ease-in')
+          em(l, 11.0, { x: x0 - 46, y: 0, r: 0 }, 'agacha', 'ease-out')
+          em(l, 11.22, { x: x0 - 44, y: 0 }, 'magia', 'ease-in')
+          em(l, 11.34, { x: x0 - 44, y: 0, s: 1.1, o: 1 }, 'magia', 'ease-in')
+          em(l, 11.46, { x: x0 - 44, y: 0, s: 0.1, o: 0 }, 'magia')
+          fechar(l)
+        })
+        // a entrada e a saída, num portal de luz de cada lado
+        function portal(f, pai) {
+          return efeito('<rect x="-24" y="-160" width="48" height="160" rx="24" fill="url(#gl' + f + ')" opacity="0.75"/>' +
+            '<ellipse rx="36" ry="9" fill="url(#gl' + f + ')"/><ellipse rx="30" ry="7" fill="none" stroke="' + COR[f].g + '" stroke-width="2.5"/>', [-40, -165, 80, 180], pai)
+        }
+        ;[[portal('b'), LUGAR_DO_MAGO.b], [portal('p', espelho), LUGAR_DO_MAGO.p]].forEach(function (p) {
+          surgir(p[0], 7.98, p[1], CHAO, 0.5, 1.25, 0.55, 1, { meio: [0.24, 1] })
+          surgir(p[0], 11.3, p[1] - 44, CHAO, 0.5, 1.2, 0.4, 1, { meio: [0.12, 1] })
+          portais.push(p[0])
+        })
+        // os anéis da carga se fechando na ponta, e os raios saindo
+        ;[cargaB, cargaP].forEach(function (cg) {
+          cg.chaves.push([8.4, { s: 2.2, o: 0 }])
+          cg.chaves.push([8.42, { s: 2.2, o: 0.9 }, 'ease-in'])
+          cg.chaves.push([8.62, { s: 0.6, o: 1 }])
+          cg.chaves.push([8.63, { s: 2, o: 0.9 }, 'ease-in'])
+          cg.chaves.push([8.84, { s: 0.5, o: 1 }, 'ease-out'])
+          cg.chaves.push([8.95, { s: 1.4, o: 0 }])
+        })
+        // cada raio sai da ponta da arma de onde ela está e vai até o encontro, que anda de um lado pro outro
+        var pontas = DISPUTA.map(function (d) {
+          return [ponta(BI, { x: LUGAR_DO_MAGO.b + d[2] }, poseNaDisputa(d[2])), ponta(DA, { x: LUGAR_DO_MAGO.p + d[3] }, poseNaDisputa(d[3]))]
+        })
+        var alturaDoEncontro = pontas.map(function (p) { return (p[0][1] + p[1][1]) / 2 })
+        function raio(ef, qual) {
+          DISPUTA.forEach(function (d, k) {
+            var saida = pontas[k][qual], ate = qual ? LARG - d[1] : d[1]
+            var dx = ate - saida[0], dy = alturaDoEncontro[k] - saida[1]
+            var v = { x: saida[0], y: saida[1], r: (Math.atan2(dy, dx) * 180) / Math.PI, sx: Math.hypot(dx, dy) / 200, sy: k % 2 ? 1.25 : 0.85, o: 1 }
+            if (k === 0) {
+              ef.chaves.push([8.93, Object.assign({}, v, { sx: 0.02, sy: 1, o: 0 })])
+              ef.chaves.push([8.94, Object.assign({}, v, { sx: 0.02, sy: 1 }), 'ease-out'])
+            }
+            ef.chaves.push([d[0], v, 'ease-in-out'])
+            if (k === DISPUTA.length - 1) ef.chaves.push([10.64, Object.assign({}, v, { sx: v.sx + 0.04, sy: 1.6, o: 0 })])
+          })
+        }
+        raio(feixeB, 0)
+        raio(feixeP, 1)
+        bola.chaves.push([8.97, { x: 320, y: alturaDoEncontro[0], s: 0.2, o: 0 }])
+        bola.chaves.push([8.98, { x: 320, y: alturaDoEncontro[0], s: 0.4, o: 1 }, 'ease-out'])
+        DISPUTA.forEach(function (d, k) { bola.chaves.push([d[0], { x: d[1], y: alturaDoEncontro[k], s: 0.62 + (k % 2) * 0.24, r: k * 40, o: 1 }, 'ease-in-out']) })
+        var fimDaDisputa = [DISPUTA[DISPUTA.length - 1][1], alturaDoEncontro[DISPUTA.length - 1]]
+        bola.chaves.push([10.64, { x: fimDaDisputa[0], y: fimDaDisputa[1], s: 1.4, r: 260, o: 0 }])
+        for (var tf = 9.05; tf < 10.6; tf += 0.21) {
+          var ondeEsta = [320, alturaDoEncontro[0]]
+          DISPUTA.forEach(function (d, k) { if (d[0] <= tf) ondeEsta = [d[1], alturaDoEncontro[k]] })
+          friccao(tf, tf + 0.1, ondeEsta)
+        }
+        choque(10.62, fimDaDisputa, 1.5)
+        surgir(fumaca, 10.66, fimDaDisputa[0], fimDaDisputa[1] + 6, 0.6, 1.7, 0.7, 0.8, { meio: [0.25, 0.7], dy: -20 })
+        poeira(poeiraB, 10.9, LUGAR_DO_MAGO.b - 36, 1.1)
+        poeira(poeiraP, 10.9, LARG - LUGAR_DO_MAGO.p + 36, 1.1)
+
+        // cada efeito e a câmera viram animações
+        ;[clarao, onda, estouro, atrito, ondaChao, racha, pedrinhas, poeiraB, poeiraP, riscosB, riscosP, feixeB, feixeP, bola, fumaca, lampejo, cargaB, cargaP].concat(portais).forEach(function (ef) {
+          if (ef.chaves.length) trilha(ef.el, ef.chaves.concat([[0, { o: 0 }]]))
+        })
+        trilha(camera, cam.concat([[0, { x: 0, y: 0, s: 1 }]]))
+        // com menos movimento, tudo parado nas lâminas travadas do primeiro choque
+        if (calmo) animacoes.forEach(function (a) { a.pause(); a.currentTime = 900 })
+        })()
 
         // ---- as etapas: a barra anda devagar dentro de cada uma e pula quando ela termina ----
         var ETAPAS = { abrindo: [0, 28], tabuleiro: [28, 45], pecas: [45, 80], lutas: [80, 97] }
@@ -385,8 +995,6 @@
         var barra = raiz.querySelector('.barra')
         var situacao = raiz.querySelector('.situacao')
         var dica = raiz.querySelector('.dica')
-        // o navegador automático dos testes não espera os modelos nem a preparação (como o passeio, que ele não vê)
-        var automatico = navigator.webdriver && !window.__comCarregamento
         function texto() {
           return T[etapa].replace('{n}', pecas)
         }
@@ -419,6 +1027,7 @@
           feito = true
           clearInterval(relogio)
           clearInterval(trocaDeDica)
+          pararLuta()
           atual = 100
           mostrar()
           situacao.textContent = T.pronto
@@ -432,6 +1041,7 @@
           if (feito || ORDEM.indexOf(nome) <= ORDEM.indexOf(etapa)) return
           etapa = nome
           atual = Math.max(atual, ETAPAS[nome][0])
+          if (nome === 'lutas') chamarTropas(6)
           situacao.textContent = texto()
           mostrar()
           if (nome === 'pecas') {
@@ -445,6 +1055,7 @@
           peca: function () {
             if (feito) return
             pecas = Math.min(6, pecas + 1)
+            chamarTropas(pecas)
             atual = Math.max(atual, ETAPAS.pecas[0] + (pecas / 6) * (ETAPAS.pecas[1] - ETAPAS.pecas[0]))
             if (etapa === 'pecas') situacao.textContent = texto()
             mostrar()

@@ -164,15 +164,31 @@ As pastas de `src` são por função:
 - Celular em pé: o título logo acima da faixa do tabuleiro. Tela baixa (celular deitado): o título no alto e o botão de
   jogar ao lado da barra.
 - A tela de carregamento (pedido do usuário, 13/12: nada de carregar no escuro; uma batalha entre as peças, uma de
-  frente pra outra). Mora toda no `index.html` (CSS e um script comum, sem módulo), pra aparecer antes de qualquer código
-  do jogo: o duelo de katanas dos dois peões no meio, os cavalos e as torres atrás, o clarão e as faíscas no choque, a
-  barra e as dicas nos três idiomas (lê o `xadrez:config`). As fontes do Google não seguram a página (`media="print"`).
+  frente pra outra; refeita no mesmo dia, mais dinâmica e com as peças fiéis às do jogo, com as armas). Mora toda no
+  `index.html` (CSS e um script comum, sem módulo), pra aparecer antes de qualquer código do jogo, com a barra e as dicas
+  nos três idiomas (lê o `xadrez:config`). As fontes do Google não seguram a página (`media="print"`).
+  - Três duelos num laço de 12 s (`CICLO`), de pose em pose como no anime (a pose parada tremendo em dois, o estalo
+    entre elas, o choque com o clarão, a onda, as faíscas e a câmera tremendo): os peões de katana (o mortal da preta e
+    o golpe de cima travado na lâmina branca), a torre branca de marreta contra o cavalo preto de lança (ele empina, ela
+    pula e afunda a marreta no chão na frente dele, depois o choque das armas) e o bispo branco de cajado contra a dama
+    preta de cristal (os dois raios se empurrando, `DISPUTA`, até a explosão; entram e saem por portais). No fim os
+    peões voltam, e o laço emenda.
+  - As peças copiam os modelos (as cores de `materiaisPorFaccao`, a cabeça redonda, o tronco em trapézio, os ombros, o
+    chapéu de cada uma, a capa da dama e do rei, o cavaleiro no cavalo) e as armas de `equipamentos.ts` e
+    `armasDaTorre.ts`. Cada uma é uma árvore de divs com o pivô de cada parte (`humano`, `cavalo`), os desenhos em SVG
+    nas folhas, e as poses (`POSES`) giram as partes. As pretas ficam num `.espelho` (`scaleX(-1)`): a coreografia é
+    escrita como se viessem da esquerda. As contas de onde a ponta da arma está (`pontoNaCena`, `encaixar`,
+    `mirarNoChao`) acertam os choques.
+  - Tudo anda pelo `element.animate` em `transform` e `opacity` de divs, que o navegador toca fora da linha
+    principal: não engasga enquanto o jogo prepara os programas. (Animação de CSS em partes de um SVG rodaria na linha
+    principal.) As tropas ficam atrás, um par de cada peça, e cada par cai no lugar quando o modelo dela chega (`peca()`).
   O jogo conta o andamento por `src/app/carregamento.ts` (`window.__carregamento`): o código chegou (`main.tsx`), o
   tabuleiro montou e as peças começaram, cada um dos 6 modelos (`modelosRPG.ts`), os modelos todos e, com eles, a
   preparação dos programas (`aquecerEfeitos`). A tela sai quando os modelos chegaram e a preparação depois deles
   terminou, ou 25 s depois do tabuleiro montar; sem o código em 45 s, oferece Recarregar. Com "Menos movimento" (ou o
-  pedido do sistema), o desenho fica parado. O navegador automático dos testes a tira quando o tabuleiro monta, a não
-  ser com `window.__comCarregamento`. Conferida fora do navegador (o script num DOM falso e o palco desenhado num PNG).
+  pedido do sistema), o desenho fica parado nas lâminas travadas do primeiro choque. O navegador automático dos testes
+  nem monta a luta e a tira quando o tabuleiro monta, a não ser com `window.__comCarregamento`. Conferida fora do
+  navegador: o script num DOM falso, com as animações amostradas e os quadros desenhados em PNG.
 
 ## A tela da partida
 
