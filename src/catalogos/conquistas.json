@@ -34,7 +34,13 @@
     { "id": "vitorias-1000", "nivel": "avancadas", "medida": "vitorias", "meta": 1000, "oticoins": 800 },
     { "id": "rainhas-600", "nivel": "avancadas", "medida": "rainhas", "meta": 600, "oticoins": 530 },
     { "id": "ascensoes-200", "nivel": "avancadas", "medida": "ascensoes", "meta": 200, "oticoins": 100 },
-    { "id": "ascensoes-500", "nivel": "avancadas", "medida": "ascensoes", "meta": 500, "oticoins": 250 }
+    { "id": "ascensoes-500", "nivel": "avancadas", "medida": "ascensoes", "meta": 500, "oticoins": 250 },
+    { "id": "dificil-1", "nivel": "intermediarias", "medida": "vitoriasDificil", "meta": 1, "oticoins": 10 },
+    { "id": "dificil-10", "nivel": "intermediarias", "medida": "vitoriasDificil", "meta": 10, "oticoins": 40 },
+    { "id": "dificil-50", "nivel": "avancadas", "medida": "vitoriasDificil", "meta": 50, "oticoins": 150 },
+    { "id": "mestre-1", "nivel": "avancadas", "medida": "vitoriasMestre", "meta": 1, "oticoins": 30 },
+    { "id": "mestre-5", "nivel": "avancadas", "medida": "vitoriasMestre", "meta": 5, "oticoins": 80 },
+    { "id": "mestre-20", "nivel": "avancadas", "medida": "vitoriasMestre", "meta": 20, "oticoins": 250 }
   ],
   "titulos": [
     { "id": "metamorfo", "serie": "ascensao", "conquistas": ["ascensoes-50", "ascensoes-200", "ascensoes-500"] },
@@ -45,6 +51,8 @@
     { "id": "ultima-palavra", "serie": "rainhas", "conquistas": ["rainhas-25", "rainhas-70", "rainhas-200", "rainhas-600"] },
     { "id": "estrategista", "serie": "xeques", "conquistas": ["xeques-100", "xeques-300", "xeques-500", "xeques-1000"] },
     { "id": "rei", "serie": "vitorias", "conquistas": ["vitorias-100", "vitorias-250", "vitorias-600", "vitorias-1000"] },
+    { "id": "desafiante", "serie": "dificil", "conquistas": ["dificil-1", "dificil-10", "dificil-50"] },
+    { "id": "cacador-de-mestres", "serie": "mestre", "conquistas": ["mestre-1", "mestre-5", "mestre-20"] },
     { "id": "coracao-de-ferro", "serie": "amigos", "conquistas": ["convite-1", "convites-5", "convites-10"] },
     { "id": "astuto", "serie": "roques", "conquistas": ["roque-1", "roques-15", "roques-50"] }
   ]

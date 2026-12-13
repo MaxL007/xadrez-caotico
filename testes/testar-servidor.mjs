@@ -327,7 +327,7 @@ try {
   await api('POST', `/amigos/${idAna}/remover`, { token: tokenCaio })
 
   const progresso = (token, contagem) => api('POST', '/conquistas/progresso', { token, corpo: { contagem } })
-  const contada = { peoes: 37, torres: 12, cavalos: 3, bispos: 0, rainhas: 1, roques: 2, xeques: 9, ascensoes: 4, vitorias: 1 }
+  const contada = { peoes: 37, torres: 12, cavalos: 3, bispos: 0, rainhas: 1, roques: 2, xeques: 9, ascensoes: 4, vitorias: 1, vitoriasDificil: 1, vitoriasMestre: 0 }
   const antesDoProgresso = (await api('GET', `/amigos/${idAna}`, { token: bia.token })).json?.conquistas
   conferir('o perfil da amiga traz as conquistas, mesmo antes de o aparelho mandar o progresso', Array.isArray(antesDoProgresso?.recebidas) && antesDoProgresso?.contagem?.peoes === 0, JSON.stringify(antesDoProgresso))
   conferir('guarda o progresso contado no aparelho', (await progresso(ana.token, contada)).status === 200)
@@ -831,6 +831,13 @@ try {
   conferir('com as três, o título é aceito', (await titulo('metamorfo')).json?.titulo === 'metamorfo')
   conferir('e volta no perfil', (await api('GET', '/perfil', { token: tokenCaio })).json?.titulo === 'metamorfo')
   conferir('tirar o título também vale', (await titulo(null)).json?.titulo === null && (await api('GET', '/perfil', { token: tokenCaio })).json?.titulo === null)
+  // o desafio por dificuldade (pedido do usuário, 13/12): o Caçador de Mestres pede as três vitórias contra o Mestre
+  await receber(['mestre-1', 'mestre-5'], tokenCaio)
+  conferir('o Caçador de Mestres fica trancado sem as três do Mestre', (await titulo('cacador-de-mestres')).status === 403)
+  const doMestre = (await receber(['mestre-20'], tokenCaio)).json
+  conferir('vencer o Mestre 20 vezes paga 250', doMestre?.novas?.includes('mestre-20') && doMestre.oticoins === 375 + 30 + 80 + 250, JSON.stringify(doMestre))
+  conferir('com as três, o título é aceito', (await titulo('cacador-de-mestres')).json?.titulo === 'cacador-de-mestres')
+  await titulo(null)
 
   // =================== vitórias contra a máquina pagam óticoins ===================
   const partidaSalva = (id, extra) => ({ id, jogador: nomeAna, corJogador: 'w', pgn: '', status: 'FINALIZADA', criadaEm: Date.now(), atualizadaEm: Date.now(), ...extra })

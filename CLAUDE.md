@@ -1300,6 +1300,12 @@ momentos com a análise.
   Menu) mostra o nome e o título embaixo, contra a máquina e contra amigos; na partida online, a sala lê o título dos
   dois junto com a vestimenta (`titulos` na fotografia), e o amigo vê o seu embaixo do "Contra <nome>". Título novo:
   o grupo em `titulos`, o texto `titulo.<id>` nos três idiomas e publicar o servidor.
+- O desafio por dificuldade (pedido do usuário, 13/12, o 1º passo das conquistas novas): a série Desafio conta as
+  vitórias no Difícil e no Mestre (`vitoriasDificil`: 1, 10 e 50, pagando 10, 40 e 150; título Desafiante) e a série
+  Mestre, só as do Mestre (`vitoriasMestre`: 1, 5 e 20, pagando 30, 80 e 250; título Caçador de Mestres). A partida de
+  antes da escolha da dificuldade conta como Difícil, como no resto do jogo. Uma medida nova entra no tipo `Medida`, na
+  `vazia` e no `contarPartida` (conta/conquistas.ts), no texto `conquistas.medida.<medida>` (e `<medida>Um`, pra meta 1)
+  e na `contada` do `testar-servidor`; o servidor tira as medidas do catálogo.
 - Vitória contra a máquina paga pela dificuldade: 1 no fácil, 2 no intermediário, 5 no difícil e 7 no Mestre (pedido do
   usuário, 12/12; eram 3 e 5; `PREMIO_DA_VITORIA`, no aparelho e no servidor; a escolha do novo jogo mostra o de cada
   uma) (`POST /vitorias/receber`,
