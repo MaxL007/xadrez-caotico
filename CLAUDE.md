@@ -229,6 +229,18 @@ As pastas de `src` são por função:
   botões legíveis em cima de qualquer casa. Cada elemento leva uma cor só de cada propriedade (borda, texto, sombra):
   duas da mesma, quem ganha é a ordem do CSS do Tailwind, não a das classes. Nada de `backdrop-blur` nos botões: cada camada desfocada por cima do 3D é refeita a cada
   quadro, o que pesa no celular; o fundo é só mais opaco.
+- Os símbolos sobre as peças (pedido do usuário, 14/12: facilitar a identificação de cada peça; `cena/simbolosDasPecas.ts`).
+  - O desenho de cada peça é o do registro de lances (`FORMAS`, em IconeDaPeca), num atlas só: claro com o contorno
+    dourado nas brancas, escuro com o contorno dourado nas pretas, com um halo escuro pra ler em cima de qualquer casa.
+  - Uma malha instanciada só, cada cópia virada pra câmera e ordenada de trás pra frente, sem luz nova. Fica logo acima
+    do que a cabeça carrega (o alto é medido uma vez por peça, cor e vestimenta, só nos vértices presos à cabeça) e
+    acompanha a cabeça. A peça escolhida tem o símbolo maior e mais claro.
+  - Só com partida, aula ou replay à vista. Somem na tela inicial, na prévia da Loja, nas lutas (`comecarLuta` e
+    `terminarLuta`) e na promoção (`focarNaAscensao` e `soltarFoco`); também nas peças em pose de habilidade,
+    capturadas, imóveis, na arena, fora do coliseu ou afundando.
+  - Nas Configurações, "Símbolos sobre as peças" (`config.simbolos`): Sempre, Só na peça escolhida ou Desligado. Sem
+    escolha, segue o nível (`modoDosSimbolos`: o avançado vê só o da peça escolhida).
+  - Ainda não conferido na tela: o tamanho (`TAMANHO`) e a folga acima da cabeça (`FOLGA`) podem pedir ajuste.
 
 ## Primeira vez: o nível, as aulas e as ajudas
 

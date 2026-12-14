@@ -46,17 +46,27 @@ export interface ConfigXadrez {
   /** As ajudas contra a máquina: a peça em perigo marcada e, no Fácil e no Intermediário sem relógio, a Dica e o
    * Desfazer. */
   ajudas: boolean
+  /** O símbolo de cada peça sobre a cabeça dela (pedido do usuário, 14/12): sempre, só na peça escolhida ou nunca. Sem
+   * escolha, segue o nível (`modoDosSimbolos`). */
+  simbolos?: ModoDosSimbolos
 }
+
+export type ModoDosSimbolos = 'sempre' | 'escolhida' | 'desligado'
+export const MODOS_DOS_SIMBOLOS: ModoDosSimbolos[] = ['sempre', 'escolhida', 'desligado']
+
+/** Os símbolos sobre as peças: o que a pessoa escolheu ou, sem escolha, sempre (só na peça escolhida pro avançado). */
+export const modoDosSimbolos = (config: Pick<ConfigXadrez, 'simbolos' | 'nivel'>): ModoDosSimbolos => config.simbolos ?? (config.nivel === 'avancado' ? 'escolhida' : 'sempre')
 
 export type Nivel = 'iniciante' | 'intermediario' | 'avancado'
 
 export const NIVEIS: Nivel[] = ['iniciante', 'intermediario', 'avancado']
 
-/** O que cada nível muda: a máquina do "Novo jogo" e as ajudas. O avançado vai pro Mestre (o Stockfish). */
-export const PADROES_DO_NIVEL: Record<Nivel, Pick<ConfigXadrez, 'dificuldade' | 'ajudas'>> = {
-  iniciante: { dificuldade: 'facil', ajudas: true },
-  intermediario: { dificuldade: 'intermediario', ajudas: false },
-  avancado: { dificuldade: 'mestre', ajudas: false },
+/** O que cada nível muda: a máquina do "Novo jogo", as ajudas e os símbolos sobre as peças. O avançado vai pro Mestre
+ * (o Stockfish) e vê o símbolo só da peça escolhida. */
+export const PADROES_DO_NIVEL: Record<Nivel, Required<Pick<ConfigXadrez, 'dificuldade' | 'ajudas' | 'simbolos'>>> = {
+  iniciante: { dificuldade: 'facil', ajudas: true, simbolos: 'sempre' },
+  intermediario: { dificuldade: 'intermediario', ajudas: false, simbolos: 'sempre' },
+  avancado: { dificuldade: 'mestre', ajudas: false, simbolos: 'escolhida' },
 }
 
 /** Aparelho fraco: até 4 GB de memória. O navegador só informa a memória em faixas (0,25 a 8); sem a informação

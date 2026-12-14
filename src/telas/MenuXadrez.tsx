@@ -1,6 +1,6 @@
 import type { PartidaParaAssistir } from '../dados/replay'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { leveAutomaticamente, NIVEIS, PADROES_DO_NIVEL, type ConfigXadrez, type Nivel, type QualidadeXadrez } from '../jogo/configXadrez'
+import { leveAutomaticamente, MODOS_DOS_SIMBOLOS, modoDosSimbolos, NIVEIS, PADROES_DO_NIVEL, type ConfigXadrez, type ModoDosSimbolos, type Nivel, type QualidadeXadrez } from '../jogo/configXadrez'
 import { IDIOMAS, type ChaveTexto, type Idioma, type Traduzir } from '../textos/idiomas'
 import { useResumoDaNuvem } from '../dados/db'
 import { useAmigos, useSessao } from '../dados/servidor'
@@ -42,14 +42,15 @@ const avisoFlutuante = 'flex items-center gap-2 rounded-xl border border-[#e6c67
 const painelMenu =
   'w-full max-w-md max-h-full overflow-y-auto rounded-2xl border border-[#c9a24a]/60 bg-[#1c120a]/95 p-5 text-[#f5e6c8] shadow-2xl max-sm:fixed max-sm:inset-2 max-sm:z-20 max-sm:max-h-none max-sm:w-auto max-sm:max-w-none max-sm:bg-[#1c120a]'
 
-function Linha({ titulo, dica, children }: { titulo: string; dica?: string; children: ReactNode }) {
+/** `embaixo`: o controle vai embaixo do título (as opções compridas, que não cabem do lado no celular). */
+function Linha({ titulo, dica, embaixo, children }: { titulo: string; dica?: string; embaixo?: boolean; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-[#c9a24a]/20 py-2.5">
+    <div className={`${embaixo ? 'block' : 'flex items-center justify-between gap-4'} border-t border-[#c9a24a]/20 py-2.5`}>
       <div className="min-w-0">
         <p className="text-sm font-medium">{titulo}</p>
         {dica && <p className="text-xs text-[#c9b48a]">{dica}</p>}
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className={embaixo ? 'mt-2' : 'shrink-0'}>{children}</div>
     </div>
   )
 }
@@ -73,16 +74,19 @@ function Opcoes<T extends string>({
   rotulo,
   valor,
   opcoes,
+  noInicio,
   onMudar,
 }: {
   rotulo: string
+  /** Alinhadas à esquerda (embaixo do título), não à direita. */
+  noInicio?: boolean
   /** Null: nenhuma marcada (o nível de quem jogava antes da pergunta existir). */
   valor: T | null
   opcoes: { id: T; nome: string }[]
   onMudar: (v: T) => void
 }) {
   return (
-    <div role="radiogroup" aria-label={rotulo} className="flex flex-wrap justify-end gap-1">
+    <div role="radiogroup" aria-label={rotulo} className={`flex flex-wrap ${noInicio ? 'justify-start' : 'justify-end'} gap-1`}>
       {opcoes.map((o) => (
         <button
           key={o.id}
@@ -317,6 +321,15 @@ function Configuracoes({
       </Linha>
       <Linha titulo={t('ajudas.titulo')} dica={t('ajudas.configDica')}>
         <Alternador rotulo={t('ajudas.titulo')} ligado={config.ajudas} onMudar={(ajudas) => onConfig({ ajudas })} />
+      </Linha>
+      <Linha titulo={t('simbolos.titulo')} dica={t('simbolos.dica')} embaixo>
+        <Opcoes<ModoDosSimbolos>
+          rotulo={t('simbolos.titulo')}
+          valor={modoDosSimbolos(config)}
+          opcoes={MODOS_DOS_SIMBOLOS.map((id) => ({ id, nome: t(`simbolos.${id}`) }))}
+          noInicio
+          onMudar={(simbolos) => onConfig({ simbolos })}
+        />
       </Linha>
       <Linha titulo={t('config.qualidade')} dica={!config.qualidadeEscolhida && leveAutomaticamente() ? t('config.qualidadeAutomatica') : t(`config.qualidadeDica.${config.qualidade}`)}>
         <Opcoes rotulo={t('config.qualidade')} valor={config.qualidade} opcoes={qualidades} onMudar={(qualidade) => onConfig({ qualidade })} />

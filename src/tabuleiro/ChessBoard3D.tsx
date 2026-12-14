@@ -38,7 +38,7 @@ import { criarVigiaDaTela, type Parada } from './fluxo/vigiaDaTela'
 import { aplicarInercia, desfazerInercia } from './sensacao/inercia'
 import { Vinheta } from './Vinheta'
 import { abafarAmbiente, ambienteDoTabuleiro, configurarSom, definirTomDosGolpes, destravarSom, tocarSom } from '../som/sons'
-import { leveAutomaticamente, painelDesenhando, passarParaLeveAutomaticamente, type QualidadeXadrez, useConfigXadrez } from '../jogo/configXadrez'
+import { leveAutomaticamente, modoDosSimbolos, painelDesenhando, passarParaLeveAutomaticamente, type QualidadeXadrez, useConfigXadrez } from '../jogo/configXadrez'
 import { definirDensidadeDosEfeitos } from './sensacao/densidade'
 import { type ChaveTexto, tradutor, type Traduzir } from '../textos/idiomas'
 import { MenuXadrez } from '../telas/MenuXadrez'
@@ -63,6 +63,7 @@ import { agendarRetratos, retratosDoExpositor, retratosGuardados, type ItemDoRet
 import { montarCena, QUALIDADES } from './cena/montarCena'
 import { aquecerEfeitos, desmarcarAquecimento, marcarAquecimento } from './cena/aquecerEfeitos'
 import { criarSombrasDeContato } from './cena/sombraDeContato'
+import { criarSimbolosDasPecas } from './cena/simbolosDasPecas'
 import { criarVistaDaCamera } from './cena/vistaDaCamera'
 import { andamentoNovo, type PecaPromocao } from './fluxo/andamento'
 import { garantirBilhete } from '../conta/bilhete'
@@ -583,6 +584,7 @@ export function ChessBoard3D() {
       andamento.capturasSeguidas = 0
       setEmpate(null)
       sensacao.terminarLuta()
+      cenasSemSimbolos.clear()
     }
 
     const cena = montarCena(container, configRef.current.qualidade)
@@ -607,6 +609,8 @@ export function ChessBoard3D() {
         grupoDoPerigo.add(anel)
       }
     }
+    /** O que tira os símbolos de cima das peças enquanto dura: a luta da captura e a ascensão da promoção. */
+    const cenasSemSimbolos = new Set<'luta' | 'ascensao'>()
     // "o golpe que pesa": durante a captura a câmera chega perto, a borda escurece, o ambiente abaixa e os golpes saem
     // no tom da troca (ver sensacao/golpeQuePesa.ts)
     const sensacao: SensacaoDaPartida = {
@@ -617,6 +621,7 @@ export function ChessBoard3D() {
         abafarAmbiente('luta', true)
         definirTomDosGolpes(tom)
         setVinhetaDaLuta(peso)
+        cenasSemSimbolos.add('luta')
       },
       acompanharVoo: (voo) => vista.acompanharVoo(voo.pouso, voo.progresso, voo.foraDoTabuleiro),
       terminarLuta: () => {
@@ -625,6 +630,7 @@ export function ChessBoard3D() {
         abafarAmbiente('luta', false)
         definirTomDosGolpes(1)
         setVinhetaDaLuta(null)
+        cenasSemSimbolos.delete('luta')
       },
       linhasDeFoco: (ponto, ms) => {
         const naTela = ponto.clone().project(camera)
@@ -640,11 +646,13 @@ export function ChessBoard3D() {
         vista.focarNaPeca(ponto)
         abafarAmbiente('ascensao', true)
         setVinhetaDaLuta(0.55)
+        cenasSemSimbolos.add('ascensao')
       },
       soltarFoco: () => {
         vista.voltarDaLuta()
         abafarAmbiente('ascensao', false)
         setVinhetaDaLuta(null)
+        cenasSemSimbolos.delete('ascensao')
       },
       rumoDaCamera: (ponto) => Math.atan2(camera.position.x - ponto.x, camera.position.z - ponto.z),
       enquadrar: (pontos, rumo) => {
@@ -1748,6 +1756,8 @@ export function ChessBoard3D() {
     // sem a sombra de verdade (a qualidade leve), uma mancha suave sob cada peça, num desenho só; com ela, a sombra é
     // refeita a cada dois quadros quando sobra tempo (pedido do usuário, 4/12: o celular fraco sem perder o visual)
     const sombrasDeContato = criarSombrasDeContato(scene)
+    // o símbolo de cada peça sobre a cabeça dela (ver cena/simbolosDasPecas.ts)
+    const simbolosDasPecas = criarSimbolosDasPecas(scene)
     renderer.shadowMap.autoUpdate = false
     let quadroDaSombra = false
 
@@ -1832,6 +1842,16 @@ export function ChessBoard3D() {
       desenharFoco(agora)
       if (xequeMesh.visible) xequeMat.opacity = 0.45 + 0.25 * ((Math.sin(agora / 260) + 1) / 2)
       controls.update()
+      // os símbolos depois da câmera do quadro, pra virarem pra ela; só com partida, aula ou replay à vista (a tela
+      // inicial e a prévia da Loja ficam sem eles) e fora das lutas e da promoção
+      simbolosDasPecas.atualizar({
+        pecas: piecesGroup.children,
+        escolhida: selecionadaRef.current ? (pieceMeshBySquare.get(selecionadaRef.current) ?? null) : null,
+        modo: modoDosSimbolos(configRef.current),
+        emCena: !cenasSemSimbolos.size && !escolhasDaPrevia && Boolean(partidaAtualRef.current || salaRef.current || replay || aulaRef.current),
+        camera,
+        delta,
+      })
       // nos testes com dois jogadores ao mesmo tempo, sem placa de vídeo, é o desenho que trava. O clique
       // nas casas depende das matrizes que o desenho atualizaria
       if (import.meta.env.DEV && (window as unknown as { __semDesenho?: boolean }).__semDesenho) {
@@ -1959,6 +1979,7 @@ export function ChessBoard3D() {
       corDoPerigo.dispose()
       controls.dispose()
       sombrasDeContato.descartar()
+      simbolosDasPecas.descartar()
       cena.descartarReflexo()
       renderer.dispose()
       container.removeChild(renderer.domElement)
