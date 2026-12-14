@@ -605,6 +605,9 @@
         })
         var tropasAVista = 0
         chamarTropas = function (ate) {
+          // as que chegam caem juntas: um baque só, quando tocam o chão (72% da queda)
+          var chegam = Math.min(ate, ORDEM_DAS_TROPAS.length) - tropasAVista
+          if (chegam > 0 && !calmo) somAgora('pouso', Math.min(0.55, 0.26 + 0.06 * chegam), 0.37)
           for (; tropasAVista < Math.min(ate, ORDEM_DAS_TROPAS.length); tropasAVista++) {
             tropas.forEach(function (t) {
               if (t.n !== tropasAVista) return
@@ -738,6 +741,10 @@
         function poeira(ef, t, x, forca) {
           surgir(ef, t, x, CHAO + 2, 0.5, 1.5 * (forca || 1), 0.55, 0.9, { meio: [0.15, 0.7], dy: -6 })
         }
+        // o som de cada momento, no tempo do laço (o nome em TOCAR, lá embaixo; a força e, nos que duram, a duração)
+        var sons = []
+        function som(t, nome, forca, dur) { sons.push({ t: t, nome: nome, forca: forca === undefined ? 1 : forca, dur: dur || 0 }) }
+        var somAgora = function () {}
 
         // ===== 1º duelo, 0 a 3,9 s: peão contra peão, de katana =====
         var CRUZA = 0.72 // o ponto da lâmina que encosta na outra (do comprimento a partir da guarda)
@@ -813,6 +820,22 @@
         poeira(poeiraP, 3.0, LARG - 150, 1.2)
         poeira(poeiraB, 11.62, 212, 1)
         poeira(poeiraP, 11.62, LARG - 212, 1)
+        som(0.02, 'taiko', 0.8)
+        som(0.44, 'corta', 1.1)
+        som(0.62, 'laminas', 1.1)
+        som(0.66, 'raspa', 1, 0.64)
+        som(1.55, 'salto', 0.5)
+        som(1.76, 'gira')
+        som(2.1, 'laminas', 0.9)
+        som(2.1, 'pouso', 0.5)
+        som(2.14, 'raspa', 0.8, 0.31)
+        som(2.5, 'salto', 0.7)
+        som(2.58, 'corta', 1)
+        som(2.76, 'laminas', 1)
+        som(3.02, 'pouso', 0.8)
+        som(3.6, 'salto', 1.1)
+        som(11.3, 'salto', 1.1)
+        som(11.62, 'pouso', 1)
 
         // ===== 2º duelo, 3,9 a 7,9 s: a torre de marreta contra o cavalo de lança =====
         var TO = torreB, CA = cavaloP
@@ -856,6 +879,7 @@
           for (var k = 0; k <= n; k++) {
             var t = t0 + ((t1 - t0) * k) / n
             em(l, t, { x: x0 + ((x1 - x0) * k) / n, y: k % 2 ? -7 : 0, sx: virado ? -1 : 1, r: 0 }, k % 2 ? 'cB' : 'cA', 'ease-in-out')
+            if (k % 2 === 0) som(t, 'casco')
           }
         }
         // empinar: o giro em volta das patas de trás
@@ -895,6 +919,19 @@
         choque(6.52, [batida[0] + 10, batida[1]], 1.15)
         poeira(poeiraP, 5.62, LARG - 200, 1.2)
         poeira(poeiraP, 6.9, LARG - 175, 1)
+        som(3.85, 'salto', 1.3)
+        som(3.88, 'taiko', 1)
+        som(4.12, 'torre')
+        som(4.5, 'relincho', 1)
+        som(4.95, 'ergue')
+        som(5.22, 'corta', 1.3)
+        som(5.34, 'marretada')
+        som(5.42, 'relincho', 0.7)
+        som(5.62, 'pouso', 0.9)
+        som(6.34, 'corta', 1.4)
+        som(6.52, 'armas', 1.15)
+        som(6.9, 'pouso', 0.9)
+        som(7.62, 'salto', 1.2)
 
         // ===== 3º duelo, 7,9 a 11,5 s: o bispo de cajado contra a dama de cristal =====
         var BI = bispoB, DA = damaP
@@ -972,19 +1009,353 @@
           var ondeEsta = [320, alturaDoEncontro[0]]
           DISPUTA.forEach(function (d, k) { if (d[0] <= tf) ondeEsta = [d[1], alturaDoEncontro[k]] })
           friccao(tf, tf + 0.1, ondeEsta)
+          som(tf, 'chia')
         }
         choque(10.62, fimDaDisputa, 1.5)
         surgir(fumaca, 10.66, fimDaDisputa[0], fimDaDisputa[1] + 6, 0.6, 1.7, 0.7, 0.8, { meio: [0.25, 0.7], dy: -20 })
         poeira(poeiraB, 10.9, LUGAR_DO_MAGO.b - 36, 1.1)
         poeira(poeiraP, 10.9, LARG - LUGAR_DO_MAGO.p + 36, 1.1)
+        som(7.96, 'taiko', 0.9)
+        som(7.98, 'portal', 1)
+        som(8.4, 'carga')
+        som(8.94, 'disparo')
+        // os raios se empurrando: um trecho de zumbido a cada passo da disputa, mais tenso a cada um
+        DISPUTA.forEach(function (d, k) {
+          if (k < DISPUTA.length - 1) som(k ? d[0] : 8.94, 'raio', k, DISPUTA[k + 1][0] - (k ? d[0] : 8.94))
+        })
+        som(10.62, 'explosao')
+        som(10.9, 'pouso', 0.9)
+        som(11.3, 'portal', -1)
 
         // cada efeito e a câmera viram animações
         ;[clarao, onda, estouro, atrito, ondaChao, racha, pedrinhas, poeiraB, poeiraP, riscosB, riscosP, feixeB, feixeP, bola, fumaca, lampejo, cargaB, cargaP].concat(portais).forEach(function (ef) {
           if (ef.chaves.length) trilha(ef.el, ef.chaves.concat([[0, { o: 0 }]]))
         })
         trilha(camera, cam.concat([[0, { x: 0, y: 0, s: 1 }]]))
+        var relogioDaLuta = animacoes[animacoes.length - 1]
         // com menos movimento, tudo parado nas lâminas travadas do primeiro choque
         if (calmo) animacoes.forEach(function (a) { a.pause(); a.currentTime = 900 })
+
+        // ---- o som: sintetizado na hora (nada a baixar), preso aos golpes, no volume das Configurações ----
+        // O navegador só deixa tocar depois de um toque na página: tenta ao abrir (o app instalado e o site muito visitado
+        // costumam poder) e, se não puder, começa no primeiro toque. Com menos movimento, só o vento.
+        var Contexto = window.AudioContext || window.webkitAudioContext
+        var volume = typeof config.volume === 'number' ? config.volume : 0.8
+        function numero(v, padrao) { return typeof v === 'number' ? v : padrao }
+        if (Contexto && relogioDaLuta && config.som !== false && volume > 0) (function () {
+          var ctx
+          try { ctx = new Contexto() } catch (e) { return }
+          // a cadeia do jogo (sons.ts): efeitos e fundo, o volume geral (aqui pela metade: é só o carregamento),
+          // o limitador e o reforço
+          var mestre = ctx.createGain()
+          mestre.gain.value = 0
+          var limite = ctx.createDynamicsCompressor()
+          limite.threshold.value = -12
+          limite.knee.value = 4
+          limite.ratio.value = 14
+          limite.attack.value = 0.001
+          limite.release.value = 0.18
+          var reforco = ctx.createGain()
+          reforco.gain.value = 1.12
+          mestre.connect(limite)
+          limite.connect(reforco)
+          reforco.connect(ctx.destination)
+          var efeitos = ctx.createGain()
+          efeitos.gain.value = 1.5 * numero(config.volumeEfeitos, 1)
+          efeitos.connect(mestre)
+          var fundo = ctx.createGain()
+          fundo.gain.value = config.ambiente === false ? 0 : 0.54 * numero(config.volumeAmbiente, 1)
+          fundo.connect(mestre)
+          var ALVO = volume * 0.5
+          var NYQUIST = ctx.sampleRate * 0.45
+
+          var ruido = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+          var amostras = ruido.getChannelData(0)
+          for (var i = 0; i < amostras.length; i++) amostras[i] = Math.random() * 2 - 1
+          // sobe rápido até o pico e cai até sumir; com `segura`, desce só até segura × pico e apaga nos últimos 20%
+          function envelope(t, ataque, dur, pico, segura) {
+            var g = ctx.createGain()
+            g.gain.setValueAtTime(0.0001, t)
+            g.gain.exponentialRampToValueAtTime(Math.max(0.0001, pico), t + ataque)
+            if (segura) g.gain.exponentialRampToValueAtTime(Math.max(0.0001, pico * segura), t + ataque + dur * 0.8)
+            g.gain.exponentialRampToValueAtTime(0.0001, t + ataque + dur)
+            return g
+          }
+          // um tom: {t, freq, ate, dur, vol, tipo, ataque, corte, segura, destino}
+          function tom(o) {
+            if (o.freq > NYQUIST) return
+            var ataque = o.ataque || 0.004
+            var osc = ctx.createOscillator()
+            osc.type = o.tipo || 'sine'
+            osc.frequency.setValueAtTime(o.freq, o.t)
+            if (o.ate) osc.frequency.exponentialRampToValueAtTime(Math.min(o.ate, NYQUIST), o.t + ataque + o.dur)
+            var g = envelope(o.t, ataque, o.dur, o.vol, o.segura)
+            if (o.corte) {
+              var filtro = ctx.createBiquadFilter()
+              filtro.type = 'lowpass'
+              filtro.frequency.value = o.corte
+              osc.connect(filtro)
+              filtro.connect(g)
+            } else osc.connect(g)
+            g.connect(o.destino || efeitos)
+            osc.start(o.t)
+            osc.stop(o.t + ataque + o.dur + 0.03)
+          }
+          // ruído filtrado (ar, poeira, estalo, chiado): {t, freq, ate, q, filtro, dur, vol, ataque, segura, destino}
+          function sopro(o) {
+            var ataque = o.ataque || 0.003
+            var fonte = ctx.createBufferSource()
+            fonte.buffer = ruido
+            fonte.loop = true
+            var filtro = ctx.createBiquadFilter()
+            filtro.type = o.filtro || 'bandpass'
+            filtro.Q.value = o.q || 1
+            filtro.frequency.setValueAtTime(o.freq, o.t)
+            if (o.ate) filtro.frequency.exponentialRampToValueAtTime(o.ate, o.t + ataque + o.dur)
+            var g = envelope(o.t, ataque, o.dur, o.vol, o.segura)
+            fonte.connect(filtro)
+            filtro.connect(g)
+            g.connect(o.destino || efeitos)
+            fonte.start(o.t, Math.random() * 1.5)
+            fonte.stop(o.t + ataque + o.dur + 0.03)
+          }
+          function pancada(t, freq, ate, dur, vol, destino) {
+            tom({ t: t, freq: freq, ate: ate, dur: dur, vol: vol, ataque: 0.002, destino: destino })
+            sopro({ t: t, dur: 0.02, vol: vol * 0.35, filtro: 'lowpass', freq: 1800, destino: destino })
+          }
+          // parciais fora de proporção: o anel do metal
+          function sino(t, freq, dur, vol) {
+            ;[[1, 1, 1], [2.76, 0.5, 0.7], [5.4, 0.25, 0.45], [8.93, 0.12, 0.3]].forEach(function (p) {
+              tom({ t: t, freq: freq * p[0], dur: dur * p[2], vol: vol * p[1], ataque: 0.002 })
+            })
+          }
+          // o relincho do jogo: a serra deslizando na voz do cavalo, com o tremor rápido
+          function relincho(t, vol) {
+            var osc = ctx.createOscillator()
+            osc.type = 'sawtooth'
+            var pontos = [[0, 620], [0.1, 1150], [0.32, 1000], [0.55, 1080], [0.85, 640]]
+            osc.frequency.setValueAtTime(pontos[0][1], t)
+            for (var i = 1; i < pontos.length; i++) osc.frequency.linearRampToValueAtTime(pontos[i][1], t + pontos[i][0])
+            var tremor = ctx.createOscillator()
+            tremor.frequency.value = 13
+            var forca = ctx.createGain()
+            forca.gain.value = 70
+            tremor.connect(forca)
+            forca.connect(osc.frequency)
+            var voz = ctx.createBiquadFilter()
+            voz.type = 'bandpass'
+            voz.frequency.value = 1500
+            voz.Q.value = 1.6
+            var g = envelope(t, 0.05, 0.8, vol)
+            osc.connect(voz)
+            voz.connect(g)
+            g.connect(efeitos)
+            osc.start(t)
+            tremor.start(t)
+            osc.stop(t + 0.9)
+            tremor.stop(t + 0.9)
+          }
+          var TOCAR = {
+            // o tambor de cada duelo, no fundo
+            taiko: function (t, k) {
+              pancada(t, 135, 56, 0.42, 0.5 * k, fundo)
+              sopro({ t: t, dur: 0.05, vol: 0.1 * k, freq: 700, q: 0.8, destino: fundo })
+            },
+            // o ar cortado: o arranque e o golpe; o salto, mais largo
+            corta: function (t, k) { sopro({ t: t, ataque: 0.05, dur: 0.14, vol: 0.2 * k, freq: 800, ate: 3600, q: 2.4 }) },
+            salto: function (t, k) { sopro({ t: t, ataque: 0.08, dur: 0.22, vol: 0.14 * k, freq: 480, ate: 1500, q: 1.6 }) },
+            // o mortal das pretas: o ar de cada meia volta
+            gira: function (t) {
+              for (var i = 0; i < 3; i++) sopro({ t: t + i * 0.11, ataque: 0.03, dur: 0.08, vol: 0.12, freq: 900, ate: 2600, q: 2.4 })
+            },
+            // os pés no chão (a força é o peso) e a poeira
+            pouso: function (t, k) {
+              pancada(t, 140, 55, 0.12 + 0.1 * k, 0.32 * k)
+              sopro({ t: t, dur: 0.2 * k, vol: 0.08 * k, filtro: 'lowpass', freq: 800, ate: 260 })
+            },
+            // a torre caindo do alto: o peso todo e a armadura
+            torre: function (t) {
+              pancada(t, 92, 40, 0.35, 0.6)
+              sopro({ t: t, dur: 0.3, vol: 0.18, filtro: 'lowpass', freq: 500, ate: 120 })
+              sopro({ t: t + 0.01, dur: 0.08, vol: 0.03, filtro: 'highpass', freq: 5000 })
+            },
+            // o par de batidas das patas
+            casco: function (t) {
+              pancada(t, 320, 170, 0.05, 0.13)
+              sopro({ t: t, dur: 0.03, vol: 0.04, freq: 1100, q: 3 })
+              pancada(t + 0.07, 300, 160, 0.05, 0.09)
+            },
+            relincho: function (t, k) { relincho(t, 0.1 * k) },
+            // as katanas se chocando: o estalo, o anel do aço e as faíscas
+            laminas: function (t, k) {
+              sopro({ t: t, dur: 0.03, vol: 0.4 * k, filtro: 'highpass', freq: 2500 })
+              pancada(t, 210, 90, 0.12, 0.3 * k)
+              sino(t, 1800 + Math.random() * 250, 0.9, 0.11 * k)
+              sino(t + 0.004, 2930, 0.6, 0.05 * k)
+              for (var i = 0; i < 5; i++) tom({ t: t + 0.03 + i * 0.035 + Math.random() * 0.02, freq: 4500 + Math.random() * 3000, dur: 0.03, vol: 0.02 * k })
+            },
+            // o aço raspando no aço, com as lâminas travadas
+            raspa: function (t, k, dur) {
+              sopro({ t: t, ataque: 0.04, dur: dur, vol: 0.09 * k, freq: 3800, ate: 2600, q: 6, segura: 0.8 })
+              tom({ t: t, freq: 2650, ate: 2480, ataque: 0.04, dur: dur, vol: 0.012 * k, segura: 0.7 })
+            },
+            // a marreta erguida, carregando
+            ergue: function (t) { sopro({ t: t, ataque: 0.28, dur: 0.1, vol: 0.1, freq: 220, ate: 700, q: 1.2 }) },
+            // a marretada no chão: o baque, o tremor, o chão rachando e as pedrinhas
+            marretada: function (t) {
+              pancada(t, 104, 27, 0.8, 0.85)
+              sopro({ t: t, dur: 0.6, vol: 0.38, filtro: 'lowpass', freq: 1900, ate: 120 })
+              tom({ t: t, tipo: 'sawtooth', freq: 70, ate: 35, dur: 0.5, vol: 0.08, corte: 300 })
+              for (var i = 0; i < 8; i++) sopro({ t: t + 0.04 + i * 0.07 + Math.random() * 0.04, dur: 0.02, vol: 0.08 - i * 0.007, freq: 1400 + Math.random() * 2400, q: 5 })
+            },
+            // a marreta na lança: metal mais grave
+            armas: function (t, k) {
+              sopro({ t: t, dur: 0.035, vol: 0.4 * k, filtro: 'highpass', freq: 1800 })
+              pancada(t, 150, 60, 0.2, 0.45 * k)
+              sino(t, 720, 1.2, 0.13 * k)
+              sino(t + 0.006, 1130, 0.8, 0.06 * k)
+            },
+            // o portal: o brilho subindo na entrada e descendo na saída
+            portal: function (t, k) {
+              var notas = k > 0 ? [880, 1108, 1318, 1760] : [1760, 1318, 1108, 880]
+              sopro({ t: t, ataque: 0.15, dur: 0.4, vol: 0.08, freq: k > 0 ? 600 : 2400, ate: k > 0 ? 2400 : 500, q: 1.4 })
+              notas.forEach(function (f, i) { tom({ t: t + i * 0.06, freq: f, dur: 0.35, vol: 0.025, ataque: 0.01 }) })
+            },
+            // a magia carregando nas pontas e o "tiin"
+            carga: function (t) {
+              tom({ t: t, freq: 260, ate: 1300, ataque: 0.25, dur: 0.3, vol: 0.06 })
+              tom({ t: t, freq: 390, ate: 1950, ataque: 0.25, dur: 0.3, vol: 0.03 })
+              sopro({ t: t, ataque: 0.3, dur: 0.25, vol: 0.06, freq: 700, ate: 3000, q: 1.5 })
+              sino(t + 0.44, 2640, 0.7, 0.05)
+            },
+            // os raios saindo
+            disparo: function (t) {
+              sopro({ t: t, dur: 0.05, vol: 0.35, filtro: 'highpass', freq: 2200 })
+              tom({ t: t, tipo: 'sawtooth', freq: 900, ate: 140, dur: 0.25, vol: 0.06, corte: 2600 })
+            },
+            // um trecho da disputa: os dois zumbidos e o chiado do encontro, mais agudos e fortes a cada passo (k)
+            raio: function (t, k, dur) {
+              var sobe = 1 + 0.05 * k
+              ;[110, 116.5].forEach(function (f) {
+                tom({ t: t, tipo: 'sawtooth', freq: f * sobe, ate: f * sobe * 1.04, ataque: 0.06, dur: dur + 0.1, vol: 0.05 + 0.006 * k, corte: 1300, segura: 0.85 })
+              })
+              sopro({ t: t, ataque: 0.06, dur: dur + 0.1, vol: 0.05 + 0.008 * k, freq: 2600, q: 0.9, segura: 0.85 })
+              sopro({ t: t, ataque: 0.04, dur: 0.18, vol: 0.08, freq: 500, ate: 1400, q: 1.4 })
+            },
+            chia: function (t) {
+              sopro({ t: t, dur: 0.05, vol: 0.06, filtro: 'highpass', freq: 3000 + Math.random() * 2000 })
+              tom({ t: t + 0.01, freq: 3500 + Math.random() * 2500, dur: 0.04, vol: 0.012 })
+            },
+            explosao: function (t) {
+              sopro({ t: t, dur: 0.9, vol: 0.45, filtro: 'lowpass', freq: 3600, ate: 140 })
+              pancada(t, 120, 34, 0.6, 0.8)
+              sino(t, 1400, 0.8, 0.06)
+              sopro({ t: t + 0.05, ataque: 0.05, dur: 1.1, vol: 0.12, filtro: 'lowpass', freq: 400, ate: 60, q: 0.7 })
+            },
+          }
+
+          // o vento de fundo, sem parar: ruído numa faixa que passeia devagar
+          ;(function () {
+            var fonte = ctx.createBufferSource()
+            fonte.buffer = ruido
+            fonte.loop = true
+            var filtro = ctx.createBiquadFilter()
+            filtro.type = 'bandpass'
+            filtro.frequency.value = 700
+            filtro.Q.value = 0.6
+            var g = ctx.createGain()
+            g.gain.value = 1
+            fonte.connect(filtro)
+            filtro.connect(g)
+            g.connect(fundo)
+            ;[[0.09, 300, filtro.frequency], [0.13, 0.35, g.gain]].forEach(function (m) {
+              var lfo = ctx.createOscillator()
+              lfo.frequency.value = m[0]
+              var quanto = ctx.createGain()
+              quanto.gain.value = m[1]
+              lfo.connect(quanto)
+              quanto.connect(m[2])
+              lfo.start()
+            })
+            fonte.start()
+          })()
+
+          // Agenda o que vem pela frente, no tempo do relógio da luta (a animação da câmera): o jogo trava a página por
+          // instantes enquanto prepara os efeitos, e o que já está agendado toca mesmo assim. O que passou, não toca.
+          var ADIANTE = 1.5
+          var agendadoAte = null, soando = false
+          function agendar() {
+            if (ctx.state !== 'running') return
+            if (!soando) {
+              soando = true
+              mestre.gain.setValueAtTime(0, ctx.currentTime)
+              mestre.gain.linearRampToValueAtTime(ALVO, ctx.currentTime + 1.2)
+            }
+            if (calmo) return
+            var ms = relogioDaLuta.currentTime
+            if (typeof ms !== 'number') return
+            // o que se ouve sai do alto-falante um pouco depois do relógio do som: começa antes, pra cair junto do golpe
+            var agora = ms / 1000, audio = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0)
+            if (agendadoAte === null || agendadoAte < agora) agendadoAte = agora
+            var ate = agora + ADIANTE
+            for (var c = Math.floor(agendadoAte / CICLO); c * CICLO <= ate; c++) {
+              sons.forEach(function (e) {
+                var quando = c * CICLO + e.t
+                if (quando > agendadoAte && quando <= ate) TOCAR[e.nome](audio + quando - agora, e.forca, e.dur)
+              })
+            }
+            agendadoAte = ate
+          }
+          somAgora = function (nome, forca, daqui) {
+            if (ctx.state === 'running') TOCAR[nome](ctx.currentTime + (daqui || 0), forca)
+          }
+          var agenda = setInterval(agendar, 200)
+          agendar()
+
+          // sem a permissão do navegador, o primeiro toque destrava (no iPhone antigo, só com um som tocado no toque)
+          var GESTOS = ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']
+          function destravar() {
+            if (ctx.state === 'closed') return
+            var vazio = ctx.createBufferSource()
+            vazio.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
+            vazio.connect(ctx.destination)
+            vazio.start()
+            var r = ctx.resume()
+            if (r && r.then) r.then(agendar, function () {})
+          }
+          function largarGestos() {
+            GESTOS.forEach(function (g) { removeEventListener(g, destravar, true) })
+          }
+          if (ctx.state !== 'running') GESTOS.forEach(function (g) { addEventListener(g, destravar, true) })
+          ctx.onstatechange = function () {
+            if (ctx.state === 'running') {
+              largarGestos()
+              agendar()
+            }
+          }
+          // a aba escondida cala o som; de volta, continua
+          function aoMudarVisibilidade() {
+            if (ctx.state === 'closed') return
+            if (document.hidden) ctx.suspend()
+            else if (soando) ctx.resume()
+          }
+          document.addEventListener('visibilitychange', aoMudarVisibilidade)
+
+          var pararCena = pararLuta
+          pararLuta = function () {
+            pararCena()
+            clearInterval(agenda)
+            largarGestos()
+            document.removeEventListener('visibilitychange', aoMudarVisibilidade)
+            somAgora = function () {}
+            // apaga em meio segundo, junto com a tela
+            var t = ctx.currentTime
+            mestre.gain.cancelScheduledValues(t)
+            mestre.gain.setValueAtTime(mestre.gain.value, t)
+            mestre.gain.linearRampToValueAtTime(0, t + 0.45)
+            setTimeout(function () { if (ctx.state !== 'closed') ctx.close() }, 700)
+          }
+        })()
         })()
 
         // ---- as etapas: a barra anda devagar dentro de cada uma e pula quando ela termina ----

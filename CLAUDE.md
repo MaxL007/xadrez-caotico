@@ -182,6 +182,17 @@ As pastas de `src` são por função:
   - Tudo anda pelo `element.animate` em `transform` e `opacity` de divs, que o navegador toca fora da linha
     principal: não engasga enquanto o jogo prepara os programas. (Animação de CSS em partes de um SVG rodaria na linha
     principal.) As tropas ficam atrás, um par de cada peça, e cada par cai no lugar quando o modelo dela chega (`peca()`).
+  - O som (pedido do usuário, 14/12): sintetizado na hora, como os do jogo (nada a baixar), e preso aos golpes. Cada
+    momento é um `som(t, nome)` ao lado do efeito dele, no tempo do laço (as katanas, o aço raspando, os saltos, os
+    cascos saindo do `galope`, o relincho, a marretada, o choque das armas, os portais, a carga, os raios e a explosão),
+    o tambor a cada duelo e o vento de fundo; as tropas caem com um baque (`somAgora`). `TOCAR` copia as receitas de
+    `sons.ts` (o `sopro`, o `tom`, o `sino`, o relincho) e a cadeia de saída dele, com o volume geral pela metade.
+    Respeita o som, o volume, os efeitos e o ambiente das Configurações; com "Menos movimento", só o vento. O que vem
+    pela frente é agendado 1,5 s antes no relógio do som, lido no da animação da câmera (`relogioDaLuta`), pra tocar
+    mesmo com a página travada preparando os efeitos; o que passou não toca. O navegador só deixa tocar depois de um
+    toque: tenta ao abrir e, sem a permissão, começa no primeiro toque (`destravar`). A aba escondida cala; no fim,
+    apaga em meio segundo com a tela e fecha o contexto. Conferido fora do navegador, num AudioContext de mentira: os
+    tempos de cada som no laço, o toque que destrava, a página travada, o calmo, o som desligado e o fechamento.
   O jogo conta o andamento por `src/app/carregamento.ts` (`window.__carregamento`): o código chegou (`main.tsx`), o
   tabuleiro montou e as peças começaram, cada um dos 6 modelos (`modelosRPG.ts`), os modelos todos e, com eles, a
   preparação dos programas (`aquecerEfeitos`). A tela sai quando os modelos chegaram e a preparação depois deles
