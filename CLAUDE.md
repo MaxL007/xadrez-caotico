@@ -991,8 +991,8 @@ momentos com a análise.
      (`habilidadesIncompletas`).
 - Toda peça começa sem arma: as armas aparecem só em quem liberou e vestiu. O adversário online veste o que comprou, e a
   máquina veste o sorteio da partida (ver abaixo).
-  Peão: katana, espada, kunai ou Ceifadora. Torre: marreta, machado (lâmina em meia-lua), maça ou os Martelos do Juízo. Cavalo: lança. Bispo: cajado ou livro de
-  magia. Rainha: cristal ou lua. Rei: cetro. (Pedido do usuário, 30/11: o cajado ficou só do bispo e o cristal só da rainha;
+  Peão: katana, espada, kunai, Ceifadora ou Oito Encadeado. Torre: marreta, machado (lâmina em meia-lua), maça ou os Martelos do Juízo. Cavalo: lança. Bispo: cajado, livro de
+  magia ou Foice do Ossário. Rainha: cristal, lua ou Moinhos Gêmeos. Rei: cetro. (Pedido do usuário, 30/11: o cajado ficou só do bispo e o cristal só da rainha;
   a migração 0018 tirou as compras que deixaram de existir, todas vindas de conquistas, sem óticoin paga, devolvendo o que
   tivesse sido pago, e desvestiu quem as usava. O cajado de sempre da rainha e do rei, que vem no modelo, fica escondido.)
 - O livro de magia do bispo (`b:arma:livro`, 100 óticoins; pedido do usuário, 30/11) não vai na mão: flutua ao lado dele,
@@ -1123,6 +1123,53 @@ momentos com a análise.
 
     `testar-armas` confere os sons na ordem e um golpe só nos dois casos: a1xa6, de longe, e h1xh2, num cavalo. Fotos:
     `SO=martelos,martelos-perto node testes/fotos-armas.mjs`.
+- O Oito Encadeado do peão (um nunchaku), os Moinhos Gêmeos da rainha (um par de tonfas) e a Foice do Ossário do bispo
+  (pedido do usuário, 14/12, com três imagens de uma loja de outro jogo): `p:arma:nunchaku` (45), `q:arma:tonfa` (50) e
+  `b:arma:foice` (80). Das imagens, só a forma; as cores são os papéis da peça. Os nomes são nossos (pedido do usuário,
+  14/12: os das imagens são do outro jogo e não voltam); os ids e os arquivos continuam com o tipo da arma
+  (`nunchaku`, `tonfa`, `foice`), que não aparece na tela. Cada uma tem um golpe próprio,
+  em `combate/`, por cima do clipe e no relógio do jogo (desfeito e refeito no laço do ChessBoard3D, como a Ceifadora):
+  a arma da mão some e uma solta (fora do esqueleto, `matrixAutoUpdate` falso, posta a cada quadro pelo osso × a conta
+  da pele) faz o golpe; no fim as duas trocam de novo. As três vão até a peça (`chegarPerto`, com a `parada` delas em
+  `areaDaLuta`) e valem só sem habilidade.
+  - O nunchaku (`pecas/nunchaku.ts`): dois bastões de aço lisos de ponta redonda, a faixa escura e o anel canelado perto
+    da corrente, a tampa com o olhal no pé e a corrente curta de elos (os da Ceifadora). Na mão direita, dobrado, os dois
+    bastões juntos no punho e a corrente fazendo a volta na frente; guardado, no cinto do lado esquerdo, na linha da
+    bainha da katana (as camadas `naMao`/`naBainha`, como a espada). O expositor o mostra dobrado, deitado.
+    - O golpe (`combate/nunchaku.ts`): sacado, ele o desdobra e corre até a peça girando o segundo bastão num oito
+      deitado na frente do corpo, uma volta de cada lado, com o rastro de luz desenhando o ∞ e o vento a cada volta
+      (`OITO_MINIMO`: chegando antes, gira parado um instante). Perto (`ALCANCE`), a rajada na cabeça: um golpe da
+      direita, um da esquerda (a peça cambaleia, `sacudir`) e o último de cima, que a joga longe (`acertar`, força 1,9).
+      O segundo bastão parte de um ângulo em volta de um eixo (`PREPARO`) e gira até apontar pra cabeça, de onde quer
+      que ela esteja; o primeiro, preso na mão, aponta pro meio entre a frente e o segundo, como o pulso de quem gira. O
+      bastão volta, o nunchaku dobra na mão (`DOBRA_DE` a `DOBRA_ATE`) e ele o guarda. No retalhamento ele fica no
+      cinto (`semSacar`).
+  - As tonfas (`pecas/tonfa.ts`): o bastão comprido de aço com a ponta redonda, a ponta curta canelada e o cabo de lado,
+    também canelado, com o botão no fim. Uma em cada mão, o cabo atravessando o punho e o bastão ao longo do antebraço,
+    por fora, com a ponta curta passando da mão. Não têm onde guardar: ficam sempre na mão, e nos socos e no chute não
+    vão pras costas (`armaPrasCostas` pula a tonfa). O expositor mostra o par.
+    - O golpe (`combate/tonfas.ts`): ela corre até a peça girando as duas em volta do cabo como hélices, a esquerda meia
+      volta à frente e girando ao contrário. Perto (`ALCANCE`), a ponta curta da esquerda no rosto; a da direita gira
+      (o bastão comprido sai pra frente da mão) e acerta a cabeça num gancho; e as duas juntas no peito, os bastões pra
+      frente, que jogam a peça longe (força 2,1). Cada golpe dá um passo à frente (`AVANCO`). As tonfas giram de volta
+      pro lugar e a pose solta.
+  - A foice (`pecas/foiceDoOssario.ts`): o cabo comprido de madeira, meio torto (na palha), com as amarras perto da cabeça
+    e no pé; a cabeça de osso com os chifres pra trás; e a lâmina comprida e estreita, curvando de volta pro lado do
+    cabo, com o fio do lado de dentro. Na mão esquerda do bispo, como o cajado (`matrizDaFoice`, presa ao antebraço,
+    camada `naMao`), com a lâmina acima da cabeça dele. O expositor a mostra deitada, como na imagem.
+    - O golpe (`combate/foice.ts`): ele para um pouco além do alcance da lâmina (`alcanceDaFoice`), ergue a foice com
+      as duas mãos acima da cabeça (a lâmina brilha), desce com ela atravessada na frente do corpo, na altura da cintura
+      da peça (`atravessada`), armando o corpo pra direita (`ARMADO`), e gira uma volta inteira pra esquerda avançando
+      (`AVANCO`), a ponta na frente, com o rastro e o vento a cada meia volta. A peça gira inteira, pelo quaternion (o
+      rumo mais o giro), e no fim volta só ao rumo, virada pra vítima. Quando o fio chega na peça (`GIRO_DO_CORTE`), o
+      corte na cintura: o `cortarAoMeio` do machado, num plano reto. Segue um pouco no embalo (`EMBALO`) e a foice volta
+      pra mão. As mãos vão às pegadas do cabo pelo IK, como na marretada. Sem a foice solta, o golpe de sempre.
+  - Os sons são `nunchaku:saca`, `:gira`, `:golpe` e `:final`; `tonfa:gira`, `:golpe` e `:final`; `foice:ergue`,
+    `:gira` e `:corta`. Os textos da Loja são `loja.acao.nunchaku`, `.tonfa` e `.foice`.
+  - Conferido fora do navegador, em quadros desenhados (os módulos de verdade empacotados com o esbuild-wasm, com o
+    relógio e o DOM falsos): os tempos de cada golpe, o acerto na cabeça e no peito, o corte na cintura, a arma de volta
+    na mão, a pose de habilidade solta e nada sobrando na cena. Ainda sem `testar-armas` nem `fotos-armas`, que pedem o
+    Playwright; a luta de mãos do bispo com a foice nas costas (`pendurarArmaNasCostas`) não foi vista.
 - A katana é feita em código (pedido do usuário, 30/11: "siga o padrão de uma katana"; a do modelo era larga e afinava
   até a ponta, como uma cimitarra, com o cabo curto). A lâmina estreita de largura quase igual, com a curva leve pro dorso
   (sori) e a ponta angulada (kissaki); a habaki, a tsuba redonda, o cabo longo (um terço da lâmina) trançado em

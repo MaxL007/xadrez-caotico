@@ -613,6 +613,81 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sino(s, 2300, 0.25, 0.03, 0.4)
     return 0.7
   },
+  // o Oito Encadeado (pedido do usuário, 14/12): sai do cinto com a corrente tilintando e o aço batendo um no outro
+  'nunchaku:saca': (s) => {
+    sopro(s, { ataque: 0.02, dur: 0.16, vol: 0.16, freq: 1300, ate: 3200, q: 2.2 })
+    elos(s, 4, 0.03, 0.04, 0.025)
+    pancada(s, 420, 300, 0.04, 0.12, 0.14)
+    sino(s, 2500, 0.25, 0.03, 0.15)
+    return 0.45
+  },
+  // cada volta do oito: o assobio curto do bastão passando, subindo de tom, e a corrente chiando
+  'nunchaku:gira': (s) => {
+    sopro(s, { ataque: 0.05, dur: 0.12, vol: 0.2, freq: 700, ate: 2600, q: 1.8 })
+    elos(s, 1, 0.04, 0.05, 0.016)
+    return 0.22
+  },
+  // o bastão na cabeça: o estalo seco do aço e o eco curto
+  'nunchaku:golpe': (s) => {
+    sopro(s, { ataque: 0.02, dur: 0.06, vol: 0.2, freq: 900, ate: 3400, q: 1.4 })
+    pancada(s, 260, 120, 0.22, 0.4, 0.05)
+    sopro(s, { inicio: 0.05, dur: 0.03, vol: 0.22, freq: 3000, q: 2 })
+    sino(s, 1900, 0.3, 0.03, 0.06)
+    return 0.45
+  },
+  // o de cima, o que decide: o assobio descendo e a pancada mais grave, com a corrente estalando
+  'nunchaku:final': (s) => {
+    tom(s, { freq: 1600, ate: 700, ataque: 0.02, dur: 0.14, vol: 0.035 })
+    sopro(s, { ataque: 0.03, dur: 0.12, vol: 0.24, freq: 600, ate: 2800, q: 1.2 })
+    pancada(s, 170, 60, 0.42, 0.6, 0.12)
+    sopro(s, { inicio: 0.12, dur: 0.04, vol: 0.26, freq: 2600, q: 1.6 })
+    elos(s, 3, 0.13, 0.03, 0.02)
+    sino(s, 1500, 0.45, 0.035, 0.14)
+    return 0.7
+  },
+  // os Moinhos Gêmeos, as tonfas (pedido do usuário, 14/12): cada volta delas na mão, o vento grave do bastão
+  'tonfa:gira': (s) => {
+    sopro(s, { ataque: 0.05, dur: 0.14, vol: 0.18, freq: 420, ate: 1700, q: 1.5 })
+    return 0.22
+  },
+  // a ponta curta ou o bastão no corpo: o baque abafado do aço com o tranco
+  'tonfa:golpe': (s) => {
+    sopro(s, { ataque: 0.02, dur: 0.06, vol: 0.18, freq: 700, ate: 2600, q: 1.2 })
+    pancada(s, 200, 80, 0.3, 0.45, 0.05)
+    sopro(s, { inicio: 0.05, dur: 0.12, vol: 0.14, filtro: 'lowpass', freq: 1200, ate: 300 })
+    sino(s, 1200, 0.25, 0.025, 0.06)
+    return 0.5
+  },
+  // as duas juntas no peito: a pancada dobrada e grave, que joga longe
+  'tonfa:final': (s) => {
+    sopro(s, { ataque: 0.04, dur: 0.1, vol: 0.26, freq: 420, ate: 2200, q: 1 })
+    pancada(s, 120, 40, 0.5, 0.7, 0.08)
+    pancada(s, 150, 55, 0.3, 0.5, 0.1)
+    sopro(s, { inicio: 0.08, dur: 0.25, vol: 0.2, filtro: 'lowpass', freq: 1400, ate: 200 })
+    sino(s, 1100, 0.4, 0.035, 0.09)
+    return 0.75
+  },
+  // a Foice do Ossário (pedido do usuário, 14/12): erguida, o aço grande raspando e um sino grave, sombrio
+  'foice:ergue': (s) => {
+    sopro(s, { ataque: 0.08, dur: 0.4, vol: 0.14, freq: 600, ate: 2200, q: 2 })
+    sino(s, 220, 1.2, 0.05, 0.1)
+    sino(s, 330, 1, 0.03, 0.12)
+    return 1.2
+  },
+  // o giro: o vento longo e grave da lâmina dando a volta
+  'foice:gira': (s) => {
+    sopro(s, { ataque: 0.12, dur: 0.38, vol: 0.24, freq: 260, ate: 1300, q: 1.3 })
+    sopro(s, { inicio: 0.1, ataque: 0.06, dur: 0.26, vol: 0.08, freq: 3800, q: 5 })
+    return 0.5
+  },
+  // a lâmina passando pela cintura: o chiado do corte e o anel do aço
+  'foice:corta': (s) => {
+    sopro(s, { ataque: 0.01, dur: 0.12, vol: 0.26, freq: 2000, ate: 6400, q: 2 })
+    pancada(s, 140, 50, 0.24, 0.5, 0.05)
+    sopro(s, { inicio: 0.05, ataque: 0.005, dur: 0.36, vol: 0.18, freq: 3400, ate: 400, q: 4 })
+    sino(s, 880, 0.8, 0.045, 0.05)
+    return 0.9
+  },
   'golpe:p': (s) => {
     sopro(s, { ataque: 0.05, dur: 0.1, vol: 0.2, freq: 900, ate: 3600, q: 1.2 })
     tom(s, { freq: 2600, ate: 1900, dur: 0.22, vol: 0.05, inicio: 0.12 })

@@ -6,7 +6,10 @@ import { linhaDaBainhaDaKatana, type LinhaDaBainha } from './bainha'
 import { dedosNoModelo, nomeDaFalange, prepararDedos } from './dedos'
 import { ARMAS_DA_TORRE, matrizDoMarteloNasCostas, matrizNasCostasDaTorre, pedacosDaArmaDaTorre, raioDoCaboDaTorre, raioDoCaboDoMartelo } from './armasDaTorre'
 import { CAPA_NAS_COSTAS, fundoDoTalabarte, geometriaDaPresilha, geometriaDoTalabarte, type Talabarte } from './suporteNasCostas'
-import { CABO as CABO_DA_CEIFADORA, ceifadoraSozinha, elosEmEspiral, geometriaDoElo, pecasDaCeifadora, pecasDoAro, type PecaDaArma } from './ceifadora'
+import { CABO as CABO_DA_CEIFADORA, ceifadoraSozinha, elosEmEspiral, geometriaDoElo, pecasDaCeifadora, pecasDoAro } from './ceifadora'
+import { BASTAO as BASTAO_DO_NUNCHAKU, LADO_A_LADO, nunchakuSozinho, pecasDoNunchakuDobrado } from './nunchaku'
+import { CABO as CABO_DA_TONFA, parDeTonfas, pecasDaTonfa, RAIO as RAIO_DA_TONFA } from './tonfa'
+import { foiceSozinha, pecasDaFoice } from './foiceDoOssario'
 
 // Armaduras e armas da personalização. Todas as peças têm o mesmo corpo e o mesmo esqueleto do Mixamo, em
 // pose de braços abertos: as medidas abaixo são as desse corpo, no espaço do modelo (frente em +Z, braço
@@ -655,6 +658,17 @@ const CAJADOS: Record<string, (s: 1 | -1, lado: Lado) => Parte[]> = {
       { geo: esfera(0.017), papel: 'brilho', osso, pos: [s * 0.05, Y_MAO, Z_CAJADO] },
     ]
   },
+  // a Foice do Ossário do bispo (pedido do usuário, 14/12, da imagem dele; pecas/foiceDoOssario.ts): o cabo pelo punho, a
+  // cabeça do lado do corpo (em cima, com o braço caído) e a lâmina pra frente
+  foice: (s, lado) => pecasNaMatriz(pecasDaFoice(), matrizDaFoice(s), `${lado}ForeArm`, 'naMao'),
+}
+
+/** A foice ao longo do braço aberto, a cabeça perto do corpo e a lâmina pra frente (+Z). Do lado direito, virada meia
+ * volta em X (a lâmina é a mesma dos dois lados da grossura), pra não espelhar a malha. */
+export function matrizDaFoice(s: 1 | -1): THREE.Matrix4 {
+  const giro = s === 1 ? new THREE.Matrix4() : new THREE.Matrix4().makeRotationZ(Math.PI)
+  // a cabeça bem acima do cotovelo: com o braço caído, a lâmina fica acima da cabeça da peça
+  return giro.setPosition(s * -0.05, Y_MAO, Z_CAJADO)
 }
 
 /** A lança do cavaleiro, na mão direita e ao longo do braço como os cajados: a haste passa pela mão, a guarda em cone
@@ -719,7 +733,7 @@ const CEIFADORA_NA_MAO = new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 
 /** O aro atrás do pulso, achatado contra ele. */
 const ARO_NA_MAO = new THREE.Matrix4().compose(new THREE.Vector3(-0.302, Y_MAO, -0.036), new THREE.Quaternion(), new THREE.Vector3(0.8, 0.8, 0.8))
 
-const pecasNaMatriz = (pecas: PecaDaArma[], matriz: THREE.Matrix4, osso: Osso, camada: Camada): Parte[] => pecas.map(({ geo, papel }) => ({ geo, papel, osso, pos: [0, 0, 0], matriz, camada }))
+const pecasNaMatriz = (pecas: { geo: THREE.BufferGeometry; papel: Papel }[], matriz: THREE.Matrix4, osso: Osso, camada: Camada): Parte[] => pecas.map(({ geo, papel }) => ({ geo, papel, osso, pos: [0, 0, 0], matriz, camada }))
 
 /** Os elos de uma corrente, juntos numa geometria só. */
 function elosJuntos(matrizes: THREE.Matrix4[]): THREE.BufferGeometry {
@@ -759,6 +773,51 @@ function ceifadoraNaCintura(cabo: THREE.Vector3, ponta: THREE.Vector3): Parte[] 
     ...pecasNaMatriz(pecasDoAro(), aro, 'Hips', 'naBainha'),
   ]
 }
+
+// --- o Oito Encadeado do peão (pedido do usuário, 14/12, da imagem dele; pecas/nunchaku.ts): dobrado, os dois
+// bastões juntos no punho direito pelas pontas, saindo da mão como a espada, com a corrente fazendo a volta lá na
+// frente; guardado, enfiado no cinto do lado esquerdo, na linha da bainha da katana, com a corrente em cima ------------
+
+/** O nunchaku na mão direita: o punho fecha nas pontas dos dois bastões, lado a lado e centrados na pegada da espada, e
+ * eles saem da mão (-X na pose de ligação) até os pés, com a corrente fazendo a volta lá embaixo, à vista. */
+const NUNCHAKU_NA_MAO = new THREE.Matrix4().setPosition(-0.352 - BASTAO_DO_NUNCHAKU, Y_MAO, 0.006 - LADO_A_LADO / 2)
+
+const nunchakuNaMao = (): Parte[] => pecasNaMatriz(pecasDoNunchakuDobrado(), NUNCHAKU_NA_MAO, 'RightHand', 'naMao')
+
+/** O nunchaku guardado no cinto, do lado esquerdo: os pés (e a corrente) na boca da bainha da katana, um pouco pra fora
+ * do quadril, e os bastões descendo pela linha dela. */
+function nunchakuNaCintura(cabo: THREE.Vector3, ponta: THREE.Vector3): Parte[] {
+  const rumo = ponta.clone().sub(cabo).normalize()
+  const fora = new THREE.Vector3(1, 0, 0)
+  const y = fora.addScaledVector(rumo, -fora.dot(rumo)).normalize()
+  const z = new THREE.Vector3().crossVectors(rumo, y)
+  const pe = cabo.clone().add(new THREE.Vector3(0.014, 0.012, 0))
+  return pecasNaMatriz(pecasDoNunchakuDobrado(), new THREE.Matrix4().makeBasis(rumo, y, z).setPosition(pe), 'Hips', 'naBainha')
+}
+
+/** O nunchaku vestido: onde o primeiro bastão fica na mão (do referencial dele pro espaço do modelo, preso ao osso da
+ * mão direita), pro golpe tirar o nunchaku solto de onde ele está. */
+export interface NunchakuDoPeao {
+  naMao: THREE.Matrix4
+}
+
+// --- os Moinhos Gêmeos, as tonfas da rainha (pedido do usuário, 14/12, da imagem dele; pecas/tonfa.ts): uma em cada mão, o cabo
+// atravessando o punho e o bastão ao longo do antebraço, por fora (do lado do dedo mínimo), com a ponta curta passando
+// da mão. Não têm onde guardar, como os cajados: ficam sempre na mão --------------------------------------------------
+
+/** A tonfa na mão do lado `s`, no espaço do modelo (pose de ligação: os braços abertos, as palmas pra baixo e os
+ * polegares pra frente, +Z): a ponta curta pra fora da mão, o cabo saindo do punho pra frente (o botão do lado do
+ * polegar) e o bastão atrás do antebraço. */
+export function matrizDaTonfaNaMao(s: 1 | -1): THREE.Matrix4 {
+  const x = new THREE.Vector3(s, 0, 0)
+  // o cabo desce (-Y do referencial) pra frente (+Z)
+  const y = new THREE.Vector3(0, 0, -1)
+  const z = new THREE.Vector3().crossVectors(x, y)
+  // o meio do cabo na pegada; o antebraço é grosso, e o bastão fica por fora dele
+  return new THREE.Matrix4().makeBasis(x, y, z).setPosition(s * 0.372, Y_MAO, 0.01 - (RAIO_DA_TONFA + CABO_DA_TONFA) / 2 - 0.006)
+}
+
+const tonfaNaMao = (s: 1 | -1, lado: Lado): Parte[] => pecasNaMatriz(pecasDaTonfa(), matrizDaTonfaNaMao(s), `${lado}Hand`, 'naMao')
 
 /** A Ceifadora vestida: onde a foice fica na mão (do referencial dela pro espaço do modelo, preso ao osso da mão direita)
  * e o aro, pro golpe (combate/ceifadora.ts) tirar a foice solta de onde ela está. */
@@ -1355,6 +1414,8 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     regras.push(ESCONDER.cajado)
     // na camada da mão: a arma vai pras costas na luta de mãos (armaNasCostas.ts), e a malha dela fica à parte
     if (CAJADOS[arma]) partes.push(...daParte(CAJADOS[arma](...maoDoCajado), 'arma').map((p): Parte => ({ ...p, camada: 'naMao' })))
+    // as tonfas da rainha, nas duas mãos
+    if (tipo === 'q' && arma === 'tonfa') partes.push(...daParte(porLado(tonfaNaMao), 'arma'))
   }
   // o cajado de sempre, que vem no modelo, sai dele pra uma malha própria na camada da mão, pelo mesmo motivo
   const cajadoDoModeloNaMao = maoDoCajado && arma === 'cajado' ? separarDoModelo(malhas, ESCONDER.cajado, 'vestimenta:naMao:cajado') : []
@@ -1417,6 +1478,15 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     if (linha) {
       partes.push(...daParte([...ceifadoraNaMao(), ...ceifadoraNaCintura(linha.cabo, linha.ponta)], 'arma'))
       grupo.userData.ceifadoraDoPeao = { naMao: CEIFADORA_NA_MAO.clone(), aroNaMao: ARO_NA_MAO.clone() } satisfies CeifadoraDoPeao
+    }
+  }
+  // o Oito Encadeado: na mão direita quando o peão saca, no cinto quando guarda (no lugar da katana, como a espada)
+  delete grupo.userData.nunchakuDoPeao
+  if (tipo === 'p' && arma === 'nunchaku') {
+    const linha = linhaDaBainha(malhas)
+    if (linha) {
+      partes.push(...daParte([...nunchakuNaMao(), ...nunchakuNaCintura(linha.cabo, linha.ponta)], 'arma'))
+      grupo.userData.nunchakuDoPeao = { naMao: NUNCHAKU_NA_MAO.clone() } satisfies NunchakuDoPeao
     }
   }
   // as duas kunais: uma em cada mão quando o peão saca, nas bolsas das coxas quando guarda (no lugar da katana, como a espada)
@@ -1517,6 +1587,12 @@ export function equipamentoSozinho(tipo: string, parte: string, opcao: string, m
     else if (tipo === 'p' && opcao === 'kunai') return parDeKunais(materiais)
     // a Ceifadora: a foice, a corrente caindo numa volta e o aro, como na imagem
     else if (tipo === 'p' && opcao === 'ceifadora') return ceifadoraSozinha(materiais)
+    // o Oito Encadeado: dobrado, os dois bastões deitados lado a lado, como na imagem
+    else if (tipo === 'p' && opcao === 'nunchaku') return nunchakuSozinho(materiais)
+    // as tonfas: o par, como na imagem
+    else if (tipo === 'q' && opcao === 'tonfa') return parDeTonfas(materiais)
+    // a Foice do Ossário: deitada como na imagem, a lâmina à vista
+    else if (tipo === 'b' && opcao === 'foice') return foiceSozinha(materiais)
     // o livro de magia: meio aberto, a capa e as páginas à vista
     else if (tipo === 'b' && opcao === 'livro') return livroSozinho(materiais)
     // a katana, em pé: a ponta pra cima, com a saya do lado
@@ -1637,7 +1713,9 @@ export function pecasDoEquipamento(tipo: string, parte: string, opcao: string, m
     // o que voa é o que pousa: o chapéu de palha já com a boca do chapéu da peça
     partes = DO_CORPO[parte]?.[opcao]?.(tipo) ?? []
   }
-  const lados = EM_PAR.has(parte) ? [partes.filter((p) => p.pos[0] >= 0), partes.filter((p) => p.pos[0] < 0)] : [partes]
+  // as tonfas voam uma pra cada mão
+  const tonfas = tipo === 'q' && parte === 'arma' && opcao === 'tonfa' ? LADOS.map(([s, lado]) => tonfaNaMao(s, lado)) : null
+  const lados = tonfas ?? (EM_PAR.has(parte) ? [partes.filter((p) => p.pos[0] >= 0), partes.filter((p) => p.pos[0] < 0)] : [partes])
   return lados
     .filter((lista) => lista.length > 0)
     .map((lista) => {

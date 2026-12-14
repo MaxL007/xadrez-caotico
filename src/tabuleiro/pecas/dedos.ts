@@ -251,8 +251,8 @@ function poseDoClipe(peca: THREE.Object3D, lado: LadoDaMao): PoseDaMao | undefin
   return typeof pose === 'string' ? pose : pose?.[lado]
 }
 
-/** A mão que segura uma arma agora: a do cajado, do cetro, do cristal e da lua (se não foi pras costas), a da lança e,
- * no peão, a espada sacada (as kunais, nas duas). */
+/** A mão que segura uma arma agora: a do cajado, do cetro, do cristal e da lua (se não foi pras costas; as tonfas da
+ * rainha, nas duas), a da lança e, no peão, a espada sacada (as kunais, nas duas). */
 export function seguraArma(peca: THREE.Object3D, lado: LadoDaMao): boolean {
   const { tipo, arma } = peca.userData as { tipo?: string; arma?: string }
   if (!arma || arma === 'nenhuma') return false
@@ -262,7 +262,7 @@ export function seguraArma(peca: THREE.Object3D, lado: LadoDaMao): boolean {
     return arma === 'kunai' || lado === 'Right'
   }
   if (tipo === 'n') return arma === 'lanca' && lado === 'Right'
-  if (peca.userData.maoDaArma !== lado) return false
+  if (peca.userData.maoDaArma !== lado && !(tipo === 'q' && arma === 'tonfa')) return false
   const naMao = peca.userData.armaNaMao as THREE.Object3D[] | undefined
   return Boolean(naMao?.some((malha) => malha.visible && malha.parent))
 }

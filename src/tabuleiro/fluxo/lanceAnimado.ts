@@ -21,6 +21,9 @@ import { nocautear, sacudir } from '../combate/nocaute'
 import { lancarFeiticoDoLivro } from '../combate/feiticoDoLivro'
 import { arremessarKunais } from '../combate/kunaiArremessada'
 import { casaDoRecuo, usarACeifadora } from '../combate/ceifadora'
+import { alcanceDoNunchaku, girarONunchaku } from '../combate/nunchaku'
+import { alcanceDasTonfas, girarAsTonfas } from '../combate/tonfas'
+import { alcanceDaFoice, ceifarComAFoice } from '../combate/foice'
 import { paradaDosMartelos, temOsMartelos, usarOsMartelos } from '../combate/martelosDoJuizo'
 import { abrirCratera, afundarNaCratera } from '../combate/cratera'
 import { massaDaPeca } from '../sensacao/realismo'
@@ -445,7 +448,9 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       const habilidadeDeLonge = habilidade ? HABILIDADES[habilidade].alcance === 'aDistancia' : false
       // a kunai do peão também é de longe: arremessada (pedido do usuário, 29/11); a Ceifadora também (12/12): ele gira no
       // lugar e a foice vai até a peça na ponta da corrente
-      const deLonge = habilidade ? habilidadeDeLonge : ehRPG && armaNoGolpe !== 'nenhuma' && (['b', 'q', 'k'].includes(tipoAtacante) || (tipoAtacante === 'p' && (armaNoGolpe === 'kunai' || armaNoGolpe === 'ceifadora')))
+      // as tonfas da rainha e a foice do bispo são de perto (pedido do usuário, 14/12): vão até a peça
+      const armaDePerto = (tipoAtacante === 'q' && armaNoGolpe === 'tonfa') || (tipoAtacante === 'b' && armaNoGolpe === 'foice')
+      const deLonge = habilidade ? habilidadeDeLonge : ehRPG && armaNoGolpe !== 'nenhuma' && !armaDePerto && (['b', 'q', 'k'].includes(tipoAtacante) || (tipoAtacante === 'p' && (armaNoGolpe === 'kunai' || armaNoGolpe === 'ceifadora')))
       // a Ceifadora com as casas de trás do peão livres: um sorteio (pelo lance, igual em todo aparelho) o faz recuar até
       // duas casas e usar de lá, de longe (pedido do usuário, 12/12: a captura do peão é sempre na vizinha); senão, dali
       const casaRecuo =
@@ -459,8 +464,14 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // os Martelos do Juízo (combate/martelosDoJuizo.ts): a torre arremessa um pra cima daqui mesmo e corre até a peça
       // (a corrida é do golpe, no relógio do jogo); a câmera a espera na parada dela
       const comMartelos = tipoAtacante === 'r' && ehRPG && armaNoGolpe === 'martelos' && !habilidade
+      // o Oito Encadeado (combate/nunchaku.ts): o peão vai até a peça girando o oito e para no alcance dele
+      const comNunchaku = tipoAtacante === 'p' && ehRPG && armaNoGolpe === 'nunchaku' && !habilidade
+      // as tonfas (combate/tonfas.ts): a rainha vai até a peça girando as duas
+      const comTonfas = tipoAtacante === 'q' && ehRPG && armaNoGolpe === 'tonfa' && !habilidade
+      // a Foice do Ossário (combate/foice.ts): o bispo para um pouco além do alcance da lâmina e chega girando
+      const comFoice = tipoAtacante === 'b' && ehRPG && armaNoGolpe === 'foice' && !habilidade
       const comEfeitoProprio =
-        ['marreta', 'machado', 'maca', 'martelos', 'cetro', 'lua'].includes(armaNoGolpe) || (armaNoGolpe === 'ceifadora' && !habilidade) || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || habilidade === 'coliseu' || comLanca
+        ['marreta', 'machado', 'maca', 'martelos', 'cetro', 'lua'].includes(armaNoGolpe) || (armaNoGolpe === 'ceifadora' && !habilidade) || comFoice || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || habilidade === 'coliseu' || comLanca
       // os socos e o chute (sem arma, ou escolhidos na captura): o cavalo luta com as patas
       const lutaDeMaos = ehRPG && tipoAtacante !== 'n' && !habilidade && armaNoGolpe === 'nenhuma'
       // a arena da habilidade (cena/arenaDaHabilidade.ts): a que pede um campo maior que o tabuleiro (`arena: true` no
@@ -470,7 +481,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // a luta, do jeito de sempre: na hora, ou com a arena já aberta (as peças ficam onde estão, só o resto some)
       const lutar = () => {
         sensacao.comecarLuta(
-          areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao' || (armaNoGolpe === 'ceifadora' && !habilidade), recuo: recuoDaCeifadora, giro: armaNoGolpe === 'ceifadora' && !habilidade ? 0.85 : undefined, martelos: comMartelos, parada: paradaDoCavalo ?? (comMartelos ? paradaDosMartelos(atacante, vitima) : undefined) ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', coliseu: habilidade === 'coliseu', salto: lutaDeMaos }),
+          areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao' || (armaNoGolpe === 'ceifadora' && !habilidade), recuo: recuoDaCeifadora, giro: armaNoGolpe === 'ceifadora' && !habilidade ? 0.85 : undefined, martelos: comMartelos, parada: paradaDoCavalo ?? (comMartelos ? paradaDosMartelos(atacante, vitima) : undefined) ?? (comNunchaku ? alcanceDoNunchaku(atacante, vitima) : undefined) ?? (comTonfas ? alcanceDasTonfas(atacante, vitima) : undefined) ?? (comFoice ? alcanceDaFoice(atacante, vitima) : undefined) ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', coliseu: habilidade === 'coliseu', salto: lutaDeMaos }),
           peso,
           tomDaTroca(andamento.capturasSeguidas),
         )
@@ -646,11 +657,12 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         // com arma, rei, dama e bispo atacam à distância (cada arma com o seu poder); peão e torre vão até a
         // vítima e golpeiam com a arma
         // (a habilidade que chega aqui é de perto, o retalhamento: com as kunais, ele vai até a vítima e corta com elas)
-        const aDistancia = ehRPG && !semArma && !habilidade && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k' || (tipoAtacante === 'p' && (armaNoGolpe === 'kunai' || armaNoGolpe === 'ceifadora')))
+        const aDistancia = ehRPG && !semArma && !habilidade && !armaDePerto && (tipoAtacante === 'b' || tipoAtacante === 'q' || tipoAtacante === 'k' || (tipoAtacante === 'p' && (armaNoGolpe === 'kunai' || armaNoGolpe === 'ceifadora')))
         /** A luta de mãos com uma arma na mão: a do bispo, da rainha e do rei vai pras costas até a peça chegar na casa
          * (as do peão vão pra bainha e pras bolsas, embainharAntes; a da torre já mora nas costas e só sai no golpe). */
         const armaPrasCostas = () => {
-          if (armaDoAtacante !== 'nenhuma') devolverArma = pendurarArmaNasCostas(atacante)
+          // as tonfas ficam na mão: a rainha soca com elas
+          if (armaDoAtacante !== 'nenhuma' && armaDoAtacante !== 'tonfa') devolverArma = pendurarArmaNasCostas(atacante)
         }
 
         /** Vira pra vítima e vai até ficar a `alcance` dela; `depois` roda ao chegar. */
@@ -828,6 +840,126 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
               setTimeout(guardada, 1800)
             },
           }, recuoDaCeifadora)
+        }
+
+        /** O Oito Encadeado (combate/nunchaku.ts, pedido do usuário, 14/12): desdobrado, o peão vai até a peça girando o
+         * oito e, perto, solta a rajada na cabeça dela: um golpe da direita, um da esquerda (cada um a faz cambalear) e o
+         * de cima, que a joga longe. Depois o nunchaku dobra na mão e ele o guarda. False se ele não está na mão. */
+        const girarComNunchaku = () => {
+          const cor = materiaisPorFaccao[corAtacante].brilho.color
+          const direcaoGolpe = () => ({ x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z })
+          const nunchaku = girarONunchaku(atacante, scene, cor, () => vigente() && sequenciaRPGValida(atacante, senha), {
+            aoGirar: (numero) => tocarSom('nunchaku:gira', 0, 0.95 + 0.04 * Math.min(numero, 4)),
+            aoAcertar: (numero, ponto, rumo) => {
+              tocarSom('nunchaku:golpe', 0, numero === 0 ? 1 : 1.1)
+              faisca(scene, ponto, 0xffffff, 0.3 * vitima.scale.x, 160)
+              anelDeImpacto(scene, ponto, rumo, cor, 0.16 * vitima.scale.x, 200)
+              estouroDeRiscos(scene, ponto, 7, 0.1 * vitima.scale.x, cor)
+              // a cabeça vai pro lado do golpe e a peça cambaleia, sem cair
+              const frente = direcaoGolpe()
+              sacudir(vitima, { x: frente.x + 0.5 * rumo.x, z: frente.z + 0.5 * rumo.z }, 0.6)
+              impacto(0.35, false, false)
+            },
+            aoGolpeFinal: (ponto, rumo) => {
+              tocarSom('nunchaku:final')
+              anelDeImpacto(scene, ponto, rumo, cor, 0.3 * vitima.scale.x, 240)
+              estouroDeRiscos(scene, ponto, 11, 0.16 * vitima.scale.x, cor)
+              sensacao.linhasDeFoco(ponto, 260)
+              acertar(direcaoGolpe(), 1.9, 0.68, false)
+            },
+            aoTerminar: () => {
+              if (vigente() && sequenciaRPGValida(atacante, senha)) guardarEspadaRPG(atacante, senha)
+            },
+          })
+          if (!nunchaku) return false
+          virarSuave(vitima, rumoEntre(posVitima, atacante.position), 450)
+          chegarPerto(alcanceDoNunchaku(atacante, vitima), () => {
+            if (!vigente()) return
+            pararRPG(atacante)
+            nunchaku.atacar(vitima)
+          })
+          return true
+        }
+
+        /** Os Moinhos Gêmeos, as tonfas da rainha (combate/tonfas.ts, pedido do usuário, 14/12): ela vai até a peça girando as duas e, perto,
+         * bate com a ponta curta da esquerda no rosto, gira a da direita e acerta a cabeça com o bastão (cada um a faz
+         * cambalear) e termina com as duas juntas no peito, que a joga longe. False se ela não as tem na mão. */
+        const girarComTonfas = () => {
+          const cor = materiaisPorFaccao[corAtacante].brilho.color
+          const direcaoGolpe = () => ({ x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z })
+          const tonfas = girarAsTonfas(atacante, scene, cor, vigente, {
+            aoGirar: (numero) => tocarSom('tonfa:gira', 0, 0.95 + 0.04 * Math.min(numero, 4)),
+            aoAcertar: (numero, ponto, rumo) => {
+              tocarSom('tonfa:golpe', 0, numero === 0 ? 1.1 : 0.95)
+              faisca(scene, ponto, 0xffffff, 0.3 * vitima.scale.x, 160)
+              anelDeImpacto(scene, ponto, rumo, cor, 0.18 * vitima.scale.x, 200)
+              estouroDeRiscos(scene, ponto, 7, 0.1 * vitima.scale.x, cor)
+              const frente = direcaoGolpe()
+              sacudir(vitima, { x: frente.x + 0.5 * rumo.x, z: frente.z + 0.5 * rumo.z }, numero === 0 ? 0.5 : 0.7)
+              impacto(0.35, false, false)
+            },
+            aoGolpeFinal: (ponto, rumo) => {
+              tocarSom('tonfa:final')
+              anelDeImpacto(scene, ponto, rumo, cor, 0.34 * vitima.scale.x, 240)
+              estouroDeRiscos(scene, ponto, 12, 0.17 * vitima.scale.x, cor)
+              sensacao.linhasDeFoco(ponto, 260)
+              acertar(direcaoGolpe(), 2.1, 0.52, false)
+            },
+            aoTerminar: () => {},
+          })
+          if (!tonfas) return false
+          virarSuave(vitima, rumoEntre(posVitima, atacante.position), 450)
+          chegarPerto(alcanceDasTonfas(atacante, vitima), () => {
+            if (!vigente()) return
+            pararRPG(atacante)
+            tonfas.atacar(vitima)
+          })
+          return true
+        }
+
+        /** A Foice do Ossário do bispo (combate/foice.ts, pedido do usuário, 14/12): ele vai até a peça, ergue a foice, gira
+         * uma volta inteira com ela atravessada e a lâmina passa pela cintura da peça, que cai cortada ao meio. O lance
+         * segue com a peça fora e a foice de volta na mão. False se ele não a tem. */
+        const ceifarComFoice = () => {
+          if (atacante.userData.arma !== 'foice') return false
+          const cor = materiaisPorFaccao[corAtacante].brilho.color
+          let falta = 2
+          const umaParte = () => {
+            falta--
+            if (falta === 0 && vigente()) {
+              removerVitima()
+              seguirParaDestino()
+            }
+          }
+          virarSuave(vitima, rumoEntre(posVitima, atacante.position), 450)
+          chegarPerto(alcanceDaFoice(atacante, vitima), () => {
+            if (!vigente()) return
+            pararRPG(atacante)
+            const direcaoDoCorte = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }
+            const usou = ceifarComAFoice(atacante, vitima, scene, cor, vigente, {
+              aoErguer: (ponta) => {
+                tocarSom('foice:ergue')
+                tocarSom('anime:brilho')
+                faisca(scene, ponta, cor, 0.34 * atacante.scale.x, 320)
+              },
+              aoGirar: () => tocarSom('foice:gira'),
+              aoCortar: (ponto) => {
+                tocarSom('foice:corta')
+                faisca(scene, ponto, 0xffffff, 0.5 * vitima.scale.x, 220)
+                anelDeImpacto(scene, ponto, new THREE.Vector3(0, 1, 0), cor, 0.36 * vitima.scale.x, 260)
+                estouroDeRiscos(scene, ponto, 12, 0.18 * vitima.scale.x, cor)
+                sensacao.linhasDeFoco(ponto, 280)
+                depoisDoCongelamento(impacto(1, false), () => {
+                  if (vigente()) cortarAoMeio(scene, vitima, direcaoDoCorte, umaParte, { normal: new THREE.Vector3(0, 1, 0), ponto })
+                })
+                comemorarAliadas()
+              },
+              aoTerminar: umaParte,
+            })
+            // sem a foice solta (a arma não carregou), o golpe de sempre
+            if (!usou) golpear()
+          })
+          return true
         }
 
         /** Os Martelos do Juízo (combate/martelosDoJuizo.ts, pedido do usuário, 12/12 e 13/12): a torre saca os dois,
@@ -1081,11 +1213,17 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         // vítima, a base baixa com a mão no cabo, um palmo da lâmina pra fora, o fôlego fundo com o vapor saindo da boca e
         // o saque de uma vez; com a katana já na mão, o saque de sempre não faz nada e ele segue
         const comIaido = ehRPG && tipoAtacante === 'p' && habilidade === 'retalhamento' && armaDoPeao === 'katana' && podeFazerIaido(atacante)
-        if (!comIaido && espadaDoPeao && !espadaDoPeao.fora && (armaDoPeao === 'katana' || armaDoPeao === 'espada' || armaDoPeao === 'kunai' || armaDoPeao === 'ceifadora')) {
-          const somDoSaque = armaDoPeao === 'katana' ? 'katana:saca' : armaDoPeao === 'kunai' ? 'kunai:saca' : armaDoPeao === 'ceifadora' ? 'ceifadora:saca' : 'espada:saca'
+        // o retalhamento com o nunchaku corta com a lâmina de energia: o nunchaku fica no cinto
+        const semSacar = armaDoPeao === 'nunchaku' && Boolean(habilidade)
+        if (!comIaido && !semSacar && espadaDoPeao && !espadaDoPeao.fora && (armaDoPeao === 'katana' || armaDoPeao === 'espada' || armaDoPeao === 'kunai' || armaDoPeao === 'ceifadora' || armaDoPeao === 'nunchaku')) {
+          const somDoSaque = armaDoPeao === 'katana' ? 'katana:saca' : armaDoPeao === 'kunai' ? 'kunai:saca' : armaDoPeao === 'ceifadora' ? 'ceifadora:saca' : armaDoPeao === 'nunchaku' ? 'nunchaku:saca' : 'espada:saca'
           tocarSom(somDoSaque, espadaDoPeao.segundoSaque)
         }
         const sacar = (depois: () => void) => {
+          if (semSacar) {
+            depois()
+            return
+          }
           if (!comIaido) {
             sacarEspadaRPG(atacante, senha, depois)
             return
@@ -1101,6 +1239,10 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
             golpear()
             return
           }
+          // o nunchaku gira o oito no caminho, e a rainha gira as tonfas: a ida até a peça é deles
+          if (comNunchaku && girarComNunchaku()) return
+          if (comTonfas && girarComTonfas()) return
+          if (comFoice && ceifarComFoice()) return
           // os Martelos do Juízo também começam daqui: o arremesso sai antes da corrida, que é do golpe
           if (aDistancia || (comMartelos && temOsMartelos(atacante))) {
             virarRPG(atacante, rumoEntre(atacante.position, posVitima), golpear)

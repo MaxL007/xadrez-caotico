@@ -29,6 +29,9 @@ import { atualizarEmpurroes, desfazerPosesDosEmpurroes } from './combate/empurra
 import { atualizarLancas, desfazerPosesDasLancas } from './combate/lancaDoCavalo'
 import { atualizarIaidos, desfazerPosesDosIaidos } from './combate/iaido'
 import { atualizarCeifadoras, desfazerPosesDasCeifadoras } from './combate/ceifadora'
+import { atualizarNunchakus, desfazerPosesDosNunchakus } from './combate/nunchaku'
+import { atualizarTonfas, desfazerPosesDasTonfas } from './combate/tonfas'
+import { atualizarFoices, desfazerPosesDasFoices } from './combate/foice'
 import { atualizarMartelos, desfazerPosesDosMartelos } from './combate/martelosDoJuizo'
 import { atualizarDedos } from './pecas/dedos'
 import { desesmaecer, esmaecer } from './cena/esmaecer'
@@ -1822,6 +1825,9 @@ export function ChessBoard3D() {
       desfazerPosturas()
       desfazerPosesDosMartelos()
       desfazerPosesDasCeifadoras()
+      desfazerPosesDosNunchakus()
+      desfazerPosesDasTonfas()
+      desfazerPosesDasFoices()
       desfazerPosesDosIaidos()
       desfazerPosesDosNocautes()
       desfazerPosesDosColiseus()
@@ -1855,6 +1861,9 @@ export function ChessBoard3D() {
       atualizarNocautes(agoraDoCorpo)
       atualizarIaidos(agoraDoCorpo)
       atualizarCeifadoras(agoraDoCorpo)
+      atualizarNunchakus(agoraDoCorpo)
+      atualizarTonfas(agoraDoCorpo)
+      atualizarFoices(agoraDoCorpo)
       atualizarMartelos(agoraDoCorpo)
       atualizarPosturas(agora)
       // os dedos, depois de tudo que pede uma pose da mão neste quadro (no congelamento, ficam onde estão)
