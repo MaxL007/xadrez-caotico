@@ -81,7 +81,7 @@ try {
   await page.locator('[data-amigo]').waitFor()
   conferir('o convite chega à tela e vira amizade', true)
 
-  await botao('Partida amistosa').click()
+  await botao('Desafiar').click()
   await botao('Brancas').click()
   await page.locator('[data-convite]').waitFor()
   const chamada = (await api('GET', '/amigos', rival.token)).json?.partidasRecebidas?.[0]

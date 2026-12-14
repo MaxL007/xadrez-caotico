@@ -148,7 +148,7 @@ try {
   page = await novaPagina(aberto.contexto, dani.sessao)
   await abrir(page)
   await abrirAmigos(page)
-  await botao(page, '📷 Ler o QR Code de um amigo').click()
+  await botao(page, 'Ler o QR Code de um amigo').click()
   const lido = page.locator('[data-aviso-convite]')
   await lido.waitFor({ timeout: 60000 })
   conferir('a câmera lê o QR Code da Ana', (await lido.innerText()).includes(`Convite de ${ana.nome} lido`), await lido.innerText())

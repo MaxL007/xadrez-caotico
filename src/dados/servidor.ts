@@ -176,8 +176,9 @@ export interface Amigos {
   meuId: string
   /** O código do convite por link e QR Code: só quem recebe o link conhece. Fica o mesmo até a pessoa gerar outro. */
   meuConvite: string
-  /** `aceitouEm`: o amigo fez a amizade valer na última semana (confirmou o meu pedido ou abriu o meu link). */
-  amigos: (Jogador & { aceitouEm?: number })[]
+  /** `aceitouEm`: o amigo fez a amizade valer na última semana (confirmou o meu pedido ou abriu o meu link). O título em
+   * uso e o rating das ranqueadas (o servidor de antes não manda). */
+  amigos: (Jogador & { aceitouEm?: number; titulo?: string | null; rating?: RatingNaConta })[]
   /** `expiraEm`: o pedido sem resposta some nessa hora (30 dias depois de feito). */
   convitesRecebidos: (Jogador & { expiraEm?: number })[]
   convitesEnviados: (Jogador & { expiraEm?: number })[]
@@ -194,6 +195,8 @@ export interface Retrospecto {
 }
 
 export interface Perfil extends Jogador {
+  /** O título em uso (o servidor de antes não manda). */
+  titulo?: string | null
   desde: number
   geral: Retrospecto
   entreVoces: Retrospecto

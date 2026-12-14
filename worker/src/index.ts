@@ -299,13 +299,13 @@ async function listarAmigos(pedido: Request, env: Ambiente) {
   const [eu, ligacoes, chamadas, bloqueados] = await Promise.all([
     env.DB.prepare('SELECT id_jogador, codigo_convite FROM usuarios WHERE id = ?1').bind(usuario.id).first<{ id_jogador: string; codigo_convite: string | null }>(),
     env.DB.prepare(
-      `SELECT u.id, u.id_jogador, u.nome, u.avatar, u.moldura, u.visto_em, a.solicitante_id, a.status, a.criada_em, a.aceita_em, a.aceita_por
+      `SELECT u.id, u.id_jogador, u.nome, u.avatar, u.moldura, u.visto_em, u.titulo, u.rating, u.partidas_ranqueadas, a.solicitante_id, a.status, a.criada_em, a.aceita_em, a.aceita_por
        FROM amizades a JOIN usuarios u ON u.id = CASE a.solicitante_id WHEN ?1 THEN a.destinatario_id ELSE a.solicitante_id END
        WHERE (a.solicitante_id = ?1 OR a.destinatario_id = ?1) AND (a.status = 'aceita' OR a.criada_em >= ?3)
        ORDER BY a.status = 'aceita' DESC, u.nome_parecido, u.nome LIMIT ?2`,
     )
       .bind(usuario.id, LIGACOES_NA_LISTA, Date.now() - PEDIDO_DE_AMIZADE_VALE_MS)
-      .all<LinhaDeJogador & { id: string; visto_em: number | null; solicitante_id: string; status: string; criada_em: number; aceita_em: number | null; aceita_por: string | null }>(),
+      .all<LinhaDeJogador & ComRating & { id: string; visto_em: number | null; titulo: string | null; solicitante_id: string; status: string; criada_em: number; aceita_em: number | null; aceita_por: string | null }>(),
     env.DB.prepare(
       `SELECT codigo, criador_id, brancas_id, ritmo FROM salas
        WHERE (brancas_id = ?1 OR pretas_id = ?1) AND status = 'aguardando' AND criador_id <> ?1 ORDER BY criada_em DESC LIMIT ?2`,
@@ -326,11 +326,13 @@ async function listarAmigos(pedido: Request, env: Ambiente) {
   return responder({
     meuId: eu?.id_jogador,
     meuConvite: eu?.codigo_convite ?? (await sortearConvite(env, usuario.id)),
-    // só amigo aceito vê se a pessoa está com o jogo aberto. `aceitouEm`: a amizade que o outro fez valer na última
-    // semana (confirmou o meu pedido ou abriu o meu link), pra tela inicial avisar
+    // só amigo aceito vê se a pessoa está com o jogo aberto, o título em uso e o rating das ranqueadas. `aceitouEm`: a
+    // amizade que o outro fez valer na última semana (confirmou o meu pedido ou abriu o meu link), pra tela inicial avisar
     amigos: amigos.map((amigo) => ({
       ...jogadorPublico(amigo),
       online: estaOnline(amigo.visto_em),
+      titulo: tituloValido(amigo.titulo),
+      rating: ratingPublico(amigo),
       ...(amigo.aceita_em && amigo.aceita_em > Date.now() - ACEITE_AVISADO_POR_MS && amigo.aceita_por !== usuario.id ? { aceitouEm: amigo.aceita_em } : {}),
     })),
     convitesRecebidos: pendentes.filter((l) => l.solicitante_id !== usuario.id).map(pedidoAberto),
@@ -486,12 +488,12 @@ async function removerAmigo(pedido: Request, env: Ambiente, idJogador: string) {
 /** Só amizade aceita chega aqui: é o que protege o perfil e as partidas amistosas. */
 function amigoPeloId(env: Ambiente, usuarioId: string, idJogador: string) {
   return env.DB.prepare(
-    `SELECT u.id, u.id_jogador, u.nome, u.avatar, u.moldura, u.criado_em, u.visto_em, u.progresso, u.rating, u.partidas_ranqueadas FROM usuarios u
+    `SELECT u.id, u.id_jogador, u.nome, u.avatar, u.moldura, u.criado_em, u.visto_em, u.progresso, u.titulo, u.rating, u.partidas_ranqueadas FROM usuarios u
      JOIN amizades a ON a.status = 'aceita' AND ((a.solicitante_id = ?1 AND a.destinatario_id = u.id) OR (a.destinatario_id = ?1 AND a.solicitante_id = u.id))
      WHERE u.id_jogador = ?2`,
   )
     .bind(usuarioId, idJogador)
-    .first<LinhaDeJogador & { id: string; criado_em: number; visto_em: number | null; progresso: string | null } & ComRating>()
+    .first<LinhaDeJogador & { id: string; criado_em: number; visto_em: number | null; progresso: string | null; titulo: string | null } & ComRating>()
 }
 
 /** O rating da conta (o de começo, sem partida ranqueada) e quantas ranqueadas ela jogou. */
@@ -521,6 +523,7 @@ async function verPerfil(pedido: Request, env: Ambiente, idJogador: string) {
   return responder({
     ...jogadorPublico(amigo),
     online: estaOnline(amigo.visto_em),
+    titulo: tituloValido(amigo.titulo),
     desde: amigo.criado_em,
     geral: comDerrotas(geral),
     entreVoces: comDerrotas(entreVoces),

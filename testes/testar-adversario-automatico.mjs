@@ -193,6 +193,8 @@ try {
   await avisoDoAceite.locator('button').first().click()
   await a.locator(`[data-amigo="${idB}"]`).waitFor()
   conferir('tocar no aviso abre os Amigos', true)
+  // os convites enviados e o link ficam na aba Adicionar
+  await a.locator('[data-aba-amigos="adicionar"]').click()
   const prazo = a.locator(`[data-enviado="${idC}"] [data-prazo-do-pedido]`)
   await prazo.waitFor()
   conferir('o pedido enviado diz quando expira', (await prazo.getAttribute('data-prazo-do-pedido')) === '30' && (await prazo.innerText()).includes('Expira em 30 dias'), await prazo.innerText())
@@ -204,7 +206,8 @@ try {
   conferir('gerar novo link troca o link na tela', /convite=[A-Z2-9]{12}$/.test(linkDepois), linkDepois)
   conferir('e o antigo deixa de valer', (await api('GET', `/convites/${linkAntes.split('convite=')[1]}`)).status === 404)
   await abrirAmigos(b)
-  await a.locator(`[data-amigo="${idB}"]`).getByRole('button', { name: 'Partida amistosa' }).click()
+  await a.locator('[data-aba-amigos="amigos"]').click()
+  await a.locator(`[data-amigo="${idB}"]`).getByRole('button', { name: 'Desafiar' }).click()
   await a.locator('[data-ritmo-amistosa] [data-ritmo="3+2"]').click()
   await a.locator(`[data-amigo="${idB}"]`).getByRole('button', { name: 'Brancas' }).click()
   await a.locator('[data-convite]').waitFor()

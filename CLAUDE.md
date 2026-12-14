@@ -133,6 +133,23 @@ As pastas de `src` são por função:
 - O perfil do amigo tem a aba Conquistas: as recebidas e o progresso que o aparelho dele contou
   (`POST /conquistas/progresso`, só quando muda). O servidor guarda o maior de cada medida, pra um aparelho novo que
   ainda não baixou as partidas não apagar o que já foi contado.
+- A tela (`PainelAmigos.tsx`, refeita a pedido do usuário, 14/12) tem duas abas (`data-aba-amigos`):
+  - Amigos: o cartão "Esperando você" (`data-pedidos`: os pedidos de amizade, `data-pedido`, e as partidas chamadas,
+    `data-partida-recebida`), as partidas abertas, a lista e os bloqueados. A lista põe quem está online primeiro, depois
+    pelo nome; cada linha tem o avatar com a bolinha (`data-online`), o selo Novo (`aceitouEm`), o rating das ranqueadas
+    (`data-rating-do-amigo`), o título e o "Desafiar" (`data-desafiar`), que abre a amistosa embaixo dele
+    (`data-escolha-da-amistosa`). Tocar no resto da linha abre o perfil (nome acessível "Ver perfil de <nome>"). Com
+    mais de 6 amigos, aparece a busca. `GET /amigos` manda o título e o rating de cada amigo, e o perfil, o título.
+  - Adicionar: o link e o QR Code, a câmera, o convite pelo nome ou ID, o ID e os convites enviados (`data-enviado`).
+  - A aba segue a lista até a pessoa mexer numa delas (tocar ou focar algo dentro): quem não tem ninguém abre em
+    Adicionar, e o primeiro pedido a leva pra Amigos; depois de mexer, a lista que volta a cada 15 s não troca a aba (o
+    selo vermelho da aba Amigos conta o que espera resposta). O QR Code lido que vira pedido leva pra Amigos, com o
+    aviso no alto (`data-aviso-convite`). Ao abrir, o painel pede a lista na hora (a do menu pode ter 15 s).
+  - O perfil do amigo: o avatar grande com o título e o status, a amistosa em dourado e o placar entre vocês
+    (`data-entre-voces="<minhas>-<dele>-<empates>"`).
+  - Conferida fora do navegador: o painel de verdade empacotado com o esbuild-wasm e um servidor de mentira, rodado no
+    happy-dom (`~/.cache/xadrez-ferramentas`, que tem um package.json pra um `npm install` não apagar os outros
+    pacotes).
 
 ## Tela inicial
 

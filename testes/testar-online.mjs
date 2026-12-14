@@ -296,17 +296,20 @@ try {
   await ana.getByText('Convites enviados').waitFor()
   conferir('convida pelo nome', true)
 
-  await bia.getByText('Pedidos de amizade').waitFor({ timeout: 30000 })
+  // a Bia, sem ninguém, está na aba Adicionar: o pedido que chega a leva pra aba Amigos, com ele no alto
+  await bia.getByText('Esperando você').waitFor({ timeout: 30000 })
   conferir('o convite chega sozinho, sem recarregar a página', true)
   await botao(bia, 'Confirmar').click()
   await bia.locator(`[data-amigo="${idAna}"]`).waitFor()
+  // a Ana mexeu na aba Adicionar (o convite pelo nome), então ela fica lá até tocar na aba Amigos
+  await ana.locator('[data-aba-amigos="amigos"]').click()
   await ana.locator(`[data-amigo="${idBia}"]`).waitFor({ timeout: 30000 })
   conferir('aceitou: os dois se veem na lista de amigos', true)
   await ana.locator(`[data-amigo="${idBia}"] [data-online="sim"]`).waitFor({ timeout: 30000 })
   conferir('a bolinha verde mostra que a amiga está com o jogo aberto', true)
-  conferir('cada amigo tem partida amistosa e ver perfil', (await botao(ana, 'Partida amistosa').count()) === 1 && (await botao(ana, 'Ver perfil').count()) === 1)
+  conferir('cada amigo tem o Desafiar e abre o perfil', (await botao(ana, 'Desafiar').count()) === 1 && (await botao(ana, `Ver perfil de ${nomeBia}`).count()) === 1)
 
-  await botao(ana, 'Ver perfil').click()
+  await botao(ana, `Ver perfil de ${nomeBia}`).click()
   await ana.locator('[data-perfil]').getByText(`ID: ${idBia}`).waitFor()
   await ana.locator('[data-perfil]').getByText('Joga desde').waitFor()
   conferir('o perfil mostra o ID e desde quando joga', true)
@@ -323,7 +326,7 @@ try {
   await foto(ana, 'amigos-lista.png')
 
   // =================== partida amistosa ===================
-  await botao(ana, 'Partida amistosa').click()
+  await botao(ana, 'Desafiar').click()
   await botao(ana, 'Brancas').click()
   await ana.locator('[data-convite]').waitFor()
   await foto(ana, 'amigos-esperando.png')
@@ -511,8 +514,8 @@ try {
   await botao(ana, 'Voltar').click()
 
   await abrirAmigos(ana)
-  await botao(ana, 'Ver perfil').click()
-  await ana.getByText(`Entre vocês: você 0, ${nomeBia} 1, empates 0`).waitFor()
+  await botao(ana, `Ver perfil de ${nomeBia}`).click()
+  await ana.locator('[data-entre-voces="0-1-0"]').waitFor()
   conferir('o perfil mostra o placar entre os dois', true)
   await botao(ana, 'Partida amistosa').click()
   await botao(ana, 'Pretas').click()
@@ -576,7 +579,7 @@ try {
   // recusar e cancelar
   await ana.locator('main').getByRole('button', { name: 'Menu', exact: true }).first().click()
   await abrirAmigos(ana)
-  await botao(ana, 'Partida amistosa').click()
+  await botao(ana, 'Desafiar').click()
   await botao(ana, 'Brancas').click()
   await ana.locator('[data-convite]').waitFor()
   await bia.locator('main').getByRole('button', { name: 'Menu', exact: true }).first().click()
@@ -587,11 +590,11 @@ try {
   conferir('recusada, a partida não oferece desistir', (await ana.locator('main').getByRole('button', { name: 'Desistir', exact: true }).count()) === 0)
   await ana.locator('main').getByRole('button', { name: 'Menu', exact: true }).first().click()
   await abrirAmigos(ana)
-  await botao(ana, 'Partida amistosa').click()
+  await botao(ana, 'Desafiar').click()
   await botao(ana, 'Sortear').click()
   await ana.locator('[data-convite]').waitFor()
   // a Bia, com os Amigos abertos, vê o convite chegar; o cancelamento chega pra ela quase junto (pedido do usuário)
-  const conviteDaBia = bia.locator('main').getByText('Partidas amistosas recebidas')
+  const conviteDaBia = bia.locator('main [data-partida-recebida]')
   await conviteDaBia.waitFor({ timeout: 30000 })
   await botao(ana, 'Cancelar convite').click()
   const cancelouEm = Date.now()
@@ -625,7 +628,7 @@ try {
 
   // remover um amigo pede confirmação
   await abrirAmigos(ana)
-  await botao(ana, 'Ver perfil').click()
+  await botao(ana, `Ver perfil de ${nomeBia}`).click()
   await botao(ana, 'Remover amigo').click()
   await ana.waitForTimeout(300)
   conferir('o primeiro clique em remover não remove', (await botao(ana, 'Clique de novo para remover').count()) === 1)
