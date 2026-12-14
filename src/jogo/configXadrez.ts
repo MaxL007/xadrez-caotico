@@ -1,3 +1,4 @@
+import { criarRitmoDosQuadros } from '../app/ritmoDosQuadros'
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { useEstadoPersistente } from '../app/estadoPersistente'
 import type { Idioma } from '../textos/idiomas'
@@ -157,16 +158,24 @@ let painelDesenhouEm = -Infinity
  * não desenha, e o tabuleiro volta ao ritmo dele. */
 export const painelDesenhando = () => performance.now() - painelDesenhouEm < 300
 
+let painelAberto = false
+/** Um painel do menu aberto (Amigos, Configurações, Perfil, a Loja...). Avisado pelo menu. */
+export const marcarPainelAberto = (aberto: boolean) => {
+  painelAberto = aberto
+}
+/** O painel do menu cobre a tela (no celular, abaixo de 640 de largura, ele ocupa tudo menos a borda): o tabuleiro de
+ * fundo quase não aparece. */
+export const painelCobreATela = () => painelAberto && window.innerWidth < 640
+
 /** O ritmo de um painel com desenho 3D: diz, a cada quadro, se ele desenha. Não desenha escondido (a Loja fica montada
- * durante a prévia) e, na qualidade leve, desenha no máximo 30 vezes por segundo, como o tabuleiro. */
+ * durante a prévia) e desenha no máximo 60 vezes por segundo (30 na qualidade leve), como o tabuleiro. */
 export function ritmoDoPainel(): (caixa: HTMLElement) => boolean {
-  const leve = qualidadeEmUso() === 'baixa'
-  let ultimo = 0
+  const teto = qualidadeEmUso() === 'baixa' ? 30 : 60
+  const ritmo = criarRitmoDosQuadros()
   return (caixa) => {
     if (!caixa.isConnected || caixa.clientWidth === 0) return false
     const agora = performance.now()
-    if (leve && agora - ultimo < 1000 / 30 - 2) return false
-    ultimo = agora
+    if (!ritmo.desenha(agora, teto)) return false
     painelDesenhouEm = agora
     return true
   }

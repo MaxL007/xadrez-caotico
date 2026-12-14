@@ -1,6 +1,6 @@
 import type { PartidaParaAssistir } from '../dados/replay'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { leveAutomaticamente, MODOS_DOS_SIMBOLOS, modoDosSimbolos, NIVEIS, PADROES_DO_NIVEL, type ConfigXadrez, type ModoDosSimbolos, type Nivel, type QualidadeXadrez } from '../jogo/configXadrez'
+import { leveAutomaticamente, marcarPainelAberto, MODOS_DOS_SIMBOLOS, modoDosSimbolos, NIVEIS, PADROES_DO_NIVEL, type ConfigXadrez, type ModoDosSimbolos, type Nivel, type QualidadeXadrez } from '../jogo/configXadrez'
 import { IDIOMAS, type ChaveTexto, type Idioma, type Traduzir } from '../textos/idiomas'
 import { useResumoDaNuvem } from '../dados/db'
 import { useAmigos, useSessao } from '../dados/servidor'
@@ -805,6 +805,11 @@ export function MenuXadrez({
   // a privacidade, a conta e as conquistas voltam pra tela de onde foram abertas (as Configurações, o Perfil ou a tela
   // inicial)
   const [voltarPara, setVoltarPara] = useState<Painel>('inicio')
+  // o tabuleiro de fundo desenha menos com um painel cobrindo a tela (ver o ritmo dos quadros no ChessBoard3D)
+  useEffect(() => {
+    marcarPainelAberto(painel !== 'inicio')
+    return () => marcarPainelAberto(false)
+  }, [painel])
   function abrirPorCima(destino: 'privacidade' | 'conta' | 'conquistas') {
     setVoltarPara(painel)
     setPainel(destino)

@@ -38,7 +38,7 @@ import { criarVigiaDaTela, type Parada } from './fluxo/vigiaDaTela'
 import { aplicarInercia, desfazerInercia } from './sensacao/inercia'
 import { Vinheta } from './Vinheta'
 import { abafarAmbiente, ambienteDoTabuleiro, configurarSom, definirTomDosGolpes, destravarSom, tocarSom } from '../som/sons'
-import { leveAutomaticamente, modoDosSimbolos, painelDesenhando, passarParaLeveAutomaticamente, type QualidadeXadrez, useConfigXadrez } from '../jogo/configXadrez'
+import { leveAutomaticamente, modoDosSimbolos, painelCobreATela, painelDesenhando, passarParaLeveAutomaticamente, type QualidadeXadrez, useConfigXadrez } from '../jogo/configXadrez'
 import { definirDensidadeDosEfeitos } from './sensacao/densidade'
 import { type ChaveTexto, tradutor, type Traduzir } from '../textos/idiomas'
 import { MenuXadrez } from '../telas/MenuXadrez'
@@ -64,6 +64,7 @@ import { montarCena, QUALIDADES } from './cena/montarCena'
 import { aquecerEfeitos, desmarcarAquecimento, marcarAquecimento } from './cena/aquecerEfeitos'
 import { criarSombrasDeContato } from './cena/sombraDeContato'
 import { criarSimbolosDasPecas } from './cena/simbolosDasPecas'
+import { criarRitmoDosQuadros } from '../app/ritmoDosQuadros'
 import { criarVistaDaCamera } from './cena/vistaDaCamera'
 import { andamentoNovo, type PecaPromocao } from './fluxo/andamento'
 import { garantirBilhete } from '../conta/bilhete'
@@ -1761,22 +1762,49 @@ export function ChessBoard3D() {
     renderer.shadowMap.autoUpdate = false
     let quadroDaSombra = false
 
+    // o ritmo dos quadros (pedido do usuário, 14/12: o celular esquentava jogando). Antes, na média e na alta, o jogo
+    // desenhava a cada atualização da tela, 120 vezes por segundo numa tela de 120 Hz, o tempo todo. Agora:
+    // - com algo se mexendo (um lance, uma luta, a câmera indo de um lugar pra outro) ou o dedo na tela, o teto da
+    //   qualidade (60; 30 na leve) e mais 2 s depois, pra a câmera frear e o realce da escolha;
+    // - parado (esperando o lance, as peças só respirando) e na tela inicial, 30;
+    // - com a Loja ou a Personalização desenhando por cima, 20 (a placa de vídeo fica pro painel); com um painel
+    //   cobrindo a tela inicial do celular, 10.
+    // O tempo que passou entra todo no quadro seguinte, então as animações andam no mesmo ritmo.
+    const RITMO_DE_DESCANSO = 30
+    const RITMO_ATRAS_DO_PAINEL = 20
+    const RITMO_COM_O_PAINEL_COBRINDO = 10
+    const ATIVO_DEPOIS_MS = 2000
+    const ritmoDosQuadros = criarRitmoDosQuadros()
+    let ultimoToque = -Infinity
+    let ultimoMovimento = -Infinity
+    const tocou = () => {
+      ultimoToque = performance.now()
+    }
+    const EVENTOS_DE_TOQUE = ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const
+    for (const evento of EVENTOS_DE_TOQUE) window.addEventListener(evento, tocou, { passive: true })
+    function tetoDoQuadro(agora: number): number {
+      const cheio = QUALIDADES[configRef.current.qualidade].quadrosPorSegundo
+      if (andamento.lancesEmAndamento > 0 || cenasSemSimbolos.size > 0 || vista.emTransicao()) ultimoMovimento = agora
+      const noMenu = vista.emMenu()
+      // na tela inicial, o toque é nos botões, não no tabuleiro
+      const ativo = agora - ultimoMovimento < ATIVO_DEPOIS_MS || (!noMenu && agora - ultimoToque < ATIVO_DEPOIS_MS)
+      let teto = ativo ? cheio : Math.min(cheio || RITMO_DE_DESCANSO, RITMO_DE_DESCANSO)
+      if (painelDesenhando()) teto = Math.min(teto || RITMO_ATRAS_DO_PAINEL, RITMO_ATRAS_DO_PAINEL)
+      if (noMenu && painelCobreATela()) teto = Math.min(teto || RITMO_COM_O_PAINEL_COBRINDO, RITMO_COM_O_PAINEL_COBRINDO)
+      return teto
+    }
+
     const relogio = new THREE.Clock()
     let frameId = 0
     let ultimoQuadro = 0
     function animate() {
       frameId = requestAnimationFrame(animate)
-      // na qualidade leve, no máximo 30 quadros por segundo: metade do trabalho pro aparelho fraco. O tempo que passou
-      // entra todo no quadro seguinte, então as animações andam no mesmo ritmo
-      // com a Loja ou a Personalização desenhando por cima, o tabuleiro é só o fundo: 20 por segundo bastam, e a placa
-      // de vídeo fica pro painel
-      const atrasDoPainel = painelDesenhando()
-      const teto = atrasDoPainel ? 20 : QUALIDADES[configRef.current.qualidade].quadrosPorSegundo
       const agoraDoQuadro = performance.now()
-      if (teto && agoraDoQuadro - ultimoQuadro < 1000 / teto - 2) return
-      // o ritmo reduzido de propósito não conta como aparelho lento
+      const teto = tetoDoQuadro(agoraDoQuadro)
+      if (!ritmoDosQuadros.desenha(agoraDoQuadro, teto)) return
+      // o ritmo reduzido de propósito (abaixo do de descanso) não conta como aparelho lento
       const intervalo = agoraDoQuadro - ultimoQuadro
-      if (!atrasDoPainel) medirQuadro(intervalo)
+      if (!teto || teto >= RITMO_DE_DESCANSO) medirQuadro(intervalo)
       ultimoQuadro = agoraDoQuadro
       // a sombra de verdade: a cada quadro quando o jogo está apertado (abaixo de ~40 por segundo, senão ela ficaria
       // atrasada atrás da peça que anda); com folga, a cada dois, sem diferença à vista
@@ -1975,6 +2003,7 @@ export function ChessBoard3D() {
       renderer.domElement.removeEventListener('webglcontextrestored', voltouAPlaca)
       document.removeEventListener('visibilitychange', voltouAVista)
       cancelAnimationFrame(frameId)
+      for (const evento of EVENTOS_DE_TOQUE) window.removeEventListener(evento, tocou)
       anelDoPerigo.dispose()
       corDoPerigo.dispose()
       controls.dispose()

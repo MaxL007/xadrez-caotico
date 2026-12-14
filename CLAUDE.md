@@ -1847,13 +1847,29 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
   celular de tela densa a imagem era esticada 2 a 3 vezes e ficava embaçada (visto pelo usuário, 25/11). A resolução é
   dinâmica (`medirQuadro` no ChessBoard3D): abaixo de ~24 quadros por segundo desce 10% (até 70%) e, com folga por 3
   janelas seguidas, sobe. Mexe só no `setPixelRatio`, nunca no `onResize` da vista, que reenquadra a câmera. Média: até
-  1,6 vez a tela, nunca abaixo dela, sombras de 1024. Alta: como sempre, no mínimo Full HD e sombras de 2048. O
-  antisserrilhado e o filtro de textura só mudam ao abrir o jogo de novo.
+  1,6 vez a tela, nunca abaixo dela, sombras de 1024 e no máximo 60 quadros por segundo. Alta: no mínimo Full HD,
+  sombras de 2048 e também 60. O antisserrilhado e o filtro de textura só mudam ao abrir o jogo de novo.
 - A Loja, a vitrine e a taça seguem a qualidade gravada (`desenhoDosPaineis`). Os testes forçam a baixa, e por isso
   gravam `qualidadeEscolhida: true` junto.
 - A Loja e a Personalização desenham pelo `ritmoDoPainel`: nada escondidas (a Loja fica montada durante a prévia) e no
-  máximo 30 por segundo na baixa. Enquanto um painel desenha (`painelDesenhando`), o tabuleiro de fundo vai a 20 quadros
-  por segundo e a resolução dinâmica não mede.
+  máximo 60 por segundo (30 na baixa). Enquanto um painel desenha (`painelDesenhando`), o tabuleiro de fundo vai a 20
+  quadros por segundo e a resolução dinâmica não mede.
+- O ritmo dos quadros (pedido do usuário, 14/12: o celular, mesmo potente, esquentava jogando). Antes, a média e a alta
+  desenhavam a cada atualização da tela, 120 vezes por segundo numa tela de 120 Hz, o tempo todo, e a qualidade
+  automática nunca pegava o aparelho forte. Agora (`tetoDoQuadro`, no ChessBoard3D):
+  - com algo se mexendo (um lance, uma luta, a promoção, a câmera em transição, `vista.emTransicao`) ou o dedo na tela
+    (fora da tela inicial, onde o toque é nos botões), o teto da qualidade, 60 (30 na baixa), e mais 2 s depois, pra a
+    câmera frear e o realce da escolha;
+  - parado (esperando o lance, as peças só respirando) e na tela inicial, 30;
+  - com a Loja ou a Personalização desenhando por cima, 20; com um painel do menu cobrindo a tela do celular, 10
+    (`marcarPainelAberto`, avisado pelo menu, e `painelCobreATela`: abaixo de 640 de largura).
+
+  O teto é por hora marcada (`app/ritmoDosQuadros.ts`): pular o quadro "se ainda não passou 1/teto" só acerta nas telas
+  múltiplas do teto (numa de 90 Hz, o 60 virava 45). Conferido fora do navegador, em telas de 60, 90, 120 e 144 Hz
+  simuladas com oscilação: a média fica no teto, a subida vale no quadro seguinte e a página travada não dá rajada.
+  Abaixo de 30, a resolução dinâmica e a qualidade automática não medem.
+- O renderizador do tabuleiro pede a placa de vídeo padrão (`powerPreference: 'default'`): com `high-performance`, o
+  notebook de duas placas ligava a dedicada, que esquenta e gasta mais.
 - O jogo leve sem perder o visual (pedido do usuário, 4/12). Medido fora do navegador: animar as 32 peças custa ~0,6 ms
   por quadro no celular (não é o gargalo); o que pesa no aparelho fraco é o número de desenhos por quadro.
   - Menos desenhos: na peça do tabuleiro, as malhas do mesmo material e do mesmo esqueleto viram uma

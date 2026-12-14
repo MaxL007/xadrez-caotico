@@ -17,7 +17,9 @@ export interface Qualidade {
   resolucao: (largura: number, altura: number) => number
   /** Tamanho do mapa de sombras; 0, sem sombras. */
   sombras: number
-  /** Teto de quadros por segundo; 0, o que a tela der. */
+  /** Teto de quadros por segundo com algo se mexendo; parado, o tabuleiro desce pra 30 (ver o ritmo dos quadros no
+   * ChessBoard3D). 0 seria o que a tela der: 120 por segundo numa tela de 120 Hz, e o celular esquentava (visto pelo
+   * usuário, 14/12). */
   quadrosPorSegundo: number
   /** Antisserrilhado e o filtro que deixa a madeira nítida de longe. Valem ao abrir o jogo. */
   acabamento: boolean
@@ -50,11 +52,11 @@ export const QUALIDADES: Record<QualidadeXadrez, Qualidade> = {
   media: {
     resolucao: (largura, altura) => Math.max(Math.min(window.devicePixelRatio || 1, 1), Math.min(pixelRatioParaFullHD(largura, altura), 2) * 0.8),
     sombras: 1024,
-    quadrosPorSegundo: 0,
+    quadrosPorSegundo: 60,
     acabamento: true,
   },
   // a mais bonita, como sempre foi: no mínimo Full HD, com as sombras grandes
-  alta: { resolucao: (largura, altura) => pixelRatioParaFullHD(largura, altura), sombras: 2048, quadrosPorSegundo: 0, acabamento: true },
+  alta: { resolucao: (largura, altura) => pixelRatioParaFullHD(largura, altura), sombras: 2048, quadrosPorSegundo: 60, acabamento: true },
 }
 
 /** Calcula o pixel ratio necessário pra garantir que o canvas renderize em pelo menos Full HD (1920x1080), mesmo quando o card exibido na tela é menor — limitado a 3x pra não sobrecarregar a GPU em telas muito pequenas. */
@@ -83,7 +85,9 @@ export function montarCena(container: HTMLDivElement, qualidade: QualidadeXadrez
 
   // o antisserrilhado só se escolhe ao criar o desenho: quem troca de ou pra baixa vê a diferença ao abrir o jogo de novo
   const qualidadeDeInicio = QUALIDADES[qualidade]
-  const renderer = new THREE.WebGLRenderer({ antialias: qualidadeDeInicio.acabamento, powerPreference: 'high-performance' })
+  // a placa de vídeo que o aparelho escolher: com 'high-performance', o notebook de duas placas ligava a mais forte,
+  // que esquenta e gasta mais, pra um tabuleiro que a comum desenha bem (pedido do usuário, 14/12)
+  const renderer = new THREE.WebGLRenderer({ antialias: qualidadeDeInicio.acabamento, powerPreference: 'default' })
   renderer.setSize(container.clientWidth, container.clientHeight, false)
   // o desenho sempre preenche o espaço dele (CSS): com largura fixa em pixels ele impedia o espaço de
   // encolher (abrir o menu, sair da tela cheia) e o tabuleiro ficava descentralizado/cortado — só a

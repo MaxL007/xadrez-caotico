@@ -603,5 +603,7 @@ export function criarVistaDaCamera(
     onResize,
     emMenu: () => emMenu,
     girando: () => giroCamera !== null,
+    /** A câmera indo de um lugar pra outro: o giro, a aproximação da luta (e a volta dela), o recentrar e o soco. */
+    emTransicao: () => giroCamera !== null || aproximacao !== null || recentrar !== null || soco !== null,
   }
 }
