@@ -140,7 +140,7 @@
       "arma:espada": 30,
       "arma:kunai": 30,
       "arma:ceifadora": 70,
-      "arma:nunchaku": 45,
+      "arma:nunchaku": 70,
       "golpe:retalhamento": 80,
       "golpe:dempsey": 300,
       "golpe:espiral": 250
@@ -195,7 +195,7 @@
       "botas:ferro": 30,
       "arma:cajado": 35,
       "arma:livro": 100,
-      "arma:foice": 80,
+      "arma:foice": 120,
       "golpe:caixao": 200
     },
     "q": {
@@ -212,7 +212,7 @@
       "botas:ferro": 50,
       "arma:cristal": 35,
       "arma:lua": 35,
-      "arma:tonfa": 50,
+      "arma:tonfa": 70,
       "golpe:puxao": 500,
       "golpe:empurrao": 500
     },

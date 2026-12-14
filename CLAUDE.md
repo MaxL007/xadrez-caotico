@@ -1124,8 +1124,8 @@ momentos com a análise.
     `testar-armas` confere os sons na ordem e um golpe só nos dois casos: a1xa6, de longe, e h1xh2, num cavalo. Fotos:
     `SO=martelos,martelos-perto node testes/fotos-armas.mjs`.
 - O Oito Encadeado do peão (um nunchaku), os Moinhos Gêmeos da rainha (um par de tonfas) e a Foice do Ossário do bispo
-  (pedido do usuário, 14/12, com três imagens de uma loja de outro jogo): `p:arma:nunchaku` (45), `q:arma:tonfa` (50) e
-  `b:arma:foice` (80). Das imagens, só a forma; as cores são os papéis da peça. Os nomes são nossos (pedido do usuário,
+  (pedido do usuário, 14/12, com três imagens de uma loja de outro jogo): `p:arma:nunchaku` (70), `q:arma:tonfa` (70) e
+  `b:arma:foice` (120; preços do usuário, 14/12). Das imagens, só a forma; as cores são os papéis da peça. Os nomes são nossos (pedido do usuário,
   14/12: os das imagens são do outro jogo e não voltam); os ids e os arquivos continuam com o tipo da arma
   (`nunchaku`, `tonfa`, `foice`), que não aparece na tela. Cada uma tem um golpe próprio,
   em `combate/`, por cima do clipe e no relógio do jogo (desfeito e refeito no laço do ChessBoard3D, como a Ceifadora):
