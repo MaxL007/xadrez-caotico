@@ -31,6 +31,7 @@ import { atualizarIaidos, desfazerPosesDosIaidos } from './combate/iaido'
 import { atualizarCeifadoras, desfazerPosesDasCeifadoras } from './combate/ceifadora'
 import { atualizarNunchakus, desfazerPosesDosNunchakus } from './combate/nunchaku'
 import { atualizarTonfas, desfazerPosesDasTonfas } from './combate/tonfas'
+import { atualizarDestaquesDasArmas } from './combate/destaqueDaArma'
 import { atualizarFoices, desfazerPosesDasFoices } from './combate/foice'
 import { atualizarMartelos, desfazerPosesDosMartelos } from './combate/martelosDoJuizo'
 import { atualizarDedos } from './pecas/dedos'
@@ -1864,6 +1865,7 @@ export function ChessBoard3D() {
       atualizarNunchakus(agoraDoCorpo)
       atualizarTonfas(agoraDoCorpo)
       atualizarFoices(agoraDoCorpo)
+      atualizarDestaquesDasArmas(agoraDoCorpo)
       atualizarMartelos(agoraDoCorpo)
       atualizarPosturas(agora)
       // os dedos, depois de tudo que pede uma pose da mão neste quadro (no congelamento, ficam onde estão)

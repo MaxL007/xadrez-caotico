@@ -1185,14 +1185,10 @@ momentos com a análise.
       fibras e as rachas de través de cada placa (`casca`); três nós com a borda e o miolo do olho (`NOS`) e três tocos
       de galho quebrado com o colar, o corte torto e a lasca (`TOCOS`), todos fora da pegada. As amarras e a tampa do
       pé seguem o galho.
-    - O destaque (pedido do usuário, 15/12: quando a foice vai ser usada, na arma ou na habilidade): um contorno de luz
-      em volta dela toda, na cor do brilho da peça (`destaqueDaFoice`). São duas cascas da foice lisa (o galho sem a
-      casca, a lâmina numa peça só: o corpo e o fio separados faziam riscos em cima da lâmina), estufadas pela normal
-      (`ESTUFA`), desenhadas só do lado de dentro e somadas: a foice esconde o meio, e sobra o contorno, o de dentro
-      tremendo em dois e o de fora pulsando. No golpe, presa à foice solta: acende com o brilho, pulsa a cada corte de
-      vento e some com a foice voltando. Na habilidade (`destacarAFoiceNaMao`, chamado em `comHabilidade` no
-      lanceAnimado, menos nas de mãos livres), preso ao antebraço, até o `fim` dela (ou 12 s), e só com a foice à
-      vista. O material entra no aquecimento.
+    - O destaque (pedido do usuário, 15/12: quando a foice vai ser usada, na arma ou na habilidade): o contorno de luz
+      (ver "O contorno de luz das armas") da foice lisa (`destaqueDaFoice`: o galho sem a casca e a lâmina numa peça só;
+      o corpo e o fio separados faziam riscos de luz em cima da lâmina). No golpe, preso à foice solta: acende com o
+      brilho, pulsa a cada corte de vento e some com a foice voltando. Na habilidade, preso ao antebraço.
     - O golpe (`combate/foice.ts`; refeito a pedido do usuário, 15/12: a foice é do bispo, então o ataque é de longe,
       com cortes de vento). O bispo não sai do lugar (`armaDePerto` em lanceAnimado é só a tonfa): vira pra peça, a
       lâmina brilha e a foice passa pra mão direita. O golpe é de uma mão só: o braço do bispo é curto demais pra
@@ -1228,6 +1224,20 @@ momentos com a análise.
     vista dos quatro lados, os três acertos, o bastão passando por cima da cabeça, o cavalo de joelhos e a peça pousando
     a uma casa. Ainda sem `testar-armas` nem `fotos-armas`, que pedem o
     Playwright; a luta de mãos do bispo com a foice nas costas (`pendurarArmaNasCostas`) não foi vista.
+- O contorno de luz das armas (pedido do usuário, 15/12: primeiro a Foice dos Caminhos, depois as armas do tipo cajado,
+  o cajado do bispo, o cristal e a lua da rainha e o cetro do rei; a torre não tem cajado). Quando a arma vai ser usada,
+  um contorno na cor do brilho da peça envolve a arma toda (`pecas/contornoDeLuz.ts`): duas cascas da arma estufadas
+  pela normal (`ESTUFA`), desenhadas só do lado de dentro e somadas. A arma esconde o meio, e sobra o contorno: o de
+  dentro, fino e forte, tremendo em dois; o de fora, largo e fraco, pulsando. As cascas saem da geometria com os pontos
+  juntos (`mergeVertices`), pra estufar sem abrir. Nos cajados, as cascas são das próprias malhas da mão
+  (`contornoDasMalhas`, só os triângulos delas: o cajado do modelo divide os pontos com o corpo), com a pele delas, e
+  seguem os ossos onde estiverem na cena.
+  - `combate/destaqueDaArma.ts` (`destacarArmaNaMao`, atualizado no laço do ChessBoard3D): acende em 250 ms e some em
+    300 ms depois de apagado, no relógio do jogo, e só com a arma à vista. No golpe dos cajados, do começo até o poder
+    chegar na vítima (lanceAnimado, no ramo dos golpes de longe); nas habilidades com a arma na mão, até o `fim` delas
+    (`comHabilidade`, menos nas de mãos livres, que penduram a arma nas costas), ou 12 s.
+  - Os dois materiais (com e sem pele) entram no aquecimento. Conferido fora do navegador, em quadros desenhados: o
+    contorno nas cinco armas, na mão, e nada sobrando depois de apagar.
 - A katana é feita em código (pedido do usuário, 30/11: "siga o padrão de uma katana"; a do modelo era larga e afinava
   até a ponta, como uma cimitarra, com o cabo curto). A lâmina estreita de largura quase igual, com a curva leve pro dorso
   (sori) e a ponta angulada (kissaki); a habaki, a tsuba redonda, o cabo longo (um terço da lâmina) trançado em

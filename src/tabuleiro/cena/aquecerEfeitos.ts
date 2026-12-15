@@ -51,7 +51,7 @@ const COMBINACOES: [Objeto, () => THREE.Material][] = [
   ['Mesh', basico({ transparent: true, blending: SOMA })],
   ['Mesh', basico({ transparent: true, blending: SOMA, side: DoubleSide })],
   ['Mesh', basico({ transparent: true, blending: SOMA, side: DoubleSide, vertexColors: true })],
-  // o contorno de luz da Foice dos Caminhos (pecas/foiceDosCaminhos.ts, `destaqueDaFoice`)
+  // o contorno de luz da Foice dos Caminhos (pecas/contornoDeLuz.ts)
   ['Mesh', basico({ transparent: true, blending: SOMA, side: BackSide })],
   ['Mesh', padrao({ map: textura() })],
   ['Mesh', padrao({ map: textura(), side: DoubleSide })],
@@ -62,6 +62,8 @@ const COMBINACOES: [Objeto, () => THREE.Material][] = [
   ['Mesh', padrao({ transparent: true, flatShading: true })],
   ['Mesh', () => materialDaBolha(new THREE.Color(0xffffff))],
   ['Skinned', basico({ transparent: true, blending: SOMA })],
+  // o contorno de luz dos cajados na mão (pecas/contornoDeLuz.ts, `contornoDasMalhas`)
+  ['Skinned', basico({ transparent: true, blending: SOMA, side: BackSide })],
   ['Skinned', padrao()],
   ['Skinned', padrao({ side: DoubleSide })],
   // as peças esmaecidas na luta e sumindo depois da queda

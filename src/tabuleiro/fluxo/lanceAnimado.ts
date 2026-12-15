@@ -23,7 +23,8 @@ import { arremessarKunais } from '../combate/kunaiArremessada'
 import { casaDoRecuo, usarACeifadora } from '../combate/ceifadora'
 import { alcanceDoNunchaku, empunharONunchaku } from '../combate/nunchaku'
 import { alcanceDasTonfas, girarAsTonfas } from '../combate/tonfas'
-import { ceifarComAFoice, destacarAFoiceNaMao } from '../combate/foice'
+import { destacarArmaNaMao } from '../combate/destaqueDaArma'
+import { ceifarComAFoice } from '../combate/foice'
 import { paradaDosMartelos, temOsMartelos, usarOsMartelos } from '../combate/martelosDoJuizo'
 import { abrirCratera, afundarNaCratera } from '../combate/cratera'
 import { massaDaPeca } from '../sensacao/realismo'
@@ -715,8 +716,9 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         // a habilidade especial de quem equipou (o servidor só deixa equipar quem comprou; ver src/conta/habilidades.ts e
         // combate/habilidades.ts): a de longe não vai até a vítima, só vira pra ela; a de perto vai, como o golpe de sempre
         const comHabilidade = (): CapturaComHabilidade => {
-          // a foice do bispo ganha o contorno de luz enquanto ele usa a habilidade com ela na mão (pedido do usuário, 15/12)
-          const apagarAFoice = habilidade && !HABILIDADES[habilidade].maosLivres ? destacarAFoiceNaMao(atacante, materiaisPorFaccao[corAtacante].brilho.color) : null
+          // a foice e os cajados ganham o contorno de luz enquanto a peça usa a habilidade com eles na mão (pedido do
+          // usuário, 15/12; as de mãos livres penduram a arma nas costas)
+          const apagarAArma = habilidade && !HABILIDADES[habilidade].maosLivres ? destacarArmaNaMao(atacante, materiaisPorFaccao[corAtacante].brilho.color) : null
           return {
           cena: scene,
           atacante,
@@ -726,7 +728,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           senha,
           vigente,
           fim: () => {
-            apagarAFoice?.()
+            apagarAArma?.()
             removerVitima()
             seguirParaDestino()
           },
@@ -1171,10 +1173,17 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           const direcaoGolpe = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }
           const alvo = vitima.position.clone().add(new THREE.Vector3(0, 0.45 * vitima.scale.y, 0))
           const corPoder = materiaisPorFaccao[corAtacante].brilho.color
-          const acerto = () => acertar(direcaoGolpe)
+          // o contorno de luz em volta do cajado (o do bispo, o cristal, a lua, o cetro) do começo do golpe até o poder
+          // chegar na vítima (pedido do usuário, 15/12)
+          const apagarOCajado = aDistancia && ehRPG ? destacarArmaNaMao(atacante, corPoder, 4000) : null
+          const acerto = () => {
+            apagarOCajado?.()
+            acertar(direcaoGolpe)
+          }
           // o poder sai no instante do golpe; o acerto (a queda da vítima) só quando ele chega nela
           const armaAtacante = atacante.userData.arma as string | undefined
           const fimDoPoder = () => {
+            apagarOCajado?.()
             removerVitima()
             seguirParaDestino()
           }

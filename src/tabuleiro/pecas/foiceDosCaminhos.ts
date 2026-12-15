@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { contornoDeLuz, estufar, type ContornoDeLuz } from './contornoDeLuz'
 import type { MateriaisDaPeca } from './equipamentos'
 
 // A Foice dos Caminhos do bispo (pedido do usuário, 14/12, da imagem dele; o nome é de 15/12): o cabo comprido, um galho
@@ -352,13 +353,9 @@ export function pecasDaFoice(): PecaDaFoice[] {
 }
 
 // --- o destaque (pedido do usuário, 15/12) -----------------------------------------------------------------------
-// Quando a foice vai ser usada (o golpe dela, ou uma habilidade com ela na mão), um contorno de luz em volta dela toda,
-// na cor da peça: duas cascas da foice estufadas pra fora (`ESTUFA`), desenhadas só do lado de dentro e somadas à luz
-// da cena. A foice, na frente, esconde o meio delas, e sobra o contorno: fino e forte perto dela, largo e fraco por fora.
-// As cascas saem da foice lisa (o galho sem a casca, com os tocos, as amarras, a cabeça e a lâmina), com as normais
-// juntas em cada ponto, pra estufar sem abrir.
+// O contorno de luz (pecas/contornoDeLuz.ts) da foice lisa: o galho sem a casca, com os tocos, as amarras, a cabeça e
+// a lâmina numa peça só (o corpo e o fio separados faziam riscos de luz em cima da lâmina).
 
-const ESTUFA = [0.005, 0.017] as const
 let cascasProntas: THREE.BufferGeometry[] | null = null
 
 function cascasDoDestaque(): THREE.BufferGeometry[] {
@@ -367,56 +364,21 @@ function cascasDoDestaque(): THREE.BufferGeometry[] {
   lisa.deleteAttribute('normal')
   const junta = mergeVertices(lisa, 1e-5)
   junta.computeVertexNormals()
-  cascasProntas = ESTUFA.map((estufa) => {
-    const casca = junta.clone()
-    const pos = casca.attributes.position as THREE.BufferAttribute
-    const normal = casca.attributes.normal as THREE.BufferAttribute
-    for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i) + normal.getX(i) * estufa, pos.getY(i) + normal.getY(i) * estufa, pos.getZ(i) + normal.getZ(i) * estufa)
-    return casca
-  })
+  cascasProntas = estufar(junta)
   return cascasProntas
 }
 
-export interface DestaqueDaFoice {
-  /** As cascas, no referencial da foice. */
-  grupo: THREE.Group
-  /** A força (0 some; 1 é o de sempre; acima, os pulsos) na hora `agora` (ms): a casca de dentro treme em dois e a de fora
-   * pulsa devagar. */
-  acender(forca: number, agora: number): void
-  descartar(): void
-}
-
-/** O destaque em volta da foice, na cor `cor`. As geometrias são feitas uma vez; os materiais, um par por destaque. */
-export function destaqueDaFoice(cor: THREE.ColorRepresentation): DestaqueDaFoice {
+/** O contorno de luz em volta da foice, no referencial dela, na cor `cor`. */
+export function destaqueDaFoice(cor: THREE.ColorRepresentation): ContornoDeLuz {
   const [fina, larga] = cascasDoDestaque()
-  const base = new THREE.Color(cor)
-  const material = (c: THREE.Color) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false })
-  const perto = material(base.clone().lerp(new THREE.Color(0xffffff), 0.45))
-  const longe = material(base)
-  const grupo = new THREE.Group()
-  for (const [geo, mat] of [
-    [fina, perto],
-    [larga, longe],
-  ] as const) {
-    const malha = new THREE.Mesh(geo, mat)
-    malha.frustumCulled = false
-    grupo.add(malha)
-  }
-  grupo.visible = false
-  return {
-    grupo,
-    acender(forca, agora) {
-      grupo.visible = forca > 0.01
-      if (!grupo.visible) return
-      // em dois: um desenho a cada 83 ms
-      const treme = 0.86 + 0.14 * acasoDe(Math.floor(agora / 83))
-      perto.opacity = Math.min(1, 0.9 * forca * treme)
-      longe.opacity = Math.min(0.7, 0.42 * forca * (0.8 + 0.2 * Math.sin(agora / 140)))
-    },
-    descartar() {
-      grupo.removeFromParent()
-      perto.dispose()
-      longe.dispose()
-    },
-  }
+  return contornoDeLuz(cor, (perto, longe) =>
+    [
+      [fina, perto],
+      [larga, longe],
+    ].map(([geo, material]) => {
+      const malha = new THREE.Mesh(geo as THREE.BufferGeometry, material as THREE.Material)
+      malha.frustumCulled = false
+      return malha
+    }),
+  )
 }

@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { pedirMao } from '../pecas/dedos'
 import { matrizDaFoice } from '../pecas/equipamentos'
-import { CABO, destaqueDaFoice, foiceSolta, LAMINA, MEIO_DO_FIO, PONTA, type DestaqueDaFoice } from '../pecas/foiceDosCaminhos'
+import type { ContornoDeLuz } from '../pecas/contornoDeLuz'
+import { CABO, destaqueDaFoice, foiceSolta, LAMINA, MEIO_DO_FIO, PONTA } from '../pecas/foiceDosCaminhos'
 import { materiaisDaPeca } from '../pecas/materiais'
 import { imobilizar } from '../pecas/modelosRPG'
 import { girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
@@ -371,7 +372,7 @@ interface Golpe {
   ossos: OssoSalvo[]
   solta: THREE.Group
   /** O contorno de luz em volta da foice solta (pedido do usuário, 15/12). */
-  destaque: DestaqueDaFoice
+  destaque: ContornoDeLuz
   escondidas: THREE.Object3D[]
   antebraco: THREE.Object3D
   naMao: THREE.Matrix4
@@ -393,7 +394,7 @@ const golpes = new Set<Golpe>()
 
 /** A foice na mão do bispo: as malhas dela, o antebraço que a segura e onde ela fica no espaço do osso (o referencial
  * da foice: o osso × a conta da pele × `matrizDaFoice`). Null sem a foice. */
-function foiceDaMao(peca: THREE.Object3D): { malhas: THREE.Object3D[]; antebraco: THREE.Object3D; noOsso: THREE.Matrix4 } | null {
+export function foiceDaMao(peca: THREE.Object3D): { malhas: THREE.Object3D[]; antebraco: THREE.Object3D; noOsso: THREE.Matrix4 } | null {
   if (peca.userData.arma !== 'foice') return null
   const malhas = (peca.userData.armaNaMao as THREE.Object3D[] | undefined) ?? []
   const malha = malhas.find((m): m is THREE.SkinnedMesh => m instanceof THREE.SkinnedMesh)
@@ -402,45 +403,6 @@ function foiceDaMao(peca: THREE.Object3D): { malhas: THREE.Object3D[]; antebraco
   const indice = (malha.skeleton.bones as THREE.Object3D[]).indexOf(antebraco)
   if (indice < 0) return null
   return { malhas, antebraco, noOsso: malha.skeleton.boneInverses[indice].clone().multiply(malha.bindMatrix).multiply(matrizDaFoice(1)) }
-}
-
-interface DestaqueNaMao {
-  destaque: DestaqueDaFoice
-  malhas: THREE.Object3D[]
-  inicio: number
-  apagaEm: number
-}
-const destaquesNaMao = new Set<DestaqueNaMao>()
-
-/** O contorno de luz em volta da foice na mão, enquanto o bispo usa uma habilidade com ela (pedido do usuário, 15/12):
- * preso ao antebraço, acende em 250 ms e some em 300 ms depois de apagado (ou de `ateMs`, se ninguém apagar). Devolve o
- * que apaga; null sem a foice na mão. */
-export function destacarAFoiceNaMao(peca: THREE.Object3D, cor: THREE.ColorRepresentation, ateMs = 12000): (() => void) | null {
-  const mao = foiceDaMao(peca)
-  if (!mao) return null
-  const destaque = destaqueDaFoice(cor)
-  destaque.grupo.matrixAutoUpdate = false
-  destaque.grupo.matrix.copy(mao.noOsso)
-  mao.antebraco.add(destaque.grupo)
-  const inicio = agoraDoJogo()
-  const d: DestaqueNaMao = { destaque, malhas: mao.malhas, inicio, apagaEm: inicio + ateMs }
-  destaquesNaMao.add(d)
-  return () => {
-    d.apagaEm = Math.min(d.apagaEm, agoraDoJogo())
-  }
-}
-
-function atualizarDestaquesNaMao(agora: number) {
-  for (const d of destaquesNaMao) {
-    if (agora > d.apagaEm + 300 || !d.destaque.grupo.parent) {
-      d.destaque.descartar()
-      destaquesNaMao.delete(d)
-      continue
-    }
-    // só com a foice à vista (pendurada nas costas ou trocada pela solta, não)
-    const aVista = d.malhas.some((m) => m.visible)
-    d.destaque.acender(aVista ? sobe(agora, d.inicio, d.inicio + 250) * (1 - sobe(agora, d.apagaEm, d.apagaEm + 300)) : 0, agora)
-  }
 }
 
 /** Começa o golpe, com o bispo já virado pra vítima (de onde estiver: é de longe). Devolve false (e não faz nada) se ele
@@ -521,7 +483,6 @@ export function desfazerPosesDasFoices() {
 
 /** Depois dos clipes, a cada quadro (no relógio do jogo). */
 export function atualizarFoices(agora: number) {
-  atualizarDestaquesNaMao(agora)
   for (const g of [...golpes]) {
     if (!g.continua() || !g.peca.parent) {
       encerrar(g)
