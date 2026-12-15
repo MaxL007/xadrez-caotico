@@ -774,7 +774,7 @@ function ceifadoraNaCintura(cabo: THREE.Vector3, ponta: THREE.Vector3): Parte[] 
   ]
 }
 
-// --- o Oito Encadeado do peão (pedido do usuário, 14/12, da imagem dele; pecas/nunchaku.ts): dobrado, os dois
+// --- o Nunchaku do peão (pedido do usuário, 14/12, da imagem dele; pecas/nunchaku.ts): dobrado, os dois
 // bastões juntos no punho direito pelas pontas, saindo da mão como a espada, com a corrente fazendo a volta lá na
 // frente; guardado, enfiado no cinto do lado esquerdo, na linha da bainha da katana, com a corrente em cima ------------
 
@@ -1480,7 +1480,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
       grupo.userData.ceifadoraDoPeao = { naMao: CEIFADORA_NA_MAO.clone(), aroNaMao: ARO_NA_MAO.clone() } satisfies CeifadoraDoPeao
     }
   }
-  // o Oito Encadeado: na mão direita quando o peão saca, no cinto quando guarda (no lugar da katana, como a espada)
+  // o Nunchaku: na mão direita quando o peão saca, no cinto quando guarda (no lugar da katana, como a espada)
   delete grupo.userData.nunchakuDoPeao
   if (tipo === 'p' && arma === 'nunchaku') {
     const linha = linhaDaBainha(malhas)
@@ -1587,7 +1587,7 @@ export function equipamentoSozinho(tipo: string, parte: string, opcao: string, m
     else if (tipo === 'p' && opcao === 'kunai') return parDeKunais(materiais)
     // a Ceifadora: a foice, a corrente caindo numa volta e o aro, como na imagem
     else if (tipo === 'p' && opcao === 'ceifadora') return ceifadoraSozinha(materiais)
-    // o Oito Encadeado: dobrado, os dois bastões deitados lado a lado, como na imagem
+    // o Nunchaku: dobrado, os dois bastões deitados lado a lado, como na imagem
     else if (tipo === 'p' && opcao === 'nunchaku') return nunchakuSozinho(materiais)
     // as tonfas: o par, como na imagem
     else if (tipo === 'q' && opcao === 'tonfa') return parDeTonfas(materiais)

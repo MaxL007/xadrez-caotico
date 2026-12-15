@@ -21,7 +21,7 @@ import { nocautear, sacudir } from '../combate/nocaute'
 import { lancarFeiticoDoLivro } from '../combate/feiticoDoLivro'
 import { arremessarKunais } from '../combate/kunaiArremessada'
 import { casaDoRecuo, usarACeifadora } from '../combate/ceifadora'
-import { alcanceDoNunchaku, girarONunchaku } from '../combate/nunchaku'
+import { alcanceDoNunchaku, empunharONunchaku } from '../combate/nunchaku'
 import { alcanceDasTonfas, girarAsTonfas } from '../combate/tonfas'
 import { alcanceDaFoice, ceifarComAFoice } from '../combate/foice'
 import { paradaDosMartelos, temOsMartelos, usarOsMartelos } from '../combate/martelosDoJuizo'
@@ -464,7 +464,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // os Martelos do Juízo (combate/martelosDoJuizo.ts): a torre arremessa um pra cima daqui mesmo e corre até a peça
       // (a corrida é do golpe, no relógio do jogo); a câmera a espera na parada dela
       const comMartelos = tipoAtacante === 'r' && ehRPG && armaNoGolpe === 'martelos' && !habilidade
-      // o Oito Encadeado (combate/nunchaku.ts): o peão vai até a peça girando o oito e para no alcance dele
+      // o Nunchaku (combate/nunchaku.ts): o peão vai até a peça na guarda e para no alcance dele
       const comNunchaku = tipoAtacante === 'p' && ehRPG && armaNoGolpe === 'nunchaku' && !habilidade
       // as tonfas (combate/tonfas.ts): a rainha vai até a peça girando as duas
       const comTonfas = tipoAtacante === 'q' && ehRPG && armaNoGolpe === 'tonfa' && !habilidade
@@ -685,18 +685,22 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         // trás depois do congelamento (a luta sem arma já tem o dela)
         const massaDeQuemBate = massaDaPeca(tipoAtacante)
         const massaDaVitima = massaDaPeca(tipoVitima)
-        const acertar = (direcaoGolpe: { x: number; z: number }, forca = estilo === 'derrubada' ? 1.2 : 0.9, altura = 0.55, passoDepois = !aDistancia) => {
+        const acertar = (direcaoGolpe: { x: number; z: number }, forca = estilo === 'derrubada' ? 1.2 : 0.9, altura = 0.55, passoDepois = !aDistancia, opcoes: { distancia?: number; aoTerminar?: () => void } = {}) => {
           animarImpacto(scene, posVitima.x, posVitima.z)
           faisca(scene, vitima.position.clone().add(new THREE.Vector3(0, altura * 0.85 * vitima.scale.y, 0)), 0xffffff, 0.5 * vitima.scale.x)
           // o corpo congela no instante do acerto, já na pose da pancada, e sai voando quando o tempo volta
           const ms = impacto()
-          sensacao.acompanharVoo(nocautear(scene, vitima, { direcao: direcaoGolpe, forca, massaDeQuemBate, massaDaVitima, altura }, piecesGroup.children, vigente, {
+          sensacao.acompanharVoo(nocautear(scene, vitima, { direcao: direcaoGolpe, forca, massaDeQuemBate, massaDaVitima, altura, distancia: opcoes.distancia }, piecesGroup.children, vigente, {
             aoPousar: (onde, massa) => {
               tocarSom(`queda:${tipoVitima}`)
               animarImpacto(scene, onde.x, onde.z)
               tremerTabuleiro(scene, 0.015 + 0.006 * massa, 220)
             },
             aoTerminar: () => {
+              if (opcoes.aoTerminar) {
+                opcoes.aoTerminar()
+                return
+              }
               removerVitima()
               seguirParaDestino()
             },
@@ -842,33 +846,54 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           }, recuoDaCeifadora)
         }
 
-        /** O Oito Encadeado (combate/nunchaku.ts, pedido do usuário, 14/12): desdobrado, o peão vai até a peça girando o
-         * oito e, perto, solta a rajada na cabeça dela: um golpe da direita, um da esquerda (cada um a faz cambalear) e o
-         * de cima, que a joga longe. Depois o nunchaku dobra na mão e ele o guarda. False se ele não está na mão. */
+        /** O Nunchaku (combate/nunchaku.ts, pedido do usuário, 14/12, refeito em 15/12): na guarda (um bastão na mão, o
+         * outro embaixo do braço), o peão vai até a peça e bate três vezes: embaixo da costela (no cavalo, nas patas da
+         * frente, que dobram), no alto da costela do outro lado e, girando o corpo, na cabeça, que joga a peça uma casa.
+         * Fecha com o oito e a guarda, e guarda o nunchaku. O lance segue com a peça fora e o nunchaku guardado (ou 2 s
+         * depois do golpe final). False se ele não está na mão. */
         const girarComNunchaku = () => {
           const cor = materiaisPorFaccao[corAtacante].brilho.color
-          const direcaoGolpe = () => ({ x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z })
-          const nunchaku = girarONunchaku(atacante, scene, cor, () => vigente() && sequenciaRPGValida(atacante, senha), {
-            aoGirar: (numero) => tocarSom('nunchaku:gira', 0, 0.95 + 0.04 * Math.min(numero, 4)),
-            aoAcertar: (numero, ponto, rumo) => {
+          let falta = 2
+          const umaParte = () => {
+            falta--
+            if (falta === 0 && vigente()) {
+              removerVitima()
+              seguirParaDestino()
+            }
+          }
+          let guardou = false
+          const guardado = () => {
+            if (guardou) return
+            guardou = true
+            umaParte()
+          }
+          const nunchaku = empunharONunchaku(atacante, scene, cor, () => vigente() && sequenciaRPGValida(atacante, senha), {
+            aoGirar: (numero) => tocarSom('nunchaku:gira', 0, 0.95 + 0.04 * Math.min(numero, 5)),
+            aoAcertar: (numero, ponto, rumo, nasPatas) => {
               tocarSom('nunchaku:golpe', 0, numero === 0 ? 1 : 1.1)
-              faisca(scene, ponto, 0xffffff, 0.3 * vitima.scale.x, 160)
-              anelDeImpacto(scene, ponto, rumo, cor, 0.16 * vitima.scale.x, 200)
-              estouroDeRiscos(scene, ponto, 7, 0.1 * vitima.scale.x, cor)
-              // a cabeça vai pro lado do golpe e a peça cambaleia, sem cair
-              const frente = direcaoGolpe()
-              sacudir(vitima, { x: frente.x + 0.5 * rumo.x, z: frente.z + 0.5 * rumo.z }, 0.6)
-              impacto(0.35, false, false)
+              faisca(scene, ponto, 0xffffff, (nasPatas ? 0.42 : 0.3) * vitima.scale.x, 160)
+              anelDeImpacto(scene, ponto, rumo, cor, (nasPatas ? 0.24 : 0.16) * vitima.scale.x, 200)
+              estouroDeRiscos(scene, ponto, nasPatas ? 11 : 7, 0.1 * vitima.scale.x, cor)
+              if (nasPatas) sensacao.linhasDeFoco(ponto, 220)
+              impacto(nasPatas ? 0.6 : 0.35, nasPatas, true)
+            },
+            aoAjoelhar: (onde) => {
+              tocarSom('nunchaku:ajoelha')
+              animarImpacto(scene, onde.x, onde.z)
+              tremerTabuleiro(scene, 0.022, 220)
             },
             aoGolpeFinal: (ponto, rumo) => {
               tocarSom('nunchaku:final')
               anelDeImpacto(scene, ponto, rumo, cor, 0.3 * vitima.scale.x, 240)
               estouroDeRiscos(scene, ponto, 11, 0.16 * vitima.scale.x, cor)
               sensacao.linhasDeFoco(ponto, 260)
-              acertar(direcaoGolpe(), 1.9, 0.68, false)
+              acertar({ x: rumo.x, z: rumo.z }, 1.6, 0.68, false, { distancia: 1, aoTerminar: umaParte })
+              setTimeout(guardado, 2000)
             },
+            aoPegar: () => tocarSom('nunchaku:pega'),
             aoTerminar: () => {
               if (vigente() && sequenciaRPGValida(atacante, senha)) guardarEspadaRPG(atacante, senha)
+              guardado()
             },
           })
           if (!nunchaku) return false
@@ -1239,7 +1264,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
             golpear()
             return
           }
-          // o nunchaku gira o oito no caminho, e a rainha gira as tonfas: a ida até a peça é deles
+          // o nunchaku vai na guarda, e a rainha gira as tonfas: a ida até a peça é deles
           if (comNunchaku && girarComNunchaku()) return
           if (comTonfas && girarComTonfas()) return
           if (comFoice && ceifarComFoice()) return

@@ -613,7 +613,7 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sino(s, 2300, 0.25, 0.03, 0.4)
     return 0.7
   },
-  // o Oito Encadeado (pedido do usuário, 14/12): sai do cinto com a corrente tilintando e o aço batendo um no outro
+  // o Nunchaku (pedido do usuário, 14/12): sai do cinto com a corrente tilintando e o aço batendo um no outro
   'nunchaku:saca': (s) => {
     sopro(s, { ataque: 0.02, dur: 0.16, vol: 0.16, freq: 1300, ate: 3200, q: 2.2 })
     elos(s, 4, 0.03, 0.04, 0.025)
@@ -621,13 +621,13 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sino(s, 2500, 0.25, 0.03, 0.15)
     return 0.45
   },
-  // cada volta do oito: o assobio curto do bastão passando, subindo de tom, e a corrente chiando
+  // cada giro com força: o assobio curto do bastão passando, subindo de tom, e a corrente chiando
   'nunchaku:gira': (s) => {
     sopro(s, { ataque: 0.05, dur: 0.12, vol: 0.2, freq: 700, ate: 2600, q: 1.8 })
     elos(s, 1, 0.04, 0.05, 0.016)
     return 0.22
   },
-  // o bastão na cabeça: o estalo seco do aço e o eco curto
+  // o bastão na costela (ou nas patas do cavalo): o estalo seco do aço e o eco curto
   'nunchaku:golpe': (s) => {
     sopro(s, { ataque: 0.02, dur: 0.06, vol: 0.2, freq: 900, ate: 3400, q: 1.4 })
     pancada(s, 260, 120, 0.22, 0.4, 0.05)
@@ -635,7 +635,7 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sino(s, 1900, 0.3, 0.03, 0.06)
     return 0.45
   },
-  // o de cima, o que decide: o assobio descendo e a pancada mais grave, com a corrente estalando
+  // o da cabeça, o que decide: o assobio descendo e a pancada mais grave, com a corrente estalando
   'nunchaku:final': (s) => {
     tom(s, { freq: 1600, ate: 700, ataque: 0.02, dur: 0.14, vol: 0.035 })
     sopro(s, { ataque: 0.03, dur: 0.12, vol: 0.24, freq: 600, ate: 2800, q: 1.2 })
@@ -644,6 +644,21 @@ export const SONS: Record<string, (s: Saida) => number> = {
     elos(s, 3, 0.13, 0.03, 0.02)
     sino(s, 1500, 0.45, 0.035, 0.14)
     return 0.7
+  },
+  // o cavalo cai de joelhos com o golpe nas patas: o baque grave dos dois joelhos no chão e o relincho de dor
+  'nunchaku:ajoelha': (s) => {
+    pancada(s, 110, 55, 0.3, 0.5)
+    pancada(s, 95, 50, 0.26, 0.4, 0.07)
+    relincho(s, 0.05, 0.13)
+    return 1
+  },
+  // o bastão volta pra baixo do braço: a corrente chiando e o aço batendo de leve no outro bastão
+  'nunchaku:pega': (s) => {
+    sopro(s, { ataque: 0.03, dur: 0.08, vol: 0.12, freq: 800, ate: 1800, q: 1.6 })
+    elos(s, 3, 0.04, 0.03, 0.02)
+    pancada(s, 520, 380, 0.05, 0.1, 0.1)
+    sino(s, 2600, 0.2, 0.025, 0.12)
+    return 0.4
   },
   // os Moinhos Gêmeos, as tonfas (pedido do usuário, 14/12): cada volta delas na mão, o vento grave do bastão
   'tonfa:gira': (s) => {

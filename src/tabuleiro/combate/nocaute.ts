@@ -46,6 +46,8 @@ export interface ForcaDoGolpe {
   /** O golpe que joga pra fora do tabuleiro (o Empurrão Universal): voa alto, por cima das outras peças, passa da beira
    * e cai na mesa. */
   foraDoTabuleiro?: boolean
+  /** Até onde a peça voa, no lugar da conta pela força e pelas massas (o golpe final do Nunchaku: uma casa). */
+  distancia?: number
 }
 
 /** O voo da vítima, pra câmera acompanhar (abrir conforme ela se afasta): onde cai, se sai do tabuleiro e o quanto do voo
@@ -153,7 +155,7 @@ export function nocautear(cena: THREE.Object3D, vitima: THREE.Object3D, golpe: F
   const meio = altura * 0.45
   // a força passa pra vítima conforme as massas: quem pesa mais arremessa mais longe, mas todo golpe derruba
   const razao = golpe.massaDeQuemBate / Math.max(0.5, golpe.massaDaVitima)
-  let distancia = THREE.MathUtils.clamp(0.62 * golpe.forca * Math.pow(razao, 0.35), 0.35, 1.3)
+  let distancia = golpe.distancia ?? THREE.MathUtils.clamp(0.62 * golpe.forca * Math.pow(razao, 0.35), 0.35, 1.3)
   const de = vitima.position.clone()
   // pra fora do tabuleiro: até passar da beira, e mais um pouco, por cima de tudo
   if (golpe.foraDoTabuleiro) distancia = distanciaAteABeira(de, rumo) + 0.9

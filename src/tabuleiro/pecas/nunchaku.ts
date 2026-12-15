@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { MateriaisDaPeca } from './equipamentos'
 import { elosPelaLinha, geometriaDoElo } from './ceifadora'
 
-// O Oito Encadeado do peão, um nunchaku (pedido do usuário, 14/12, da imagem dele): dois bastões de aço lisos, com a ponta
+// O Nunchaku do peão (pedido do usuário, 14/12, da imagem dele): dois bastões de aço lisos, com a ponta
 // arredondada; perto da corrente, a faixa escura e o anel canelado; no pé, a tampa com o olhal, e a corrente curta
 // entre os dois olhais. A forma é a da imagem; as cores são os papéis da peça (toda arma segue as cores da peça): o
 // bastão na armadura, a faixa no detalhe, o anel, a tampa, o olhal e a corrente no dourado.

@@ -991,7 +991,7 @@ momentos com a análise.
      (`habilidadesIncompletas`).
 - Toda peça começa sem arma: as armas aparecem só em quem liberou e vestiu. O adversário online veste o que comprou, e a
   máquina veste o sorteio da partida (ver abaixo).
-  Peão: katana, espada, kunai, Ceifadora ou Oito Encadeado. Torre: marreta, machado (lâmina em meia-lua), maça ou os Martelos do Juízo. Cavalo: lança. Bispo: cajado, livro de
+  Peão: katana, espada, kunai, Ceifadora ou Nunchaku. Torre: marreta, machado (lâmina em meia-lua), maça ou os Martelos do Juízo. Cavalo: lança. Bispo: cajado, livro de
   magia ou Foice do Ossário. Rainha: cristal, lua ou Moinhos Gêmeos. Rei: cetro. (Pedido do usuário, 30/11: o cajado ficou só do bispo e o cristal só da rainha;
   a migração 0018 tirou as compras que deixaram de existir, todas vindas de conquistas, sem óticoin paga, devolvendo o que
   tivesse sido pago, e desvestiu quem as usava. O cajado de sempre da rainha e do rei, que vem no modelo, fica escondido.)
@@ -1123,8 +1123,9 @@ momentos com a análise.
 
     `testar-armas` confere os sons na ordem e um golpe só nos dois casos: a1xa6, de longe, e h1xh2, num cavalo. Fotos:
     `SO=martelos,martelos-perto node testes/fotos-armas.mjs`.
-- O Oito Encadeado do peão (um nunchaku), os Moinhos Gêmeos da rainha (um par de tonfas) e a Foice do Ossário do bispo
-  (pedido do usuário, 14/12, com três imagens de uma loja de outro jogo): `p:arma:nunchaku` (70), `q:arma:tonfa` (70) e
+- O Nunchaku do peão, os Moinhos Gêmeos da rainha (um par de tonfas) e a Foice do Ossário do bispo
+  (pedido do usuário, 14/12, com três imagens de uma loja de outro jogo; o nunchaku se chamou Oito Encadeado até 15/12,
+  quando o usuário pediu o nome simples): `p:arma:nunchaku` (70), `q:arma:tonfa` (70) e
   `b:arma:foice` (120; preços do usuário, 14/12). Das imagens, só a forma; as cores são os papéis da peça. Os nomes são nossos (pedido do usuário,
   14/12: os das imagens são do outro jogo e não voltam); os ids e os arquivos continuam com o tipo da arma
   (`nunchaku`, `tonfa`, `foice`), que não aparece na tela. Cada uma tem um golpe próprio,
@@ -1136,14 +1137,34 @@ momentos com a análise.
     da corrente, a tampa com o olhal no pé e a corrente curta de elos (os da Ceifadora). Na mão direita, dobrado, os dois
     bastões juntos no punho e a corrente fazendo a volta na frente; guardado, no cinto do lado esquerdo, na linha da
     bainha da katana (as camadas `naMao`/`naBainha`, como a espada). O expositor o mostra dobrado, deitado.
-    - O golpe (`combate/nunchaku.ts`): sacado, ele o desdobra e corre até a peça girando o segundo bastão num oito
-      deitado na frente do corpo, uma volta de cada lado, com o rastro de luz desenhando o ∞ e o vento a cada volta
-      (`OITO_MINIMO`: chegando antes, gira parado um instante). Perto (`ALCANCE`), a rajada na cabeça: um golpe da
-      direita, um da esquerda (a peça cambaleia, `sacudir`) e o último de cima, que a joga longe (`acertar`, força 1,9).
-      O segundo bastão parte de um ângulo em volta de um eixo (`PREPARO`) e gira até apontar pra cabeça, de onde quer
-      que ela esteja; o primeiro, preso na mão, aponta pro meio entre a frente e o segundo, como o pulso de quem gira. O
-      bastão volta, o nunchaku dobra na mão (`DOBRA_DE` a `DOBRA_ATE`) e ele o guarda. No retalhamento ele fica no
-      cinto (`semSacar`).
+    - O golpe (`combate/nunchaku.ts`; refeito a pedido do usuário, 15/12: a guarda das artes marciais, três golpes
+      com o corpo todo e o cavalo de joelhos).
+      - A guarda: sacado, a mão direita segura um bastão atravessado na frente do peito (`GUARDA_A`, `MAO_NA_GUARDA`)
+        e o outro fica preso embaixo do braço esquerdo (`GUARDA_B`), com o cotovelo junto ao corpo
+        (`COTOVELO_NA_GUARDA`) e a mão esquerda aberta na frente do peito. Vai até a peça assim e para no alcance
+        (`alcanceDoNunchaku`, com a `bordaDaVitima`).
+      - Os golpes (`T`, `GOLPES`): o bastão sai de baixo do braço e, agachando, bate de cima pra baixo vindo da direita,
+        embaixo da costela (o choque: a peça se encolhe pro lado e leva a mão ali); rebate (`REBOTE`), passa por cima da
+        cabeça do peão pro outro lado e vem de revés, no alto da costela do outro lado (ela cambaleia, os braços
+        abertos); rebate de novo, passa por cima da cabeça pra direita e o peão gira o corpo inteiro com o nunchaku
+        esticado atrás (`ATRAS_NO_GIRO`) e acerta a cabeça vindo da direita. Entre os golpes o bastão nunca atravessa a
+        peça nem passa na frente dela (antes, seguindo o embalo, atravessava). Cada golpe gira o segundo bastão em volta
+        de um eixo (`PREPARO`, `eixoDoGolpe`) até apontar pro ponto do acerto (`pontoDoAcerto`), e o peão avança o que
+        falta pra corrente alcançar (`avancoPara`). O corpo vai por trilhas de pontos-chave (`trilhasDoCorpo`: o
+        tronco torce e inclina, agacha, as duas mãos).
+      - A finalização joga a peça uma casa (`acertar` com `distancia: 1`, a opção nova do `nocautear`), pra trás e pro
+        lado do golpe, do jeito que ela estava: a pose da vítima se desfaz nos primeiros `DESFAZ_NO_VOO` ms do voo, por
+        cima do corpo largado (antes, o cavalo ficava de pé de uma vez).
+      - Depois, o oito rápido com o rastro de luz, o bastão volta pra baixo do braço (`pega`), a guarda um instante e
+        o nunchaku dobra na mão pra ser guardado. O lance segue com a peça fora e o nunchaku guardado (ou 2 s depois do
+        golpe final).
+      - No cavalo, o primeiro golpe é na pata da frente, no joelho do lado direito do peão: as duas da frente dobram
+        até os joelhos baterem no chão (`aoAjoelhar`, com o tremor), e o cavalo fica inclinado pra frente, de cabeça
+        erguida. O cavaleiro, exposto, tenta se manter firme: as costas pra trás contra a inclinação, os braços abertos
+        pro equilíbrio, balançando na sela; o segundo e o terceiro golpes são nele. As pernas dobram pela mesma conta da
+        Presença do Rei, que saiu dela pra `combate/pernasDoCavalo.ts` (`medirPernasDoCavalo`, `posturaDoCavalo`,
+        `dobrarAsPernas`).
+      - No retalhamento ele fica no cinto (`semSacar`).
   - As tonfas (`pecas/tonfa.ts`): o bastão comprido de aço com a ponta redonda, a ponta curta canelada e o cabo de lado,
     também canelado, com o botão no fim. Uma em cada mão, o cabo atravessando o punho e o bastão ao longo do antebraço,
     por fora, com a ponta curta passando da mão. Não têm onde guardar: ficam sempre na mão, e nos socos e no chute não
@@ -1164,11 +1185,14 @@ momentos com a análise.
       rumo mais o giro), e no fim volta só ao rumo, virada pra vítima. Quando o fio chega na peça (`GIRO_DO_CORTE`), o
       corte na cintura: o `cortarAoMeio` do machado, num plano reto. Segue um pouco no embalo (`EMBALO`) e a foice volta
       pra mão. As mãos vão às pegadas do cabo pelo IK, como na marretada. Sem a foice solta, o golpe de sempre.
-  - Os sons são `nunchaku:saca`, `:gira`, `:golpe` e `:final`; `tonfa:gira`, `:golpe` e `:final`; `foice:ergue`,
+  - Os sons são `nunchaku:saca`, `:gira`, `:golpe`, `:ajoelha` (o cavalo caindo de joelhos, com o relincho), `:final`
+    e `:pega`; `tonfa:gira`, `:golpe` e `:final`; `foice:ergue`,
     `:gira` e `:corta`. Os textos da Loja são `loja.acao.nunchaku`, `.tonfa` e `.foice`.
   - Conferido fora do navegador, em quadros desenhados (os módulos de verdade empacotados com o esbuild-wasm, com o
     relógio e o DOM falsos): os tempos de cada golpe, o acerto na cabeça e no peito, o corte na cintura, a arma de volta
-    na mão, a pose de habilidade solta e nada sobrando na cena. Ainda sem `testar-armas` nem `fotos-armas`, que pedem o
+    na mão, a pose de habilidade solta e nada sobrando na cena. O nunchaku (15/12), contra o peão e o cavalo: a guarda
+    vista dos quatro lados, os três acertos, o bastão passando por cima da cabeça, o cavalo de joelhos e a peça pousando
+    a uma casa. Ainda sem `testar-armas` nem `fotos-armas`, que pedem o
     Playwright; a luta de mãos do bispo com a foice nas costas (`pendurarArmaNasCostas`) não foi vista.
 - A katana é feita em código (pedido do usuário, 30/11: "siga o padrão de uma katana"; a do modelo era larga e afinava
   até a ponta, como uma cimitarra, com o cabo curto). A lâmina estreita de largura quase igual, com a curva leve pro dorso
@@ -1245,7 +1269,10 @@ momentos com a análise.
 - A vítima dos golpes simples (socos, chute, espada e katana sem habilidade, raio, poder do bispo, onda do rei, cristal) é
   jogada pela força (`src/tabuleiro/combate/nocaute.ts`, `nocautear`), não cai mais no lugar:
   - a distância sai da força do golpe e da razão das massas (`massaDaPeca`): a rainha arremessa o peão a mais de uma
-    casa, o peão derruba a rainha quase no lugar;
+    casa, o peão derruba a rainha quase no lugar. Quem precisa de uma distância certa passa `distancia` (o Nunchaku joga
+    a uma casa); no lance, o `acertar` aceita `{ distancia, aoTerminar }`, e com o `aoTerminar` quem chamou decide
+    quando o lance segue;
+  - o voo parte do lugar e do giro em que a peça está (um cavalo inclinado voa inclinado);
   - o golpe acima do meio do corpo faz a peça girar pra trás no ar; os mais fortes dão uma cambalhota antes de cair;
   - a peça cai deitada, quica, desliza um pouco e fica estirada antes de sumir;
   - apanhando de frente, os membros vão pra frente; de costas, cai de cara;

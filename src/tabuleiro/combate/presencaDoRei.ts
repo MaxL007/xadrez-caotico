@@ -6,6 +6,7 @@ import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { abrirCratera, type Cratera } from './cratera'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
 import { naDensidade } from '../sensacao/densidade'
+import { dobrarAsPernas, medirPernasDoCavalo, posturaDoCavalo, type PernasDoCavalo } from './pernasDoCavalo'
 import { pedirMao, seguraArma } from '../pecas/dedos'
 
 // A Presença do Rei, habilidade do rei (ideia e descrição do usuário, 1/12). Vale com ou sem o cetro: o rei não sai do
@@ -69,16 +70,9 @@ const ALCANCE = 0.93
 /** O quanto o cavaleiro se deita sobre o pescoço do cavalo (radianos, além da curva). */
 const CAVALEIRO_DEITA = 0.45
 
-// As pernas do cavalo dobrando (ângulos no mundo, a partir da vertical): a de cima com o joelho pra frente (as da frente)
-// ou pra trás (as de trás), e a canela deitando pro outro lado, até o casco passar da altura do joelho
-const JOELHO_DO_CAVALO = 0.8
-const CANELA_DO_CAVALO = 1.75
+// As pernas do cavalo dobrando: a conta é a de pernasDoCavalo.ts
 /** O quanto as da frente já cedem na curva, antes de dobrar. */
 const CEDE_NA_CURVA = 0.12
-/** A grossura da canela deitada (na fração do comprimento dela): o joelho fica a essa altura do chão. */
-const CANELA_DEITADA = 0.21
-/** Meio casco (na fração da canela): com a canela inclinada, a ponta dele é que desce mais. */
-const PONTA_DO_CASCO = 0.14
 /** Achatado aos poucos, antes do esmagamento: o quanto baixa e o quanto se espalha pros lados. */
 const AMASSA = 0.24
 const ESPALHA = 0.1
@@ -152,30 +146,6 @@ interface Presenca {
   sumiu: boolean
   continua: () => boolean
   avisos: AvisosDaPresenca
-}
-
-/** As pernas do cavalo no espaço da peça (sem a escala dela): o comprimento dos dois pedaços e onde ficam as juntas de
- * cima, as da frente e as de trás. */
-interface PernasDoCavalo {
-  /** Da junta de cima (a Pata) à do meio (a Canela). */
-  cima: number
-  /** Da junta do meio ao casco, no chão. */
-  baixo: number
-  /** A altura das juntas de cima. */
-  altura: number
-  /** O quanto as juntas de cima ficam pra frente do centro da peça (as de trás, negativo). */
-  naFrente: number
-  atras: number
-}
-
-function medirPernasDoCavalo(vitima: THREE.Object3D): PernasDoCavalo | null {
-  const naPeca = (nome: string) => {
-    const osso = ossoRPG(vitima, nome)
-    return osso ? vitima.worldToLocal(osso.getWorldPosition(new THREE.Vector3())) : null
-  }
-  const [pata, canela, pataDeTras] = ['Pata_DE', 'Canela_DE', 'Pata_TE'].map(naPeca)
-  if (!pata || !canela || !pataDeTras) return null
-  return { cima: pata.distanceTo(canela), baixo: canela.y, altura: (pata.y + pataDeTras.y) / 2, naFrente: pata.z, atras: pataDeTras.z }
 }
 
 const presencas = new Set<Presenca>()
@@ -536,18 +506,10 @@ function posarCavalo(p: Presenca, pernas: PernasDoCavalo, t: number, agora: numb
   const desenho = Math.floor(agora / QUADRO_EM_DOIS)
   const treme = (acaso(desenho + 31) - 0.5) * (0.04 + 0.08 * reage) * Math.min(1, forcaDaGravidade(t))
 
-  // a altura das juntas de cima: o pedaço de cima inclinado, mais a canela (de pé) ou a grossura dela (deitada)
-  const joelhoNaFrente = JOELHO_DO_CAVALO * frente
-  const canelaNaFrente = CANELA_DO_CAVALO * frente
-  const joelhoAtras = JOELHO_DO_CAVALO * tras
-  const canelaAtras = CANELA_DO_CAVALO * tras
-  const deitada = CANELA_DEITADA * pernas.baixo
-  const alturaDaPerna = (joelho: number, canela: number) => pernas.cima * Math.cos(joelho) + Math.max(pernas.baixo * (Math.cos(canela) + PONTA_DO_CASCO * Math.sin(canela)), deitada)
-  const alturaNaFrente = alturaDaPerna(joelhoNaFrente, canelaNaFrente)
-  const alturaAtras = alturaDaPerna(joelhoAtras, canelaAtras)
-  // o corpo inclina (de focinho pra baixo, com as da frente mais baixas) e desce até as juntas ficarem nessas alturas
-  const inclina = Math.asin(THREE.MathUtils.clamp((alturaAtras - alturaNaFrente) / (pernas.naFrente - pernas.atras), -1, 1))
-  const desce = pernas.altura * Math.cos(inclina) - pernas.naFrente * Math.sin(inclina) - alturaNaFrente
+  // o corpo inclina (de focinho pra baixo, com as da frente mais baixas) e desce até as juntas ficarem na altura das
+  // pernas dobradas
+  const postura = posturaDoCavalo(pernas, frente, tras)
+  const { inclina, desce } = postura
 
   const e = p.escala
   const baixa = 1 - AMASSA * amassa
@@ -566,13 +528,7 @@ function posarCavalo(p: Presenca, pernas: PernasDoCavalo, t: number, agora: numb
   }
   const girar = (nome: string, angulo: number) => girarEm(nome, lado, angulo)
 
-  // girar em volta do lado leva o que aponta pra baixo pra trás: as pernas saem do rumo que a inclinação deu a elas
-  for (const qual of ['D', 'E']) {
-    girar(`Pata_D${qual}`, -(joelhoNaFrente + inclina) + treme)
-    girar(`Canela_D${qual}`, joelhoNaFrente + canelaNaFrente)
-    girar(`Pata_T${qual}`, joelhoAtras - inclina)
-    girar(`Canela_T${qual}`, -(joelhoAtras + canelaAtras))
-  }
+  dobrarAsPernas(vitima, postura, lado, treme)
   // o pescoço baixa pro rei (na reação, ergue a cabeça) e o rabo vai pra entre as pernas
   girar('Pescoco', PESCOCO_DO_CAVALO * (0.5 * curva + 0.5 * amassa) - CABECA_ERGUIDA * inclina - 0.3 * reage)
   girar('Cauda', -RABO_DO_CAVALO * Math.max(0.4 * curva, tras))
