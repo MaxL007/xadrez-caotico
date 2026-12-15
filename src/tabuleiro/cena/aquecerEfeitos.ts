@@ -30,7 +30,7 @@ const textura = (() => {
 })()
 
 const recorte = () => [new THREE.Plane(new THREE.Vector3(0, -1, 0), 0)]
-const { DoubleSide, AdditiveBlending: SOMA } = THREE
+const { BackSide, DoubleSide, AdditiveBlending: SOMA } = THREE
 
 const basico = (o: THREE.MeshBasicMaterialParameters = {}) => () => new THREE.MeshBasicMaterial(o)
 const padrao = (o: THREE.MeshStandardMaterialParameters = {}) => () => new THREE.MeshStandardMaterial(o)
@@ -51,6 +51,8 @@ const COMBINACOES: [Objeto, () => THREE.Material][] = [
   ['Mesh', basico({ transparent: true, blending: SOMA })],
   ['Mesh', basico({ transparent: true, blending: SOMA, side: DoubleSide })],
   ['Mesh', basico({ transparent: true, blending: SOMA, side: DoubleSide, vertexColors: true })],
+  // o contorno de luz da Foice dos Caminhos (pecas/foiceDosCaminhos.ts, `destaqueDaFoice`)
+  ['Mesh', basico({ transparent: true, blending: SOMA, side: BackSide })],
   ['Mesh', padrao({ map: textura() })],
   ['Mesh', padrao({ map: textura(), side: DoubleSide })],
   ['Mesh', padrao({ map: textura(), transparent: true, flatShading: true })],

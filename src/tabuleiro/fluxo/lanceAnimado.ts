@@ -23,7 +23,7 @@ import { arremessarKunais } from '../combate/kunaiArremessada'
 import { casaDoRecuo, usarACeifadora } from '../combate/ceifadora'
 import { alcanceDoNunchaku, empunharONunchaku } from '../combate/nunchaku'
 import { alcanceDasTonfas, girarAsTonfas } from '../combate/tonfas'
-import { ceifarComAFoice } from '../combate/foice'
+import { ceifarComAFoice, destacarAFoiceNaMao } from '../combate/foice'
 import { paradaDosMartelos, temOsMartelos, usarOsMartelos } from '../combate/martelosDoJuizo'
 import { abrirCratera, afundarNaCratera } from '../combate/cratera'
 import { massaDaPeca } from '../sensacao/realismo'
@@ -714,7 +714,10 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
 
         // a habilidade especial de quem equipou (o servidor só deixa equipar quem comprou; ver src/conta/habilidades.ts e
         // combate/habilidades.ts): a de longe não vai até a vítima, só vira pra ela; a de perto vai, como o golpe de sempre
-        const comHabilidade = (): CapturaComHabilidade => ({
+        const comHabilidade = (): CapturaComHabilidade => {
+          // a foice do bispo ganha o contorno de luz enquanto ele usa a habilidade com ela na mão (pedido do usuário, 15/12)
+          const apagarAFoice = habilidade && !HABILIDADES[habilidade].maosLivres ? destacarAFoiceNaMao(atacante, materiaisPorFaccao[corAtacante].brilho.color) : null
+          return {
           cena: scene,
           atacante,
           vitima,
@@ -723,6 +726,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           senha,
           vigente,
           fim: () => {
+            apagarAFoice?.()
             removerVitima()
             seguirParaDestino()
           },
@@ -730,7 +734,8 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           sentirImpacto: impacto,
           sensacao,
           arena: arenaAberta ?? undefined,
-        })
+          }
+        }
         // as habilidades que não usam a katana (as de longe e as de mãos livres) e os socos começam com ela na bainha
         if (habilidade && HABILIDADES[habilidade].alcance === 'aDistancia') {
           voltarAoDescanso(atacante)

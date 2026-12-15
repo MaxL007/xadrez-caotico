@@ -1174,10 +1174,25 @@ momentos com a análise.
       (o bastão comprido sai pra frente da mão) e acerta a cabeça num gancho; e as duas juntas no peito, os bastões pra
       frente, que jogam a peça longe (força 2,1). Cada golpe dá um passo à frente (`AVANCO`). As tonfas giram de volta
       pro lugar e a pose solta.
-  - A foice (`pecas/foiceDosCaminhos.ts`): o cabo comprido de madeira, meio torto (na palha), com as amarras perto da
-    cabeça e no pé; a cabeça de osso com os chifres pra trás; e a lâmina comprida e estreita, curvando de volta pro lado
-    do cabo, com o fio do lado de dentro. Na mão esquerda do bispo, como o cajado (`matrizDaFoice`, presa ao antebraço,
-    camada `naMao`), com a lâmina acima da cabeça dele. O expositor a mostra deitada, como na imagem.
+  - A foice (`pecas/foiceDosCaminhos.ts`): o cabo comprido, com as amarras perto da cabeça e no pé; a cabeça de osso com
+    os chifres pra trás; e a lâmina comprida e estreita, curvando de volta pro lado do cabo, com o fio do lado de dentro.
+    Na mão esquerda do bispo, como o cajado (`matrizDaFoice`, presa ao antebraço, camada `naMao`), com a lâmina acima da
+    cabeça dele. O expositor a mostra deitada, como na imagem. Uma geometria por papel (`pecasDaFoice`): quatro malhas
+    na peça vestida.
+    - O cabo é um galho de árvore antiga (pedido do usuário, 15/12; na palha): a linha torta (`meioDoGalho`, mais calma
+      na pegada, de 0,4 a 0,6 do alto, onde a mão segura no clipe e no golpe), mais grosso no pé e alargando no alto
+      (`raioDoGalho`); a casca em placas (`PLACAS`) com sulcos estreitos e fundos que torcem com o veio (`TORCAO`), as
+      fibras e as rachas de través de cada placa (`casca`); três nós com a borda e o miolo do olho (`NOS`) e três tocos
+      de galho quebrado com o colar, o corte torto e a lasca (`TOCOS`), todos fora da pegada. As amarras e a tampa do
+      pé seguem o galho.
+    - O destaque (pedido do usuário, 15/12: quando a foice vai ser usada, na arma ou na habilidade): um contorno de luz
+      em volta dela toda, na cor do brilho da peça (`destaqueDaFoice`). São duas cascas da foice lisa (o galho sem a
+      casca, a lâmina numa peça só: o corpo e o fio separados faziam riscos em cima da lâmina), estufadas pela normal
+      (`ESTUFA`), desenhadas só do lado de dentro e somadas: a foice esconde o meio, e sobra o contorno, o de dentro
+      tremendo em dois e o de fora pulsando. No golpe, presa à foice solta: acende com o brilho, pulsa a cada corte de
+      vento e some com a foice voltando. Na habilidade (`destacarAFoiceNaMao`, chamado em `comHabilidade` no
+      lanceAnimado, menos nas de mãos livres), preso ao antebraço, até o `fim` dela (ou 12 s), e só com a foice à
+      vista. O material entra no aquecimento.
     - O golpe (`combate/foice.ts`; refeito a pedido do usuário, 15/12: a foice é do bispo, então o ataque é de longe,
       com cortes de vento). O bispo não sai do lugar (`armaDePerto` em lanceAnimado é só a tonfa): vira pra peça, a
       lâmina brilha e a foice passa pra mão direita. O golpe é de uma mão só: o braço do bispo é curto demais pra
