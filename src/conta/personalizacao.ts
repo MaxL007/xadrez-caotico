@@ -32,18 +32,31 @@ export function partesDaPeca(peca: Peca): ParteDaPeca[] {
 /** Equipamentos que saem por conquista: valem pra toda peça que usa aquela parte. */
 /** `antigas`: conquistas que saíram do catálogo e liberavam o item: quem as recebeu continua com ele. */
 const POR_CONQUISTA = catalogo.itens as Record<string, { conquista: string; antigas?: string[] }>
-/** O que cada peça compra na Loja e o preço em óticoins: a compra vale só pra aquela peça. Os blocos de habilidade
+/** As armaduras (cabeça, ombros, mãos, peito, calça e botas) e o preço: uma compra vale pras seis peças (pedido do
+ * usuário, 15/12), item 'todas:parte:opção'. */
+export const ARMADURAS = catalogo.armaduras as Record<string, number>
+const ehArmadura = (parte: string, opcao: string) => Object.prototype.hasOwnProperty.call(ARMADURAS, `${parte}:${opcao}`)
+
+/** O que cada peça veste comprado na Loja e o preço em óticoins: as armaduras (as mesmas nas seis, compradas uma vez
+ * pra todas) e o que é só daquela peça (as armas, as habilidades e a montaria do cavalo). Os blocos de habilidade
  * (`bloco:2`, `bloco:3`) entram em toda peça que tem alguma habilidade (os três, como no peão), como o servidor confere. */
 export const NA_LOJA = Object.fromEntries(
   PECAS.map((peca) => {
-    const daPeca: Record<string, number> = { ...((catalogo.loja as Record<string, Record<string, number>>)[peca] ?? {}) }
+    const daPeca: Record<string, number> = { ...ARMADURAS, ...((catalogo.loja as Record<string, Record<string, number>>)[peca] ?? {}) }
     if (habilidadesDaPeca(peca).length > 0) for (const [numero, preco] of Object.entries(PRECO_DO_BLOCO)) daPeca[`bloco:${numero}`] = preco
     return [peca, daPeca]
   }),
 ) as Record<Peca, Record<string, number>>
 
-/** Como a opção se libera: é livre, sai por conquista ou se compra na Loja (o item é 'peça:parte:opção'). */
-export type Acesso = { tipo: 'livre' } | { tipo: 'conquista'; conquista: string; antigas?: string[] } | { tipo: 'loja'; preco: number; item: string; conquista?: string; antigas?: string[] }
+/** O item que se compra pra vestir a opção na peça: 'peça:parte:opção' ou, nas armaduras, 'todas:parte:opção'. */
+export const itemDaCompra = (peca: Peca, parte: string, opcao: string) => `${ehArmadura(parte, opcao) ? 'todas' : peca}:${parte}:${opcao}`
+
+/** Como a opção se libera: é livre, sai por conquista ou se compra na Loja (`item`, de `itemDaCompra`). Na armadura,
+ * `antes` é a compra de antes da unificação, só daquela peça ('p:cabeca:elmo'), que continua valendo. */
+export type Acesso =
+  | { tipo: 'livre' }
+  | { tipo: 'conquista'; conquista: string; antigas?: string[] }
+  | { tipo: 'loja'; preco: number; item: string; antes?: string; conquista?: string; antigas?: string[] }
 
 export function acessoDaOpcao(peca: Peca, parteDaPeca: string, opcao: string): Acesso {
   // a habilidade é a mesma em qualquer bloco
@@ -51,7 +64,11 @@ export function acessoDaOpcao(peca: Peca, parteDaPeca: string, opcao: string): A
   const preco = NA_LOJA[peca]?.[`${parte}:${opcao}`]
   const porConquista = POR_CONQUISTA[`${parte}:${opcao}`]
   // a arma vendida na Loja também sai pela conquista dela
-  if (preco !== undefined) return { tipo: 'loja', preco, item: `${peca}:${parte}:${opcao}`, conquista: porConquista?.conquista, antigas: porConquista?.antigas }
+  if (preco !== undefined) {
+    const item = itemDaCompra(peca, parte, opcao)
+    const antes = ehArmadura(parte, opcao) ? `${peca}:${parte}:${opcao}` : undefined
+    return { tipo: 'loja', preco, item, antes, conquista: porConquista?.conquista, antigas: porConquista?.antigas }
+  }
   if (porConquista) return { tipo: 'conquista', conquista: porConquista.conquista, antigas: porConquista.antigas }
   return { tipo: 'livre' }
 }
@@ -126,13 +143,14 @@ export function escolhaDaParte(escolhas: EscolhasDasPecas, peca: Peca, { parte, 
   return escolhida && opcoes.includes(escolhida) ? escolhida : opcoes[0]
 }
 
-/** A conta pode vestir essa opção na peça: é do básico, veio de uma conquista ou foi comprada pra ela. */
+/** A conta pode vestir essa opção na peça: é do básico, veio de uma conquista ou foi comprada (a armadura, pras seis
+ * ou, antes, pra ela). */
 export function opcaoLiberada(atual: Estado, peca: Peca, parte: string, opcao: string): boolean {
   if (!atual.conta) return false
   if (atual.tudoLiberado) return true
   const acesso = acessoDaOpcao(peca, parte, opcao)
   const pelaConquista = (conquista: string | undefined, antigas: string[] = []) => !!conquista && [conquista, ...antigas].some((c) => atual.conquistas.includes(c))
-  if (acesso.tipo === 'loja') return atual.itens.includes(acesso.item) || pelaConquista(acesso.conquista, acesso.antigas)
+  if (acesso.tipo === 'loja') return atual.itens.includes(acesso.item) || (!!acesso.antes && atual.itens.includes(acesso.antes)) || pelaConquista(acesso.conquista, acesso.antigas)
   if (acesso.tipo === 'conquista') return pelaConquista(acesso.conquista, acesso.antigas)
   return true
 }

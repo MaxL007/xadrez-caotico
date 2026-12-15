@@ -600,15 +600,20 @@ const temAlguma = (env: Ambiente, usuarioId: string, conquistas: string[]) =>
   env.DB.prepare(`SELECT 1 AS sim FROM conquistas WHERE usuario_id = ?1 AND conquista IN (${conquistas.map((_, i) => `?${i + 2}`).join(', ')})`)
     .bind(usuarioId, ...conquistas)
     .first()
-/** O que cada peça compra na Loja, com o preço em óticoins: a compra vale só pra aquela peça. O que não está nem aqui
- * nem em POR_CONQUISTA é livre. */
+/** O que cada peça compra na Loja, com o preço em óticoins: a compra vale só pra aquela peça (as armas, as habilidades
+ * e a montaria). O que não está nem aqui, nem em ARMADURAS, nem em POR_CONQUISTA é livre. */
 const NA_LOJA = personalizacao.loja as Record<string, Record<string, number>>
+/** As armaduras (cabeça, ombros, mãos, peito, calça e botas): uma compra vale pras seis peças (pedido do usuário, 15/12),
+ * item 'todas:parte:opção'. A compra antiga, de uma peça só ('p:cabeca:elmo'), continua valendo: a migração 0025 a
+ * estendeu às seis. */
+const ARMADURAS = personalizacao.armaduras as Record<string, number>
 
 /** Os blocos de habilidade (o 1º é grátis): o 2º e o 3º se compram uma vez por peça, em toda peça que tem alguma habilidade
  * (pedido do usuário, 29/11: os três blocos do peão nas outras peças). Antes, só quando ela tinha habilidades pra eles. */
 const PRECO_DO_BLOCO = personalizacao.blocosDeHabilidade as Record<string, number>
 
 function precoNaLoja(peca: string, parte: string, opcao: string): number | undefined {
+  if (peca === 'todas') return Object.hasOwn(ARMADURAS, `${parte}:${opcao}`) ? ARMADURAS[`${parte}:${opcao}`] : undefined
   if (parte === 'bloco') {
     const habilidades = Object.hasOwn(personalizacao.habilidades, peca) ? personalizacao.habilidades[peca as keyof typeof personalizacao.habilidades] : []
     const quantas = habilidades.filter((id) => id !== 'nenhuma').length
@@ -640,12 +645,19 @@ async function mudarPersonalizacao(pedido: Request, env: Ambiente) {
   }
   if (conta.tudo_liberado !== 1) {
     const doCatalogo = `${bloco ? 'golpe' : parte}:${opcao}`
-    const vendida = precoNaLoja(peca as string, parte as string, opcao) !== undefined
+    const armadura = !bloco && Object.hasOwn(ARMADURAS, doCatalogo)
+    const vendida = armadura || precoNaLoja(peca as string, parte as string, opcao) !== undefined
     const conquistas = conquistasDoItem(doCatalogo)
+    // a armadura vale comprada pras seis ('todas:') ou, de antes da 0025, só pra esta peça
+    const compras = armadura ? [`todas:${doCatalogo}`, `${peca}:${doCatalogo}`] : [`${peca}:${doCatalogo}`]
     // a arma vendida na Loja também sai pela conquista dela: vale qualquer um dos dois
     if (vendida || conquistas.length) {
       const [comprada, pelaConquista] = await Promise.all([
-        vendida ? env.DB.prepare('SELECT 1 AS sim FROM itens WHERE usuario_id = ?1 AND item = ?2').bind(usuario.id, `${peca}:${doCatalogo}`).first() : null,
+        vendida
+          ? env.DB.prepare(`SELECT 1 AS sim FROM itens WHERE usuario_id = ?1 AND item IN (${compras.map((_, i) => `?${i + 2}`).join(', ')})`)
+              .bind(usuario.id, ...compras)
+              .first()
+          : null,
         conquistas.length ? temAlguma(env, usuario.id, conquistas) : null,
       ])
       if (!comprada && !pelaConquista) throw new Falha(403, 'item-bloqueado')
@@ -749,8 +761,8 @@ function itensComprados(linhas: ItemComprado[]) {
   return { itens: linhas.map((i) => i.item), pagos }
 }
 
-/** Compra um equipamento de uma peça com óticoins: o item é 'peça:parte:opção', como 'p:cabeca:elmo'. Quem já tem não paga
- * de novo. */
+/** Compra um equipamento com óticoins: o item é 'peça:parte:opção', como 'p:arma:katana', ou, nas armaduras, que valem
+ * pras seis peças, 'todas:parte:opção', como 'todas:cabeca:elmo'. Quem já tem não paga de novo. */
 async function comprarItem(pedido: Request, env: Ambiente) {
   const usuario = await exigirUsuario(pedido, env)
   const { item } = await lerCorpo<{ item?: unknown }>(pedido)

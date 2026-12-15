@@ -1030,7 +1030,7 @@ try {
 
   // =================== loja e equipamentos liberados ===================
   const comprar = (item, token = bia.token) => api('POST', '/loja/comprar', { token, corpo: { item } })
-  conferir('sem óticoins não compra', (await comprar('p:ombros:placas')).status === 402)
+  conferir('sem óticoins não compra', (await comprar('todas:ombros:placas')).status === 402)
   for (const [nome, item] of [
     ['item inventado', 'p:cabeca:coroa'],
     ['item sem a peça', 'cabeca:elmo'],
@@ -1046,21 +1046,32 @@ try {
     ['arma que não existe', 'n:arma:espada'],
     ['opção que saiu do catálogo', 'p:cabeca:chifres'],
     ['sela fora do cavalo', 'p:sela:guerra'],
+    // as armaduras se compram pras seis peças (15/12): a compra de uma peça só saiu da Loja
+    ['armadura de uma peça só', 'p:ombros:placas'],
+    ['armadura inventada pra todas', 'todas:cabeca:coroa'],
+    ['arma pra todas as peças', 'todas:arma:katana'],
+    ['montaria pra todas as peças', 'todas:sela:guerra'],
+    ['habilidade pra todas as peças', 'todas:golpe:retalhamento'],
+    ['bloco pra todas as peças', 'todas:bloco:2'],
   ]) {
     conferir(`fora da loja: ${nome}`, (await comprar(item)).status === 422)
   }
-  // as 100 torres pagam 50: as placas custam 15, e o elmo (25) e as manoplas (10) gastam o resto, pra Loja ficar sem saldo
+  // as 100 torres pagam 50: as manoplas, pras seis peças, custam 50 e gastam tudo, pra Loja ficar sem saldo
   await receber(['torres-100'], bia.token)
-  const compra = await comprar('p:ombros:placas')
-  conferir('compra as placas do peão pelo preço da tabela', compra.status === 200 && compra.json?.oticoins === 35 && compra.json?.itens?.includes('p:ombros:placas'), JSON.stringify(compra.json))
+  const compra = await comprar('todas:maos:manoplas')
+  conferir('compra as manoplas pra todas as peças pelo preço da tabela', compra.status === 200 && compra.json?.oticoins === 0 && compra.json?.itens?.includes('todas:maos:manoplas'), JSON.stringify(compra.json))
   // o preço pago fica guardado (pedido do usuário, 30/11: a Loja continua mostrando o preço depois da compra)
-  conferir('a compra guarda o preço pago', compra.json?.pagos?.['p:ombros:placas'] === 15, JSON.stringify(compra.json?.pagos))
-  conferir('e o perfil traz o preço pago', (await api('GET', '/perfil', { token: bia.token })).json?.pagos?.['p:ombros:placas'] === 15)
-  conferir('comprado, o peão pode vestir', (await personalizar({ peca: 'p', parte: 'ombros', opcao: 'placas' }, bia.token)).status === 200)
-  conferir('a compra vale só pra aquela peça', (await personalizar({ peca: 'r', parte: 'ombros', opcao: 'placas' }, bia.token)).status === 403)
-  conferir('não compra duas vezes', (await comprar('p:ombros:placas')).status === 409)
-  const gastar = [await comprar('p:cabeca:elmo'), await comprar('p:maos:manoplas')]
-  conferir('o elmo e as manoplas gastam o resto', gastar.every((c) => c.status === 200) && gastar[1].json?.oticoins === 0, JSON.stringify(gastar.map((c) => c.json)))
+  conferir('a compra guarda o preço pago', compra.json?.pagos?.['todas:maos:manoplas'] === 50, JSON.stringify(compra.json?.pagos))
+  conferir('e o perfil traz o preço pago', (await api('GET', '/perfil', { token: bia.token })).json?.pagos?.['todas:maos:manoplas'] === 50)
+  const nasSeis = await Promise.all(['p', 'r', 'n', 'b', 'q', 'k'].map((peca) => personalizar({ peca, parte: 'maos', opcao: 'manoplas' }, bia.token)))
+  conferir('comprada uma vez, a armadura se veste nas seis peças', nasSeis.every((r) => r.status === 200), JSON.stringify(nasSeis.map((r) => r.status)))
+  conferir('não compra duas vezes', (await comprar('todas:maos:manoplas')).status === 409)
+  conferir('as outras armaduras só se vestem compradas', (await personalizar({ peca: 'r', parte: 'ombros', opcao: 'placas' }, bia.token)).status === 403)
+  conferir('sem saldo, o elmo pra todas não sai', (await comprar('todas:cabeca:elmo')).status === 402)
+  // a compra de antes de 15/12, de uma peça só, continua valendo nela (a migração 0025 deu a de todas a quem já tinha)
+  noBanco(`INSERT INTO itens (usuario_id, item, comprado_em, preco) VALUES (${contaPeloId(idBia)}, 'b:peito:brasao', ${Date.now()}, 55)`)
+  conferir('a armadura comprada antes pra uma peça continua valendo nela', (await personalizar({ peca: 'b', parte: 'peito', opcao: 'brasao' }, bia.token)).status === 200)
+  conferir('e só nela', (await personalizar({ peca: 'q', parte: 'peito', opcao: 'brasao' }, bia.token)).status === 403)
   // nenhuma arma sai por conquista (pedido do usuário, 27/11): só pela Loja. Com o Caio, pra não mexer no saldo da Bia
   await receber(['peoes-50', 'peoes-400', 'rainhas-25', 'rainhas-70', 'rainhas-200'], tokenCaio)
   conferir('a conquista dos 50 peões não libera a katana', (await personalizar({ peca: 'p', parte: 'arma', opcao: 'katana' }, tokenCaio)).status === 403)
@@ -1083,7 +1094,7 @@ try {
   conferir('a katana está à venda (sem saldo, não compra)', (await comprar('p:arma:katana')).status === 402)
   conferir('e a espada também', (await comprar('p:arma:espada')).status === 402)
   // os da cabeça de 6/12: o chapéu de palha, a máscara da serpente e o capacete da lua, à venda pra todas as peças
-  conferir('o chapéu de palha, a máscara e o capacete da lua estão à venda (sem saldo, não compra)', (await Promise.all(['p:cabeca:palha', 'b:cabeca:serpente', 'k:cabeca:lunar'].map((item) => comprar(item)))).every((c) => c.status === 402))
+  conferir('o chapéu de palha, a máscara e o capacete da lua estão à venda (sem saldo, não compra)', (await Promise.all(['todas:cabeca:palha', 'todas:cabeca:serpente', 'todas:cabeca:lunar'].map((item) => comprar(item)))).every((c) => c.status === 402))
   conferir('e só se vestem comprados', (await personalizar({ peca: 'n', parte: 'cabeca', opcao: 'lunar' }, bia.token)).status === 403)
   conferir('o 2º bloco de habilidade do peão está à venda (sem saldo, não compra)', (await comprar('p:bloco:2')).status === 402)
   // com o Espiral Absoluto o peão tem três habilidades: o 3º bloco dele está à venda, mas pede o 2º antes
@@ -1102,11 +1113,12 @@ try {
   conferir('o Coliseu é só da torre', (await personalizar({ peca: 'q', parte: 'golpe', opcao: 'coliseu' }, bia.token)).status === 422)
   conferir('o 2º bloco só se usa comprado', (await personalizar({ peca: 'p', parte: 'golpe2', opcao: 'dempsey' }, bia.token)).status === 403)
   const doPerfil = (await api('GET', '/perfil', { token: bia.token })).json
-  conferir('o perfil traz os itens comprados e as conquistas', doPerfil.itens?.includes('p:ombros:placas') && doPerfil.conquistas?.includes('torres-30'), JSON.stringify({ itens: doPerfil.itens, conquistas: doPerfil.conquistas }))
+  conferir('o perfil traz os itens comprados e as conquistas', doPerfil.itens?.includes('todas:maos:manoplas') && doPerfil.conquistas?.includes('torres-30'), JSON.stringify({ itens: doPerfil.itens, conquistas: doPerfil.conquistas }))
+  // o cabresto de guerra (15), o mais barato, cabe no saldo da Ana
   const saldoAntes = (await api('GET', '/conquistas', { token: ana.token })).json.oticoins
-  const juntas = await Promise.all([comprar('p:maos:manoplas', ana.token), comprar('p:maos:manoplas', ana.token), comprar('p:maos:manoplas', ana.token)])
+  const juntas = await Promise.all([comprar('n:cabresto:guerra', ana.token), comprar('n:cabresto:guerra', ana.token), comprar('n:cabresto:guerra', ana.token)])
   const saldoDepois = (await api('GET', '/conquistas', { token: ana.token })).json.oticoins
-  conferir('três compras do mesmo item ao mesmo tempo cobram uma vez só', juntas.filter((r) => r.status === 200).length === 1 && saldoDepois === saldoAntes - 10, `${saldoAntes} → ${saldoDepois}`)
+  conferir('três compras do mesmo item ao mesmo tempo cobram uma vez só', juntas.filter((r) => r.status === 200).length === 1 && saldoDepois === saldoAntes - 15, `${saldoAntes} → ${saldoDepois}`)
 
   let limitouFoto = false
   for (let i = 0; i < 25 && !limitouFoto; i++) limitouFoto = (await mandarFoto(jpeg.toString('base64'), bia.token)).status === 429

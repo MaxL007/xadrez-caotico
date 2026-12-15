@@ -4,7 +4,7 @@ import { reflexoDoAmbiente } from '../tabuleiro/cena/reflexoDoAmbiente'
 import type { ChaveTexto, Traduzir } from '../textos/idiomas'
 import { desenhoDosPaineis, ritmoDoPainel } from '../jogo/configXadrez'
 import { urlDoAvatar } from '../conta/aparencia'
-import { acessoDaOpcao, blocoLiberado, comprarItem, NA_LOJA, opcaoLiberada, PECAS, usePersonalizacao, type Peca } from '../conta/personalizacao'
+import { acessoDaOpcao, blocoLiberado, comprarItem, itemDaCompra, NA_LOJA, opcaoLiberada, PECAS, usePersonalizacao, type Peca } from '../conta/personalizacao'
 import { CONQUISTAS, maisPerto, type SituacaoDasConquistas } from '../conta/conquistas'
 import { BarraDaConquista, nomeDaConquista } from './PainelConquistas'
 import { useCorDaVitrine, type CorDaVitrine } from './corDaVitrine'
@@ -65,6 +65,14 @@ function partesDoItem(item: string) {
   const [peca, parte, opcao] = item.split(':')
   return { peca: peca as Peca, parte, opcao }
 }
+
+/** O cartão é da peça ('q:cabeca:elmo': o expositor e o "Ver na peça" a vestem), mas a armadura se compra pras seis
+ * ('todas:cabeca:elmo'). */
+function compraDoItem(item: string) {
+  const { peca, parte, opcao } = partesDoItem(item)
+  return itemDaCompra(peca, parte, opcao)
+}
+const valePraTodas = (item: string) => compraDoItem(item).startsWith('todas:')
 
 function precoDoItem(item: string): number | undefined {
   const { peca, parte, opcao } = partesDoItem(item)
@@ -403,11 +411,14 @@ export function PainelLoja({
 
   function botaoDeCompra(item: string, preco: number) {
     const { peca: p, parte, opcao } = partesDoItem(item)
+    const compra = compraDoItem(item)
     if (opcaoLiberada(personalizacao, p, parte, opcao)) {
       // o preço continua à vista depois de comprar (pedido do usuário, 30/11): o que foi pago ou, no que veio de graça
-      // (conquista, conta liberada) e no comprado antes de o servidor guardar o preço, o de hoje
-      const pago = personalizacao.itens.includes(item) ? personalizacao.pagos[item] : undefined
-      const comprado = personalizacao.itens.includes(item) && pago !== 0
+      // (conquista, conta liberada) e no comprado antes de o servidor guardar o preço, o de hoje. A armadura comprada
+      // antes da unificação, só pra esta peça, também conta
+      const comprou = [compra, item].find((i) => personalizacao.itens.includes(i))
+      const pago = comprou ? personalizacao.pagos[comprou] : undefined
+      const comprado = !!comprou && pago !== 0
       const valor = pago || preco
       return (
         <span className="flex flex-wrap items-center gap-x-1.5 text-xs font-semibold text-[#9fe0a8]" data-preco-pago={valor}>
@@ -429,7 +440,7 @@ export function PainelLoja({
         disabled={saldo == null || saldo < preco || comprando}
         onClick={(e) => {
           e.stopPropagation()
-          void comprar(item)
+          void comprar(compra)
         }}
         className="flex items-center gap-1 rounded-lg border border-[#c9a24a]/60 px-2.5 py-1.5 text-xs font-semibold text-[#f5e6c8] transition enabled:hover:bg-[#3a2614] disabled:opacity-50"
       >
@@ -569,8 +580,8 @@ export function PainelLoja({
               {aba !== 'armaduras' ? (
                 etiquetaDaPeca(aberto, true)
               ) : (
-                <p className="text-xs text-[#c9b48a]">
-                  {t(`personalizacao.parte.${partesDoItem(aberto).parte}` as ChaveTexto)} · {nomeDaPeca(partesDoItem(aberto).peca)}
+                <p className="text-xs text-[#c9b48a]" data-vale-pra={valePraTodas(aberto) ? 'todas' : partesDoItem(aberto).peca}>
+                  {t(`personalizacao.parte.${partesDoItem(aberto).parte}` as ChaveTexto)} · {valePraTodas(aberto) ? t('loja.todasAsPecas') : nomeDaPeca(partesDoItem(aberto).peca)}
                 </p>
               )}
             </div>

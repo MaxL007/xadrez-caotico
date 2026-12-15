@@ -405,13 +405,25 @@ momentos com a análise.
 
 - Aberta a toda conta, mas só o padrão de cada parte é livre. Catálogo em `src/catalogos/personalizacao.json`, o mesmo que o
   Worker confere: `loja` traz, por peça, o que se compra e o preço (tabela do usuário; a compra vale só pra aquela peça,
-  item `peça:parte:opção` na tabela `itens`), inclusive as armas e o retalhamento (`p:golpe:retalhamento`);
+  item `peça:parte:opção` na tabela `itens`): as armas, as habilidades e o retalhamento (`p:golpe:retalhamento`), os
+  blocos e a montaria do cavalo;
   nenhuma arma sai por conquista, só pela Loja (pedido do usuário, 27/11; antes, `itens` dizia a conquista que também
   liberava cada arma, e hoje está vazio: o mecanismo continua no aparelho e no servidor, com `antigas` pra conquistas que
   saíram do catálogo, se um dia voltar). Quem já tinha recebido a conquista que liberava uma arma ficou com
   ela: a migração 0017 a registrou como comprada, em cada peça que a usava (pedido do usuário: o que foi ganho continua). A conta com
   `tudo_liberado` usa tudo. A escolha fica em `usuarios.personalizacao`, só o que foge do padrão; opção que saiu do
   catálogo é ignorada.
+- As armaduras (cabeça, ombros, mãos, peito, calça e botas) são uma compra só pras seis peças (pedido do usuário, 15/12:
+  o jogo crescendo, comprar a mesma armadura seis vezes não fazia sentido). Ficam em `armaduras` no catálogo, fora da
+  `loja`, com o item `todas:parte:opção` (`itemDaCompra` no aparelho, `precoNaLoja('todas', …)` no servidor). O preço é
+  a metade da soma dos seis preços que cada peça tinha, arredondada de 5 em 5, e no empate pra baixo (escolha do usuário): elmo 110, palha 90,
+  serpente 90, lunar 150, placas 80, espinhos 110, manoplas 50, garras 100, brasão 170, grevas 130 e botas de ferro 110.
+  Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
+  (pedido do usuário): a migração 0025 deu o item `todas:` com o que a pessoa pagou somado, sem devolver óticoins. As
+  compras antigas (`p:cabeca:elmo`) ficam no banco e continuam valendo na peça delas (`antes` em `acessoDaOpcao`; o
+  servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
+  (`data-item="q:cabeca:elmo"`, pro expositor e o "Ver na peça"), e a compra vai com o `todas:` (`compraDoItem`); o item
+  aberto diz "Todas as peças" (`data-vale-pra`).
 - Brancas e pretas se vestem separadas (pedido do usuário, 13/12: a configuração de uma não vale pra outra). O banco
   guarda `{ brancas, pretas }` (`worker/src/vestimentas.ts`); a personalização de antes, de um bloco só, vale pras duas
   até a primeira mudança, que grava os dois blocos. `POST /perfil/personalizacao` leva a `cor`; sem ela (o site antigo),
@@ -1397,7 +1409,8 @@ momentos com a análise.
   (`montarVitrine`) no palco da Loja, com o que a pessoa já escolheu e o item no lugar, girando e com a animação de
   descanso (o item com o final `#naPeca` no `usePalco`). "Ver só o item" volta pro expositor. As habilidades não mudam a
   peça parada, então ficam só com o "Ver em ação".
-- A Loja tem três abas: Armaduras, peça por peça, com atalhos no fim pras armas e habilidades daquela peça; Armas e
+- A Loja tem três abas: Armaduras (as mesmas em toda peça, compradas uma vez pras seis; a peça escolhida em cima só
+  muda em quem elas aparecem, e o cavalo mostra também a montaria), com atalhos no fim pras armas e habilidades daquela peça; Armas e
   Habilidades, cada uma numa lista só separada por peça, cada cartão com o retrato e o nome de quem usa. Cajado e
   cristal aparecem em cada peça que os usa, porque a compra é por peça; o retalhamento fica em Habilidades, com o
   símbolo dele. O canvas da Loja cobre só a faixa à vista de quem rola (`quemRola`), senão a lista das armas passaria
@@ -1405,8 +1418,8 @@ momentos com a análise.
 - `src/tabuleiro/pecas/equipamentos.ts` monta as armaduras e armas: cada parte vira malha com esqueleto presa ao osso que cobre,
   medida no corpo em pose de braços abertos (igual nas seis peças). O que a parte nova substitui (ombreira redonda,
   cajado, sela, katana) some do modelo pela regra de `ESCONDER`, numa cópia da geometria.
-- Os da cabeça (pedido do usuário, 6/12, das imagens dele; nas seis peças): o elmo; o chapéu de palha (`palha`, 30); a
-  máscara da serpente (`serpente`, 30); e o capacete da lua (`lunar`, 50; não `lua`, que já é a arma da rainha e o texto
+- Os da cabeça (pedido do usuário, 6/12, das imagens dele; nas seis peças): o elmo; o chapéu de palha (`palha`, 90 pras
+  seis peças); a máscara da serpente (`serpente`, 90); e o capacete da lua (`lunar`, 150; não `lua`, que já é a arma da rainha e o texto
   dela). O que diz qual peça é (o cone do peão e do cavalo, a ameia, a mitra, as coroas) fica sempre à vista:
   - o chapéu de palha é um cone largo e baixo cuja boca (`BOCA_DO_CHAPEU`, medida no modelo) fica logo por dentro do
     chapéu da peça, que sai por ela e vira a ponta. Por isso `CABECA` e `DO_CORPO` recebem a peça (`montar(tipo)`); sem
