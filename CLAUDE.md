@@ -992,7 +992,7 @@ momentos com a análise.
 - Toda peça começa sem arma: as armas aparecem só em quem liberou e vestiu. O adversário online veste o que comprou, e a
   máquina veste o sorteio da partida (ver abaixo).
   Peão: katana, espada, kunai, Ceifadora ou Nunchaku. Torre: marreta, machado (lâmina em meia-lua), maça ou os Martelos do Juízo. Cavalo: lança. Bispo: cajado, livro de
-  magia ou Foice do Ossário. Rainha: cristal, lua ou Moinhos Gêmeos. Rei: cetro. (Pedido do usuário, 30/11: o cajado ficou só do bispo e o cristal só da rainha;
+  magia ou Foice dos Caminhos. Rainha: cristal, lua ou Moinhos Gêmeos. Rei: cetro. (Pedido do usuário, 30/11: o cajado ficou só do bispo e o cristal só da rainha;
   a migração 0018 tirou as compras que deixaram de existir, todas vindas de conquistas, sem óticoin paga, devolvendo o que
   tivesse sido pago, e desvestiu quem as usava. O cajado de sempre da rainha e do rei, que vem no modelo, fica escondido.)
 - O livro de magia do bispo (`b:arma:livro`, 100 óticoins; pedido do usuário, 30/11) não vai na mão: flutua ao lado dele,
@@ -1123,16 +1123,16 @@ momentos com a análise.
 
     `testar-armas` confere os sons na ordem e um golpe só nos dois casos: a1xa6, de longe, e h1xh2, num cavalo. Fotos:
     `SO=martelos,martelos-perto node testes/fotos-armas.mjs`.
-- O Nunchaku do peão, os Moinhos Gêmeos da rainha (um par de tonfas) e a Foice do Ossário do bispo
-  (pedido do usuário, 14/12, com três imagens de uma loja de outro jogo; o nunchaku se chamou Oito Encadeado até 15/12,
-  quando o usuário pediu o nome simples): `p:arma:nunchaku` (70), `q:arma:tonfa` (70) e
+- O Nunchaku do peão, os Moinhos Gêmeos da rainha (um par de tonfas) e a Foice dos Caminhos do bispo
+  (pedido do usuário, 14/12, com três imagens de uma loja de outro jogo; o nunchaku se chamou Oito Encadeado e a foice,
+  Foice do Ossário, até 15/12, quando o usuário pediu os nomes de hoje): `p:arma:nunchaku` (70), `q:arma:tonfa` (70) e
   `b:arma:foice` (120; preços do usuário, 14/12). Das imagens, só a forma; as cores são os papéis da peça. Os nomes são nossos (pedido do usuário,
   14/12: os das imagens são do outro jogo e não voltam); os ids e os arquivos continuam com o tipo da arma
   (`nunchaku`, `tonfa`, `foice`), que não aparece na tela. Cada uma tem um golpe próprio,
   em `combate/`, por cima do clipe e no relógio do jogo (desfeito e refeito no laço do ChessBoard3D, como a Ceifadora):
   a arma da mão some e uma solta (fora do esqueleto, `matrixAutoUpdate` falso, posta a cada quadro pelo osso × a conta
-  da pele) faz o golpe; no fim as duas trocam de novo. As três vão até a peça (`chegarPerto`, com a `parada` delas em
-  `areaDaLuta`) e valem só sem habilidade.
+  da pele) faz o golpe; no fim as duas trocam de novo. O nunchaku e as tonfas vão até a peça (`chegarPerto`, com a
+  `parada` delas em `areaDaLuta`); a foice é de longe (o bispo ataca de longe). As três valem só sem habilidade.
   - O nunchaku (`pecas/nunchaku.ts`): dois bastões de aço lisos de ponta redonda, a faixa escura e o anel canelado perto
     da corrente, a tampa com o olhal no pé e a corrente curta de elos (os da Ceifadora). Na mão direita, dobrado, os dois
     bastões juntos no punho e a corrente fazendo a volta na frente; guardado, no cinto do lado esquerdo, na linha da
@@ -1174,23 +1174,42 @@ momentos com a análise.
       (o bastão comprido sai pra frente da mão) e acerta a cabeça num gancho; e as duas juntas no peito, os bastões pra
       frente, que jogam a peça longe (força 2,1). Cada golpe dá um passo à frente (`AVANCO`). As tonfas giram de volta
       pro lugar e a pose solta.
-  - A foice (`pecas/foiceDoOssario.ts`): o cabo comprido de madeira, meio torto (na palha), com as amarras perto da cabeça
-    e no pé; a cabeça de osso com os chifres pra trás; e a lâmina comprida e estreita, curvando de volta pro lado do
-    cabo, com o fio do lado de dentro. Na mão esquerda do bispo, como o cajado (`matrizDaFoice`, presa ao antebraço,
+  - A foice (`pecas/foiceDosCaminhos.ts`): o cabo comprido de madeira, meio torto (na palha), com as amarras perto da
+    cabeça e no pé; a cabeça de osso com os chifres pra trás; e a lâmina comprida e estreita, curvando de volta pro lado
+    do cabo, com o fio do lado de dentro. Na mão esquerda do bispo, como o cajado (`matrizDaFoice`, presa ao antebraço,
     camada `naMao`), com a lâmina acima da cabeça dele. O expositor a mostra deitada, como na imagem.
-    - O golpe (`combate/foice.ts`): ele para um pouco além do alcance da lâmina (`alcanceDaFoice`), ergue a foice com
-      as duas mãos acima da cabeça (a lâmina brilha), desce com ela atravessada na frente do corpo, na altura da cintura
-      da peça (`atravessada`), armando o corpo pra direita (`ARMADO`), e gira uma volta inteira pra esquerda avançando
-      (`AVANCO`), a ponta na frente, com o rastro e o vento a cada meia volta. A peça gira inteira, pelo quaternion (o
-      rumo mais o giro), e no fim volta só ao rumo, virada pra vítima. Quando o fio chega na peça (`GIRO_DO_CORTE`), o
-      corte na cintura: o `cortarAoMeio` do machado, num plano reto. Segue um pouco no embalo (`EMBALO`) e a foice volta
-      pra mão. As mãos vão às pegadas do cabo pelo IK, como na marretada. Sem a foice solta, o golpe de sempre.
+    - O golpe (`combate/foice.ts`; refeito a pedido do usuário, 15/12: a foice é do bispo, então o ataque é de longe,
+      com cortes de vento). O bispo não sai do lugar (`armaDePerto` em lanceAnimado é só a tonfa): vira pra peça, a
+      lâmina brilha e a foice passa pra mão direita. O golpe é de uma mão só: o braço do bispo é curto demais pra
+      segurar o cabo com as duas e a lâmina na frente. A mão fica a `NA_MAO` da cabeça da foice; cada pose é a mão, o
+      rumo do cabo e o da lâmina (`Estado`, `naPose`).
+      - Três golpes (`ARCOS`, os tempos em `T`). O primeiro em diagonal: a foice erguida por cima do ombro direito desce
+        cortando. Seguindo o embalo, a lâmina vai até embaixo, o cabo gira na mão pra ela ficar virada pra peça
+        (`entreEstados` gira a lâmina em volta do cabo) e o segundo corta subindo. Depois ele ergue a foice inteira e dá
+        duas voltas com ela por cima da cabeça (`noCone`, `ELEVACAO`, `VOLTAS`; o corpo pende pra esquerda, `PENDE`, e
+        o cabo passa a 0,07 da mitra, medido) e desce no terceiro, com mais força (`freando`).
+      - Cada golpe solta um corte de vento (`soltarVento`) quando o cabo aponta mais pra frente (`SOLTA`), do meio do
+        fio. É uma meia-lua de luz na cor da peça (`combate/corteDeVento.ts`: três camadas somadas, o halo, a lâmina e o
+        miolo branco, as pontas mais apagadas), que voa até a peça (`VELOCIDADE`), crescendo, com as linhas de
+        velocidade, passa um pouco dela e some. Os dois primeiros têm o tamanho da lâmina e o terceiro, o da foice
+        (`TAMANHO`). Onde acertam (`alvoDoCorte`): a perna direita (a coxa; no cavalo, a pata dianteira direita), o
+        ombro esquerdo e, o terceiro, a diagonal do ombro esquerdo à virilha direita, deitado nela.
+      - A vítima reage (`posarVitima`): no primeiro, a perna direita cede (o corpo desce e tomba pro lado dela, os pés
+        no chão, o tronco se curva e a mão direita vai à coxa); no cavalo, as patas da frente dobram pela metade
+        (`posturaDoCavalo`) e o cavaleiro balança. No segundo, o ombro esquerdo vai pra trás (o peito gira, a cabeça
+        estala e o braço é jogado pra trás).
+      - O terceiro corta a peça em duas na diagonal, e o vento joga as duas partes longe (`cortarAoMeio` com o `voo`
+        do plano: `jogarAsPartes`, em efeitosDasArmas). A de cima voa girando e a de baixo tomba mais perto; as duas
+        param antes da beira do tabuleiro, deslizam e somem.
+      - O redemoinho de ar sai a cada golpe, no plano dele, e a cada meia volta do giro. No fim, a foice volta pra mão
+        esquerda. Sem a foice solta, o golpe de sempre.
   - Os sons são `nunchaku:saca`, `:gira`, `:golpe`, `:ajoelha` (o cavalo caindo de joelhos, com o relincho), `:final`
     e `:pega`; `tonfa:gira`, `:golpe` e `:final`; `foice:ergue`,
-    `:gira` e `:corta`. Os textos da Loja são `loja.acao.nunchaku`, `.tonfa` e `.foice`.
+    `:gira`, `:vento` (cada corte de vento que sai), `:acerta` e `:corta`. Os textos da Loja são `loja.acao.nunchaku`, `.tonfa` e `.foice`.
   - Conferido fora do navegador, em quadros desenhados (os módulos de verdade empacotados com o esbuild-wasm, com o
     relógio e o DOM falsos): os tempos de cada golpe, o acerto na cabeça e no peito, o corte na cintura, a arma de volta
-    na mão, a pose de habilidade solta e nada sobrando na cena. O nunchaku (15/12), contra o peão e o cavalo: a guarda
+    na mão, a pose de habilidade solta e nada sobrando na cena. A foice (15/12), contra o peão e o cavalo: os cortes
+    voando e acertando os três pontos, as reações, o giro sem passar pela mitra e as duas partes jogadas. O nunchaku (15/12), contra o peão e o cavalo: a guarda
     vista dos quatro lados, os três acertos, o bastão passando por cima da cabeça, o cavalo de joelhos e a peça pousando
     a uma casa. Ainda sem `testar-armas` nem `fotos-armas`, que pedem o
     Playwright; a luta de mãos do bispo com a foice nas costas (`pendurarArmaNasCostas`) não foi vista.

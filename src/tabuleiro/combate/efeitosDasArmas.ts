@@ -191,11 +191,16 @@ export function despedacar(cena: THREE.Object3D, peca: THREE.Object3D, aoTermina
 // ---------------------------------------------------------------------------------------------------------------
 
 /** O plano de um corte escolhido por quem corta (a Ceifadora corta pelo plano do arco dela): a normal pra cima (a parte
- * de cima é a que cai) e um ponto dele, no mundo. */
+ * de cima é a que cai) e um ponto dele, no mundo. Com `voo` (o rumo no chão, do tamanho do voo da parte de cima), as duas
+ * partes são jogadas longe nesse rumo em vez de cair ali (o vento da Foice dos Caminhos). */
 export interface PlanoDoCorte {
   normal: THREE.Vector3
   ponto: THREE.Vector3
+  voo?: THREE.Vector3
 }
+
+/** O tampo, onde as partes jogadas pousam. */
+const CHAO_DAS_PECAS = 0.05
 
 export function cortarAoMeio(cena: THREE.Object3D, peca: THREE.Object3D, rumo: { x: number; z: number }, aoTerminar: () => void, corte?: PlanoDoCorte) {
   const altura = alturaDa(peca)
@@ -233,6 +238,10 @@ export function cortarAoMeio(cena: THREE.Object3D, peca: THREE.Object3D, rumo: {
   fio.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal)
   cena.add(fio)
 
+  if (corte?.voo) {
+    jogarAsPartes(peca, deCima, planoDeCima, planoLocal, planoDeBaixo, fio, sumirCima, sumirBaixo, pontoDoCorte, altura, corte.voo, aoTerminar)
+    return
+  }
   const inicio = deCima.position.clone()
   const giroInicial = deCima.quaternion.clone()
   // escorrega pela inclinação do corte, pra frente, e tomba pro lado do golpe; no plano de quem cortou, ladeira abaixo
@@ -258,6 +267,71 @@ export function cortarAoMeio(cena: THREE.Object3D, peca: THREE.Object3D, rumo: {
       deCima.quaternion.copy(giro).multiply(giroInicial)
       deCima.updateMatrixWorld(true)
       planoDeCima.copy(planoLocal).applyMatrix4(deCima.matrixWorld)
+      const opacidade = t < 0.72 ? 1 : 1 - (t - 0.72) / 0.28
+      sumirCima(opacidade)
+      sumirBaixo(opacidade)
+    },
+    () => {
+      liberar(fio)
+      liberar(deCima)
+      peca.visible = false
+      aoTerminar()
+    },
+  )
+}
+
+/** As duas partes do corte voando no vento: cada uma gira pra trás em volta do meio dela (o alto vai pro rumo do voo) e
+ * cai deitada; a de cima, mais leve, vai mais longe e dá uma volta inteira antes. Escorregam um pouco no chão, ficam um
+ * instante e somem. Os planos do recorte vão junto com cada parte. */
+function jogarAsPartes(
+  peca: THREE.Object3D,
+  deCima: THREE.Object3D,
+  planoDeCima: THREE.Plane,
+  planoLocalDeCima: THREE.Plane,
+  planoDeBaixo: THREE.Plane,
+  fio: THREE.Mesh,
+  sumirCima: (opacidade: number) => void,
+  sumirBaixo: (opacidade: number) => void,
+  pontoDoCorte: THREE.Vector3,
+  altura: number,
+  voo: THREE.Vector3,
+  aoTerminar: () => void,
+) {
+  const cima = new THREE.Vector3(0, 1, 0)
+  const rumo = voo.clone().setY(0)
+  rumo.normalize()
+  // sem passar da beira do tabuleiro
+  const ateABeira = (posicao: number, passo: number) => (Math.abs(passo) < 1e-6 ? Infinity : ((passo > 0 ? 1 : -1) * (METADE_DO_TABULEIRO - 0.35) - posicao) / passo)
+  const longe = Math.max(0.2, Math.min(voo.length(), ateABeira(peca.position.x, rumo.x), ateABeira(peca.position.z, rumo.z)))
+  const eixo = new THREE.Vector3().crossVectors(cima, rumo).normalize()
+  const s = peca.scale.y
+  const pe = peca.position.clone()
+  const topo = pe.clone().addScaledVector(cima, altura)
+  peca.updateMatrixWorld(true)
+  const planoLocalDeBaixo = planoDeBaixo.clone().applyMatrix4(peca.matrixWorld.clone().invert())
+  const partes = [
+    // a de cima: o meio entre o corte e o alto, vai longe, sobe mais e dá uma volta antes de deitar
+    { obj: deCima, plano: planoDeCima, local: planoLocalDeCima, meio: pontoDoCorte.clone().lerp(topo, 0.5), longe, sobe: 0.32 * s, giro: Math.PI * 2.5, voa: 0.5 },
+    // a de baixo, a própria peça: vai menos e só tomba pra trás
+    { obj: peca, plano: planoDeBaixo, local: planoLocalDeBaixo, meio: pe.clone().lerp(pontoDoCorte, 0.5), longe: longe * 0.45, sobe: 0.1 * s, giro: Math.PI / 2, voa: 0.38 },
+  ].map((p) => ({ ...p, de: p.obj.position.clone(), giroDe: p.obj.quaternion.clone(), deitada: CHAO_DAS_PECAS + 0.09 * s }))
+  animar(
+    2000,
+    (t, decorrido) => {
+      ;(fio.material as THREE.MeshBasicMaterial).opacity = 0.9 * Math.max(0, 1 - decorrido / 320)
+      for (const p of partes) {
+        const u = Math.min(1, t / p.voa)
+        // no ar: pra frente e num arco; depois de pousar, escorrega um pouco
+        const anda = 1 - Math.pow(1 - u, 1.6)
+        const escorrega = 0.12 * s * suave(Math.min(1, Math.max(0, (t - p.voa) / 0.15)))
+        const meio = p.meio.clone().addScaledVector(rumo, p.longe * anda + escorrega)
+        meio.y = THREE.MathUtils.lerp(p.meio.y, p.deitada, Math.pow(u, 1.6)) + 4 * p.sobe * u * (1 - u)
+        const giro = new THREE.Quaternion().setFromAxisAngle(eixo, p.giro * (1 - Math.pow(1 - u, 1.4)))
+        p.obj.position.copy(p.de).sub(p.meio).applyQuaternion(giro).add(meio)
+        p.obj.quaternion.copy(giro).multiply(p.giroDe)
+        p.obj.updateMatrixWorld(true)
+        p.plano.copy(p.local).applyMatrix4(p.obj.matrixWorld)
+      }
       const opacidade = t < 0.72 ? 1 : 1 - (t - 0.72) / 0.28
       sumirCima(opacidade)
       sumirBaixo(opacidade)

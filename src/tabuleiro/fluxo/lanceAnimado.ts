@@ -23,7 +23,7 @@ import { arremessarKunais } from '../combate/kunaiArremessada'
 import { casaDoRecuo, usarACeifadora } from '../combate/ceifadora'
 import { alcanceDoNunchaku, empunharONunchaku } from '../combate/nunchaku'
 import { alcanceDasTonfas, girarAsTonfas } from '../combate/tonfas'
-import { alcanceDaFoice, ceifarComAFoice } from '../combate/foice'
+import { ceifarComAFoice } from '../combate/foice'
 import { paradaDosMartelos, temOsMartelos, usarOsMartelos } from '../combate/martelosDoJuizo'
 import { abrirCratera, afundarNaCratera } from '../combate/cratera'
 import { massaDaPeca } from '../sensacao/realismo'
@@ -448,8 +448,9 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       const habilidadeDeLonge = habilidade ? HABILIDADES[habilidade].alcance === 'aDistancia' : false
       // a kunai do peão também é de longe: arremessada (pedido do usuário, 29/11); a Ceifadora também (12/12): ele gira no
       // lugar e a foice vai até a peça na ponta da corrente
-      // as tonfas da rainha e a foice do bispo são de perto (pedido do usuário, 14/12): vão até a peça
-      const armaDePerto = (tipoAtacante === 'q' && armaNoGolpe === 'tonfa') || (tipoAtacante === 'b' && armaNoGolpe === 'foice')
+      // as tonfas da rainha são de perto (pedido do usuário, 14/12): vão até a peça. A foice do bispo também ia, e passou a
+      // ser de longe (15/12: os cortes de vento)
+      const armaDePerto = tipoAtacante === 'q' && armaNoGolpe === 'tonfa'
       const deLonge = habilidade ? habilidadeDeLonge : ehRPG && armaNoGolpe !== 'nenhuma' && !armaDePerto && (['b', 'q', 'k'].includes(tipoAtacante) || (tipoAtacante === 'p' && (armaNoGolpe === 'kunai' || armaNoGolpe === 'ceifadora')))
       // a Ceifadora com as casas de trás do peão livres: um sorteio (pelo lance, igual em todo aparelho) o faz recuar até
       // duas casas e usar de lá, de longe (pedido do usuário, 12/12: a captura do peão é sempre na vizinha); senão, dali
@@ -468,7 +469,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       const comNunchaku = tipoAtacante === 'p' && ehRPG && armaNoGolpe === 'nunchaku' && !habilidade
       // as tonfas (combate/tonfas.ts): a rainha vai até a peça girando as duas
       const comTonfas = tipoAtacante === 'q' && ehRPG && armaNoGolpe === 'tonfa' && !habilidade
-      // a Foice do Ossário (combate/foice.ts): o bispo para um pouco além do alcance da lâmina e chega girando
+      // a Foice dos Caminhos (combate/foice.ts): o bispo corta de onde está e os cortes de vento voam até a peça
       const comFoice = tipoAtacante === 'b' && ehRPG && armaNoGolpe === 'foice' && !habilidade
       const comEfeitoProprio =
         ['marreta', 'machado', 'maca', 'martelos', 'cetro', 'lua'].includes(armaNoGolpe) || (armaNoGolpe === 'ceifadora' && !habilidade) || comFoice || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || habilidade === 'coliseu' || comLanca
@@ -481,7 +482,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // a luta, do jeito de sempre: na hora, ou com a arena já aberta (as peças ficam onde estão, só o resto some)
       const lutar = () => {
         sensacao.comecarLuta(
-          areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao' || (armaNoGolpe === 'ceifadora' && !habilidade), recuo: recuoDaCeifadora, giro: armaNoGolpe === 'ceifadora' && !habilidade ? 0.85 : undefined, martelos: comMartelos, parada: paradaDoCavalo ?? (comMartelos ? paradaDosMartelos(atacante, vitima) : undefined) ?? (comNunchaku ? alcanceDoNunchaku(atacante, vitima) : undefined) ?? (comTonfas ? alcanceDasTonfas(atacante, vitima) : undefined) ?? (comFoice ? alcanceDaFoice(atacante, vitima) : undefined) ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', coliseu: habilidade === 'coliseu', salto: lutaDeMaos }),
+          areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao' || (armaNoGolpe === 'ceifadora' && !habilidade) || comFoice, recuo: recuoDaCeifadora, giro: armaNoGolpe === 'ceifadora' && !habilidade ? 0.85 : undefined, martelos: comMartelos, parada: paradaDoCavalo ?? (comMartelos ? paradaDosMartelos(atacante, vitima) : undefined) ?? (comNunchaku ? alcanceDoNunchaku(atacante, vitima) : undefined) ?? (comTonfas ? alcanceDasTonfas(atacante, vitima) : undefined) ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', coliseu: habilidade === 'coliseu', salto: lutaDeMaos }),
           peso,
           tomDaTroca(andamento.capturasSeguidas),
         )
@@ -942,9 +943,10 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           return true
         }
 
-        /** A Foice do Ossário do bispo (combate/foice.ts, pedido do usuário, 14/12): ele vai até a peça, ergue a foice, gira
-         * uma volta inteira com ela atravessada e a lâmina passa pela cintura da peça, que cai cortada ao meio. O lance
-         * segue com a peça fora e a foice de volta na mão. False se ele não a tem. */
+        /** A Foice dos Caminhos do bispo (combate/foice.ts, pedido do usuário, 14/12; de longe desde 15/12): ele vira pra
+         * peça e, de onde está, cada golpe solta um corte de vento que voa até ela. O primeiro acerta a perna direita, o
+         * segundo o ombro; o terceiro, depois de dois giros por cima da cabeça, corta a peça em diagonal e o vento joga as
+         * duas partes longe. O lance segue com a peça fora e a foice de volta na mão esquerda. False se ele não a tem. */
         const ceifarComFoice = () => {
           if (atacante.userData.arma !== 'foice') return false
           const cor = materiaisPorFaccao[corAtacante].brilho.color
@@ -957,25 +959,36 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
             }
           }
           virarSuave(vitima, rumoEntre(posVitima, atacante.position), 450)
-          chegarPerto(alcanceDaFoice(atacante, vitima), () => {
+          virarRPG(atacante, rumoEntre(atacante.position, posVitima), () => {
             if (!vigente()) return
             pararRPG(atacante)
-            const direcaoDoCorte = { x: posVitima.x - atacante.position.x, z: posVitima.z - atacante.position.z }
+            const vs = vitima.scale.x
             const usou = ceifarComAFoice(atacante, vitima, scene, cor, vigente, {
               aoErguer: (ponta) => {
                 tocarSom('foice:ergue')
                 tocarSom('anime:brilho')
                 faisca(scene, ponta, cor, 0.34 * atacante.scale.x, 320)
               },
-              aoGirar: () => tocarSom('foice:gira'),
-              aoCortar: (ponto) => {
+              aoSoltar: (numero) => {
+                tocarSom('foice:vento', 0, numero === 2 ? 0.8 : 1 + 0.08 * numero)
+                if (numero === 2) sensacao.socoNaCamera(1.6, 220)
+              },
+              aoGirar: (volta) => tocarSom('foice:gira', 0, 1 + 0.12 * volta),
+              aoAcertar: (numero, ponto, rumo) => {
+                tocarSom('foice:acerta', 0, numero === 0 ? 1 : 1.1)
+                faisca(scene, ponto, 0xffffff, 0.34 * vs, 200)
+                anelDeImpacto(scene, ponto, rumo, cor, 0.26 * vs, 220)
+                estouroDeRiscos(scene, ponto, 10, 0.14 * vs, cor)
+                impacto(0.35, false, true)
+              },
+              aoGolpeFinal: (plano, rumo) => {
                 tocarSom('foice:corta')
-                faisca(scene, ponto, 0xffffff, 0.5 * vitima.scale.x, 220)
-                anelDeImpacto(scene, ponto, new THREE.Vector3(0, 1, 0), cor, 0.36 * vitima.scale.x, 260)
-                estouroDeRiscos(scene, ponto, 12, 0.18 * vitima.scale.x, cor)
-                sensacao.linhasDeFoco(ponto, 280)
+                faisca(scene, plano.ponto, 0xffffff, 0.55 * vs, 240)
+                anelDeImpacto(scene, plano.ponto, rumo, cor, 0.42 * vs, 280)
+                estouroDeRiscos(scene, plano.ponto, 16, 0.22 * vs, cor)
+                sensacao.linhasDeFoco(plano.ponto, 300)
                 depoisDoCongelamento(impacto(1, false), () => {
-                  if (vigente()) cortarAoMeio(scene, vitima, direcaoDoCorte, umaParte, { normal: new THREE.Vector3(0, 1, 0), ponto })
+                  if (vigente()) cortarAoMeio(scene, vitima, { x: rumo.x, z: rumo.z }, umaParte, { ...plano, voo: rumo.clone().multiplyScalar(1.2) })
                 })
                 comemorarAliadas()
               },

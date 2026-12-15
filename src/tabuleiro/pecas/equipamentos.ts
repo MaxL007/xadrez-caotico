@@ -9,7 +9,7 @@ import { CAPA_NAS_COSTAS, fundoDoTalabarte, geometriaDaPresilha, geometriaDoTala
 import { CABO as CABO_DA_CEIFADORA, ceifadoraSozinha, elosEmEspiral, geometriaDoElo, pecasDaCeifadora, pecasDoAro } from './ceifadora'
 import { BASTAO as BASTAO_DO_NUNCHAKU, LADO_A_LADO, nunchakuSozinho, pecasDoNunchakuDobrado } from './nunchaku'
 import { CABO as CABO_DA_TONFA, parDeTonfas, pecasDaTonfa, RAIO as RAIO_DA_TONFA } from './tonfa'
-import { foiceSozinha, pecasDaFoice } from './foiceDoOssario'
+import { foiceSozinha, pecasDaFoice } from './foiceDosCaminhos'
 
 // Armaduras e armas da personalização. Todas as peças têm o mesmo corpo e o mesmo esqueleto do Mixamo, em
 // pose de braços abertos: as medidas abaixo são as desse corpo, no espaço do modelo (frente em +Z, braço
@@ -658,7 +658,7 @@ const CAJADOS: Record<string, (s: 1 | -1, lado: Lado) => Parte[]> = {
       { geo: esfera(0.017), papel: 'brilho', osso, pos: [s * 0.05, Y_MAO, Z_CAJADO] },
     ]
   },
-  // a Foice do Ossário do bispo (pedido do usuário, 14/12, da imagem dele; pecas/foiceDoOssario.ts): o cabo pelo punho, a
+  // a Foice dos Caminhos do bispo (pedido do usuário, 14/12, da imagem dele; pecas/foiceDosCaminhos.ts): o cabo pelo punho, a
   // cabeça do lado do corpo (em cima, com o braço caído) e a lâmina pra frente
   foice: (s, lado) => pecasNaMatriz(pecasDaFoice(), matrizDaFoice(s), `${lado}ForeArm`, 'naMao'),
 }
@@ -1591,7 +1591,7 @@ export function equipamentoSozinho(tipo: string, parte: string, opcao: string, m
     else if (tipo === 'p' && opcao === 'nunchaku') return nunchakuSozinho(materiais)
     // as tonfas: o par, como na imagem
     else if (tipo === 'q' && opcao === 'tonfa') return parDeTonfas(materiais)
-    // a Foice do Ossário: deitada como na imagem, a lâmina à vista
+    // a Foice dos Caminhos: deitada como na imagem, a lâmina à vista
     else if (tipo === 'b' && opcao === 'foice') return foiceSozinha(materiais)
     // o livro de magia: meio aberto, a capa e as páginas à vista
     else if (tipo === 'b' && opcao === 'livro') return livroSozinho(materiais)

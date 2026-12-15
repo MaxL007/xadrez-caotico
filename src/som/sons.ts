@@ -682,26 +682,41 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sino(s, 1100, 0.4, 0.035, 0.09)
     return 0.75
   },
-  // a Foice do Ossário (pedido do usuário, 14/12): erguida, o aço grande raspando e um sino grave, sombrio
+  // a Foice dos Caminhos (pedido do usuário, 14/12; os cortes de vento, 15/12): erguida, o aço grande raspando e um sino
+  // grave, sombrio
   'foice:ergue': (s) => {
     sopro(s, { ataque: 0.08, dur: 0.4, vol: 0.14, freq: 600, ate: 2200, q: 2 })
     sino(s, 220, 1.2, 0.05, 0.1)
     sino(s, 330, 1, 0.03, 0.12)
     return 1.2
   },
-  // o giro: o vento longo e grave da lâmina dando a volta
+  // cada volta do giro por cima da cabeça: o vento longo e grave da lâmina dando a volta
   'foice:gira': (s) => {
     sopro(s, { ataque: 0.12, dur: 0.38, vol: 0.24, freq: 260, ate: 1300, q: 1.3 })
     sopro(s, { inicio: 0.1, ataque: 0.06, dur: 0.26, vol: 0.08, freq: 3800, q: 5 })
     return 0.5
   },
-  // a lâmina passando pela cintura: o chiado do corte e o anel do aço
+  // o corte de vento maior atravessando a peça: o chiado do corte e o anel do aço
   'foice:corta': (s) => {
     sopro(s, { ataque: 0.01, dur: 0.12, vol: 0.26, freq: 2000, ate: 6400, q: 2 })
     pancada(s, 140, 50, 0.24, 0.5, 0.05)
     sopro(s, { inicio: 0.05, ataque: 0.005, dur: 0.36, vol: 0.18, freq: 3400, ate: 400, q: 4 })
     sino(s, 880, 0.8, 0.045, 0.05)
     return 0.9
+  },
+  // o golpe soltando o corte de vento: o assobio da lâmina subindo e o chiado do vento indo embora, com um fio de aço
+  'foice:vento': (s) => {
+    sopro(s, { ataque: 0.04, dur: 0.14, vol: 0.24, freq: 500, ate: 3200, q: 1.4 })
+    sopro(s, { inicio: 0.08, ataque: 0.02, dur: 0.42, vol: 0.15, freq: 5200, ate: 1600, q: 3 })
+    tom(s, { freq: 1500, ate: 1100, ataque: 0.01, dur: 0.18, vol: 0.02, inicio: 0.08 })
+    return 0.6
+  },
+  // o corte de vento acertando a peça: o estalo do ar cortando e a pancada surda
+  'foice:acerta': (s) => {
+    sopro(s, { ataque: 0.005, dur: 0.08, vol: 0.26, freq: 2600, ate: 7000, q: 2 })
+    pancada(s, 160, 70, 0.16, 0.4, 0.02)
+    sopro(s, { inicio: 0.03, ataque: 0.01, dur: 0.25, vol: 0.12, freq: 3000, ate: 900, q: 2.5 })
+    return 0.4
   },
   'golpe:p': (s) => {
     sopro(s, { ataque: 0.05, dur: 0.1, vol: 0.2, freq: 900, ate: 3600, q: 1.2 })

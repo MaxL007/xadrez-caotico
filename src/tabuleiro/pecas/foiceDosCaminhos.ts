@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { MateriaisDaPeca } from './equipamentos'
 
-// A Foice do Ossário do bispo (pedido do usuário, 14/12, da imagem dele): o cabo comprido de madeira, meio torto, com as
+// A Foice dos Caminhos do bispo (pedido do usuário, 14/12, da imagem dele; o nome é de 15/12): o cabo comprido de madeira, meio torto, com as
 // amarras perto da cabeça e no pé; a cabeça de osso, com os chifres pra trás; e a lâmina comprida e estreita, saindo
 // da cabeça e curvando de volta pro lado do cabo, com o fio do lado de dentro. A forma é a da imagem; as cores são os
 // papéis da peça (toda arma segue as cores da peça): o cabo na palha (a madeira), as amarras no detalhe, a cabeça na
