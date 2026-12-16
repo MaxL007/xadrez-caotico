@@ -441,6 +441,9 @@ momentos com a análise.
   (`ouvirSons`, em sons.ts) e cada trecho é tocado de novo num OfflineAudioContext (`somDoTrecho`), com o mar e os
   graves do ambiente abafados por baixo (`app/propaganda/somDoVideo.ts`, só no desenvolvimento). O endereço da tela
   final é o do site publicado (`__enderecoDoVideo`). Sai também uma folha com um quadro por segundo, pra conferir.
+  No CI, um formato inteiro leva uns 36 min (o job tem 40), e o custo é desenhar as peças, não os pixels: o deitado em
+  720 foi mais lento que o em pé em 1080. Pra caber, grava-se em partes (`TOMADAS` e `PARTE`, cada uma numa execução,
+  em paralelo) e o ffmpeg junta sem codificar de novo (`-f concat -c copy`).
 
 ## Personalização das peças
 
