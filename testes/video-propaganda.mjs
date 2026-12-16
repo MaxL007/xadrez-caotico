@@ -9,6 +9,7 @@
 //   FORMATO=deitado|os-dois EM_720=1 IDIOMA=en ...         # os outros cortes
 //   ANCORAS='{"trovao":3438,...}'                         # sem o ensaio (os tempos das capturas já medidos)
 //   IMPRIMIR=1 ...                                        # também no log, em base64 (o CI não guarda os arquivos)
+//   TOMADAS=trovao,xadrez PARTE=a ...                     # só essas tomadas (o vídeo em partes, pra caber no CI)
 import { createRequire } from 'module'
 import { spawn, spawnSync } from 'child_process'
 import fs from 'fs'
@@ -28,6 +29,8 @@ const IDIOMA = process.env.IDIOMA ?? 'pt-BR'
 const IMPRIMIR = process.env.IMPRIMIR === '1'
 const ANCORAS = process.env.ANCORAS ? JSON.parse(process.env.ANCORAS) : null
 const ENDERECO = process.env.ENDERECO ?? 'maxl007.github.io/xadrez-caotico'
+const TOMADAS = process.env.TOMADAS ? process.env.TOMADAS.split(',') : null
+const PARTE = process.env.PARTE ? `-parte-${process.env.PARTE}` : ''
 const NOME_DO_BOTAO = { 'em-pe': 'Em pé (9:16)', deitado: 'Deitado (16:9)', 'os-dois': 'Os dois' }
 const NOME_DO_IDIOMA = { 'pt-BR': 'Português', en: 'Inglês', es: 'Espanhol' }
 const SUFIXO = { 'pt-BR': 'pt', en: 'en', es: 'es' }
@@ -66,13 +69,14 @@ await page.goto(SITE, { waitUntil: 'load', timeout: 240000 })
 await page.locator('[data-gravar]:not([disabled])').waitFor({ timeout: 300000 })
 console.log(relogio(), 'painel pronto')
 await page.evaluate(
-  ({ endereco, ancoras }) => {
+  ({ endereco, ancoras, tomadas }) => {
     window.__semDesenho = true
     window.__quadroAQuadro = true
     window.__enderecoDoVideo = endereco
     if (ancoras) window.__ancorasDaPropaganda = ancoras
+    if (tomadas) window.__tomadasDaPropaganda = tomadas
   },
-  { endereco: ENDERECO, ancoras: ANCORAS },
+  { endereco: ENDERECO, ancoras: ANCORAS, tomadas: TOMADAS },
 )
 for (let margem = 3000; ; margem *= 2) {
   try {
@@ -98,7 +102,7 @@ async function juntar(id) {
   const f = formatos.get(id)
   if (!f || f.juntado || !f.quadros) return
   f.juntado = true
-  const nome = `xadrez-caotico-${id === 'em-pe' ? '9x16' : '16x9'}-${SUFIXO[IDIOMA]}`
+  const nome = `xadrez-caotico-${id === 'em-pe' ? '9x16' : '16x9'}-${SUFIXO[IDIOMA]}${PARTE}`
   console.log(relogio(), `${id}: ${f.quadros} quadros (${(f.quadros / QUADROS_POR_SEGUNDO).toFixed(1)} s), juntando`)
   const trechos = f.trechos.map((t) => ({ de: t.de, ate: t.de + t.quadros * QUADRO }))
   const wav = path.join(f.pasta, 'som.wav')

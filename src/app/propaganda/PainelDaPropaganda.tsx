@@ -30,6 +30,11 @@ const enderecoDoSite = () =>
   (import.meta.env.DEV ? (window as unknown as { __enderecoDoVideo?: string }).__enderecoDoVideo : undefined) ??
   `${window.location.host}${window.location.pathname}`.replace(/\/$/, '')
 /** Só no desenvolvimento: os tempos das capturas já medidos, pra gravar sem o ensaio (testes/video-propaganda.mjs). */
+/** Só no desenvolvimento: só estas tomadas, pra gravar o vídeo em partes (testes/video-propaganda.mjs, `TOMADAS`). */
+const tomadasDoVideo = (): Tomada[] => {
+  const ids = import.meta.env.DEV ? (window as unknown as { __tomadasDaPropaganda?: string[] }).__tomadasDaPropaganda : undefined
+  return ids ? TOMADAS.filter((tomada) => ids.includes(tomada.id)) : TOMADAS
+}
 const ancorasDadas = (): Map<string, number> | null => {
   const dadas = import.meta.env.DEV ? (window as unknown as { __ancorasDaPropaganda?: Record<string, number> }).__ancorasDaPropaganda : undefined
   return dadas ? new Map(Object.entries(dadas)) : null
@@ -106,6 +111,7 @@ export function PainelDaPropaganda({ controle, idioma }: { controle: () => Contr
     const cancelado = () => canceladoRef.current
     try {
       let ancoras: Map<string, number> | null = ancorasDadas()
+      const tomadas = tomadasDoVideo()
       for (const base of lista) {
         const formato = leve ? emSetecentos(base) : base
         setFormatoNaTela(formato)
@@ -116,9 +122,9 @@ export function PainelDaPropaganda({ controle, idioma }: { controle: () => Contr
         mostrar(gravador.tela)
         ctrl.aoDesenhar((quadro) => gravador.quadro(quadro))
         // o ensaio uma vez só, no primeiro formato: os tempos das capturas são os mesmos nos dois
-        ancoras ??= await ensaiar(ctrl, TOMADAS, (a) => contar(a, base.id), cancelado)
+        ancoras ??= await ensaiar(ctrl, tomadas, (a) => contar(a, base.id), cancelado)
         if (cancelado()) break
-        const feito = await gravar(ctrl, gravador, TOMADAS, ancoras, legendaDa, (a) => contar(a, base.id), cancelado)
+        const feito = await gravar(ctrl, gravador, tomadas, ancoras, legendaDa, (a) => contar(a, base.id), cancelado)
         ctrl.aoDesenhar(null)
         gravador.descartar()
         gravadorRef.current = null
