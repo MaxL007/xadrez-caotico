@@ -1519,9 +1519,16 @@ export function ChessBoard3D() {
               return
             }
             const foco = cena.foco!
-            const { x, z } = squareToPosPeca(foco.casa)
+            // o foco no meio das casas (a fileira inteira centrada na tela, não só a peça da casa)
+            const casas = foco.comemoram?.length ? foco.comemoram : [foco.casa]
+            const meio = new THREE.Vector3(0, 0.75, 0)
+            for (const casa of casas) {
+              const { x, z } = squareToPosPeca(casa)
+              meio.x += x / casas.length
+              meio.z += z / casas.length
+            }
             focoDaPropaganda = true
-            sensacao.focarNaAscensao(new THREE.Vector3(x, 0.75, z))
+            sensacao.focarNaAscensao(meio)
             ;(foco.comemoram ?? []).forEach((casa, i) => {
               const peca = pieceMeshBySquare.get(casa)
               if (peca) animarComemoracao(peca, 350 + i * 160)

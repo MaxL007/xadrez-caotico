@@ -74,7 +74,12 @@ async function foto(nome) {
 }
 
 /** Os momentos de cada tomada (ms depois do começo da janela gravada) em que sai uma foto. */
-const momentosDa = (id, duracao) => (id === 'coliseu' ? [250, 1500, 2800, 3700, 4300, 5300, 6200, duracao - 150] : [200, duracao / 2, duracao - 150])
+const MOMENTOS = {
+  coliseu: (duracao) => [250, 1500, 2800, 3700, 4300, 5000, 5600, 6600, duracao - 150],
+  retalhamento: (duracao) => [200, 800, 1500, 2200, 2700, duracao - 150],
+  foice: (duracao) => [200, 1000, 1800, 2500, duracao - 150],
+}
+const momentosDa = (id, duracao) => (MOMENTOS[id] ?? ((d) => [200, d / 2, d - 150]))(duracao)
 
 const tiradas = new Set()
 let ultimaEtapa = ''

@@ -4,7 +4,7 @@ import type { Square } from 'chess.js'
 export type Vestimenta = Record<string, Record<string, string>>
 
 /** Uma cena do vídeo, no tabuleiro de verdade. Com `lance`, a peça joga (a captura com a arma ou a habilidade dela);
- * com `foco`, a câmera fecha numa peça e as outras comemoram; sem os dois, a tela inicial com a volta lenta. */
+ * com `foco`, a câmera fecha nas peças que comemoram (no meio delas; sem elas, na da casa); sem os dois, a tela inicial com a volta lenta. */
 export interface CenaDaPropaganda {
   /** A posição antes da cena, com as brancas na vez: os lances desde o início ('' é a de início) ou, com `fen`, a
    * posição montada. */

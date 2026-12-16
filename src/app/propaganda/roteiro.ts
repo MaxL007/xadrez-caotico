@@ -10,7 +10,7 @@ import type { CenaDaPropaganda, Vestimenta } from './tipos'
 // - nenhum nome de outro jogo, anime ou pessoa: as habilidades aparecem com os nomes do nosso jogo;
 // - no fim (pedido do usuário, 16/12: o vídeo termina com a torre puxando as colunas e elas caindo no tabuleiro), o
 //   Coliseu inteiro na parte das correntes e, por cima da poeira, a tela final: a logo, o nome, "Jogue grátis" e o
-//   endereço. Uns 27 s no todo (o App Store e os anúncios pedem até 30).
+//   endereço. Uns 28 s no todo (o App Store e os anúncios pedem até 30).
 
 /** Uma tomada: a cena no tabuleiro e o pedaço dela que entra no vídeo. */
 export interface Tomada {
@@ -71,29 +71,33 @@ export const TOMADAS: Tomada[] = [
     legenda: 'xadrez',
   },
   {
+    // sem o nome embaixo: em inglês, o nome do Puxão é o de uma técnica de anime, e o vídeo não leva nome de outros.
+    // A pancada vem uns 2,2 s depois do lance começar: a janela não passa do começo dele
     id: 'puxao',
     cena: { pgn: '1. e4 e5 2. Qh5 a6', lance: { de: 'h5', para: 'e5', habilidade: 'puxao' }, lado: -30, vestir: vestir('q', { golpe: 'puxao' }) },
-    janela: { ancora: 'impacto', de: 2500, ate: 800 },
+    janela: { ancora: 'impacto', de: 2100, ate: 800 },
     legenda: 'habilidades',
-    nome: 'personalizacao.opcao.puxao',
   },
   {
-    // a arma sozinha, sem habilidade: os cortes de vento da foice
+    // a arma sozinha, sem habilidade: os cortes de vento da foice, na peça da casa vizinha (de mais longe, a câmera
+    // abria tanto que os cortes mal apareciam)
     id: 'foice',
-    cena: { pgn: '1. e4 e5 2. Bc4 d6', lance: { de: 'c4', para: 'f7', habilidade: 'normal' }, lado: -30, vestir: vestir('b', { arma: 'foice' }) },
+    cena: { pgn: '1. e4 e5 2. Bc4 d5', lance: { de: 'c4', para: 'd5', habilidade: 'normal' }, lado: -30, vestir: vestir('b', { arma: 'foice' }) },
     janela: { ancora: 'impacto', de: 2200, ate: 800 },
     legenda: 'armas',
     nome: 'personalizacao.opcao.foice',
   },
   {
-    id: 'espiral',
-    cena: { pgn: '1. e4 Nc6 2. d4 a6 3. d5 a5', lance: { de: 'd5', para: 'c6', habilidade: 'espiral' }, lado: -35, vestir: vestir('p', { golpe: 'espiral' }) },
-    janela: { ancora: 'impacto', de: 2300, ate: 700 },
+    // o iaido do peão de katana: a postura, o "ma", o saque e os cortes. (O Espiral ficava longe: a câmera inclui o alto
+    // do salto, e as peças saíam pequenas)
+    id: 'retalhamento',
+    cena: { pgn: '1. e4 d5', lance: { de: 'e4', para: 'd5', habilidade: 'retalhamento' }, lado: -35, vestir: vestir('p', { golpe: 'retalhamento' }) },
+    janela: { ancora: 'impacto', de: 2600, ate: 800 },
     legenda: 'anime',
-    nome: 'personalizacao.opcao.espiral',
+    nome: 'personalizacao.opcao.retalhamento',
   },
   {
-    // as peças vestidas de perto, comemorando: a rainha no meio, vista de frente (a câmera do lado das pretas)
+    // as peças vestidas de perto, comemorando, vistas de frente (a câmera do lado das pretas, no meio da fileira)
     id: 'equipamentos',
     cena: { pgn: '', fen: 'k7/8/8/8/2BQKN2/8/8/8 w - - 0 1', foco: { casa: 'd4', comemoram: ['d4', 'e4', 'c4', 'f4'] }, lado: 180, vestir: { w: BRANCAS, b: PRETAS } },
     janela: { ancora: 'inicio', de: 700, ate: 3300 },
@@ -108,13 +112,14 @@ export const TOMADAS: Tomada[] = [
   },
   {
     // o fim: a torre agarra as correntes, puxa quatro vezes, as colunas tombam em cima da peça, e a tela final entra por
-    // cima da poeira (no Coliseu, as colunas caem 780 ms depois do último puxão, e os puxões começam uns 4 s antes)
+    // cima da poeira (no Coliseu, as colunas caem 780 ms depois do último puxão, e os puxões começam uns 4 s antes). A
+    // queda fica 1,2 s à vista antes da tela final, que dura uns 2,3 s
     id: 'coliseu',
     cena: { pgn: '1. a4 h5 2. a5 h4 3. a6 bxa6', lance: { de: 'a1', para: 'a6', habilidade: 'coliseu' }, lado: -60, vestir: vestir('r', { golpe: 'coliseu' }) },
-    janela: { ancora: 'impacto', de: 4100, ate: 3000 },
+    janela: { ancora: 'impacto', de: 4100, ate: 3500 },
     legenda: 'arena',
     nome: 'personalizacao.opcao.coliseu',
-    telaFinal: 4800,
+    telaFinal: 5300,
   },
 ]
 
