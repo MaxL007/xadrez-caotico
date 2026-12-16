@@ -10,7 +10,7 @@ import type { CenaDaPropaganda, Vestimenta } from './tipos'
 // - nenhum nome de outro jogo, anime ou pessoa: as habilidades aparecem com os nomes do nosso jogo;
 // - no fim (pedido do usuário, 16/12: o vídeo termina com a torre puxando as colunas e elas caindo no tabuleiro), o
 //   Coliseu inteiro na parte das correntes e, por cima da poeira, a tela final: a logo, o nome, "Jogue grátis" e o
-//   endereço. Uns 28 s no todo (o App Store e os anúncios pedem até 30).
+//   endereço. Uns 27 s no todo (o App Store e os anúncios pedem até 30).
 
 /** Uma tomada: a cena no tabuleiro e o pedaço dela que entra no vídeo. */
 export interface Tomada {
@@ -88,11 +88,11 @@ export const TOMADAS: Tomada[] = [
     nome: 'personalizacao.opcao.foice',
   },
   {
-    // o iaido do peão de katana: a postura, o "ma", o saque e os cortes. (O Espiral ficava longe: a câmera inclui o alto
-    // do salto, e as peças saíam pequenas)
+    // o peão de katana chegando na peça e os cortes, de perto (a postura do iaido, antes, fica com a câmera de longe). O
+    // Espiral ficava longe: a câmera inclui o alto do salto, e as peças saíam pequenas
     id: 'retalhamento',
     cena: { pgn: '1. e4 d5', lance: { de: 'e4', para: 'd5', habilidade: 'retalhamento' }, lado: -35, vestir: vestir('p', { golpe: 'retalhamento' }) },
-    janela: { ancora: 'impacto', de: 2600, ate: 800 },
+    janela: { ancora: 'impacto', de: 1600, ate: 900 },
     legenda: 'anime',
     nome: 'personalizacao.opcao.retalhamento',
   },

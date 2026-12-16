@@ -1483,6 +1483,16 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sopro(s, { ataque: 0.55, dur: 0.7, vol: 0.06, freq: 1100, ate: 700, q: 1.2 })
     return 1.4
   },
+  // a tela final do vídeo de propaganda: as duas batidas e as trompas do começo da partida, sem o tema (que passaria
+  // do fim do vídeo)
+  'propaganda:fim': (s) => {
+    taiko(s, 0.5)
+    taiko(s, 0.38, 0.24)
+    const afinado = { ...s, v: 1 }
+    trompa(afinado, RE4 / 2, 1.3, 0.1, 0.42)
+    trompa(afinado, LA3, 1.3, 0.08, 0.42)
+    return 1.8
+  },
   // o começo da partida: as duas batidas e o tema inteiro, como o usuário o fez, entrando por baixo delas
   inicio: (s) => {
     taiko(s, 0.45)
@@ -1643,6 +1653,27 @@ export function definirTomDosGolpes(tom: number) {
 /** Só nos testes: o ambiente está abafado, e em que tom estão os golpes. */
 export const estadoDoClimaDoSom = () => ({ abafado: abafamentos.size > 0, tomDosGolpes })
 
+/** Um som que o jogo pediu, anotado pro vídeo de propaganda gravado quadro a quadro (`somDoTrecho`). */
+export interface EventoDeSom {
+  /** performance.now() do pedido. */
+  quando: number
+  tipo: 'som' | 'passos' | 'passo'
+  /** O nome do som, ou o tipo da peça nos passos. */
+  nome: string
+  atraso: number
+  tom: number
+  duracao: number
+  correndo: boolean
+}
+let ouvinteDeSons: ((evento: EventoDeSom) => void) | null = null
+/** Anota cada som pedido (o vídeo de propaganda gravado quadro a quadro); null para de anotar. */
+export function ouvirSons(ouvinte: ((evento: EventoDeSom) => void) | null) {
+  ouvinteDeSons = ouvinte
+}
+function anotar(tipo: EventoDeSom['tipo'], nome: string, atraso: number, tom: number, duracao = 0, correndo = false) {
+  if (ouvinteDeSons && somLigado) ouvinteDeSons({ quando: performance.now(), tipo, nome, atraso, tom, duracao, correndo })
+}
+
 function saidaAoVivo(atraso = 0, destino: GainNode | null = efeitos, tom = 1): Saida | null {
   if (!contexto || !destino || !somLigado || contexto.state !== 'running') return null
   return { ctx: contexto, destino, t: contexto.currentTime + FOLGA_DE_AGENDA_S + atraso, v: (1 + (Math.random() - 0.5) * 0.07) * tom }
@@ -1650,6 +1681,7 @@ function saidaAoVivo(atraso = 0, destino: GainNode | null = efeitos, tom = 1): S
 
 /** Toca um som; `tom` muda a altura (1 = a de sempre). Durante uma captura, os efeitos saem no tom das trocas. */
 export function tocarSom(nome: string, atraso = 0, tom = 1) {
+  anotar('som', nome, atraso, tom * tomDosGolpes)
   const s = saidaAoVivo(atraso, efeitos, tom * tomDosGolpes)
   const som = SONS[nome]
   if (!s || !som) return
@@ -1659,6 +1691,7 @@ export function tocarSom(nome: string, atraso = 0, tom = 1) {
 
 /** Os passos de uma caminhada de `duracao` segundos; correndo, o ritmo aperta. */
 export function tocarPassos(tipo: string, duracao: number, correndo = false) {
+  anotar('passos', tipo, 0, 1, duracao, correndo)
   const passo = PASSOS[tipo]
   const s = saidaAoVivo(0, passos)
   if (!passo || !s) return
@@ -1670,6 +1703,7 @@ export function tocarPassos(tipo: string, duracao: number, correndo = false) {
 
 /** Um passo só, agora: a peça avisa quando o pé encosta no chão, então o som cai junto do passo que se vê. */
 export function tocarUmPasso(tipo: string, correndo = false) {
+  anotar('passo', tipo, 0, 1, 0, correndo)
   const passo = PASSOS[tipo]
   const s = saidaAoVivo(0, passos)
   if (!passo || !s) return
@@ -1847,6 +1881,65 @@ function iniciarAmbiente(ctx: AudioContext, destino: GainNode): () => void {
       retorno.disconnect()
     }, 800)
   }
+}
+
+/** Toca de novo um som anotado, em `s`. */
+function tocarDeNovo(evento: EventoDeSom, s: Saida) {
+  if (evento.tipo === 'som') {
+    SONS[evento.nome]?.(s)
+    return
+  }
+  const passo = PASSOS[evento.nome]
+  if (!passo) return
+  if (evento.tipo === 'passo') {
+    passo({ ...s, v: (evento.correndo ? 1.08 : 1) + (Math.random() - 0.5) * 0.09 }, 0)
+    return
+  }
+  const ritmo = (RITMO_PASSOS[evento.nome] ?? 0.32) * (evento.correndo ? 0.72 : 1)
+  const quantos = Math.max(1, Math.round(evento.duracao / ritmo))
+  for (let i = 0; i < quantos; i++) passo({ ...s, t: s.t + i * ritmo + (Math.random() - 0.5) * 0.012, v: 1 + (Math.random() - 0.5) * 0.09 }, i)
+}
+
+/** Quanto antes do trecho os sons ainda entram (com o que sobra deles): o mais longo, a multidão do Coliseu. */
+const ANTES_DO_TRECHO_S = 12
+
+/**
+ * O som de um trecho do vídeo de propaganda gravado quadro a quadro (sem placa de vídeo, cada quadro leva mais que o
+ * tempo dele, e o som ao vivo sairia descolado): os sons anotados (`ouvirSons`) tocados de novo num contexto fora do
+ * tempo, com a mesma cadeia de saída e o volume de agora, de `de` a `ate` (performance.now). Por baixo, o mar e os
+ * graves do ambiente, abafados como na luta (sem as notas soltas do koto, sorteadas).
+ */
+export async function somDoTrecho(eventos: EventoDeSom[], de: number, ate: number, taxa = 48000): Promise<AudioBuffer> {
+  const duracao = ANTES_DO_TRECHO_S + Math.max(0, ate - de) / 1000
+  const ctx = new OfflineAudioContext(2, Math.ceil(duracao * taxa), taxa)
+  const cadeia = cadeiaDeSaida(ctx, somLigado ? volumeGeral : 0, volumes)
+  if (ambienteLigado) {
+    cadeia.trilha.gain.value *= AMBIENTE_ABAFADO
+    fundoDoMar(ctx, cadeia.trilha).start(0)
+    for (const freq of [73.4, 110]) {
+      const osc = ctx.createOscillator()
+      osc.frequency.value = freq
+      const g = ctx.createGain()
+      g.gain.value = freq < 100 ? 0.06 : 0.025
+      osc.connect(g).connect(cadeia.trilha)
+      osc.start(0)
+    }
+    const ondas = new Set<AudioScheduledSourceNode>()
+    for (let t = 0.5 + Math.random() * 3; t < duracao; t += INTERVALO_DAS_ONDAS[0] + Math.random() * (INTERVALO_DAS_ONDAS[1] - INTERVALO_DAS_ONDAS[0])) {
+      ondaDoMar(ctx, cadeia.trilha, t, 0.6 + Math.random() * 0.4, ondas)
+    }
+  }
+  for (const evento of eventos) {
+    const t = ANTES_DO_TRECHO_S + (evento.quando - de) / 1000 + FOLGA_DE_AGENDA_S + evento.atraso
+    if (t < 0 || t >= duracao) continue
+    const destino = evento.tipo === 'som' ? cadeia.efeitos : cadeia.passos
+    tocarDeNovo(evento, { ctx, destino, t, v: (1 + (Math.random() - 0.5) * 0.07) * evento.tom })
+  }
+  const tudo = await ctx.startRendering()
+  const inicio = Math.round(ANTES_DO_TRECHO_S * taxa)
+  const trecho = new AudioBuffer({ numberOfChannels: 2, length: Math.max(1, tudo.length - inicio), sampleRate: taxa })
+  for (let canal = 0; canal < 2; canal++) trecho.copyToChannel(tudo.getChannelData(canal).subarray(inicio), canal)
+  return trecho
 }
 
 function atualizarAmbiente() {

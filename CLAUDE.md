@@ -59,7 +59,7 @@ As pastas de `src` são por função:
 - `jogo/` (regras, a máquina, `mestre.ts` com o Stockfish, o livro de aberturas, `rating.ts`, `nivelContraMaquina.ts` e as configurações), `som/sons.ts`,
   `textos/idiomas.ts` (e `maiusculas.ts`) e `app/`
   (`aplicativo.ts`, o jogo instalado como aplicativo: service worker, instalar, versão nova; `registroDeErros.ts`;
-  `modoAvancado.ts`, o que está pronto mas trancado; e utilidades).
+  `modoAvancado.ts`, o que está pronto mas trancado; `propaganda/`, o vídeo de propaganda; e utilidades).
 - `worker/src/index.ts` (rotas), `conta.ts` (senhas e limites), `sala.ts` (Durable Object, o árbitro).
 - A maiúscula vai no começo de cada texto e de cada frase; o resto segue as regras normais (pedido do usuário, 11/12, no
   lugar da maiúscula em toda palavra de 9/12): "Novo jogo", "Criar uma conta", "Metamorfo". `comMaiusculas`
@@ -400,6 +400,47 @@ momentos com a análise.
 - O service worker só é registrado no build de produção (`src/app/aplicativo.ts`). Ao voltar pro aplicativo, ele compara o
   código da tela aberta com o publicado e oferece "Versão nova: atualizar". O botão "Instalar app" aparece quando o
   navegador oferece (Android, computador) e, no iPhone, explica o "Adicionar à Tela de Início".
+
+## Vídeo de propaganda
+
+- Pedido do usuário, 16/12: um vídeo curto no modelo dos anúncios de jogos, em pé (9:16, Reels, TikTok, Shorts) e
+  deitado (16:9, YouTube, Google Play). Quem grava é o próprio jogo, no navegador: `?propaganda` no endereço abre o
+  painel (`app/propaganda/PainelDaPropaganda.tsx`, carregado só nesse modo), com o formato, o idioma das legendas, o
+  "Em 720" (pro aparelho que não desenha o 1080 a tempo) e o Gravar. Os vídeos saem pra baixar (`data-baixar`): MP4
+  quando o navegador grava MP4 (o Chrome), senão WebM. Melhor no computador, com a aba à vista do começo ao fim.
+- O roteiro (`app/propaganda/roteiro.ts`, `TOMADAS`): oito tomadas jogadas no tabuleiro de verdade, cada uma uma
+  posição, um lance e o que as peças vestem (`vestir`: a armadura toda e a arma ou a habilidade de quem ataca). O
+  gancho nos 3 primeiros segundos (o Trovão), o xadrez de verdade, o Puxão, a Foice, o Retalhamento com a katana, as
+  peças vestidas comemorando (`foco`), a Presença e, no fim (pedido do usuário), o Coliseu: a torre puxando as correntes
+  e as colunas caindo, com a tela final por cima (a óticoin girando, o nome, "Jogue grátis" e o endereço do site). Uns
+  27 s, em cortes de 2 a 3 s (o Coliseu, com a tela final, tem 7,6); a tela final entra com as batidas e as trompas do
+  começo da partida (`propaganda:fim`). As legendas (`TEXTOS_DO_VIDEO`, nos três idiomas) ficam fora das faixas que os
+  aplicativos cobrem (no em pé, abaixo dos 14% de cima e acima dos 35% de baixo). Nenhum nome de outro jogo, anime ou
+  pessoa: o Puxão vai sem o nome embaixo, porque em inglês ele é o de uma técnica de anime.
+- Como grava (`app/propaganda/diretor.ts`): o jogo anda no relógio de verdade, então o painel primeiro ensaia cada
+  tomada inteira e mede quando sai o golpe que decide (`ouvirImpactos`, em golpeQuePesa.ts); na gravação, joga de novo e
+  grava só a janela em volta dele (`janela`), com o MediaRecorder pausando entre as tomadas (os cortes). O quadro do
+  vídeo (`gravador.ts`) junta o 3D (com o filtro do quadro de impacto), as linhas de foco, a vinheta, a legenda e a
+  tela final, a 30 por segundo (`captureStream(0)` e `requestFrame`); o som é o do jogo, tirado do fim da cadeia
+  (`somParaGravar`, em sons.ts), com um sopro de volume em cada corte.
+- No modo, a caixa do tabuleiro tem a metade do tamanho do vídeo e o desenho, o dobro dos pixels (`resolucaoDoJogo`), na
+  qualidade alta, no ritmo cheio de quadros o tempo todo (sem o de descanso) e sem passar pro leve sozinho; o "Menos
+  movimento" do sistema não vale, e as Configurações ficam por cima (`CONFIG_DA_PROPAGANDA`, sem salvar). O tabuleiro
+  recebe as cenas pelo `acoesRef.propaganda` (o mesmo caminho da prévia da Loja: `escolhasDaPrevia`,
+  `adversarioDaPrevia`).
+- Mudar uma tomada: a cena, a janela (os ms antes e depois do golpe que decide) e a legenda em `TOMADAS`; a tela final
+  é `telaFinal` (ms depois do começo da tomada). Conferir pelas fotos: `node testes/fotos-propaganda.mjs` (com o site de
+  desenvolvimento no ar; `FORMATO=em-pe`, `deitado` ou `os-dois`) tira fotos de cada tomada em
+  `testes/saidas/propaganda`, com o relógio parado e um quadro desenhado só nos momentos da foto (`momentosDa`). Sem
+  placa de vídeo, o vídeo gravado sai quase sem quadros: as fotos é que valem. No celular não roda; vai por um ramo de
+  teste no CI (com `IMPRIMIR=1`, as fotos saem no log em base64).
+- Sem placa de vídeo, o vídeo de verdade sai quadro a quadro: `node testes/video-propaganda.mjs` (`FORMATO`, `EM_720=1`,
+  `IDIOMA`, `ANCORAS` com os tempos já medidos pra pular o ensaio, `IMPRIMIR=1` pro MP4 sair no log). Com o relógio
+  parado, a cada 32 ms do jogo um quadro é desenhado (`__quadroAQuadro` tira o teto) e vira imagem, e o ffmpeg junta a
+  31,25 por segundo. O som não pode ser o ao vivo (o relógio do som não para): os sons pedidos ficam anotados
+  (`ouvirSons`, em sons.ts) e cada trecho é tocado de novo num OfflineAudioContext (`somDoTrecho`), com o mar e os
+  graves do ambiente abafados por baixo (`app/propaganda/somDoVideo.ts`, só no desenvolvimento). O endereço da tela
+  final é o do site publicado (`__enderecoDoVideo`). Sai também uma folha com um quadro por segundo, pra conferir.
 
 ## Personalização das peças
 

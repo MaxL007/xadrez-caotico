@@ -5,7 +5,11 @@ import { tradutor, type Idioma, type Traduzir } from '../../textos/idiomas'
 import { ensaiar, gravar, type Andamento } from './diretor'
 import { criarGravador, sabeGravar, type Gravador } from './gravador'
 import { emSetecentos, FORMATOS, TEXTOS_DO_VIDEO, TOMADAS, type Formato, type Tomada } from './roteiro'
+import { anotarSonsDoVideo } from './somDoVideo'
 import type { ControleDaPropaganda } from './tipos'
+
+// no desenvolvimento, os sons ficam anotados pro vídeo gravado quadro a quadro (testes/video-propaganda.mjs)
+if (import.meta.env.DEV) anotarSonsDoVideo()
 
 // O painel do vídeo de propaganda (`?propaganda`; pedido do usuário, 16/12): cobre a tela, mostra ao vivo o que está
 // sendo gravado e, no fim, os vídeos pra baixar. É uma ferramenta de quem faz o jogo, então fala só português; as
@@ -20,8 +24,16 @@ interface VideoPronto {
 }
 
 const esperar = (ms: number) => new Promise<void>((pronto) => window.setTimeout(pronto, ms))
-/** O endereço do jogo, sem o `?propaganda` e sem o https://, pra tela final. */
-const enderecoDoSite = () => `${window.location.host}${window.location.pathname}`.replace(/\/$/, '')
+/** O endereço do jogo na tela final, sem o `?propaganda` e sem o https:// (no desenvolvimento, o script que grava o
+ * vídeo põe o do site publicado, `__enderecoDoVideo`). */
+const enderecoDoSite = () =>
+  (import.meta.env.DEV ? (window as unknown as { __enderecoDoVideo?: string }).__enderecoDoVideo : undefined) ??
+  `${window.location.host}${window.location.pathname}`.replace(/\/$/, '')
+/** Só no desenvolvimento: os tempos das capturas já medidos, pra gravar sem o ensaio (testes/video-propaganda.mjs). */
+const ancorasDadas = (): Map<string, number> | null => {
+  const dadas = import.meta.env.DEV ? (window as unknown as { __ancorasDaPropaganda?: Record<string, number> }).__ancorasDaPropaganda : undefined
+  return dadas ? new Map(Object.entries(dadas)) : null
+}
 
 const NOME_DO_FORMATO: Record<Formato['id'], string> = { 'em-pe': 'em pé (9:16)', deitado: 'deitado (16:9)' }
 const IDIOMAS: [Idioma, string][] = [
@@ -93,7 +105,7 @@ export function PainelDaPropaganda({ controle, idioma }: { controle: () => Contr
     const legendaDa = (tomada: Tomada) => ({ texto: textos[tomada.legenda], nome: tomada.nome ? doVideo(tomada.nome) : undefined })
     const cancelado = () => canceladoRef.current
     try {
-      let ancoras: Map<string, number> | null = null
+      let ancoras: Map<string, number> | null = ancorasDadas()
       for (const base of lista) {
         const formato = leve ? emSetecentos(base) : base
         setFormatoNaTela(formato)

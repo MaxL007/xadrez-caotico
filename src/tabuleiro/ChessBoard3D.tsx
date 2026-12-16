@@ -1893,8 +1893,9 @@ export function ChessBoard3D() {
     for (const evento of EVENTOS_DE_TOQUE) window.addEventListener(evento, tocou, { passive: true })
     function tetoDoQuadro(agora: number): number {
       const cheio = QUALIDADES[configRef.current.qualidade].quadrosPorSegundo
-      // o vídeo de propaganda grava no ritmo cheio o tempo todo
-      if (PROPAGANDA) return cheio
+      // o vídeo de propaganda grava no ritmo cheio o tempo todo; gravado quadro a quadro (testes/video-propaganda.mjs,
+      // com o relógio da página parado), desenha a cada chamada
+      if (PROPAGANDA) return import.meta.env.DEV && (window as unknown as { __quadroAQuadro?: boolean }).__quadroAQuadro ? 0 : cheio
       if (andamento.lancesEmAndamento > 0 || cenasSemSimbolos.size > 0 || vista.emTransicao()) ultimoMovimento = agora
       const noMenu = vista.emMenu()
       // na tela inicial, o toque é nos botões, não no tabuleiro

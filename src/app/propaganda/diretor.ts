@@ -1,3 +1,4 @@
+import { tocarSom } from '../../som/sons'
 import { ouvirImpactos } from '../../tabuleiro/sensacao/golpeQuePesa'
 import type { Gravador, Legenda } from './gravador'
 import type { Tomada } from './roteiro'
@@ -118,10 +119,13 @@ export async function gravar(
     gravador.legenda(legendaDa(tomada))
     const comeco = performance.now()
     gravador.telaFinal(tomada.telaFinal !== undefined ? comeco + tomada.telaFinal : null)
+    // a tela final entra com as batidas e as trompas do começo da partida
+    const somDoFim = tomada.telaFinal !== undefined ? window.setTimeout(() => tocarSom('propaganda:fim'), tomada.telaFinal) : undefined
     gravador.continuar()
     gravouAlguma = true
     marcar({ etapa: 'gravando', tomada: i, id: tomada.id, comeco, fim: inicio + ate })
     await esperar(inicio + ate - performance.now())
+    window.clearTimeout(somDoFim)
     await gravador.pausar()
     marcar({ etapa: 'entre' })
     controle.encerrar(false)
