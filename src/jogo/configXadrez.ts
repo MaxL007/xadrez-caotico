@@ -1,3 +1,4 @@
+import { PROPAGANDA } from '../app/propaganda/ativa'
 import { criarRitmoDosQuadros } from '../app/ritmoDosQuadros'
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { useEstadoPersistente } from '../app/estadoPersistente'
@@ -119,7 +120,8 @@ const ouvintesDoLeve = new Set<() => void>()
 
 /** O aparelho não aguentou o padrão: dali em diante, o padrão dele é a qualidade leve. */
 export function passarParaLeveAutomaticamente() {
-  if (leveAutomatico) return
+  // gravando o vídeo de propaganda a qualidade fica a alta, e um engasgo da gravação não muda o padrão do aparelho
+  if (leveAutomatico || PROPAGANDA) return
   leveAutomatico = true
   try {
     localStorage.setItem(CHAVE_DO_LEVE_AUTOMATICO, '1')
@@ -188,13 +190,29 @@ export function desenhoDosPaineis(): { antialias: boolean; resolucao: number } {
   return { antialias: !leve, resolucao: leve ? Math.min(window.devicePixelRatio || 1, 1.35) : Math.min(window.devicePixelRatio || 1, 2) }
 }
 
+/** Gravando o vídeo de propaganda: a qualidade alta, o som todo e todo o movimento, por cima do que a pessoa escolheu
+ * (sem gravar nas configurações dela). */
+const CONFIG_DA_PROPAGANDA: Partial<ConfigXadrez> = {
+  qualidade: 'alta',
+  som: true,
+  volume: 0.8,
+  volumeEfeitos: 1,
+  volumePassos: 1,
+  volumeAmbiente: 1,
+  ambiente: true,
+  menosMovimento: false,
+}
+
 export function useConfigXadrez(): [ConfigXadrez, (mudanca: Partial<ConfigXadrez>) => void] {
   const [salva, setSalva] = useEstadoPersistente<Partial<ConfigXadrez>>('xadrez:config', PADRAO)
   // o que foi salvo antes de uma opção nova existir fica com o padrão dela. A qualidade é diferente: o aparelho grava a
   // configuração inteira na primeira vez, então a alta de antes está gravada até em quem nunca escolheu; só vale a
   // qualidade que a pessoa escolheu
   const leve = useSyncExternalStore(ouvirLeve, leveAutomaticamente)
-  const config = useMemo(() => ({ ...PADRAO, ...salva, ...(salva.qualidadeEscolhida ? {} : { qualidade: leve ? 'baixa' : PADRAO.qualidade }) }), [salva, leve])
+  const config = useMemo(
+    () => ({ ...PADRAO, ...salva, ...(salva.qualidadeEscolhida ? {} : { qualidade: leve ? 'baixa' : PADRAO.qualidade }), ...(PROPAGANDA ? CONFIG_DA_PROPAGANDA : {}) }),
+    [salva, leve],
+  )
   const mudar = useCallback(
     (mudanca: Partial<ConfigXadrez>) => setSalva((atual) => ({ ...atual, ...mudanca, ...(mudanca.qualidade ? { qualidadeEscolhida: true } : {}) })),
     [setSalva],

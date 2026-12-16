@@ -1503,6 +1503,8 @@ let geral: GainNode | null = null
 let efeitos: GainNode | null = null
 let passos: GainNode | null = null
 let trilha: GainNode | null = null
+/** O fim da cadeia, o que vai pro alto-falante: a gravação do vídeo de propaganda tira uma cópia dali. */
+let fimDaCadeia: AudioNode | null = null
 let somLigado = true
 let ambienteLigado = true
 let volumeGeral = 0.6
@@ -1559,7 +1561,7 @@ export function cadeiaDeSaida(ctx: BaseAudioContext, volume: number, porCategori
   const trilhaDaCadeia = ctx.createGain()
   trilhaDaCadeia.gain.value = ganhoDaCategoria.ambiente(porCategoria.ambiente)
   trilhaDaCadeia.connect(geralDaCadeia)
-  return { geral: geralDaCadeia, efeitos: efeitosDaCadeia, passos: passosDaCadeia, trilha: trilhaDaCadeia }
+  return { geral: geralDaCadeia, efeitos: efeitosDaCadeia, passos: passosDaCadeia, trilha: trilhaDaCadeia, fim: reforco }
 }
 
 /** Monta o contexto no primeiro gesto da pessoa: antes disso o navegador recusaria o som. Um limitador
@@ -1572,9 +1574,21 @@ export function destravarSom() {
     efeitos = cadeia.efeitos
     passos = cadeia.passos
     trilha = cadeia.trilha
+    fimDaCadeia = cadeia.fim
   }
   if (contexto.state === 'suspended') void contexto.resume()
   atualizarAmbiente()
+}
+
+/** Uma cópia do som do jogo pra gravar (o vídeo de propaganda), com um volume próprio, o das entradas e saídas dos
+ * cortes. Só depois de destravar o som (o primeiro toque). */
+export function somParaGravar(): { trilha: MediaStreamTrack; volume: GainNode; contexto: AudioContext } | null {
+  if (!contexto || !fimDaCadeia) return null
+  const volume = contexto.createGain()
+  const destino = contexto.createMediaStreamDestination()
+  fimDaCadeia.connect(volume).connect(destino)
+  const [trilhaDoSom] = destino.stream.getAudioTracks()
+  return trilhaDoSom ? { trilha: trilhaDoSom, volume, contexto } : null
 }
 
 export function somDestravado(): boolean {

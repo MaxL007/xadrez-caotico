@@ -13,6 +13,10 @@ interface TelaDeCarregamento {
 const tela = () => (window as unknown as { __carregamento?: TelaDeCarregamento }).__carregamento
 
 let pecasProntas = false
+let avisarQueFicouPronto: () => void = () => {}
+/** A tela inicial pronta de verdade: os modelos e a preparação dos efeitos depois deles (o vídeo de propaganda espera
+ * por isso pra começar). */
+export const jogoPronto = new Promise<void>((pronto) => (avisarQueFicouPronto = pronto))
 
 /** O código do jogo chegou e começou: falta o tabuleiro (o pedaço do 3D, que vem à parte). */
 export function carregandoOTabuleiro() {
@@ -40,5 +44,7 @@ export function pecasCarregadas() {
  * é refeita com as peças de verdade.
  */
 export function efeitosPreparados() {
-  if (pecasProntas) tela()?.pronto()
+  if (!pecasProntas) return
+  tela()?.pronto()
+  avisarQueFicouPronto()
 }

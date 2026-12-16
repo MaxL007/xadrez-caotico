@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { VooDoNocaute } from '../combate/nocaute'
 import { tremerTabuleiro } from '../combate/efeitosDasArmas'
 import { tocarSom } from '../../som/sons'
+import { PROPAGANDA } from '../../app/propaganda/ativa'
 import { congelar } from './relogioDoJogo'
 
 // "O golpe que pesa": a sensação de cada captura acompanha a importância do lance. Tomar um peão é leve, tomar a dama é
@@ -26,7 +27,8 @@ export function definirMenosMovimento(sim: boolean) {
 let pedidoDoSistema: MediaQueryList | null = null
 
 /** Menos movimento: escolhido nas Configurações ou pedido pelo sistema do aparelho. */
-export const menosMovimento = () => menosMovimentoEscolhido || (pedidoDoSistema ??= window.matchMedia('(prefers-reduced-motion: reduce)')).matches
+// no vídeo de propaganda vale todo o movimento, mesmo com o pedido do sistema: o vídeo é pra quem vai assistir depois
+export const menosMovimento = () => menosMovimentoEscolhido || (!PROPAGANDA && (pedidoDoSistema ??= window.matchMedia('(prefers-reduced-motion: reduce)')).matches)
 
 /** O que a cena faz junto com a captura: a câmera, a borda e o ambiente (ver ChessBoard3D). */
 /** O golpe inteiro: os pontos que a câmera tem de mostrar e as peças que lutam. */
@@ -195,7 +197,14 @@ export const tomDaTroca = (seguidas: number) => 2 ** (Math.min(Math.max(seguidas
  * corpo fica congelado: a queda da vítima espera esse tempo (`depoisDoCongelamento`). `tremer` falso quando a arma já
  * tem o tremor dela (a marreta).
  */
+let aoImpacto: (() => void) | null = null
+/** Quem quer saber de cada impacto: o vídeo de propaganda mede onde cai o golpe que decide. */
+export function ouvirImpactos(ouvinte: (() => void) | null) {
+  aoImpacto = ouvinte
+}
+
 export function sentirImpacto(cena: THREE.Object3D, tipoAtacante: string, tipoVitima: string, peso: number, tremer = true, grunhido = true): number {
+  aoImpacto?.()
   const ms = Math.round(40 + 90 * peso)
   congelar(ms)
   if (grunhido) tocarSom(`voz:${tipoAtacante}`)

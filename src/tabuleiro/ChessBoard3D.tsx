@@ -1,6 +1,8 @@
 import { aquecerMestre } from '../jogo/mestre'
 import { carregandoAsPecas, pecasCarregadas } from '../app/carregamento'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { PROPAGANDA } from '../app/propaganda/ativa'
+import type { ControleDaPropaganda, QuadroDaPropaganda } from '../app/propaganda/tipos'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ouvirAvisosTocados } from '../app/notificacoes'
 import { sessaoAtual } from '../dados/servidor'
 import * as THREE from 'three'
@@ -267,6 +269,9 @@ const TEMPO = '(tempo'
 /** As ajudas da vez (ver `atualizarStatusTexto`): os botões Dica e Desfazer e quantas peças estão em perigo. */
 const SEM_AJUDAS = { dica: false, desfazer: false, perigo: 0 }
 
+/** O painel do vídeo de propaganda (`?propaganda`): baixado só com o modo ligado. */
+const PainelDaPropaganda = PROPAGANDA ? lazy(() => import('../app/propaganda/PainelDaPropaganda').then((m) => ({ default: m.PainelDaPropaganda }))) : null
+
 export function ChessBoard3D() {
   const containerRef = useRef<HTMLDivElement>(null)
   const chessRef = useRef(new Chess())
@@ -302,6 +307,8 @@ export function ChessBoard3D() {
     /** O replay (fluxo/replay.ts): a partida terminada, lance a lance, sem salvar nada nem a máquina jogar. */
     assistir: (partida: PartidaParaAssistir) => void
     replay: Replay
+    /** O vídeo de propaganda (app/propaganda): as cenas, o tamanho do desenho e a cópia de cada quadro. */
+    propaganda: ControleDaPropaganda
   } | null>(null)
   // a aula aberta no tabuleiro (null fora delas); o tabuleiro lê a ref nos lances
   const [aula, setAula] = useState<EstadoDaAula | null>(null)
@@ -453,6 +460,9 @@ export function ChessBoard3D() {
   const [corDoJogador, setCorDoJogador] = useState<'w' | 'b'>('w')
   // "o golpe que pesa": a borda escurece na luta (o peso dela, de 0 a 1) e pulsa com o rei de quem joga em xeque
   const [vinhetaDaLuta, setVinhetaDaLuta] = useState<number | null>(null)
+  // o vídeo de propaganda junta a vinheta (que é do React) ao quadro
+  const vinhetaRef = useRef(vinhetaDaLuta)
+  vinhetaRef.current = vinhetaDaLuta
   const [emXeque, setEmXeque] = useState(false)
   useEffect(() => definirMenosMovimento(config.menosMovimento), [config.menosMovimento])
   // no xeque, o vento e a música abaixam
@@ -560,6 +570,12 @@ export function ChessBoard3D() {
     const vigia = criarVigiaDaTela()
     /** Na prévia da Loja, o que as peças vestem (o item no lugar); fora dela, null. */
     let escolhasDaPrevia: Record<string, Record<string, string>> | null = null
+    /** Na prévia, o que as pretas vestem: nada na da Loja; nas cenas do vídeo de propaganda, o que a cena manda. */
+    let adversarioDaPrevia: Record<string, Record<string, string>> | null = null
+    /** O vídeo de propaganda: quem copia cada quadro, o tamanho do desenho (o do vídeo) e a peça em foco. */
+    let desenhoDaPropaganda: ((quadro: QuadroDaPropaganda) => void) | null = null
+    let tamanhoDaPropaganda: { largura: number; altura: number } | null = null
+    let focoDaPropaganda = false
     /** O replay (criado mais abaixo): com uma partida passando, as peças vestem o que vestiam nela. */
     let replay: Replay | null = null
     /** A resolução dinâmica da qualidade baixa (ver medirQuadro): o fator sobre a resolução e a janela de quadros medida. */
@@ -761,7 +777,7 @@ export function ChessBoard3D() {
       const outra = corHumanoRef.current === 'w' ? 'b' : 'w'
       const naTelaInicial = !partidaAtualRef.current && !salaRef.current && !doReplay && !escolhasDaPrevia && !aulaRef.current && !vestimentaDeTeste
       const adversario = escolhasDaPrevia
-        ? {}
+        ? (adversarioDaPrevia ?? {})
         : doReplay
           ? (doReplay[outra] ?? {})
           : naTelaInicial
@@ -1365,6 +1381,9 @@ export function ChessBoard3D() {
     function encerrarPrevia() {
       if (!escolhasDaPrevia) return
       escolhasDaPrevia = null
+      adversarioDaPrevia = null
+      if (focoDaPropaganda) sensacao.soltarFoco()
+      focoDaPropaganda = false
       chessRef.current.reset()
       novoTabuleiro()
       sincronizarPecas(true)
@@ -1443,6 +1462,83 @@ export function ChessBoard3D() {
         }, chega + 150)
       },
       pularPrevia: () => encerrarPrevia(),
+      propaganda: {
+        tamanho(tamanho) {
+          tamanhoDaPropaganda = tamanho
+          // a caixa do tabuleiro com a metade do tamanho do vídeo (o desenho tem o dobro de pixels): fica atrás do painel
+          // do vídeo, que mostra o que é gravado
+          const caixa = tabuleiroRef.current
+          if (caixa) {
+            Object.assign(
+              caixa.style,
+              tamanho ? { inset: 'auto', left: '0px', top: '0px', width: `${tamanho.largura / 2}px`, height: `${tamanho.altura / 2}px` } : { inset: '', left: '', top: '', width: '', height: '' },
+            )
+          }
+          vista.onResize()
+        },
+        aoDesenhar(desenhar) {
+          desenhoDaPropaganda = desenhar
+        },
+        cena(cena, aoComecar, aoTerminar) {
+          replayDaCena.encerrar()
+          if (focoDaPropaganda) sensacao.soltarFoco()
+          focoDaPropaganda = false
+          escolhasDaPrevia = cena.vestir.w
+          adversarioDaPrevia = cena.vestir.b
+          const chess = chessRef.current
+          try {
+            if (cena.fen) chess.load(cena.fen)
+            else if (cena.pgn) chess.loadPgn(cena.pgn)
+            else chess.reset()
+          } catch {
+            chess.reset()
+          }
+          partidaAtualRef.current = null
+          corHumanoRef.current = 'w'
+          selecionadaRef.current = null
+          destinosRef.current = []
+          novoTabuleiro()
+          sincronizarPecas(true)
+          limparDestaques()
+          setHistorico([])
+          const geracao = andamento.geracao
+          if (!cena.lance && !cena.foco) {
+            // a tela inicial, com a volta lenta da câmera
+            vista.irParaVistaDoMenu(true)
+            aoComecar()
+            return
+          }
+          const chega = vista.irParaAcao(THREE.MathUtils.degToRad(cena.lado))
+          window.setTimeout(() => {
+            if (geracao !== andamento.geracao) return
+            if (cena.lance) {
+              aoComecar()
+              executarLanceComAnimacao({ from: cena.lance.de, to: cena.lance.para, habilidade: cena.lance.habilidade }, () => {
+                if (geracao === andamento.geracao) aoTerminar()
+              })
+              return
+            }
+            const foco = cena.foco!
+            const { x, z } = squareToPosPeca(foco.casa)
+            focoDaPropaganda = true
+            sensacao.focarNaAscensao(new THREE.Vector3(x, 0.75, z))
+            ;(foco.comemoram ?? []).forEach((casa, i) => {
+              const peca = pieceMeshBySquare.get(casa)
+              if (peca) animarComemoracao(peca, 350 + i * 160)
+            })
+            aoComecar()
+          }, chega + 150)
+        },
+        encerrar(voltarAoMenu) {
+          if (voltarAoMenu) {
+            encerrarPrevia()
+            return
+          }
+          if (focoDaPropaganda) sensacao.soltarFoco()
+          focoDaPropaganda = false
+          novoTabuleiro()
+        },
+      },
       // o replay: sem partida aberta (nada salvo, a máquina e o relógio parados, o fim sem a taça), com quem jogou
       // embaixo, como na partida
       assistir(partida) {
@@ -1738,6 +1834,8 @@ export function ChessBoard3D() {
 
     /** Resolução que vale agora, pela qualidade escolhida (e, na baixa, o ajuste dinâmico ao aparelho). */
     function resolucaoDoJogo(largura: number, altura: number): number {
+      // gravando o vídeo, o desenho tem o tamanho dele
+      if (tamanhoDaPropaganda) return tamanhoDaPropaganda.largura / largura
       const qualidade = QUALIDADES[configRef.current.qualidade]
       return qualidade.resolucao(largura, altura) * (qualidade.resolucaoDinamica ? fatorDinamico : 1)
     }
@@ -1788,6 +1886,8 @@ export function ChessBoard3D() {
     for (const evento of EVENTOS_DE_TOQUE) window.addEventListener(evento, tocou, { passive: true })
     function tetoDoQuadro(agora: number): number {
       const cheio = QUALIDADES[configRef.current.qualidade].quadrosPorSegundo
+      // o vídeo de propaganda grava no ritmo cheio o tempo todo
+      if (PROPAGANDA) return cheio
       if (andamento.lancesEmAndamento > 0 || cenasSemSimbolos.size > 0 || vista.emTransicao()) ultimoMovimento = agora
       const noMenu = vista.emMenu()
       // na tela inicial, o toque é nos botões, não no tabuleiro
@@ -1896,7 +1996,10 @@ export function ChessBoard3D() {
       if (import.meta.env.DEV && (window as unknown as { __semDesenho?: boolean }).__semDesenho) {
         scene.updateMatrixWorld()
         camera.updateMatrixWorld()
-      } else renderer.render(scene, camera)
+      } else {
+        renderer.render(scene, camera)
+        desenhoDaPropaganda?.({ tela: renderer.domElement, foco: telaDeFoco, filtro: renderer.domElement.style.filter, vinheta: vinhetaRef.current })
+      }
       vigia.quadro(intervalo)
     }
     animate()
@@ -2191,7 +2294,7 @@ export function ChessBoard3D() {
 
         {tela === 'menu' && (
           <MenuXadrez
-            escondido={previa !== null}
+            escondido={previa !== null || PROPAGANDA}
             onVerEmAcao={(item) => acoesRef.current?.verEmAcao(item)}
             t={t}
             config={config}
@@ -2227,6 +2330,12 @@ export function ChessBoard3D() {
             onImportou={atualizarListaDePartidas}
             onAulas={() => acoesRef.current?.comecarAula(0)}
           />
+        )}
+
+        {PainelDaPropaganda && (
+          <Suspense fallback={null}>
+            <PainelDaPropaganda controle={() => acoesRef.current?.propaganda ?? null} t={t} idioma={config.idioma} />
+          </Suspense>
         )}
 
         {tela === 'jogo' && <Vinheta luta={vinhetaDaLuta} xeque={emXeque} calma={config.menosMovimento || menosMovimento()} />}
