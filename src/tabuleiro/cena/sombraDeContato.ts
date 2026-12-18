@@ -11,7 +11,8 @@ const RAIO: Record<string, [number, number]> = { p: [0.2, 0.2], r: [0.24, 0.24],
 const PES_NA_CASA = 0.05
 /** Acima disto (casas), a peça está longe do chão e a mancha some. */
 const SOME_NA_ALTURA = 0.9
-const MAXIMO = 48
+/** As 32 peças, as cópias do Ás e as capturadas na mesa. */
+const MAXIMO = 80
 
 /** A mancha: preta no meio, sumindo suave até a borda. */
 function texturaDaMancha(): THREE.DataTexture {
@@ -35,8 +36,9 @@ function texturaDaMancha(): THREE.DataTexture {
 }
 
 export interface SombrasDeContato {
-  /** A cada quadro: as manchas sob as peças, ligadas só sem a sombra de verdade. */
-  atualizar: (pecas: THREE.Object3D[], ligadas: boolean) => void
+  /** A cada quadro: as manchas sob as peças, ligadas só sem a sombra de verdade. `naMesa`: as capturadas, na mesa
+   * (`userData.chaoDaSombra` é o chão embaixo delas e `pesNoChao`, a altura delas de pé). */
+  atualizar: (pecas: THREE.Object3D[], ligadas: boolean, naMesa?: THREE.Object3D[]) => void
   descartar: () => void
 }
 
@@ -57,24 +59,26 @@ export function criarSombrasDeContato(cena: THREE.Object3D): SombrasDeContato {
   const tamanho = new THREE.Vector3()
   const vertical = new THREE.Vector3(0, 1, 0)
   return {
-    atualizar(pecas, ligadas) {
+    atualizar(pecas, ligadas, naMesa = []) {
       manchas.visible = ligadas
       if (!ligadas) return
       let n = 0
-      for (const peca of pecas) {
-        if (!peca.visible || n >= MAXIMO) continue
+      const por = (peca: THREE.Object3D) => {
+        if (!peca.visible || peca.parent?.visible === false || n >= MAXIMO) return
         const [largura, comprimento] = RAIO[peca.userData.tipo as string] ?? [0.2, 0.2]
-        const altura = peca.position.y - PES_NA_CASA
+        const altura = peca.position.y - ((peca.userData.pesNoChao as number | undefined) ?? PES_NA_CASA)
         // afundando (a cratera, o chão que a engole): a mancha ficaria em cima dela
-        if (altura < -0.06) continue
+        if (altura < -0.06) return
         const perto = 1 - Math.min(1, Math.max(0, altura) / SOME_NA_ALTURA)
-        if (perto < 0.05) continue
+        if (perto < 0.05) return
         const escala = peca.scale.x * (0.55 + 0.45 * perto)
-        lugar.set(peca.position.x, 0.003, peca.position.z)
+        lugar.set(peca.position.x, ((peca.userData.chaoDaSombra as number | undefined) ?? 0) + 0.003, peca.position.z)
         giro.setFromAxisAngle(vertical, peca.rotation.y)
         tamanho.set(largura * escala, 1, comprimento * escala)
         manchas.setMatrixAt(n++, matriz.compose(lugar, giro, tamanho))
       }
+      for (const peca of pecas) por(peca)
+      for (const peca of naMesa) por(peca)
       manchas.count = n
       manchas.instanceMatrix.needsUpdate = true
     },

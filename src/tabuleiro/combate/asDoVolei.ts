@@ -14,8 +14,9 @@ import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 //   do chão. As peças que não jogam afundam nas casas, como no Coliseu, e voltam no fim.
 // - Os jogadores (pedido do usuário, 18/12: uma peça de cada, pro jogo ficar mais vistoso): quem captura (o atacante, na
 //   entrada de rede da esquerda, a posição 4) e até cinco peças do time dele, uma de cada tipo que não é o dele (a mais
-//   perto de cada tipo; faltando tipos, as mais perto), e, do outro lado, a peça capturada (no saque) e duas peças do
-//   time dela, de tipos diferentes (o bloqueio duplo). Cada uma afunda na casa e sobe no lugar dela na quadra sem
+//   perto de cada tipo; faltando tipos, as mais perto), e, do outro lado, a peça capturada (no saque) e até cinco do
+//   time dela, do mesmo jeito: as duas mais altas no bloqueio duplo e as outras na defesa (a 6 e a 5 no fundo, a 4 na
+//   rede, que recua pra linha de ataque). Cada uma afunda na casa e sobe no lugar dela na quadra sem
 //   armadura e sem arma (a regra do vôlei: nada de acessórios): quem joga é uma cópia da peça como ela vem, sem nada
 //   (`montarCorpo`), montada aos poucos, uma por quadro, enquanto as de verdade afundam. No fim, cada cópia afunda na
 //   casa e a peça de verdade volta do chão, vestida.
@@ -25,8 +26,9 @@ import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 //   (o tempo corre devagar um instante, com o brilho na mão) e corta pela paralela, por fora do bloqueio duplo que fecha
 //   a diagonal. A bola acerta o rosto da peça capturada (que entrou na defesa, na posição 1) e a joga longe, pra fora do
 //   tabuleiro (o golpe que decide); a bola volta da cara dela perdendo a força, quica no chão algumas vezes e para.
-// - O time se reúne no meio da quadra, comemora e cada peça volta pra casa dela; a quadra se desfaz e as outras peças
-//   voltam do chão. Quem capturou volta do chão na casa da peça capturada.
+// - O time se reúne no meio da quadra e comemora; o outro time fica na quadra, de cabeça baixa. Só com a comemoração
+//   acabada todas voltam pra casa (as dos dois times); a quadra se desfaz e as outras peças voltam do chão. Quem
+//   capturou volta do chão na casa da peça capturada.
 // Tudo no relógio do jogo e nas contas (a bola em arcos de gravidade, as peças em trechos com hora marcada; o quique da
 // bola é a física passo a passo, calculada de uma vez no começo): o mesmo lance dá o mesmo ponto. As peças vão por cima
 // do clipe (Parado, Run ou Comemorar), desfeitas e refeitas no laço do ChessBoard3D, como no Coliseu.
@@ -179,6 +181,8 @@ const POSES = {
   bloqueioPronto: simetrica([-0.02, 0.05, 0.1], 'aberta'),
   /** O bloqueio: os braços esticados pra cima e por cima da rede. */
   bloqueio: simetrica([0, 0.22, 0.12], 'espalmada'),
+  /** Quem levou o ponto: os braços caídos do lado do corpo. */
+  caidos: simetrica([0.015, -0.17, 0.04], 'mole'),
   /** O susto de quem vê a bola vindo: as mãos abertas na frente do peito, tarde demais pra cobrir o rosto. */
   medo: simetrica([-0.06, -0.03, 0.12], 'espalmada'),
   /** Rolando no chão: os braços encolhidos no peito. */
@@ -247,7 +251,7 @@ function gravidadePraPassar(de: THREE.Vector3, ate: THREE.Vector3, ms: number, b
 }
 
 // --- os jogadores ---------------------------------------------------------------------------------------------------
-type Papel = 'atacante' | 'levantador' | 'passador' | 'meio' | 'sacador' | 'bloqueio'
+type Papel = 'atacante' | 'levantador' | 'passador' | 'meio' | 'sacador' | 'bloqueio' | 'defensor'
 
 /** Um trecho de caminho no chão, com hora de sair e de chegar; correndo ou só deslizando (os passos de lado). */
 interface Trecho {
@@ -488,6 +492,15 @@ const BLOQUEIO_FECHADO: [number, number][] = [
   [0.62, 0.28],
   [0.18, 0.28],
 ]
+/** O resto do time da peça capturada (pedido do usuário, 18/12: uma de cada tipo, como o time de quem captura): a 6, no
+ * meio do fundo; a 5, no fundo da esquerda; e a 4, na rede da esquerda, que recua pra linha de ataque quando o
+ * levantamento sai (o ataque é do outro lado). Longe da paralela, por onde a bola passa. */
+const LUGARES_DOS_DEFENSORES: [number, number][] = [
+  [0, 2.75],
+  [-1, 2.3],
+  [-0.95, 0.35],
+]
+const DEFENSOR_RECUADO: [number, number] = [-0.85, 1.15]
 const MEIO_DA_RODA: [number, number] = [0, 1.45]
 const RAIO_DA_RODA = 0.42
 /** A altura dos saltos (no mundo, pelo tamanho da peça). */
@@ -538,6 +551,25 @@ function umaDeCada(pecas: THREE.Object3D[], de: THREE.Object3D, quantas: number)
  * último nos dois (o cavaleiro não alcança o alto da cabeça). */
 const LEVANTA_PRIMEIRO = ['q', 'b', 'k', 'r', 'p', 'n']
 const MEIO_PRIMEIRO = ['r', 'k', 'b', 'q', 'p', 'n']
+
+/** Quem bloqueia: as mais altas primeiro; o cavalo por último. */
+const BLOQUEIA_PRIMEIRO = ['r', 'k', 'q', 'b', 'p', 'n']
+
+/** Os papéis do time da peça capturada (sem ela, que saca): as duas que bloqueiam e a defesa, o cavalo por último. As do
+ * bloqueio ficam na ordem da distância (a primeira, por fora). */
+function papeisDaDefesa(time: THREE.Object3D[]): Map<THREE.Object3D, [Papel, number]> {
+  const papeis = new Map<THREE.Object3D, [Papel, number]>()
+  const resto = [...time]
+  const bloqueio: THREE.Object3D[] = []
+  for (let i = 0; i < 2 && resto.length; i++) {
+    const tipo = BLOQUEIA_PRIMEIRO.find((x) => resto.some((peca) => peca.userData.tipo === x))
+    bloqueio.push(resto.splice(tipo ? resto.findIndex((peca) => peca.userData.tipo === tipo) : 0, 1)[0])
+  }
+  time.filter((peca) => bloqueio.includes(peca)).forEach((peca, i) => papeis.set(peca, ['bloqueio', i]))
+  resto.sort((x, y) => Number(ehCavalo(x)) - Number(ehCavalo(y)))
+  resto.forEach((peca, i) => papeis.set(peca, ['defensor', i]))
+  return papeis
+}
 
 /** Os papéis do time de quem captura, pela quantidade: um, o levantador; dois, mais um passador; três, dois passadores;
  * quatro, mais o meio; cinco, o terceiro passador. Os passadores pela distância, o cavalo por último. */
@@ -616,6 +648,45 @@ function correr(j: Jogador, origem: THREE.Vector3, destino: THREE.Vector3, de: n
   return trecho
 }
 
+/** Onde um trecho põe a peça em `t` (antes dele, no começo; depois, no fim). */
+function noTrecho(trecho: Trecho, t: number, em = new THREE.Vector3()): THREE.Vector3 {
+  const u = fracao(t, trecho.de, trecho.ate)
+  return em.copy(trecho.origem).lerp(trecho.destino, trecho.correndo ? suave(u) : u * u * (3 - 2 * u))
+}
+
+const _a = new THREE.Vector3()
+const _b = new THREE.Vector3()
+/** A menor folga entre duas peças, cada uma no seu trecho (e paradas antes e depois dele: em casa, a cópia espera um
+ * tanto a vez de trocar). */
+function folgaEntre(a: Trecho, b: Trecho): number {
+  let menor = Infinity
+  const ate = Math.max(a.ate, b.ate) + 1200
+  for (let t = Math.min(a.de, b.de); t <= ate; t += 40) menor = Math.min(menor, noTrecho(a, t, _a).distanceTo(noTrecho(b, t, _b)))
+  return menor
+}
+
+/** Entre duas peças que correm pra casa: menos que isto, uma passa por dentro da outra. */
+const FOLGA_NA_VOLTA = 0.32
+
+/** A corrida pra casa, saindo em `de` ou um pouco depois (de 100 em 100 ms, até 1,2 s): a primeira hora em que o
+ * caminho fica longe de todos os que já foram marcados (`voltas`, que ganha este); sem nenhuma, a de mais folga. */
+function voltarSemTrombar(j: Jogador, origem: THREE.Vector3, de: number, voltas: Trecho[]): Trecho {
+  const trecho = correr(j, origem, j.casa, de)
+  const dura = trecho.ate - trecho.de
+  let melhor = { atraso: 0, folga: -Infinity }
+  for (let atraso = 0; atraso <= 1200; atraso += 100) {
+    trecho.de = de + atraso
+    trecho.ate = trecho.de + dura
+    const folga = Math.min(Infinity, ...voltas.map((outro) => folgaEntre(trecho, outro)))
+    if (folga > melhor.folga) melhor = { atraso, folga }
+    if (folga >= FOLGA_NA_VOLTA) break
+  }
+  trecho.de = de + melhor.atraso
+  trecho.ate = trecho.de + dura
+  voltas.push(trecho)
+  return trecho
+}
+
 /** Onde a peça está no chão em `t` pelos trechos dela (entre eles, parada onde o último terminou). */
 function noCaminho(j: Jogador, t: number): { pos: THREE.Vector3; trecho: Trecho | null; u: number } {
   let pos = j.lugar.clone()
@@ -651,8 +722,7 @@ export function asDoVolei(
   const la = (x: number, fundo: number) => doOutro(lado, x, fundo)
   const corDaVitima = cor === 'w' ? 'b' : 'w'
   const emVolta = pecasEmVolta(atacante, vitima)
-  // uma peça de cada tipo em cada time (pedido do usuário): no de quem captura, os outros cinco tipos; no da peça
-  // capturada, dois tipos que não são o dela
+  // uma peça de cada tipo em cada time (pedido do usuário): nos dois, os outros cinco tipos
   const doTimeDeQuemCaptura = umaDeCada(
     emVolta.filter((peca) => peca.userData.cor === cor),
     atacante,
@@ -661,7 +731,7 @@ export function asDoVolei(
   const doTimeDaVitima = umaDeCada(
     emVolta.filter((peca) => peca.userData.cor === corDaVitima),
     vitima,
-    2,
+    5,
   )
   const jogam = new Set([atacante, vitima, ...doTimeDeQuemCaptura, ...doTimeDaVitima])
   const longe = Math.max(1e-6, ...[...emVolta, vitima].map((peca) => peca.position.distanceTo(atacante.position)))
@@ -681,7 +751,12 @@ export function asDoVolei(
   }
   const sacador = novoJogador(vitima, 'sacador', 0, false, la(...LUGAR_DO_SAQUE), rumoO, atrasoDe(vitima), comCopia(vitima))
   jogadores.push(sacador)
-  doTimeDaVitima.forEach((peca, i) => jogadores.push(novoJogador(peca, 'bloqueio', i, false, la(...LUGARES_DO_BLOQUEIO[i]), rumoO, atrasoDe(peca), comCopia(peca))))
+  const papeisDaVitima = papeisDaDefesa(doTimeDaVitima)
+  for (const peca of doTimeDaVitima) {
+    const [papel, numero] = papeisDaVitima.get(peca) ?? ['defensor', 0]
+    const lugar = papel === 'bloqueio' ? la(...LUGARES_DO_BLOQUEIO[numero]) : la(...LUGARES_DOS_DEFENSORES[numero])
+    jogadores.push(novoJogador(peca, papel, numero, false, lugar, rumoO, atrasoDe(peca), comCopia(peca)))
+  }
 
   // as outras peças saem do tabuleiro, afundando nas casas (as que jogam afundam junto e sobem na quadra)
   const outras = emVolta
@@ -735,18 +810,34 @@ export function asDoVolei(
   correr(sacador, sacador.lugar, la(...FIM_DOS_PASSOS_DO_SAQUE), PASSOS_DO_SAQUE, true, SALTA_NO_SAQUE - PASSOS_DO_SAQUE)
   correr(sacador, la(...FIM_DOS_PASSOS_DO_SAQUE), la(...LUGAR_DA_DEFESA), POUSA_DO_SAQUE + 120, true, 620)
   for (const j of jogadores) if (j.papel === 'bloqueio') correr(j, j.lugar, la(...BLOQUEIO_FECHADO[j.numero]), levanta + 150, false, Math.max(250, saltaBloqueio - 120 - (levanta + 150)))
+  // a da rede que não bloqueia recua pra linha de ataque, pra uma largada
+  for (const j of jogadores) if (j.papel === 'defensor' && j.numero === 2) correr(j, j.lugar, la(...DEFENSOR_RECUADO), levanta + 120, false, 520)
 
   // depois do ponto: o time vai pra roda no meio da quadra (o atacante de onde pousou), comemora e cada um volta pra
-  // casa; o bloqueio volta logo
+  // casa. O time da peça capturada fica na quadra, de cabeça baixa, até a comemoração acabar, e volta junto (pedido do
+  // usuário, 18/12: antes, o bloqueio voltava logo)
   const time = jogadores.filter((j) => j.doTime)
   const centroDaRoda = em(...MEIO_DA_RODA)
   const ondePousa = ondeSalta.clone().add(new THREE.Vector3(Math.sin(rumoT), 0, Math.cos(rumoT)).multiplyScalar(AVANCO_NO_SALTO))
   let reunidos = reune
+  // cada um pega o lugar da roda na ordem em que está em volta dela (girada pro menor caminho somado): os caminhos não
+  // se cruzam, e ninguém atravessa ninguém
+  const deOnde = new Map(time.map((j) => [j, j === atacanteJ ? ondePousa : noCaminho(j, reune).pos]))
+  const anguloEmVolta = (j: Jogador) => rumoDe(centroDaRoda, deOnde.get(j)!)
+  const pelaRoda = [...time].sort((x, y) => anguloEmVolta(x) - anguloEmVolta(y))
+  const lugarNaRoda = (k: number) => {
+    const angulo = rumoT + Math.PI + (k * 2 * Math.PI) / time.length
+    return centroDaRoda.clone().add(new THREE.Vector3(Math.sin(angulo), 0, Math.cos(angulo)).multiplyScalar(time.length > 1 ? RAIO_DA_RODA : 0))
+  }
+  let giro = 0
+  let menor = Infinity
+  for (let r = 0; r < time.length; r++) {
+    const soma = pelaRoda.reduce((total, j, k) => total + deOnde.get(j)!.distanceTo(lugarNaRoda((k + r) % time.length)), 0)
+    if (soma < menor) [menor, giro] = [soma, r]
+  }
+  pelaRoda.forEach((j, k) => (j.naRoda = lugarNaRoda((k + giro) % time.length)))
   time.forEach((j, i) => {
-    const angulo = rumoT + Math.PI + (i * 2 * Math.PI) / time.length
-    j.naRoda = centroDaRoda.clone().add(new THREE.Vector3(Math.sin(angulo), 0, Math.cos(angulo)).multiplyScalar(time.length > 1 ? RAIO_DA_RODA : 0))
-    const de = j === atacanteJ ? ondePousa : noCaminho(j, reune).pos
-    const trecho = correr(j, de, j.naRoda, reune + (j === atacanteJ ? 120 : 0) + 60 * i)
+    const trecho = correr(j, deOnde.get(j)!, j.naRoda!, reune + (j === atacanteJ ? 120 : 0) + 60 * i)
     reunidos = Math.max(reunidos, trecho.ate)
   })
   reunidos += 120
@@ -754,15 +845,15 @@ export function asDoVolei(
   const desfaz = volta + 200
   // em casa, cada cópia troca pela peça de verdade, mas só com a quadra se desfazendo (a peça vestida não pisa na
   // quadra), uma depois da outra; quem capturou troca na roda e volta do chão na casa da peça capturada
-  const chegam: { j: Jogador; ate: number }[] = []
-  for (const j of time) {
-    if (j === atacanteJ || !j.naRoda) continue
-    chegam.push({ j, ate: correr(j, j.naRoda, j.casa, volta + 80 * j.numero).ate })
-  }
-  for (const j of jogadores) {
-    if (j.papel !== 'bloqueio') continue
-    chegam.push({ j, ate: correr(j, la(...BLOQUEIO_FECHADO[j.numero]), j.casa, pousaBloqueio + 500 + 150 * j.numero).ate })
-  }
+  // as doze voltam juntas: cada uma sai quando o caminho dela não passa por cima de quem já vai (nem de quem capturou,
+  // parado na roda)
+  const voltas: Trecho[] = [{ de: volta, ate: desfaz + 1500, origem: atacanteJ.naRoda ?? ondePousa, destino: atacanteJ.naRoda ?? ondePousa, correndo: false }]
+  // primeiro as da última fileira, que passam por cima das casas dos peões: o peão chega em casa depois
+  const voltamPraCasa = jogadores
+    .filter((j) => j !== atacanteJ && (j.naRoda || j.papel === 'bloqueio' || j.papel === 'defensor'))
+    .map((j) => ({ j, de: j.naRoda ?? noCaminho(j, volta).pos }))
+    .sort((x, y) => Math.abs(y.j.casa.z) - Math.abs(x.j.casa.z) || y.de.distanceTo(y.j.casa) - x.de.distanceTo(x.j.casa))
+  const chegam = voltamPraCasa.map(({ j, de }, k) => ({ j, ate: voltarSemTrombar(j, de, volta + 50 * k, voltas).ate }))
   chegam.sort((x, y) => x.ate - y.ate)
   chegam.forEach(({ j, ate }, i) => (j.troca = Math.max(ate + 60, desfaz + 120 + 70 * i)))
   atacanteJ.troca = desfaz + 60
@@ -1036,6 +1127,9 @@ function estadoSemCavalo(a: As, j: Jogador, t: number): Estado {
       break
     case 'bloqueio':
       posarBloqueio(a, j, t, e)
+      break
+    case 'defensor':
+      posarDefensor(a, j, t, e)
       break
     case 'passador':
       if (j === a.receptor && t < tempos.recebe + DE_PE_DEPOIS) posarReceptor(a, j, t, e)
@@ -1340,20 +1434,46 @@ function posarBloqueio(a: As, j: Jogador, t: number, e: Estado) {
   e.olha = -0.1 * sobe(t, tempos.acerta, tempos.acerta + 300)
 }
 
+/** A defesa: na base, virada pra bola; mais baixa e com os braços abertos desde o levantamento, o passinho (o split
+ * step) quando o atacante salta. A da rede recua pra linha de ataque de lado, sem tirar os olhos da bola. */
+function posarDefensor(a: As, j: Jogador, t: number, e: Estado) {
+  const { tempos } = a
+  if (e.correndo) return
+  e.rumo = rumoPraBola(a, j, t, e.pos, j.rumoNoLugar)
+  const espera = sobe(t, tempos.levanta - 200, tempos.levanta + 250)
+  e.bracos = misturarPoses(POSES.pronto, POSES.defesa, espera)
+  e.pernas = PES_NA_BASE
+  e.agacha = 0.05 + 0.07 * espera
+  const passinho = tempos.saltaAtacante + 60
+  e.salto = noSalto(t, passinho, passinho + 220, 0.035 * j.escala)
+}
+
+/** Quem levou o ponto, enquanto o outro time comemora: os braços caem, os ombros descem e a cabeça baixa. */
+function desanimar(e: Estado, u: number) {
+  if (u <= 0) return
+  e.bracos = misturarPoses(e.bracos ?? POSES.pronto, POSES.caidos, u)
+  e.agacha *= 1 - u
+  e.tronco = Math.max(e.tronco, 0.14 * u)
+  e.olha = -0.35 * u
+}
+
 /** Depois do ponto: correndo pra roda, a comemoração (o clipe) e a volta pra casa. */
 function posarNaFesta(a: As, j: Jogador, t: number, e: Estado, trecho: Trecho | null, u: number) {
   const { tempos } = a
   if (j.papel === 'sacador') return
-  if (j.papel === 'bloqueio') {
-    if (!e.correndo) {
-      posarBloqueio(a, j, t, e)
-      if (t > tempos.pousaBloqueio + 500 && noCaminho(j, t).trecho === null) {
-        e.bracos = null
-        e.pernas = null
-        e.agacha = 0
-        e.rumo = j.rumoDaCasa
-      }
+  if (j.papel === 'bloqueio' || j.papel === 'defensor') {
+    if (e.correndo) return
+    if (t > tempos.volta && t >= (j.trechos[j.trechos.length - 1]?.ate ?? 0)) {
+      // em casa
+      e.bracos = null
+      e.pernas = null
+      e.agacha = 0
+      e.rumo = j.rumoDaCasa
+      return
     }
+    if (j.papel === 'bloqueio') posarBloqueio(a, j, t, e)
+    else posarDefensor(a, j, t, e)
+    desanimar(e, sobe(t, j.papel === 'bloqueio' ? tempos.pousaBloqueio + 350 : tempos.acerta + 450, tempos.reunidos))
     return
   }
   // o atacante ainda pousando

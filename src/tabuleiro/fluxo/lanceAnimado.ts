@@ -30,6 +30,7 @@ import { paradaDosMartelos, temOsMartelos, usarOsMartelos } from '../combate/mar
 import { abrirCratera, afundarNaCratera } from '../combate/cratera'
 import { massaDaPeca } from '../sensacao/realismo'
 import { squareToPosPeca } from '../casas'
+import { registrarErro } from '../../app/registroDeErros'
 import { ALCANCE_GOLPE, animarAtaqueEspada, animarImpacto, type EstiloAtaque } from '../combate/golpes'
 import { alcanceDaMaca, ARMAS_DA_TORRE, baterComMarreta, cairDaMaca, depoisDeGuardarAArma, esmagarPeca, MACA_ERGUIDA_ATE_MS, MARRETA_PANCADA_MS, ondaDaMarretada, pancadaNoPeito, poeiraDaPancada, prenderPeloPeito, soltarDaMaca } from '../combate/marreta'
 import { lancarOndaDoRei, lancarPoderDoBispo, lancarRaioDaDama } from '../combate/poderes'
@@ -113,9 +114,49 @@ function embainharAntes(peca: THREE.Object3D, depois: () => void) {
   }, 1600)
 }
 
+/** Mais que isto do meio da casa (quase meia casa), a peça está de pé na casa de outra. */
+const FORA_DA_CASA = 0.45
+
 export function criarLanceAnimado(dependencias: DependenciasDoLance) {
   const { cena, pieceMeshBySquare, chessRef, partidaAtualRef, relogioRef, andamento, sincronizarPecas, salvarProgresso, pecasAliadasProximas, andarRelogioDaPartida, setHistorico, sensacao, anotarGolpe } = dependencias
   const { scene, piecesGroup, camera } = cena
+
+  /**
+   * Antes do lance, o desenho bate com o motor (bug visto pelo usuário, 18/12: no Ás, o bispo capturado sacou e levou a
+   * bolada como um cavalo; o Ás monta a cópia pelo tipo da peça que o mapa casa → peça dá, e fora do jogo ele saiu certo
+   * em todo caso). A peça de outro tipo ou cor na casa é refeita (`sincronizarPecas`), e a de pé longe da casa dela (ou
+   * com o descanso de um gesto longe dela) volta pra casa. O que não batia vai pro registro de erros, pra achar a causa.
+   * Só sem outro lance andando: no meio de um, as peças estão fora da casa de propósito.
+   */
+  function conferirOTabuleiro(chess: Chess) {
+    const problemas: string[] = []
+    let refazer = false
+    for (const linha of chess.board()) {
+      for (const casa of linha) {
+        if (!casa) continue
+        const mesh = pieceMeshBySquare.get(casa.square)
+        if (!mesh || mesh.userData.tipo !== casa.type || mesh.userData.cor !== casa.color) {
+          refazer = true
+          problemas.push(`${casa.square}: ${casa.color}${casa.type} desenhada como ${mesh ? `${String(mesh.userData.cor)}${String(mesh.userData.tipo)}` : 'nada'}`)
+          continue
+        }
+        const alvo = squareToPosPeca(casa.square)
+        const onde = (mesh.userData.descanso as { x: number; z: number } | undefined) ?? mesh.position
+        if (Math.hypot(onde.x - alvo.x, onde.z - alvo.z) <= FORA_DA_CASA) continue
+        problemas.push(`${casa.square}: ${casa.color}${casa.type} de pé em (${onde.x.toFixed(2)}, ${onde.z.toFixed(2)})`)
+        onde.x = alvo.x
+        onde.z = alvo.z
+      }
+    }
+    for (const [casa, mesh] of pieceMeshBySquare) {
+      if (chess.get(casa as Square)) continue
+      refazer = true
+      problemas.push(`${casa}: vazia no motor, com ${String(mesh.userData.cor)}${String(mesh.userData.tipo)} desenhada`)
+    }
+    if (!problemas.length) return
+    registrarErro(new Error(problemas.slice(0, 6).join('; ')), 'tabuleiro diferente do motor')
+    if (refazer) sincronizarPecas()
+  }
 
   /**
    * Aplica um lance (SAN da máquina, ou {from,to} do clique do jogador) já animando a peça da
@@ -130,6 +171,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
     { daMaquina = false }: { daMaquina?: boolean } = {},
   ) {
     const chess = chessRef.current
+    if (andamento.lancesEmAndamento === 0) conferirOTabuleiro(chess)
     let origem: Square | undefined
     let destino: Square | undefined
 

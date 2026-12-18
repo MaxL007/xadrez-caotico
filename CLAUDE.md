@@ -241,6 +241,25 @@ As pastas de `src` são por função:
   - Nas Configurações, "Símbolos sobre as peças" (`config.simbolos`): Sempre, Só na peça escolhida ou Desligado. Sem
     escolha, segue o nível (`modoDosSimbolos`: o avançado vê só o da peça escolhida).
   - Ainda não conferido na tela: o tamanho (`TAMANHO`) e a folga acima da cabeça (`FOLGA`) podem pedir ajuste.
+- As peças capturadas na mesa (pedido do usuário, 18/12; `cena/pecasCapturadas.ts`): as peças de verdade, vestidas, a
+  70% do tamanho e paradas numa pose do descanso, viradas pra quem joga. Ficam do lado de quem capturou: com a tela em
+  pé, em fila na mesa atrás da última fileira dele (a câmera se afasta pra caber a largura e sobra mesa ali), as peças
+  numa fila e os peões em outra, atrás; deitada (a partir de 0,95 de largura por altura), em colunas do lado direito de
+  quem capturou, puxadas pra metade de lá (a de cá sai da tela). A ordem é dama, torres, bispos, cavalos e peões, da
+  esquerda pra direita de quem joga.
+  - Saem do registro de lances (`capturadasNaPartida`); o +N (`materialAMais`, pelo tabuleiro: com a promoção, conta a
+    peça nova) fica logo depois da primeira fila de quem está na frente, num desenho que vira pra câmera. Nas aulas,
+    sem o +N.
+  - `sincronizarPecas` as acerta: a nova sobe da mesa, a que sai (o Desfazer) afunda nela e as outras deslizam; o
+    tabuleiro montado de novo as põe na hora. A tela que vira e a câmera que troca de lado as fazem deslizar. Somem na
+    prévia da Loja e na propaganda (`escolhasDaPrevia`); a arena as esconde como o resto.
+  - Têm a sombra de contato na mesa (`chaoDaSombra` e `pesNoChao`, em `sombraDeContato.ts`). Conferido fora do
+    navegador: os lugares projetados na câmera da partida em vários formatos e o subir, deslizar e afundar.
+- O tabuleiro conferido antes de cada lance (bug visto pelo usuário, 18/12: no Ás, o bispo capturado sacou e levou a
+  bolada como um cavalo; fora do navegador, a simulação saiu certa em todos os casos). `conferirOTabuleiro`, em
+  lanceAnimado, compara cada casa do motor com a peça do mapa casa → peça: tipo e cor errados, ou peça a mais, refaz as
+  peças (`sincronizarPecas`); a de pé longe da casa (mais de 0,45) volta pra ela. O que não batia vai pro registro de
+  erros ("tabuleiro diferente do motor"), pra achar a causa.
 
 ## Primeira vez: o nível, as aulas e as ajudas
 
@@ -850,9 +869,12 @@ momentos com a análise.
     mais perto de cada tipo (`umaDeCada`; faltando tipos, as mais perto, pelas casas, com desempate pela coluna e pela
     fileira). Os papéis vão pela quantidade (`papeisDoTime`): o levantador (a dama primeiro, `LEVANTA_PRIMEIRO`), dois
     passadores, o meio (a torre primeiro, `MEIO_PRIMEIRO`) e o terceiro passador; o cavalo por último. Do outro lado, a
-    peça capturada saca e duas peças de tipos que não são o dela fazem o bloqueio duplo. Com poucas peças: uma aliada
-    levanta e o atacante recebe; sozinho, ele passa pra si mesmo num arco só; com uma peça do outro lado, o bloqueio é
-    simples.
+    peça capturada saca e o time dela também tem uma peça de cada tipo (pedido do usuário, 18/12; antes eram só três):
+    as duas mais altas fazem o bloqueio duplo (`BLOQUEIA_PRIMEIRO`, `papeisDaDefesa`) e as outras, a defesa
+    (`defensor`, `LUGARES_DOS_DEFENSORES`): a 6 no meio do fundo, a 5 no fundo da esquerda e a 4 na rede, que recua pra
+    linha de ataque com o levantamento. Longe da paralela: ficam na base, viradas pra bola, mais baixas desde o
+    levantamento e com o passinho quando o atacante salta (`posarDefensor`). Com poucas peças: uma aliada levanta e o
+    atacante recebe; sozinho, ele passa pra si mesmo num arco só; com uma peça do outro lado, o bloqueio é simples.
   - Sem armadura e sem arma na quadra (pedido do usuário, 18/12: a regra do vôlei, nada de acessórios): cada peça afunda
     na casa e quem sobe no lugar dela na quadra é uma cópia sem nada (`pecaSemEquipamento`, em montarPeca.ts: o modelo
     como vem, com as mãos de sempre), montada aos poucos, uma por quadro, enquanto as de verdade afundam
@@ -889,8 +911,12 @@ momentos com a análise.
     e, sem força pra quicar, rola freando até parar; passando da beira do tabuleiro, cai na mesa. Fica parada até a
     quadra se desfazer e some com ela. Cada quique tem o som pela força (`as:quica` a `as:quica4`).
   - Quem recebe é o atacante: o passe sobe mais (`PASSE_MAIS_ALTO`), pra ele levantar do chão e ir pras passadas.
-  - Depois: o bloqueio volta pras casas, o time corre pra uma roda no meio da quadra, comemora (o clipe `Comemorar`,
-    um depois do outro) e cada um volta pra casa; a quadra se desfaz, a rede desce e as cópias trocam pelas peças de
+  - Depois: o time corre pra uma roda no meio da quadra (cada um pega o lugar na ordem em que está em volta dela, pra
+    os caminhos não se cruzarem) e comemora (o clipe `Comemorar`, um depois do outro). O time da peça capturada fica na
+    quadra, de braços caídos e cabeça baixa (`desanimar`), e todas só voltam pra casa com a comemoração acabada (pedido
+    do usuário, 18/12: antes, o bloqueio voltava logo). Voltam primeiro as da última fileira, que passam pelas casas
+    dos peões, e cada uma sai quando o caminho dela fica longe de quem já vai e de quem já chegou
+    (`voltarSemTrombar`, `FOLGA_NA_VOLTA`). A quadra se desfaz, a rede desce e as cópias trocam pelas peças de
     verdade. O lance segue com a festa acabada e o voo da peça terminado (os dois).
   - Os toques são contas, não física: cada voo da bola é um arco de gravidade (`noArco`) entre os pontos em que a mão (ou
     os antebraços) da peça vai estar naquela hora (`pontoDaPeca`, pelo mesmo `estadoDe` que posa a peça: `BOLA_NO_CORTE`,

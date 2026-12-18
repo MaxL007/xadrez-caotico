@@ -70,6 +70,7 @@ import { agendarRetratos, retratosDoExpositor, retratosGuardados, type ItemDoRet
 import { montarCena, QUALIDADES } from './cena/montarCena'
 import { aquecerEfeitos, desmarcarAquecimento, marcarAquecimento } from './cena/aquecerEfeitos'
 import { criarSombrasDeContato } from './cena/sombraDeContato'
+import { criarPecasCapturadas } from './cena/pecasCapturadas'
 import { criarSimbolosDasPecas } from './cena/simbolosDasPecas'
 import { criarRitmoDosQuadros } from '../app/ritmoDosQuadros'
 import { criarVistaDaCamera } from './cena/vistaDaCamera'
@@ -616,6 +617,10 @@ export function ChessBoard3D() {
       resolucao: (largura, altura) => resolucaoDoJogo(largura, altura),
     })
     const { scene, camera, renderer, controls, dirLight, squareMeshes, piecesGroup, highlightGroup, xequeMesh, xequeMat, gerarReflexoDoAmbiente } = cena
+    // as peças capturadas, menores, em fila na mesa do lado de quem capturou, com o +N do material (cena/pecasCapturadas.ts)
+    const pecasCapturadas = criarPecasCapturadas(scene, camera, (tipo, cor) => buildPieceMesh(tipo, cor), (tipo, cor) =>
+      modelosRPG[tipo] ? `rpg:${assinaturaDaVestimenta(tipo, cor)}` : 'geometrica',
+    )
     // as peças em perigo de quem joga, com as ajudas ligadas: um anel vermelho na casa
     const grupoDoPerigo = new THREE.Group()
     scene.add(grupoDoPerigo)
@@ -829,6 +834,9 @@ export function ChessBoard3D() {
       for (const [, meshVelho] of meshesAntigos) {
         piecesGroup.remove(meshVelho)
       }
+      // as capturadas na mesa: sobem, afundam e deslizam com o lance; o tabuleiro montado de novo as põe na hora. Fora
+      // da prévia da Loja e da propaganda, e o +N fora das aulas (a posição delas não tem rei nem o material de sempre)
+      pecasCapturadas.sincronizar(chessRef.current, { mostrar: !escolhasDaPrevia, animar: !recriar, comMaterial: !aulaRef.current })
     }
 
     /** Peças aliadas (mesma cor) a até `raio` casas de distância de `square`, sem incluir ela mesma. */
@@ -1901,7 +1909,7 @@ export function ChessBoard3D() {
       // o vídeo de propaganda grava no ritmo cheio o tempo todo; gravado quadro a quadro (testes/video-propaganda.mjs,
       // com o relógio da página parado), desenha a cada chamada
       if (PROPAGANDA) return import.meta.env.DEV && (window as unknown as { __quadroAQuadro?: boolean }).__quadroAQuadro ? 0 : cheio
-      if (andamento.lancesEmAndamento > 0 || cenasSemSimbolos.size > 0 || vista.emTransicao()) ultimoMovimento = agora
+      if (andamento.lancesEmAndamento > 0 || cenasSemSimbolos.size > 0 || vista.emTransicao() || pecasCapturadas.animando()) ultimoMovimento = agora
       const noMenu = vista.emMenu()
       // na tela inicial, o toque é nos botões, não no tabuleiro
       const ativo = agora - ultimoMovimento < ATIVO_DEPOIS_MS || (!noMenu && agora - ultimoToque < ATIVO_DEPOIS_MS)
@@ -1989,7 +1997,8 @@ export function ChessBoard3D() {
       aplicarInercia(piecesGroup.children, congelado ? 0 : delta)
       // o livro de magia dos bispos que o têm, flutuando ao lado deles
       moverLivros(piecesGroup.children, agora)
-      sombrasDeContato.atualizar(piecesGroup.children, !dirLight.castShadow)
+      pecasCapturadas.quadro(agora)
+      sombrasDeContato.atualizar(piecesGroup.children, !dirLight.castShadow, pecasCapturadas.pecas)
       vista.atualizarGiroCamera(agora)
       vista.atualizarVoltaDoMenu(agora)
       vista.atualizarAproximacao(agora)
@@ -2137,6 +2146,7 @@ export function ChessBoard3D() {
       corDoPerigo.dispose()
       controls.dispose()
       sombrasDeContato.descartar()
+      pecasCapturadas.descartar()
       simbolosDasPecas.descartar()
       cena.descartarReflexo()
       renderer.dispose()
