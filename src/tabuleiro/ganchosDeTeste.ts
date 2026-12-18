@@ -93,6 +93,10 @@ export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
     },
     /** Lance ou máquina ainda em andamento. */
     ocupado: () => vezDaMaquinaRef.current || andamento.lancesEmAndamento > 0,
+    /** Só o lance animando, sem contar a vez da máquina (o vídeo da habilidade para quando a captura acaba). */
+    lanceAndando: () => andamento.lancesEmAndamento > 0,
+    /** Começa a anotar os sons pro vídeo da habilidade (`window.__somDoVideo`, como no da propaganda). */
+    anotarSonsDoVideo: () => import('../app/propaganda/somDoVideo').then((m) => m.anotarSonsDoVideo()),
     /** Lado da câmera (z positivo = brancas perto da tela) e se ela ainda está girando. */
     camera: () => ({ z: camera.position.z, x: camera.position.x, girando: vista.girando(), coordenadaA: labelsGroup.children[0].position.z, distancia: camera.position.distanceTo(controls.target), distanciaIdeal: vista.distanciaQueEnquadra(), centro: controls.target.toArray() }),
     /** Como se a pessoa encostasse na câmera (no celular, todo toque conta): o 'start' dos controles. */

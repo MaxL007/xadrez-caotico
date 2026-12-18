@@ -1093,6 +1093,12 @@ momentos com a análise.
    - em `fotos-armas.mjs`, as fotos de cada fase;
    - `testar-golpe-que-pesa` acusa o que faltar do cadastro, da animação, do símbolo, do preço ou dos textos
      (`habilidadesIncompletas`).
+   - o vídeo, antes de publicar (pedido do usuário, 18/12: conferir e corrigir antes de subir): a cena em `CENAS` de
+     `testes/video-habilidade.mjs` e `HABILIDADE=<nome> IMPRIMIR=1 node testes/video-habilidade.mjs`. A captura inteira,
+     na vista de jogo, em pé (720 × 1280), com o som, gravada quadro a quadro como a propaganda (o relógio parado, 32 ms
+     por quadro; `__quadroAQuadro` vale também fora da propaganda, e `anotarSonsDoVideo` e `lanceAndando` são ganchos de
+     teste). Sem placa de vídeo, só no CI: um ramo de teste troca o `testar-blitz.mjs` pelo gravador e os outros testes
+     de tela por nada; o MP4 sai no log (`VIDEO`, em base64) e vai pra pasta Download do celular. O ramo é apagado depois.
 - Toda peça começa sem arma: as armas aparecem só em quem liberou e vestiu. O adversário online veste o que comprou, e a
   máquina veste o sorteio da partida (ver abaixo).
   Peão: katana, espada, kunai, Ceifadora ou Nunchaku. Torre: marreta, machado (lâmina em meia-lua), maça ou os Martelos do Juízo. Cavalo: lança. Bispo: cajado, livro de
