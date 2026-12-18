@@ -1305,6 +1305,101 @@ export const SONS: Record<string, (s: Saida) => number> = {
     tom(s, { freq: 52, ate: 36, ataque: 0.2, dur: 0.9, vol: 0.07 })
     return 1.1
   },
+  // o Ás (vôlei): o apito; a quadra subindo do chão (a rede e a torcida chegando); o toque da bola pro alto; o saque
+  // forte e a bola zunindo; a manchete (o antebraço, seco) e o mergulho no chão; o levantamento (as pontas dos dedos);
+  // o pulo; o bloqueio; o corte (o estalo da palma, o mais forte); a bola acertando a peça (o golpe que decide, com a
+  // torcida explodindo); o grito do time e a festa; a quadra descendo
+  'as:apito': (s) => {
+    for (let i = 0; i < 9; i++) tom(s, { freq: i % 2 ? 2950 : 3250, dur: 0.035, vol: 0.07, inicio: i * 0.04, ataque: 0.004 })
+    sopro(s, { ataque: 0.01, dur: 0.38, vol: 0.06, freq: 3100, q: 6 })
+    return 0.5
+  },
+  'as:quadra': (s) => {
+    sopro(s, { ataque: 0.25, dur: 1, vol: 0.2, filtro: 'lowpass', freq: 180, ate: 300, q: 0.8, sustenta: 0.7 })
+    tom(s, { freq: 46, ate: 60, ataque: 0.2, dur: 1, vol: 0.07 })
+    // a torcida chegando
+    sopro(s, { inicio: 0.3, ataque: 0.7, dur: 1.2, vol: 0.1, freq: 950, ate: 1250, q: 0.9, sustenta: 0.8 })
+    sopro(s, { inicio: 0.45, ataque: 0.6, dur: 1, vol: 0.05, freq: 2400, ate: 2800, q: 1.4, sustenta: 0.7 })
+    return 1.8
+  },
+  'as:lanca': (s) => {
+    sopro(s, { ataque: 0.04, dur: 0.2, vol: 0.08, freq: 700, ate: 1500, q: 1.2 })
+    pancada(s, 420, 300, 0.03, 0.06)
+    return 0.3
+  },
+  'as:saque': (s) => {
+    sopro(s, { dur: 0.03, vol: 0.55, freq: 2400, q: 0.5 })
+    pancada(s, 260, 120, 0.08, 0.32)
+    sopro(s, { inicio: 0.02, ataque: 0.03, dur: 0.45, vol: 0.18, freq: 2000, ate: 700, q: 1.4 })
+    return 0.6
+  },
+  'as:zune': (s) => {
+    sopro(s, { ataque: 0.08, dur: 0.25, vol: 0.14, freq: 600, ate: 2200, q: 1.6 })
+    return 0.4
+  },
+  'as:manchete': (s) => {
+    pancada(s, 190, 90, 0.1, 0.42)
+    sopro(s, { dur: 0.03, vol: 0.28, freq: 1200, q: 0.6 })
+    return 0.3
+  },
+  'as:mergulho': (s) => {
+    pancada(s, 95, 45, 0.18, 0.3, 0.02)
+    sopro(s, { inicio: 0.03, ataque: 0.03, dur: 0.35, vol: 0.13, filtro: 'lowpass', freq: 1100, ate: 300, q: 0.7 })
+    return 0.5
+  },
+  'as:levanta': (s) => {
+    sopro(s, { dur: 0.02, vol: 0.2, freq: 1700, q: 0.8 })
+    tom(s, { freq: 440, ate: 380, dur: 0.05, vol: 0.05 })
+    return 0.2
+  },
+  'as:salta': (s) => {
+    pancada(s, 140, 70, 0.1, 0.26)
+    sopro(s, { inicio: 0.02, ataque: 0.04, dur: 0.22, vol: 0.12, freq: 450, ate: 1400, q: 1.2 })
+    return 0.35
+  },
+  'as:bloqueio': (s) => {
+    pancada(s, 120, 60, 0.1, 0.22)
+    pancada(s, 135, 65, 0.1, 0.2, 0.06)
+    sopro(s, { inicio: 0.04, ataque: 0.05, dur: 0.25, vol: 0.1, freq: 500, ate: 1300, q: 1.2 })
+    return 0.4
+  },
+  'as:corte': (s) => {
+    sopro(s, { dur: 0.04, vol: 0.75, freq: 2200, q: 0.45 })
+    pancada(s, 310, 90, 0.1, 0.5)
+    sino(s, 1300, 0.12, 0.03, 0.005)
+    sopro(s, { inicio: 0.02, ataque: 0.02, dur: 0.32, vol: 0.3, freq: 2600, ate: 520, q: 1.2 })
+    return 0.6
+  },
+  'as:acerta': (s) => {
+    pancada(s, 110, 38, 0.45, 0.75)
+    sopro(s, { dur: 0.07, vol: 0.5, freq: 1500, q: 0.5 })
+    sopro(s, { inicio: 0.03, ataque: 0.03, dur: 0.5, vol: 0.2, freq: 1700, ate: 400, q: 1.2 })
+    // a torcida explode
+    sopro(s, { inicio: 0.2, ataque: 0.2, dur: 1.8, vol: 0.15, freq: 1000, ate: 1400, q: 0.9, sustenta: 0.7 })
+    sopro(s, { inicio: 0.25, ataque: 0.2, dur: 1.6, vol: 0.08, freq: 2500, ate: 3000, q: 1.4, sustenta: 0.6 })
+    return 2.2
+  },
+  'as:grito': (s) => {
+    for (const [f0, inicio] of [
+      [190, 0],
+      [235, 0.02],
+      [165, 0.035],
+    ] as const)
+      voz(s, { f0, ate: f0 * 1.15, dur: 0.32, vol: 0.06, inicio, ataque: 0.03, formantes: [[620, 5], [1750, 7], [2500, 9]] })
+    return 0.5
+  },
+  'as:festa': (s) => {
+    sopro(s, { ataque: 0.15, dur: 1.6, vol: 0.12, freq: 1050, ate: 1300, q: 0.9, sustenta: 0.7 })
+    sopro(s, { ataque: 0.15, dur: 1.4, vol: 0.06, freq: 2600, ate: 2900, q: 1.4, sustenta: 0.6 })
+    // as palmas da torcida
+    for (let i = 0; i < 14; i++) sopro(s, { inicio: 0.05 + i * 0.1 + Math.random() * 0.05, dur: 0.02, vol: 0.07, freq: 1300 + Math.random() * 1200, q: 1.5 })
+    return 1.9
+  },
+  'as:desce': (s) => {
+    sopro(s, { ataque: 0.15, dur: 0.8, vol: 0.16, filtro: 'lowpass', freq: 280, ate: 120, q: 0.8, sustenta: 0.6 })
+    tom(s, { freq: 55, ate: 38, ataque: 0.15, dur: 0.8, vol: 0.06 })
+    return 1
+  },
   // as palmas saindo: o ar inteiro empurrado de uma vez
   'empurrao:solta': (s) => {
     sopro(s, { ataque: 0.015, dur: 0.22, vol: 0.5, freq: 520, ate: 2600, q: 1 })

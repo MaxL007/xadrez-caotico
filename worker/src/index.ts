@@ -607,13 +607,22 @@ const NA_LOJA = personalizacao.loja as Record<string, Record<string, number>>
  * item 'todas:parte:opção'. A compra antiga, de uma peça só ('p:cabeca:elmo'), continua valendo: a migração 0025 a
  * estendeu às seis. */
 const ARMADURAS = personalizacao.armaduras as Record<string, number>
+/** As habilidades de qualquer peça (o Ás, pedido do usuário, 18/12): como as armaduras, uma compra vale pras seis, item
+ * 'todas:golpe:opção'. */
+const HABILIDADES_DE_TODAS = personalizacao.habilidadesDeTodas as Record<string, number>
+/** O que se compra uma vez pras seis peças, pela parte do catálogo ('cabeca:elmo', 'golpe:as'). */
+function precoPraTodas(doCatalogo: string): number | undefined {
+  if (Object.hasOwn(ARMADURAS, doCatalogo)) return ARMADURAS[doCatalogo]
+  const [parte, opcao] = doCatalogo.split(':')
+  return parte === 'golpe' && Object.hasOwn(HABILIDADES_DE_TODAS, opcao) ? HABILIDADES_DE_TODAS[opcao] : undefined
+}
 
 /** Os blocos de habilidade (o 1º é grátis): o 2º e o 3º se compram uma vez por peça, em toda peça que tem alguma habilidade
  * (pedido do usuário, 29/11: os três blocos do peão nas outras peças). Antes, só quando ela tinha habilidades pra eles. */
 const PRECO_DO_BLOCO = personalizacao.blocosDeHabilidade as Record<string, number>
 
 function precoNaLoja(peca: string, parte: string, opcao: string): number | undefined {
-  if (peca === 'todas') return Object.hasOwn(ARMADURAS, `${parte}:${opcao}`) ? ARMADURAS[`${parte}:${opcao}`] : undefined
+  if (peca === 'todas') return precoPraTodas(`${parte}:${opcao}`)
   if (parte === 'bloco') {
     const habilidades = Object.hasOwn(personalizacao.habilidades, peca) ? personalizacao.habilidades[peca as keyof typeof personalizacao.habilidades] : []
     const quantas = habilidades.filter((id) => id !== 'nenhuma').length
@@ -645,11 +654,13 @@ async function mudarPersonalizacao(pedido: Request, env: Ambiente) {
   }
   if (conta.tudo_liberado !== 1) {
     const doCatalogo = `${bloco ? 'golpe' : parte}:${opcao}`
-    const armadura = !bloco && Object.hasOwn(ARMADURAS, doCatalogo)
-    const vendida = armadura || precoNaLoja(peca as string, parte as string, opcao) !== undefined
+    // a armadura e a habilidade de qualquer peça (o Ás) se compram pras seis
+    const praTodas = precoPraTodas(doCatalogo) !== undefined
+    // a habilidade num bloco é a da parte 'golpe' (antes, no 2º e no 3º bloco, a habilidade não era conferida)
+    const vendida = praTodas || precoNaLoja(peca as string, bloco ? 'golpe' : (parte as string), opcao) !== undefined
     const conquistas = conquistasDoItem(doCatalogo)
-    // a armadura vale comprada pras seis ('todas:') ou, de antes da 0025, só pra esta peça
-    const compras = armadura ? [`todas:${doCatalogo}`, `${peca}:${doCatalogo}`] : [`${peca}:${doCatalogo}`]
+    // vale a compra pras seis ('todas:') ou, na armadura de antes da 0025, a só desta peça
+    const compras = praTodas ? [`todas:${doCatalogo}`, `${peca}:${doCatalogo}`] : [`${peca}:${doCatalogo}`]
     // a arma vendida na Loja também sai pela conquista dela: vale qualquer um dos dois
     if (vendida || conquistas.length) {
       const [comprada, pelaConquista] = await Promise.all([

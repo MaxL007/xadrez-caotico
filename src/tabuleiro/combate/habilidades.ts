@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { habilidadesDoCatalogo, HABILIDADES, textoDoNome, textoDoQueFaz } from '../../conta/habilidades'
+import { habilidadeDaPeca, habilidadesDoCatalogo, HABILIDADES, textoDoNome, textoDoQueFaz } from '../../conta/habilidades'
 import { NA_LOJA } from '../../conta/personalizacao'
 import { tocarSom, tocarUmPasso } from '../../som/sons'
 import { existeTexto } from '../../textos/idiomas'
@@ -732,7 +732,7 @@ export function habilidadesIncompletas(): string[] {
   for (const { peca, id } of habilidadesDoCatalogo()) {
     const dados = HABILIDADES[id]
     if (!dados) faltas.push(`${id}: sem cadastro em src/conta/habilidades.ts`)
-    else if (dados.peca !== peca) faltas.push(`${id}: o cadastro diz peça ${dados.peca}, o catálogo ${peca}`)
+    else if (!habilidadeDaPeca(dados, peca)) faltas.push(`${id}: o cadastro diz peça ${dados.peca}, o catálogo ${peca}`)
     if (!CAPTURAS[id]) faltas.push(`${id}: sem a captura em src/tabuleiro/combate/habilidades.ts`)
     if (!emblemaDaHabilidade(id)) faltas.push(`${id}: sem símbolo em src/tabuleiro/pecas/emblemas.ts`)
     if (NA_LOJA[peca]?.[`golpe:${id}`] === undefined) faltas.push(`${id}: sem preço na Loja (catálogo, loja.${peca})`)

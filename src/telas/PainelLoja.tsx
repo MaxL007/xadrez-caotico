@@ -4,7 +4,7 @@ import { reflexoDoAmbiente } from '../tabuleiro/cena/reflexoDoAmbiente'
 import type { ChaveTexto, Traduzir } from '../textos/idiomas'
 import { desenhoDosPaineis, ritmoDoPainel } from '../jogo/configXadrez'
 import { urlDoAvatar } from '../conta/aparencia'
-import { acessoDaOpcao, blocoLiberado, comprarItem, itemDaCompra, NA_LOJA, opcaoLiberada, PECAS, usePersonalizacao, type Peca } from '../conta/personalizacao'
+import { acessoDaOpcao, blocoLiberado, comprarItem, HABILIDADES_DE_TODAS, itemDaCompra, NA_LOJA, opcaoLiberada, PECAS, usePersonalizacao, type Peca } from '../conta/personalizacao'
 import { CONQUISTAS, maisPerto, type SituacaoDasConquistas } from '../conta/conquistas'
 import { BarraDaConquista, nomeDaConquista } from './PainelConquistas'
 import { useCorDaVitrine, type CorDaVitrine } from './corDaVitrine'
@@ -44,13 +44,18 @@ const AVATAR_DA_PECA: Record<Peca, string> = { p: 'peao-brancas', r: 'torre-bran
 const PARTES_DA_ABA: Record<AbaPorPeca, string[]> = { armas: ['arma'], habilidades: ['golpe', 'bloco'] }
 const daAbaPorPeca = (id: string) => Object.values(PARTES_DA_ABA).flat().includes(id.split(':')[0])
 
-/** Por peça, os itens daquelas partes, na ordem do catálogo (os blocos depois das habilidades); só as peças que têm
- * algum. */
+/** A habilidade de qualquer peça (o Ás): o cartão fica no alto das Habilidades, uma vez só, no peão (o expositor é o
+ * símbolo, igual em toda peça, e o "Ver em ação" usa a cena do peão); a compra vale pras seis. */
+const DE_TODAS = Object.entries(HABILIDADES_DE_TODAS).map(([opcao, preco]): [string, number] => [`p:golpe:${opcao}`, preco])
+const ehDeTodas = (id: string) => id.startsWith('golpe:') && Object.prototype.hasOwnProperty.call(HABILIDADES_DE_TODAS, id.split(':')[1])
+
+/** Por peça, os itens daquelas partes, na ordem do catálogo (os blocos depois das habilidades), sem as habilidades de
+ * qualquer peça; só as peças que têm algum. */
 function porPeca(partes: string[]) {
   return PECAS.map((peca) => ({
     peca,
     itens: Object.entries(NA_LOJA[peca])
-      .filter(([id]) => partes.includes(id.split(':')[0]))
+      .filter(([id]) => partes.includes(id.split(':')[0]) && !ehDeTodas(id))
       .map(([id, preco]): [string, number] => [`${peca}:${id}`, preco]),
   })).filter(({ itens }) => itens.length > 0)
 }
@@ -58,7 +63,7 @@ function porPeca(partes: string[]) {
 const POR_PECA: Record<AbaPorPeca, ReturnType<typeof porPeca>> = { armas: porPeca(PARTES_DA_ABA.armas), habilidades: porPeca(PARTES_DA_ABA.habilidades) }
 const TODOS_POR_PECA: Record<AbaPorPeca, string[]> = {
   armas: POR_PECA.armas.flatMap(({ itens }) => itens.map(([item]) => item)),
-  habilidades: POR_PECA.habilidades.flatMap(({ itens }) => itens.map(([item]) => item)),
+  habilidades: [...DE_TODAS.map(([item]) => item), ...POR_PECA.habilidades.flatMap(({ itens }) => itens.map(([item]) => item))],
 }
 
 function partesDoItem(item: string) {
@@ -398,6 +403,13 @@ export function PainelLoja({
   /** Nas armas e habilidades, de quem é: o retrato e o nome da peça (e, na habilidade que pede uma arma, qual). */
   function etiquetaDaPeca(item: string, grande = false) {
     const { peca: p, opcao } = partesDoItem(item)
+    // a habilidade de qualquer peça (o Ás) é de todas
+    if (valePraTodas(item))
+      return (
+        <span className={`flex min-w-0 items-center gap-1 font-semibold text-[#e6c675] ${grande ? 'text-xs' : 'text-[0.65rem]'}`} data-peca-da-arma="todas">
+          <span className="truncate">{t('loja.todasAsPecas')}</span>
+        </span>
+      )
     return (
       <span className={`flex min-w-0 items-center gap-1 font-semibold text-[#e6c675] ${grande ? 'text-xs' : 'text-[0.65rem]'}`} data-peca-da-arma={p}>
         <img src={urlDoAvatar(AVATAR_DA_PECA[p])} alt="" className={`${grande ? 'h-5 w-5' : 'h-4 w-4'} shrink-0 rounded-full bg-[#1c120a] object-cover ring-1 ring-[#c9a24a]/60`} />
@@ -592,6 +604,17 @@ export function PainelLoja({
         </div>
       ) : aba !== 'armaduras' ? (
         <div className="space-y-5">
+          {aba === 'habilidades' && DE_TODAS.length > 0 && (
+            <div className="scroll-mt-2 space-y-2" data-habilidades-da-peca="todas">
+              <h4 className="flex items-center gap-2 border-b border-[#c9a24a]/30 pb-1.5 font-display text-base font-semibold">
+                <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2a1c10] text-lg ring-1 ring-[#c9a24a]/60">
+                  ♟
+                </span>
+                {t('loja.habilidadesDa.todas')}
+              </h4>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{DE_TODAS.map(([item, preco]) => cartao(item, preco))}</div>
+            </div>
+          )}
           {POR_PECA[aba].map(({ peca: p, itens }) => (
             <div key={p} className="scroll-mt-2 space-y-2" {...{ [`data-${aba}-da-peca`]: p }}>
               <h4 className="flex items-center gap-2 border-b border-[#c9a24a]/30 pb-1.5 font-display text-base font-semibold">

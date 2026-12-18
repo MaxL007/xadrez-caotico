@@ -9,7 +9,8 @@ import type { Peca } from './personalizacao'
 // o teste das armas acusa o que faltar (`habilidadesIncompletas`).
 
 export interface DadosDaHabilidade {
-  peca: Peca
+  /** De que peça é; 'todas', a de qualquer peça (uma compra só vale pras seis, `habilidadesDeTodas` no catálogo). */
+  peca: Peca | 'todas'
   /** Como a captura começa: 'corpoACorpo' vai até a vítima (com a arma na mão, se tiver), como o golpe de sempre;
    * 'aDistancia' só vira pra ela e a habilidade cuida do resto. */
   alcance: 'corpoACorpo' | 'aDistancia'
@@ -50,7 +51,14 @@ export const HABILIDADES: Record<string, DadosDaHabilidade> = {
   // corrida é da habilidade (ela só vira pra peça), com a arma da torre ou, sem nenhuma, uma marreta (ideia, desenho e
   // preço do usuário, 9/12; no próprio tabuleiro, sem a arena, a pedido dele, 10/12)
   coliseu: { peca: 'r', alcance: 'aDistancia' },
+  // qualquer peça (pedido do usuário, 18/12): o meio do tabuleiro vira uma quadra de vôlei, a peça capturada saca, o
+  // time de quem captura recebe e levanta, e quem captura corta pela paralela, contra o bloqueio duplo, em cima dela;
+  // a corrida e o pulo são da habilidade (ela só vira pra peça), com ou sem arma (combate/asDoVolei.ts)
+  as: { peca: 'todas', alcance: 'aDistancia' },
 }
+
+/** A habilidade é dessa peça (ou de qualquer peça). */
+export const habilidadeDaPeca = (dados: DadosDaHabilidade, peca: string) => dados.peca === 'todas' || dados.peca === peca
 
 /**
  * Os blocos de habilidade de cada peça (pedido do usuário): até três habilidades na mesma peça, e na captura quem joga
@@ -74,7 +82,7 @@ export function habilidadesQuePodem(escolhasDaPeca: Record<string, string>, peca
   for (const bloco of BLOCOS_DE_HABILIDADE) {
     const id = escolhasDaPeca[bloco]
     const dados = id ? HABILIDADES[id] : undefined
-    if (!id || !dados || dados.peca !== peca || podem.includes(id)) continue
+    if (!id || !dados || !habilidadeDaPeca(dados, peca) || podem.includes(id)) continue
     if (dados.arma && armaNaMao !== dados.arma.opcao) continue
     podem.push(id)
   }

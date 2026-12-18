@@ -98,28 +98,34 @@
       "nenhuma",
       "retalhamento",
       "dempsey",
-      "espiral"
+      "espiral",
+      "as"
     ],
     "r": [
       "nenhuma",
-      "coliseu"
+      "coliseu",
+      "as"
     ],
     "q": [
       "nenhuma",
       "puxao",
-      "empurrao"
+      "empurrao",
+      "as"
     ],
     "b": [
       "nenhuma",
-      "caixao"
+      "caixao",
+      "as"
     ],
     "n": [
       "nenhuma",
-      "trovao"
+      "trovao",
+      "as"
     ],
     "k": [
       "nenhuma",
-      "presenca"
+      "presenca",
+      "as"
     ]
   },
   "itens": {},
@@ -135,6 +141,9 @@
     "peito:brasao": 170,
     "calca:grevas": 130,
     "botas:ferro": 110
+  },
+  "habilidadesDeTodas": {
+    "as": 1000
   },
   "loja": {
     "p": {

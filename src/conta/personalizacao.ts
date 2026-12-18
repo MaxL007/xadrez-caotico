@@ -36,20 +36,29 @@ const POR_CONQUISTA = catalogo.itens as Record<string, { conquista: string; anti
  * usuário, 15/12), item 'todas:parte:opção'. */
 export const ARMADURAS = catalogo.armaduras as Record<string, number>
 const ehArmadura = (parte: string, opcao: string) => Object.prototype.hasOwnProperty.call(ARMADURAS, `${parte}:${opcao}`)
+/** As habilidades de qualquer peça (o Ás, pedido do usuário, 18/12) e o preço: como as armaduras, uma compra vale pras
+ * seis, item 'todas:golpe:opção'; equipar continua sendo por peça e por cor, num dos blocos. */
+export const HABILIDADES_DE_TODAS = catalogo.habilidadesDeTodas as Record<string, number>
+const ehHabilidadeDeTodas = (parte: string, opcao: string) => parte === 'golpe' && Object.prototype.hasOwnProperty.call(HABILIDADES_DE_TODAS, opcao)
+/** O que se compra uma vez pras seis peças: as armaduras e as habilidades de qualquer peça. */
+const valePraTodas = (parte: string, opcao: string) => ehArmadura(parte, opcao) || ehHabilidadeDeTodas(parte, opcao)
 
-/** O que cada peça veste comprado na Loja e o preço em óticoins: as armaduras (as mesmas nas seis, compradas uma vez
- * pra todas) e o que é só daquela peça (as armas, as habilidades e a montaria do cavalo). Os blocos de habilidade
+/** O que cada peça veste comprado na Loja e o preço em óticoins: as armaduras e as habilidades de qualquer peça (as
+ * mesmas nas seis, compradas uma vez pra todas) e o que é só daquela peça (as armas, as habilidades e a montaria do
+ * cavalo). Os blocos de habilidade
  * (`bloco:2`, `bloco:3`) entram em toda peça que tem alguma habilidade (os três, como no peão), como o servidor confere. */
 export const NA_LOJA = Object.fromEntries(
   PECAS.map((peca) => {
-    const daPeca: Record<string, number> = { ...ARMADURAS, ...((catalogo.loja as Record<string, Record<string, number>>)[peca] ?? {}) }
+    const deTodas = Object.fromEntries(Object.entries(HABILIDADES_DE_TODAS).map(([opcao, preco]) => [`golpe:${opcao}`, preco]))
+    const daPeca: Record<string, number> = { ...ARMADURAS, ...((catalogo.loja as Record<string, Record<string, number>>)[peca] ?? {}), ...deTodas }
     if (habilidadesDaPeca(peca).length > 0) for (const [numero, preco] of Object.entries(PRECO_DO_BLOCO)) daPeca[`bloco:${numero}`] = preco
     return [peca, daPeca]
   }),
 ) as Record<Peca, Record<string, number>>
 
-/** O item que se compra pra vestir a opção na peça: 'peça:parte:opção' ou, nas armaduras, 'todas:parte:opção'. */
-export const itemDaCompra = (peca: Peca, parte: string, opcao: string) => `${ehArmadura(parte, opcao) ? 'todas' : peca}:${parte}:${opcao}`
+/** O item que se compra pra vestir a opção na peça: 'peça:parte:opção' ou, nas armaduras e nas habilidades de qualquer
+ * peça, 'todas:parte:opção'. */
+export const itemDaCompra = (peca: Peca, parte: string, opcao: string) => `${valePraTodas(parte, opcao) ? 'todas' : peca}:${parte}:${opcao}`
 
 /** Como a opção se libera: é livre, sai por conquista ou se compra na Loja (`item`, de `itemDaCompra`). Na armadura,
  * `antes` é a compra de antes da unificação, só daquela peça ('p:cabeca:elmo'), que continua valendo. */
