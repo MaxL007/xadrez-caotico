@@ -6,6 +6,7 @@
 //   node scripts/ferramentas/github.mjs log <tarefa> [linhas]  o fim do log de uma tarefa (padrão 80 linhas)
 //   node scripts/ferramentas/github.mjs acompanhar <sha>       espera todas as execuções do commit terminarem
 //   node scripts/ferramentas/github.mjs artefatos <execução> [pasta]  baixa os artefatos (zip) de uma execução
+//   node scripts/ferramentas/github.mjs cancelar <execução>      cancela uma execução em andamento
 import { execSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -43,6 +44,9 @@ if (comando === 'runs') {
 } else if (comando === 'log') {
   const texto = await pedir(`/actions/jobs/${a}/logs`, true)
   console.log(texto.split('\n').slice(-(Number(b) || 80)).join('\n'))
+} else if (comando === 'cancelar') {
+  const r = await fetch(`${API}/actions/runs/${a}/cancel`, { method: 'POST', headers: cabecalhos })
+  console.log(r.status === 202 ? `execução ${a}: cancelamento pedido` : `${r.status}: ${(await r.text()).slice(0, 200)}`)
 } else if (comando === 'acompanhar') {
   // o GitHub só acha pelo SHA inteiro: o curto (ou HEAD, ou um ramo) vira o inteiro pelo git
   const sha = execSync(`git rev-parse ${a ?? 'HEAD'}`).toString().trim()
