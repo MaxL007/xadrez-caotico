@@ -36,6 +36,21 @@ export function cenaDaPrevia(item: string): CenaDaPrevia | null {
   return temPrevia(item) ? CENAS[item.split(':')[0]] : null
 }
 
+const PECAS_DAS_CENAS = Object.keys(CENAS)
+let ultimaPecaDeTodas: string | null = null
+
+/** O item que a prévia joga. A habilidade de todas as peças (o Ás) sai cada vez com uma peça sorteada, nunca a mesma da
+ * vez anterior, na cena dela (pedido do usuário, 18/12: o cartão da Loja fica no peão, mas a habilidade é de qualquer
+ * peça). O resto sai como está. */
+export function itemDaPrevia(item: string, sorteio: () => number = Math.random): string {
+  const [peca, parte, opcao] = item.split(':')
+  if (parte !== 'golpe' || HABILIDADES[opcao]?.peca !== 'todas') return item
+  const outras = PECAS_DAS_CENAS.filter((p) => p !== ultimaPecaDeTodas)
+  const sorteada = outras[Math.min(outras.length - 1, Math.floor(sorteio() * outras.length))] ?? peca
+  ultimaPecaDeTodas = sorteada
+  return `${sorteada}:${parte}:${opcao}`
+}
+
 /** O que as peças vestem na prévia: o que a pessoa já escolheu, com o item no lugar. A habilidade que pede uma arma
  * vem com ela na mão; a prévia da arma mostra a arma sozinha, sem a habilidade equipada. */
 export function vestimentaDaPrevia(item: string, escolhas: Record<string, Record<string, string>>): Record<string, Record<string, string>> {

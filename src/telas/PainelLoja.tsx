@@ -45,7 +45,7 @@ const PARTES_DA_ABA: Record<AbaPorPeca, string[]> = { armas: ['arma'], habilidad
 const daAbaPorPeca = (id: string) => Object.values(PARTES_DA_ABA).flat().includes(id.split(':')[0])
 
 /** A habilidade de qualquer peça (o Ás): o cartão fica no alto das Habilidades, uma vez só, no peão (o expositor é o
- * símbolo, igual em toda peça, e o "Ver em ação" usa a cena do peão); a compra vale pras seis. */
+ * símbolo, igual em toda peça; o "Ver em ação" sorteia a peça a cada vez, `itemDaPrevia`); a compra vale pras seis. */
 const DE_TODAS = Object.entries(HABILIDADES_DE_TODAS).map(([opcao, preco]): [string, number] => [`p:golpe:${opcao}`, preco])
 const ehDeTodas = (id: string) => id.startsWith('golpe:') && Object.prototype.hasOwnProperty.call(HABILIDADES_DE_TODAS, id.split(':')[1])
 

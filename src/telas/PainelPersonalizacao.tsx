@@ -18,7 +18,8 @@ import { SeletorDeCor } from './SeletorDeCor'
 // liberado mostra a conquista que libera e o preço na Loja.
 
 const ALTURA_MINIMA = 340
-const ALTURA_POR_QUADRADO = 78
+/** Uma linha de quadrados com folga embaixo, quando passa de 4 linhas (o cavalo). */
+const ALTURA_POR_QUADRADO = 88
 const LADO_DO_QUADRADO = 58
 const GIRO_INICIAL = 0.55
 /** A câmera da vitrine: de quase de frente (a inclinação, em radianos) até quase de cima, e de perto até o rosto. */
@@ -57,13 +58,17 @@ const rotuloDaParte = (t: Traduzir, _peca: Peca, parte: string) => t(`personaliz
 /** Embaixo do quadrado cabe pouco: a habilidade especial vira só "Habilidade". */
 const rotuloDoQuadrado = (t: Traduzir, peca: Peca, parte: string) => (parte === 'golpe' ? t('personalizacao.parte.golpeCurto') : rotuloDaParte(t, peca, parte))
 
-/** O corpo de cima vai à esquerda; o de baixo e a arma ou a montaria, à direita. */
-const ladoDoQuadrado = (indice: number) => (indice < 4 ? 'esquerda' : 'direita')
+/** Metade dos quadrados em cada coluna, a esquerda com o que sobrar: o corpo de cima à esquerda e o de baixo, a arma e
+ * a habilidade à direita (4 e 4); no cavalo, o cavaleiro inteiro à esquerda e a montaria, a arma e a habilidade à
+ * direita (6 e 5). Antes a esquerda tinha sempre 4, e no cavalo a direita ficava com 7, um encostado no outro (pedido
+ * do usuário, 18/12: separados e equilibrados). */
+const linhasDaVitrine = (peca: Peca) => Math.ceil(partesDaPeca(peca).length / 2)
+const ladoDoQuadrado = (peca: Peca, indice: number) => (indice < linhasDaVitrine(peca) ? 'esquerda' : 'direita')
 
-/** Alta o bastante pra coluna mais cheia de quadrados. */
+/** Alta o bastante pra coluna mais cheia de quadrados, com folga entre um e outro. */
 const alturaDaVitrine = (peca: Peca) => {
-  const partes = partesDaPeca(peca).length
-  return Math.max(ALTURA_MINIMA, Math.max(4, partes - 4) * ALTURA_POR_QUADRADO + 22)
+  const linhas = linhasDaVitrine(peca)
+  return linhas <= 4 ? ALTURA_MINIMA : linhas * ALTURA_POR_QUADRADO + 22
 }
 
 /** O expositor fica vazio quando a parte está no padrão (e a arma, quando a peça está sem arma). */
@@ -406,12 +411,15 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
     return () => window.clearTimeout(tentativa)
   }, [peca, assinatura, montarVitrine, montarExpositor, cor])
 
-  const naColuna = (lado: 'esquerda' | 'direita') => partes.filter((_, i) => ladoDoQuadrado(i) === lado)
+  const naColuna = (lado: 'esquerda' | 'direita') => partes.filter((_, i) => ladoDoQuadrado(peca, i) === lado)
+  // as duas colunas no mesmo passo; a mais curta fica no meio da altura, entre as linhas da outra
   const posicao = (indice: number) => {
-    const lado = ladoDoQuadrado(indice)
+    const lado = ladoDoQuadrado(peca, indice)
     const coluna = naColuna(lado)
-    const espaco = (alturaDaVitrine(peca) - 22) / coluna.length
-    return { top: 6 + espaco * coluna.indexOf(partes[indice]) + (espaco - LADO_DO_QUADRADO - 14) / 2, [lado === 'esquerda' ? 'left' : 'right']: 6 }
+    const linhas = linhasDaVitrine(peca)
+    const espaco = (alturaDaVitrine(peca) - 22) / linhas
+    const linha = coluna.indexOf(partes[indice]) + (linhas - coluna.length) / 2
+    return { top: 6 + espaco * linha + (espaco - LADO_DO_QUADRADO - 14) / 2, [lado === 'esquerda' ? 'left' : 'right']: 6 }
   }
   const botaoDaVista = 'absolute flex h-8 min-w-8 items-center justify-center rounded-lg border border-[#c9a24a]/60 bg-[#1c120a]/80 px-2 text-sm font-semibold text-[#f5e6c8] active:bg-[#3a2614]'
 

@@ -7,6 +7,7 @@ import desenhoDaPresenca from './desenhos/presenca.json'
 import desenhoDoColiseu from './desenhos/coliseu.json'
 import desenhoDoPuxao from './desenhos/puxao.json'
 import desenhoDoEmpurrao from './desenhos/empurrao.json'
+import desenhoDoAs from './desenhos/as.json'
 
 // O símbolo de cada habilidade especial, pro expositor da Personalização e da Loja (no lugar da arma, que não é o que
 // se compra). Todos vêm de desenhos do usuário: o do Puxão Universal (dois elos cercados de anéis e arcos), o do
@@ -194,59 +195,14 @@ const presenca = () => tracado(desenhoDaPresenca, QUADRO_DA_PRESENCA)
 const QUADRO_DO_COLISEU: Quadro = { centro: new THREE.Vector2(desenhoDoColiseu.centro[0], desenhoDoColiseu.centro[1]), escala: 1 / 820 }
 const coliseu = () => tracado(desenhoDoColiseu, QUADRO_DO_COLISEU)
 
-// --- o Ás (18/12): a bola de vôlei cortada pra baixo, com as três costuras curvas dos gomos, os riscos de velocidade
-// atrás dela e a estrela de quatro pontas do ponto de saque (o "ás"). Desenho nosso, em traços de pincel, como o do
-// retalhamento: cada traço é um crescente, grosso no meio e fino nas pontas.
-
-/** A estrela de quatro pontas: as pontas em `raio` e as reentrâncias em `miolo`. */
-function estrela(centro: THREE.Vector2, raio: number, miolo: number): THREE.Shape {
-  const pontos: THREE.Vector2[] = []
-  for (let i = 0; i < 8; i++) {
-    const angulo = (i * Math.PI) / 4 + Math.PI / 2
-    const r = i % 2 === 0 ? raio : miolo
-    pontos.push(new THREE.Vector2(centro.x + r * Math.cos(angulo), centro.y + r * Math.sin(angulo)))
-  }
-  return new THREE.Shape(pontos)
-}
-
-function asDoVolei(): THREE.Group {
-  const emblema = new THREE.Group()
-  const malha = (geo: THREE.BufferGeometry) => {
-    const parte = new THREE.Mesh(geo, acoEscuro)
-    parte.castShadow = true
-    emblema.add(parte)
-    return parte
-  }
-  const centro = new THREE.Vector2(0.13, -0.1)
-  const raio = 0.36
-  // o contorno da bola
-  const contorno = malha(extrudar(faixa(raio, 0.06)))
-  contorno.position.set(centro.x, centro.y, 0)
-  // as três costuras, do meio até a borda, todas curvadas pro mesmo lado (os gomos girando)
-  for (let i = 0; i < 3; i++) {
-    const angulo = Math.PI / 2 + (i * 2 * Math.PI) / 3
-    const ponta = (r: number, desvio: number) => new THREE.Vector2(centro.x + r * Math.cos(angulo + desvio), centro.y + r * Math.sin(angulo + desvio))
-    malha(extrudar(crescente(ponta(0.04, 0), ponta(raio - 0.02, 0.5), 0.09, 0.05, 1), 16))
-    // a segunda linha do gomo, mais curta, do lado de fora da curva
-    malha(extrudar(crescente(ponta(0.17, 0.62), ponta(raio - 0.02, 1.05), 0.035, 0.018, 1), 12))
-  }
-  // os riscos de velocidade atrás da bola: ela vem do alto à esquerda, cortada pra baixo e pra direita
-  const rumo = new THREE.Vector2(0.8, -0.6)
-  const deLado = new THREE.Vector2(0.6, 0.8)
-  for (const [k, comprimento] of [
-    [-0.19, 0.26],
-    [0, 0.4],
-    [0.19, 0.26],
-  ] as const) {
-    const perto = centro.clone().addScaledVector(rumo, -(raio + 0.07)).addScaledVector(deLado, k)
-    const longe = perto.clone().addScaledVector(rumo, -comprimento)
-    malha(extrudar(crescente(longe, perto, 0.022, -0.022, 1), 8))
-  }
-  // a estrela do ás, no canto de cima
-  malha(extrudar(estrela(new THREE.Vector2(0.47, 0.44), 0.15, 0.045), 4))
-  malha(extrudar(estrela(new THREE.Vector2(0.62, 0.17), 0.065, 0.02), 4))
-  return emblema
-}
+// --- o Ás, do desenho do usuário (18/12, no lugar do nosso): a bola de vôlei vindo com os riscos de velocidade e os
+// redemoinhos de vento atrás, estourando no meio das seis peças do xadrez (o rei, a dama, a torre, o bispo, o cavalo e
+// o peão), que voam pra todo lado com os raios do impacto. Cada parte preta sai da imagem como ela é: o contorno,
+// seguido pixel a pixel e simplificado, e os vãos de dentro (os gomos da bola, os detalhes das peças). Os pontos (a
+// imagem tem 1536 × 1024 px; o desenho, 833 × 471, mais largo que alto) ficam em desenhos/as.json, com o bisel fino da
+// Dempsey (os riscos são finos).
+const QUADRO_DO_AS: Quadro = { centro: new THREE.Vector2(desenhoDoAs.centro[0], desenhoDoAs.centro[1]), escala: 1 / 600 }
+const asDoVolei = () => tracado(desenhoDoAs, QUADRO_DO_AS)
 
 const EMBLEMAS: Record<string, () => THREE.Group> = { retalhamento, puxao, dempsey, empurrao, espiral, caixao, trovao, presenca, coliseu, as: asDoVolei }
 

@@ -473,7 +473,9 @@ momentos com a análise.
   `todas:golpe:<nome>` (`itemDaCompra`; `precoPraTodas` no servidor, que aceita também o `peça:golpe:<nome>`). O
   cadastro diz `peca: 'todas'` (`habilidadeDaPeca`). Na Loja, ela abre a aba Habilidades num grupo próprio, "Habilidades
   de todas as peças" (`data-habilidades-da-peca="todas"`), e o cartão diz "Todas as peças". Equipar continua por peça,
-  em qualquer um dos três blocos.
+  em qualquer um dos três blocos. O cartão é o do peão (`p:golpe:as`), mas o "Ver em ação" sorteia a peça a cada vez,
+  nunca a mesma da vez anterior, e joga a cena dela (`itemDaPrevia`, em `fluxo/previaDaLoja.ts`; pedido do usuário,
+  18/12: ver a habilidade em peças diferentes).
 - Brancas e pretas se vestem separadas (pedido do usuário, 13/12: a configuração de uma não vale pra outra). O banco
   guarda `{ brancas, pretas }` (`worker/src/vestimentas.ts`); a personalização de antes, de um bloco só, vale pras duas
   até a primeira mudança, que grava os dois blocos. `POST /perfil/personalizacao` leva a `cor`; sem ela (o site antigo),
@@ -899,8 +901,10 @@ momentos com a análise.
 
   Os sons são `as:apito`, `as:quadra`, `as:lanca`, `as:saque`, `as:zune`, `as:manchete`, `as:mergulho`,
   `as:levanta`, `as:salta`, `as:bloqueio`, `as:corte`, `as:acerta`, `as:quica` (a `as:quica4`), `as:grito`, `as:festa` e
-  `as:desce`. A quadra é montada a cada vez (descartada no fim); a bola, uma vez só; os materiais entram no aquecimento
-  (`objetosDoAsParaAquecer`). Conferido fora do navegador com os modelos de verdade (as cópias montadas sem vestir), nas
+  `as:desce`. O símbolo é o desenho do usuário (18/12, no lugar do nosso): a bola de vôlei com os riscos de velocidade e
+  os redemoinhos de vento acertando as seis peças, que voam com os raios do impacto, traçado da imagem pixel a pixel
+  com os vãos brancos de dentro (`pecas/desenhos/as.json`, com `tracado`, escala 1/600). A quadra é montada a cada vez
+  (descartada no fim); a bola, uma vez só; os materiais entram no aquecimento (`objetosDoAsParaAquecer`). Conferido fora do navegador com os modelos de verdade (as cópias montadas sem vestir), nas
   brancas e nas pretas, com o cavalo atacando, com poucas peças, sozinho e sem as cópias: o time com uma peça de cada, a
   mão em cada toque a 0,06 a 0,08 do centro da bola, a bola passando a rede (1,16 no saque, 1,26 no corte) e a 0,22 das
   mãos do bloqueio, o centro da bola a 0,125 do centro da cabeça no acerto (encostando, de frente), a bola voltando a
@@ -1591,6 +1595,12 @@ momentos com a análise.
   tela) abre a vista de perto: só a peça, sem os quadrados e os traços, numa caixa mais alta (`data-de-perto`), com o
   "← Voltar". Trocar um equipamento mantém a câmera onde está, pra comparar de perto; trocar de peça, entrar ou sair da
   vista de perto, volta pro começo.
+- Os quadrados da vitrine ficam metade em cada coluna, a esquerda com o que sobrar (`linhasDaVitrine`): o corpo de cima
+  à esquerda e o de baixo, a arma e a habilidade à direita (4 e 4); no cavalo, o cavaleiro inteiro à esquerda e a
+  montaria, a arma e a habilidade à direita (6 e 5), as duas colunas no mesmo passo, a mais curta no meio da altura, e
+  88 px por linha (`ALTURA_POR_QUADRADO`, uns 14 de folga entre um quadrado e outro). Pedido do usuário, 18/12: a
+  esquerda tinha sempre 4, e no cavalo a direita ficava com 7, um encostado no outro. `testar-online` confere os 6 e 5
+  e a folga.
 - `testes/fotos-personalizacao.mjs` fotografa cada peça vestida: é como se confere se as partes encaixam.
 
 ## Conquistas e óticoins

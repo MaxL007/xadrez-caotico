@@ -77,7 +77,7 @@ import { andamentoNovo, type PecaPromocao } from './fluxo/andamento'
 import { garantirBilhete } from '../conta/bilhete'
 import { instalarGanchosDeTeste, vestimentaDeTeste } from './ganchosDeTeste'
 import { criarLanceAnimado } from './fluxo/lanceAnimado'
-import { cenaDaPrevia, vestimentaDaPrevia } from './fluxo/previaDaLoja'
+import { cenaDaPrevia, itemDaPrevia, vestimentaDaPrevia } from './fluxo/previaDaLoja'
 import { criarPartidaOnline } from './fluxo/partidaOnline'
 import { EscolhaDoNovoJogo } from './EscolhaDoNovoJogo'
 import { modoAvancado } from '../app/modoAvancado'
@@ -1433,11 +1433,13 @@ export function ChessBoard3D() {
         if (!chess.isGameOver() && chess.turn() !== corHumanoRef.current) maquina.jogarLanceDaMaquina()
       },
       verEmAcao(item) {
-        const cenaDaLoja = cenaDaPrevia(item)
-        if (!cenaDaLoja || andamento.lancesEmAndamento > 0) return
+        if (!cenaDaPrevia(item) || andamento.lancesEmAndamento > 0) return
+        // o Ás sai numa peça sorteada, na cena dela; a Loja volta pro cartão de onde saiu (`previa`)
+        const jogado = itemDaPrevia(item)
+        const cenaDaLoja = cenaDaPrevia(jogado) ?? cenaDaPrevia(item)!
         replayDaCena.encerrar()
         setPrevia(item)
-        escolhasDaPrevia = vestimentaDaPrevia(item, personalizacaoAtual().porCor.w)
+        escolhasDaPrevia = vestimentaDaPrevia(jogado, personalizacaoAtual().porCor.w)
         const chess = chessRef.current
         try {
           chess.loadPgn(cenaDaLoja.pgn)
