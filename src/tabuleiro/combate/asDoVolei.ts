@@ -66,13 +66,16 @@ const REDE_DE = 300
 const REDE_MS = 850
 const BOLA_SURGE = 1500
 const APITO = 1620
-const LANCA = 1850
-const PASSOS_DO_SAQUE = 1900
-const SALTA_NO_SAQUE = 2200
-const SAQUE = 2420
-const POUSA_DO_SAQUE = 2760
-/** A bola do saque no ar (a viagem forte) e a recepção. */
-const SAQUE_NO_AR = 680
+/** O saque viagem forte (pedido do usuário, 18/12): a bola lançada alta e pra frente, um instante olhando ela subir, as
+ * três passadas, a fincada, o salto pra frente e o braço armado (o tempo devagar, como no corte); o toque é no alto do
+ * salto. */
+const LANCA = 1780
+const PASSOS_DO_SAQUE = 2050
+const SALTA_NO_SAQUE = 2620
+const SAQUE = SALTA_NO_SAQUE + 300
+const POUSA_DO_SAQUE = SAQUE + 330
+/** A bola do saque no ar (a viagem forte, mais rápida que a de um passe) e a recepção. */
+const SAQUE_NO_AR = 560
 const PASSE_NO_AR = 860
 const LEVANTADA_NO_AR = 980
 /** Quando quem recebe o saque é o próprio atacante, o passe sobe mais: o tempo de ele levantar do chão e ir pra saída. */
@@ -338,7 +341,8 @@ export interface AvisosDoAs {
   aoPisar: (quem: THREE.Object3D) => void
   /** O saque forte: o impulso. */
   aoSacar: (bola: THREE.Vector3, rumo: THREE.Vector3) => void
-  aoRastro: (ponto: THREE.Vector3, velocidade: THREE.Vector3) => void
+  /** Atrás da bola nos voos fortes; `doSaque`, no saque (o rastro na cor de quem sacou). */
+  aoRastro: (ponto: THREE.Vector3, velocidade: THREE.Vector3, doSaque: boolean) => void
   aoReceber: (bola: THREE.Vector3) => void
   aoMergulhar: (onde: THREE.Vector3) => void
   aoLevantar: (bola: THREE.Vector3) => void
@@ -346,9 +350,10 @@ export interface AvisosDoAs {
   /** A câmera no ataque: de lado pra linha do corte, de quem ataca (`de`) até quem leva a bolada (`para`). */
   aoEnquadrarOAtaque: (pontos: THREE.Vector3[], de: THREE.Vector3, para: THREE.Vector3) => void
   /** O braço armado no alto do salto, com o tempo correndo devagar: o brilho na mão. */
-  aoArmar: (mao: THREE.Vector3) => void
+  /** `doSaque`: o braço armado de quem saca (a peça capturada), não o de quem corta. */
+  aoArmar: (mao: THREE.Vector3, doSaque?: boolean) => void
   /** O braço do corte vindo (o ar empurrado). */
-  aoBalancar: (ponto: THREE.Vector3, eixo: THREE.Vector3, forca: number) => void
+  aoBalancar: (ponto: THREE.Vector3, eixo: THREE.Vector3, forca: number, doSaque?: boolean) => void
   /** O corte: o impulso. */
   aoCortar: (bola: THREE.Vector3, rumo: THREE.Vector3) => void
   /** A bola no rosto da peça capturada: o golpe que decide. Quem chama joga longe `quem` (o corpo que jogou: a cópia,
@@ -481,8 +486,10 @@ const SAIDA_DAS_PASSADAS: [number, number] = [-1.6, 1.4]
 const ONDE_SALTA: [number, number] = [-1.12, 0.45]
 const AVANCO_NO_SALTO = 0.12
 /** O saque, a defesa da peça capturada (a posição 1) e o bloqueio duplo, que fecha a diagonal (deixa a paralela). */
-const LUGAR_DO_SAQUE: [number, number] = [1, 3.6]
-const FIM_DOS_PASSOS_DO_SAQUE: [number, number] = [1, 3.18]
+const LUGAR_DO_SAQUE: [number, number] = [1, 4.15]
+const FIM_DOS_PASSOS_DO_SAQUE: [number, number] = [1, 3.35]
+/** O salto do saque vai pra frente: sai de trás da linha de fundo e cai dentro da quadra. */
+const POUSO_DO_SAQUE: [number, number] = [1, 2.85]
 const LUGAR_DA_DEFESA: [number, number] = [1, 2.3]
 const LUGARES_DO_BLOQUEIO: [number, number][] = [
   [0.95, 0.28],
@@ -505,7 +512,7 @@ const MEIO_DA_RODA: [number, number] = [0, 1.45]
 const RAIO_DA_RODA = 0.42
 /** A altura dos saltos (no mundo, pelo tamanho da peça). */
 const SALTO_DO_CORTE = 0.5
-const SALTO_DO_SAQUE = 0.4
+const SALTO_DO_SAQUE = 0.52
 const SALTO_DO_BLOQUEIO = 0.42
 const SALTO_DO_MEIO = 0.32
 
@@ -808,7 +815,8 @@ export function asDoVolei(
   const meio = jogadores.find((j) => j.papel === 'meio')
   if (meio) correr(meio, meio.lugar, em(...MEIO_NO_SALTO), recebe + 120, true, Math.max(300, levanta - 260 - (recebe + 120)))
   correr(sacador, sacador.lugar, la(...FIM_DOS_PASSOS_DO_SAQUE), PASSOS_DO_SAQUE, true, SALTA_NO_SAQUE - PASSOS_DO_SAQUE)
-  correr(sacador, la(...FIM_DOS_PASSOS_DO_SAQUE), la(...LUGAR_DA_DEFESA), POUSA_DO_SAQUE + 120, true, 620)
+  correr(sacador, la(...FIM_DOS_PASSOS_DO_SAQUE), la(...POUSO_DO_SAQUE), SALTA_NO_SAQUE, false, POUSA_DO_SAQUE - SALTA_NO_SAQUE)
+  correr(sacador, la(...POUSO_DO_SAQUE), la(...LUGAR_DA_DEFESA), POUSA_DO_SAQUE + 260, true, 520)
   for (const j of jogadores) if (j.papel === 'bloqueio') correr(j, j.lugar, la(...BLOQUEIO_FECHADO[j.numero]), levanta + 150, false, Math.max(250, saltaBloqueio - 120 - (levanta + 150)))
   // a da rede que não bloqueia recua pra linha de ataque, pra uma largada
   for (const j of jogadores) if (j.papel === 'defensor' && j.numero === 2) correr(j, j.lugar, la(...DEFENSOR_RECUADO), levanta + 120, false, 520)
@@ -1143,28 +1151,54 @@ function estadoSemCavalo(a: As, j: Jogador, t: number): Estado {
 /** A peça capturada: segura a bola, lança, dá as passadas, salta e saca forte, cai, entra na defesa e vê o corte vindo. */
 function posarSacador(a: As, j: Jogador, t: number, e: Estado) {
   const { tempos } = a
+  const naMao = simetrica([-0.06, -0.1, 0.15], 'aberta')
   if (t < LANCA) {
-    e.bracos = misturarPoses(POSES.pronto, simetrica([-0.06, -0.1, 0.15], 'aberta'), sobe(t, BOLA_SURGE - 200, BOLA_SURGE))
-    e.agacha = 0.02
+    // a bola nas mãos, olhando o outro lado; antes de lançar, desce a bola e o corpo (o embalo da lançada)
+    e.bracos = misturarPoses(POSES.pronto, naMao, sobe(t, BOLA_SURGE - 200, BOLA_SURGE))
+    e.agacha = 0.02 + 0.07 * sobe(t, LANCA - 280, LANCA - 60)
+    e.tronco = 0.12 * sobe(t, LANCA - 280, LANCA - 60)
     return
   }
   if (t < POUSA_DO_SAQUE) {
-    // lança com as duas mãos, as passadas (o clipe da corrida), o embalo, o salto armando o braço e o saque
-    const salto = noSalto(t, SALTA_NO_SAQUE, POUSA_DO_SAQUE, SALTO_DO_SAQUE * j.escala)
-    e.salto = salto
-    if (t < PASSOS_DO_SAQUE) e.bracos = misturarPoses(simetrica([-0.06, -0.1, 0.15], 'aberta'), POSES.toqueSai, sobe(t, LANCA, LANCA + 120))
-    else if (t < SALTA_NO_SAQUE) {
-      e.bracos = misturarPoses(POSES.toqueSai, POSES.embalo, sobe(t, SALTA_NO_SAQUE - 220, SALTA_NO_SAQUE - 60))
-      e.correndo = t < SALTA_NO_SAQUE - 110
-      if (!e.correndo) {
-        e.pernas = PES_NA_BASE
-        e.agacha = 0.09 * sobe(t, SALTA_NO_SAQUE - 110, SALTA_NO_SAQUE - 30)
-      }
-    } else {
-      e.correndo = false
-      posarCorteNoAr(e, t, SALTA_NO_SAQUE, SAQUE, POUSA_DO_SAQUE)
-    }
     e.rumo = j.rumoNoLugar
+    if (t < PASSOS_DO_SAQUE) {
+      // lança alta e pra frente com as duas mãos, subindo na ponta dos pés, e olha a bola subir
+      const lanca = sobe(t, LANCA - 40, LANCA + 110)
+      e.bracos = misturarPoses(naMao, POSES.toqueSai, lanca)
+      e.bracos = misturarPoses(e.bracos, POSES.pronto, sobe(t, LANCA + 160, PASSOS_DO_SAQUE))
+      e.agacha = 0.09 * (1 - lanca)
+      e.tronco = 0.12 * (1 - lanca)
+      e.salto = 0.025 * j.escala * Math.sin(Math.PI * fracao(t, LANCA - 20, LANCA + 200))
+      e.olha = olharPraBola(a, j, t, e.pos)
+      return
+    }
+    if (t < SALTA_NO_SAQUE) {
+      // as três passadas, os braços indo bem pra trás na última, e a fincada: os dois pés, agachada e curvada pra frente
+      const freia = SALTA_NO_SAQUE - 140
+      e.correndo = t < freia
+      e.bracos = misturarPoses(POSES.pronto, POSES.embalo, sobe(t, SALTA_NO_SAQUE - 280, SALTA_NO_SAQUE - 60))
+      e.olha = olharPraBola(a, j, t, e.pos)
+      if (!e.correndo) {
+        e.pernas = PES_DA_FINCADA
+        e.agacha = AGACHA_NA_FINCADA * sobe(t, freia, SALTA_NO_SAQUE - 30)
+        e.tronco = CURVA_NA_FINCADA * sobe(t, freia, SALTA_NO_SAQUE - 30)
+      }
+      return
+    }
+    // no ar, indo pra frente (o trecho do salto): o corpo em arco, o braço armado e o toque no alto
+    e.correndo = false
+    e.salto = noSalto(t, SALTA_NO_SAQUE, POUSA_DO_SAQUE, SALTO_DO_SAQUE * j.escala)
+    posarCorteNoAr(e, t, SALTA_NO_SAQUE, SAQUE, POUSA_DO_SAQUE, { agacha: AGACHA_NA_FINCADA, tronco: CURVA_NA_FINCADA })
+    return
+  }
+  if (t < POUSA_DO_SAQUE + 260) {
+    // o pouso, agachada, e levanta pra correr pra defesa
+    const pouso = 1 - sobe(t, POUSA_DO_SAQUE + 60, POUSA_DO_SAQUE + 260)
+    e.rumo = j.rumoNoLugar
+    e.agacha = 0.12 * pouso
+    e.pernas = PES_NA_BASE
+    e.bracos = misturarPoses(POSES.segue, POSES.pronto, sobe(t, POUSA_DO_SAQUE, POUSA_DO_SAQUE + 240))
+    e.tronco = 0.2 * pouso
     return
   }
   // de pé, na defesa: olha o ataque do outro lado
@@ -1910,7 +1944,7 @@ function moverBola(a: As, t: number) {
   const forte = (t >= SAQUE && t < tempos.recebe) || (t >= tempos.corte && t < tempos.acerta)
   if (forte && t - a.ultimoRastro > 35) {
     a.ultimoRastro = t
-    a.avisos.aoRastro(ponto.clone(), velocidade.clone())
+    a.avisos.aoRastro(ponto.clone(), velocidade.clone(), t < tempos.recebe)
   }
 }
 
@@ -1955,7 +1989,17 @@ function avisar(a: As, t: number) {
   if (primeiraVez(a, 'apito', t, APITO)) avisos.aoApitar()
   if (primeiraVez(a, 'lanca', t, LANCA)) avisos.aoLancar()
   const sacador = a.jogadores.find((j) => j.papel === 'sacador')
-  if (sacador && primeiraVez(a, 'saltaSaque', t, SALTA_NO_SAQUE)) avisos.aoSaltar(noCaminho(sacador, t).pos.setY(sacador.chao))
+  if (sacador) {
+    for (let i = 0; i < 3; i++) if (primeiraVez(a, `passadaDoSaque${i}`, t, PASSOS_DO_SAQUE + (i * (SALTA_NO_SAQUE - 140 - PASSOS_DO_SAQUE)) / 3)) avisos.aoPisar(sacador.peca)
+    if (primeiraVez(a, 'saltaSaque', t, SALTA_NO_SAQUE)) avisos.aoSaltar(noCaminho(sacador, t).pos.setY(sacador.chao))
+    const doSaque = sacador.corpo ?? sacador.peca
+    // o braço armado no alto, com o tempo devagar, e o braço vindo com tudo
+    if (primeiraVez(a, 'armaSaque', t, SAQUE - LENTO_DE)) avisos.aoArmar((sacador.corpo && ossoRPG(sacador.corpo, 'RightHand')?.getWorldPosition(new THREE.Vector3())) || voos.saque.de.clone(), true)
+    if (primeiraVez(a, 'balancaSaque', t, SAQUE - 90)) {
+      const ombro = ossoRPG(doSaque, 'RightArm')?.getWorldPosition(new THREE.Vector3()) ?? voos.saque.de.clone()
+      avisos.aoBalancar(ombro, new THREE.Vector3(1, 0, 0).transformDirection(doSaque.matrixWorld), 1, true)
+    }
+  }
   if (primeiraVez(a, 'saque', t, SAQUE)) avisos.aoSacar(voos.saque.de.clone(), voos.saque.ate.clone().sub(voos.saque.de).normalize())
   if (sacador && primeiraVez(a, 'pousaSaque', t, POUSA_DO_SAQUE)) avisos.aoPisar(sacador.peca)
   if (primeiraVez(a, 'recebe', t, tempos.recebe)) avisos.aoReceber(voos.saque.ate.clone())
@@ -2031,7 +2075,9 @@ function avisar(a: As, t: number) {
 /** A quadra inteira (e a rede, e o saque atrás do fundo), pra câmera. */
 function pontosDaQuadra(): THREE.Vector3[] {
   const pontos: THREE.Vector3[] = []
-  for (const x of [-MEIA_LARGURA, MEIA_LARGURA]) for (const z of [-MEIO_COMPRIMENTO - 0.7, MEIO_COMPRIMENTO + 0.7]) pontos.push(new THREE.Vector3(x, 0.02, z))
+  // até atrás da linha de fundo, onde fica quem saca (e o alto do salto dela)
+  for (const x of [-MEIA_LARGURA, MEIA_LARGURA]) for (const z of [-MEIO_COMPRIMENTO - 1.25, MEIO_COMPRIMENTO + 1.25]) pontos.push(new THREE.Vector3(x, 0.02, z))
+  for (const z of [-MEIO_COMPRIMENTO - 0.4, MEIO_COMPRIMENTO + 0.4]) pontos.push(new THREE.Vector3(MEIA_LARGURA * 0.67, 1.5, z), new THREE.Vector3(-MEIA_LARGURA * 0.67, 1.5, z))
   pontos.push(new THREE.Vector3(-POSTE, REDE_ALTO + 0.3, 0), new THREE.Vector3(POSTE, REDE_ALTO + 0.3, 0))
   return pontos
 }
@@ -2107,7 +2153,8 @@ export function atualizarAses(agora: number) {
     // o relógio do Ás: anda com o do jogo e mais devagar com o braço armado no alto do salto
     const passou = Math.max(0, agora - a.relogio.ultimo)
     a.relogio.ultimo = agora
-    const lento = a.relogio.t >= a.tempos.corte - LENTO_DE && a.relogio.t < a.tempos.corte - LENTO_ATE
+    const noBracoArmado = (toque: number) => a.relogio.t >= toque - LENTO_DE && a.relogio.t < toque - LENTO_ATE
+    const lento = noBracoArmado(a.tempos.corte) || noBracoArmado(SAQUE)
     a.relogio.t += passou * (lento ? LENTO : 1)
     const t = a.relogio.t
     montarCorpos(a, t)

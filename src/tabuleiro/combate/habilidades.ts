@@ -734,6 +734,8 @@ function as(c: CapturaComHabilidade) {
   const tamanho = c.vitima.scale.x
   const tipoAtacante = String(c.atacante.userData.tipo ?? 'p')
   const tipoVitima = String(c.vitima.userData.tipo ?? 'p')
+  // o saque é da peça capturada: o brilho na cor dela
+  const corDoSaque = materiaisPorFaccao[c.corAtacante === 'w' ? 'b' : 'w'].brilho.color
   const QUADRA = 0xe8c9a0
   // o lance só segue com as duas coisas prontas: a festa acabou (a quadra desfeita) e a peça capturada já saiu; as
   // aliadas não comemoram de novo (o time já comemorou na quadra)
@@ -762,16 +764,26 @@ function as(c: CapturaComHabilidade) {
       poeirinha(c.cena, pes.clone().setY(0.04), QUADRA)
     },
     aoPisar: (quem) => tocarUmPasso(String(quem.userData.tipo ?? 'p'), true),
-    // o saque viagem: o impulso de anime, com a bola zunindo
+    // o saque viagem forte: o impulso de anime (o estalo, as linhas de foco e a câmera fechando), a bola zunindo, o
+    // anel e o vento saindo da mão
     aoSacar: (bola, rumo) => {
       tocarSom('as:saque')
-      tocarSom('as:zune', 0.05)
+      tocarSom('as:zune', 0.04)
       tocarSom(`voz:${tipoVitima}`, 0.02)
-      faisca(c.cena, bola, 0xffffff, 0.3 * tamanho, 180)
-      anelDeImpacto(c.cena, bola, rumo, cor, 0.22 * tamanho, 240)
-      c.sensacao.linhasDeFoco(bola, 200)
+      tocarSom('anime:estala')
+      c.sensacao.linhasDeFoco(bola, 260)
+      c.sensacao.socoNaCamera(-4, 300)
+      faisca(c.cena, bola, 0xffffff, 0.42 * tamanho, 200)
+      faisca(c.cena, bola, corDoSaque, 0.3 * tamanho, 260)
+      anelDeImpacto(c.cena, bola, rumo, corDoSaque, 0.32 * tamanho, 280)
+      estouroDeRiscos(c.cena, bola, 10, 0.16 * tamanho, corDoSaque, 220)
+      redemoinhoDeAr(c.cena, bola, 0.2 * tamanho, Math.random() * Math.PI, 1, 1, corDoSaque, 260)
     },
-    aoRastro: (ponto, velocidade) => linhasDeVelocidade(c.cena, ponto, velocidade, 0.16, 0xffffff, 1),
+    // atrás da bola: os riscos e, no saque, o rastro na cor de quem sacou
+    aoRastro: (ponto, velocidade, doSaque) => {
+      linhasDeVelocidade(c.cena, ponto, velocidade, doSaque ? 0.22 : 0.16, 0xffffff, 1)
+      if (doSaque) rastroDeBrilho(c.cena, ponto, corDoSaque, 0.09 * tamanho, 260)
+    },
     aoReceber: (bola) => {
       tocarSom('as:manchete')
       faisca(c.cena, bola, 0xffffff, 0.24 * tamanho, 160)
@@ -806,12 +818,16 @@ function as(c: CapturaComHabilidade) {
       c.sensacao.enquadrar(pontos, new THREE.Vector3(Math.sin(rumo), 0, Math.cos(rumo)))
     },
     // o braço armado no alto, o tempo devagar: o brilho na mão e as linhas de foco
-    aoArmar: (mao) => {
-      brilhoDeAnime(c, mao, 0.26)
+    aoArmar: (mao, doSaque) => {
+      if (doSaque) {
+        tocarSom('anime:brilho')
+        faisca(c.cena, mao, corDoSaque, 0.26 * tamanho, 300)
+      } else brilhoDeAnime(c, mao, 0.26)
       c.sensacao.linhasDeFoco(mao, 420)
     },
-    // o braço do corte vindo, no plano dele
-    aoBalancar: (ponto, eixo, forca) => redemoinhoDeAr(c.cena, ponto, 0.22 * c.atacante.scale.x, Math.random() * Math.PI, 1, forca, cor, 240, eixo),
+    // o braço do corte (ou do saque) vindo, no plano dele
+    aoBalancar: (ponto, eixo, forca, doSaque) =>
+      redemoinhoDeAr(c.cena, ponto, 0.22 * (doSaque ? tamanho : c.atacante.scale.x), Math.random() * Math.PI, 1, forca, doSaque ? corDoSaque : cor, 240, eixo),
     // o corte: o golpe saindo
     aoCortar: (bola, rumo) => {
       tocarSom('as:corte')

@@ -884,8 +884,16 @@ momentos com a análise.
     capturada (o lance só o vira). A cópia da peça capturada é a que voa no nocaute; quem chama a tira no fim do voo
     (`descartarCorpoDoAs`, que descarta só as malhas juntadas dela). Sem o modelo (a peça geométrica), joga a própria
     peça, com a arma nas costas, como antes.
-  - O ponto: a peça capturada lança a bola, dá as passadas, salta e saca viagem num dos que recebem (o atacante e os
-    passadores; o cavalo só sem outro), sorteado pelo tabuleiro (as peças e as casas num hash: igual nos dois aparelhos
+  - O saque viagem forte (pedido do usuário, 18/12; `posarSacador`): a peça capturada começa atrás da linha de fundo
+    (`LUGAR_DO_SAQUE`), desce a bola e o corpo, lança alta e pra frente com as duas mãos (a bola sobe a 1,67) e olha
+    ela subir; as três passadas (com o som de cada uma), a fincada como a do corte, o salto pra frente (0,52 do
+    tamanho, saindo de trás da linha e caindo dentro da quadra, `POUSO_DO_SAQUE`) e, no ar, o corpo do corte (o arco,
+    o braço armado, `posarCorteNoAr`). No braço armado o tempo do Ás corre a 1/4 como no corte, com o brilho na mão
+    na cor dela (`aoArmar` com `doSaque`). O toque: o estalo, as linhas de foco, a câmera fechando, o anel, os riscos
+    e o vento na cor dela; a bola voa mais rápido (`SAQUE_NO_AR`, 560 ms) com o rastro na cor dela, passando a rede a
+    1,16. Ela pousa agachada e corre pra defesa. A quadra enquadrada vai até atrás das linhas de fundo.
+  - O ponto: a peça capturada saca num dos que recebem (o atacante e os passadores; o cavalo só sem outro), sorteado
+    pelo tabuleiro (as peças e as casas num hash: igual nos dois aparelhos
     e no replay). Quem recebe (`posarReceptor`, pedido do usuário: mais dinâmico) dá o pulinho no saque, espera
     agachado pendendo pro lado, dá o passo largo, se joga de lado com os braços na manchete (o corpo quase deitado no
     toque, girando em volta do quadril: `quadril` no estado), cai deslizando, rola de costas uma volta em volta do
