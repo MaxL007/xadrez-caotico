@@ -1342,6 +1342,23 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sopro(s, { dur: 0.03, vol: 0.28, freq: 1200, q: 0.6 })
     return 0.3
   },
+  // a bola quicando no chão depois da cara, cada quique mais fraco e mais curto
+  'as:quica': (s) => {
+    pancada(s, 170, 80, 0.09, 0.32)
+    return 0.22
+  },
+  'as:quica2': (s) => {
+    pancada(s, 180, 85, 0.075, 0.22)
+    return 0.18
+  },
+  'as:quica3': (s) => {
+    pancada(s, 190, 95, 0.06, 0.14)
+    return 0.14
+  },
+  'as:quica4': (s) => {
+    pancada(s, 200, 105, 0.045, 0.08)
+    return 0.1
+  },
   'as:mergulho': (s) => {
     pancada(s, 95, 45, 0.18, 0.3, 0.02)
     sopro(s, { inicio: 0.03, ataque: 0.03, dur: 0.35, vol: 0.13, filtro: 'lowpass', freq: 1100, ate: 300, q: 0.7 })

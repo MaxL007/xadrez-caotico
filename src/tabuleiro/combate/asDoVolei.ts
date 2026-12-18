@@ -12,18 +12,24 @@ import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 // - A quadra: 3 casas de largura por 6 de comprimento, no meio do tabuleiro, com a rede no meio e cada time do lado
 //   dele (as brancas do lado da fileira 1). As linhas se desenham no tampo, o piso ganha a cor da quadra e a rede sobe
 //   do chão. As peças que não jogam afundam nas casas, como no Coliseu, e voltam no fim.
-// - Os jogadores: quem captura (o atacante, na entrada de rede da esquerda, a posição 4) e até cinco peças do time dele
-//   (o levantador, até três passadores e o meio), e, do outro lado, a peça capturada (no saque) e até duas peças do time
-//   dela (o bloqueio duplo). Cada uma afunda na casa e sobe no lugar dela na quadra.
-// - O ponto: a peça capturada saca viagem, forte, num dos passadores (sorteado pelo tabuleiro, igual nos dois aparelhos
-//   e no replay); ele se joga e recebe, a bola vai ao levantador, que levanta pra entrada de rede, e o atacante faz as
-//   três passadas, salta e corta pela paralela, por fora do bloqueio duplo que fecha a diagonal. A bola acerta a peça
-//   capturada (que entrou na defesa, na posição 1) em cheio e a joga longe, pra fora do tabuleiro (o golpe que decide).
+// - Os jogadores (pedido do usuário, 18/12: uma peça de cada, pro jogo ficar mais vistoso): quem captura (o atacante, na
+//   entrada de rede da esquerda, a posição 4) e até cinco peças do time dele, uma de cada tipo que não é o dele (a mais
+//   perto de cada tipo; faltando tipos, as mais perto), e, do outro lado, a peça capturada (no saque) e duas peças do
+//   time dela, de tipos diferentes (o bloqueio duplo). Cada uma afunda na casa e sobe no lugar dela na quadra sem
+//   armadura e sem arma (a regra do vôlei: nada de acessórios): quem joga é uma cópia da peça como ela vem, sem nada
+//   (`montarCorpo`), montada aos poucos, uma por quadro, enquanto as de verdade afundam. No fim, cada cópia afunda na
+//   casa e a peça de verdade volta do chão, vestida.
+// - O ponto: a peça capturada saca viagem, forte, num dos que recebem (sorteado pelo tabuleiro, igual nos dois
+//   aparelhos e no replay); ele dá o passo largo, mergulha de lado e recebe, cai, rola de costas e levanta. A bola vai ao
+//   levantador, que levanta pra entrada de rede, e o atacante faz as três passadas, finca os pés, salta, arma o braço
+//   (o tempo corre devagar um instante, com o brilho na mão) e corta pela paralela, por fora do bloqueio duplo que fecha
+//   a diagonal. A bola acerta o rosto da peça capturada (que entrou na defesa, na posição 1) e a joga longe, pra fora do
+//   tabuleiro (o golpe que decide); a bola volta da cara dela perdendo a força, quica no chão algumas vezes e para.
 // - O time se reúne no meio da quadra, comemora e cada peça volta pra casa dela; a quadra se desfaz e as outras peças
-//   voltam do chão. Quem capturou fica no meio da quadra: o lance o leva dali pra casa.
-// Tudo no relógio do jogo e nas contas (a bola em arcos de gravidade, as peças em trechos com hora marcada), sem física
-// solta: o mesmo lance dá o mesmo ponto. As peças vão por cima do clipe (Parado, Run ou Comemorar), desfeitas e
-// refeitas no laço do ChessBoard3D, como no Coliseu.
+//   voltam do chão. Quem capturou volta do chão na casa da peça capturada.
+// Tudo no relógio do jogo e nas contas (a bola em arcos de gravidade, as peças em trechos com hora marcada; o quique da
+// bola é a física passo a passo, calculada de uma vez no começo): o mesmo lance dá o mesmo ponto. As peças vão por cima
+// do clipe (Parado, Run ou Comemorar), desfeitas e refeitas no laço do ChessBoard3D, como no Coliseu.
 
 // --- a quadra ------------------------------------------------------------------------------------------------------
 /** O tampo do tabuleiro (onde as linhas são pintadas). */
@@ -83,19 +89,53 @@ const NO_AR_DO_BLOQUEIO = 640
 const REUNE_DEPOIS = 480
 const COMEMORA_MS = 1900
 const QUADRA_DESCE_MS = 900
+/** A troca no fim: a cópia afunda e, logo depois, a peça de verdade sobe. */
+const TROCA_AFUNDA = 320
+const TROCA_SOBE = 380
+/** O braço armado no alto do salto: o tempo do Ás corre devagar (entre estes ms antes do corte). */
+const LENTO_DE = 190
+const LENTO_ATE = 95
+const LENTO = 0.25
+
+// --- a bola depois da cara (a física, passo a passo) ----------------------------------------------------------------
+/** A gravidade no tamanho das peças (como a dos Martelos: a peça tem uns 0,8 pra 1,75 m). */
+const GRAVIDADE = 4.5
+/** A cara cede com o golpe: a bola volta com pouca força. O rosto fica de frente pro atacante, um pouco pra cima, e a
+ * bola escapa um pouco pra fora da lateral (longe da rede e do bloqueio). */
+const QUIQUE_NA_CARA = 0.3
+/** O quanto sobra da velocidade de raspão (a cara segura a bola: não escorrega). */
+const ATRITO_NA_CARA = 0.2
+const ROSTO_PRA_CIMA = 0.75
+const ROSTO_PRA_FORA = 0.2
+/** No chão: quanto da velocidade de cima sobra a cada quique, e quanto da de lado (o atrito). Abaixo de `ROLA_ABAIXO`
+ * (unidades por s), a bola não quica mais: rola, freando, até parar. */
+const QUIQUE_NO_CHAO = 0.62
+const ATRITO_NO_QUIQUE = 0.84
+const ROLA_ABAIXO = 0.3
+const FREIO_ROLANDO = 0.75
+/** A rede segura a bola que chega nela. */
+const QUIQUE_NA_REDE = 0.25
+/** A beira do tabuleiro (com a moldura) e a mesa, onde a bola cai se passar dela. */
+const BEIRA = 4.7
+const MESA = -0.36
+const PASSO_DA_BOLA = 10
+const BOLA_ATE = 6000
 
 // --- as poses (no espaço do modelo: +z pra frente, +x pra esquerda, +y pra cima) ------------------------------------
 // Onde a mão encosta na bola em cada toque (o braço, do ombro ao punho, tem 0,195).
 /** O corte e o saque: a mão direita esticada pra cima e pra frente, e o centro da bola na palma. */
-const BOLA_NO_CORTE = new THREE.Vector3(-0.092, 0.79, 0.16)
+const BOLA_NO_CORTE = new THREE.Vector3(-0.092, 0.75, 0.21)
 /** O levantamento: a bola em cima da testa, nas pontas dos dedos. */
 const BOLA_NO_TOQUE = new THREE.Vector3(0, 0.76, 0.1)
 /** A manchete: a bola nos antebraços juntos, na frente da cintura. */
 const BOLA_NA_MANCHETE = new THREE.Vector3(0, 0.48, 0.15)
 /** A bola nas mãos de quem vai sacar, na frente do peito. */
 const BOLA_NAS_MAOS = new THREE.Vector3(0, 0.44, 0.15)
-/** O peito de quem defende (onde a bola acerta). */
-const PEITO = new THREE.Vector3(0, 0.52, 0.08)
+/** O rosto de quem defende (onde a bola acerta): o centro da cabeça (a esfera de raio 0,07, 0,039 acima do osso, a
+ * 0,70 do chão) e a bola encostando na frente dela. */
+const ROSTO = new THREE.Vector3(0, 0.7, 0.07 + RAIO_DA_BOLA)
+/** A altura do quadril (o osso Hips): o mergulho gira o corpo em volta dele. */
+const ALTURA_DO_QUADRIL = 0.393
 /** O cavaleiro fica mais alto (os ombros a 0,71, não a 0,543) e um pouco atrás: os toques sobem com ele. */
 const NO_CAVALO = new THREE.Vector3(0, 0.167, -0.02)
 
@@ -125,22 +165,26 @@ const POSES = {
   toque: simetrica([-0.07, 0.15, 0.07], 'aberta', [1, 0.1, 0.3]),
   /** A levantada saindo: os braços esticam pra cima. */
   toqueSai: simetrica([-0.05, 0.25, 0.1], 'aberta'),
-  /** Na penúltima passada: os dois braços pra trás e pra baixo. */
-  embalo: simetrica([0.02, -0.12, -0.16], 'aberta'),
-  /** Subindo no salto: os dois braços vêm pra frente e pra cima. */
-  subindo: simetrica([-0.02, 0.2, 0.13], 'aberta'),
-  /** O arco: a esquerda aponta a bola, a direita armada atrás da cabeça, o cotovelo alto. */
-  armado: { esquerda: { ponto: [-0.03, 0.2, 0.1] }, direita: { ponto: [0.03, 0.15, -0.06], dobra: [-1, 0.6, -0.2] }, mao: 'aberta' } as PoseDosBracos,
-  /** O corte: a direita esticada pra cima e pra frente, a esquerda puxada pro peito. */
-  corte: { esquerda: { ponto: [-0.06, -0.05, 0.08] }, direita: { ponto: [0.02, 0.2, 0.13] }, mao: 'espalmada' } as PoseDosBracos,
-  /** Depois do corte: a direita desce cruzando o corpo. */
-  segue: { esquerda: { ponto: [-0.03, -0.12, 0.06] }, direita: { ponto: [0.12, -0.15, 0.08] }, mao: 'aberta' } as PoseDosBracos,
+  /** Na última passada, fincando os pés: os dois braços bem pra trás e pra cima, o embalo do salto. */
+  embalo: simetrica([0.03, -0.06, -0.19], 'aberta'),
+  /** Saindo do chão: os dois braços vêm de trás com tudo, pra frente e pra cima. */
+  subindo: simetrica([-0.03, 0.2, 0.12], 'aberta'),
+  /** O arco: a esquerda aponta a bola lá em cima, a direita armada atrás da cabeça, o cotovelo alto e pra trás. */
+  armado: { esquerda: { ponto: [-0.04, 0.19, 0.1] }, direita: { ponto: [0.02, 0.17, -0.09], dobra: [-1, 0.8, -0.5] }, mao: 'aberta' } as PoseDosBracos,
+  /** O corte: a direita esticada pra cima e pra frente, a esquerda puxada pra cintura. */
+  corte: { esquerda: { ponto: [-0.05, -0.13, 0.07] }, direita: { ponto: [0.02, 0.2, 0.13] }, mao: 'espalmada' } as PoseDosBracos,
+  /** Depois do corte: a direita desce cruzando o corpo, até o quadril do outro lado. */
+  segue: { esquerda: { ponto: [-0.03, -0.14, 0.05] }, direita: { ponto: [0.15, -0.15, 0.1] }, mao: 'aberta' } as PoseDosBracos,
   /** O bloqueio à espera: as mãos na altura dos ombros, na frente. */
   bloqueioPronto: simetrica([-0.02, 0.05, 0.1], 'aberta'),
   /** O bloqueio: os braços esticados pra cima e por cima da rede. */
   bloqueio: simetrica([0, 0.22, 0.12], 'espalmada'),
-  /** O medo de quem vê a bola vindo: os braços na frente do rosto. */
-  medo: simetrica([-0.08, 0.12, 0.1], 'espalmada'),
+  /** O susto de quem vê a bola vindo: as mãos abertas na frente do peito, tarde demais pra cobrir o rosto. */
+  medo: simetrica([-0.06, -0.03, 0.12], 'espalmada'),
+  /** Rolando no chão: os braços encolhidos no peito. */
+  encolhido: simetrica([-0.07, -0.1, 0.07], 'solta'),
+  /** Levantando do chão: as mãos empurram o chão, pro lado. */
+  empurra: simetrica([0.05, -0.17, 0.06], 'espalmada'),
 }
 
 const OSSOS = ['Spine', 'Spine1', 'Spine2', 'Neck', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg']
@@ -215,7 +259,16 @@ interface Trecho {
 }
 
 interface Jogador {
+  /** A peça de verdade (vestida): afunda na casa no começo e volta no fim. */
   peca: THREE.Object3D
+  /** Quem joga na quadra: a cópia sem armadura e sem arma (montada aos poucos: `undefined` até lá) ou, sem como
+   * montar, a própria peça (com a arma pendurada nas costas). */
+  corpo: THREE.Object3D | undefined
+  /** Quando a cópia afunda e a peça de verdade sobe (no tempo do Ás); a peça capturada não volta (Infinity). */
+  troca: number
+  /** Onde a peça de verdade volta e o rumo dela lá: a casa e, pra quem capturou, a casa da peça capturada. */
+  volta: THREE.Vector3
+  rumoDaVolta: number
   papel: Papel
   /** 0 a n: o número do passador ou do bloqueio (0, o de fora). */
   numero: number
@@ -257,8 +310,14 @@ interface Estado {
   /** Os pés no espaço do modelo (a partir do chão da peça agachada), ou nada (o clipe cuida). */
   pernas: { esquerdo: [number, number, number]; direito: [number, number, number] } | null
   tronco: number
+  /** O tronco torcido em volta do eixo de cima: positivo, a frente vira pra esquerda. */
+  torce: number
   /** A cabeça olhando pra cima (positivo) ou pra baixo. */
   olha: number
+  /** No mergulho: onde fica o quadril (no mundo), em volta do qual o corpo gira; sem ele, a peça fica de pé em `pos`. */
+  quadril: THREE.Vector3 | null
+  /** No mergulho: o corpo rolando em volta do comprimento dele (o eixo de cima do modelo). */
+  rola: number
 }
 
 export interface AvisosDoAs {
@@ -280,14 +339,20 @@ export interface AvisosDoAs {
   aoMergulhar: (onde: THREE.Vector3) => void
   aoLevantar: (bola: THREE.Vector3) => void
   aoBloquear: (maos: THREE.Vector3[]) => void
+  /** A câmera no ataque: de lado pra linha do corte, de quem ataca (`de`) até quem leva a bolada (`para`). */
+  aoEnquadrarOAtaque: (pontos: THREE.Vector3[], de: THREE.Vector3, para: THREE.Vector3) => void
+  /** O braço armado no alto do salto, com o tempo correndo devagar: o brilho na mão. */
+  aoArmar: (mao: THREE.Vector3) => void
   /** O braço do corte vindo (o ar empurrado). */
   aoBalancar: (ponto: THREE.Vector3, eixo: THREE.Vector3, forca: number) => void
   /** O corte: o impulso. */
   aoCortar: (bola: THREE.Vector3, rumo: THREE.Vector3) => void
-  /** A bola no peito da peça capturada: o golpe que decide (quem chama a joga longe). */
-  aoAcertar: (peito: THREE.Vector3, rumo: THREE.Vector3) => void
+  /** A bola no rosto da peça capturada: o golpe que decide. Quem chama joga longe `quem` (o corpo que jogou: a cópia,
+   * que depois vai pra `descartarCorpoDoAs`, ou a própria peça). */
+  aoAcertar: (rosto: THREE.Vector3, rumo: THREE.Vector3, quem: THREE.Object3D) => void
   aoPousar: (onde: THREE.Vector3) => void
-  aoQuicar: (onde: THREE.Vector3) => void
+  /** A bola batendo no chão (`forca`: a velocidade com que chega, em unidades por s). */
+  aoQuicar: (onde: THREE.Vector3, forca: number) => void
   aoReunir: (pontos: THREE.Vector3[]) => void
   aoComemorar: (centro: THREE.Vector3) => void
   aoDesfazerAQuadra: () => void
@@ -307,7 +372,26 @@ interface Tempos {
   reune: number
   reunidos: number
   volta: number
+  /** A quadra começa a se desfazer: daí em diante, as cópias trocam pelas peças de verdade. */
+  desfaz: number
   fim: number
+}
+
+/** A bola depois da cara: a posição e o giro a cada `PASSO_DA_BOLA` ms, os quiques e quando ela parou. */
+interface Rebote {
+  amostras: { ponto: THREE.Vector3; giro: THREE.Quaternion }[]
+  quiques: { ms: number; onde: THREE.Vector3; forca: number }[]
+}
+
+/** O mergulho de quem recebe: de onde sai, pra que lado (`lat`, já com o lado sorteado) e pra onde é a rede (`frente`). */
+interface Mergulho {
+  lugar: THREE.Vector3
+  lat: THREE.Vector3
+  frente: THREE.Vector3
+  /** 1: se joga pra esquerda dele. */
+  lado: number
+  /** Onde fica de pé depois de rolar. */
+  dePe: THREE.Vector3
 }
 
 interface Quadra {
@@ -347,18 +431,23 @@ interface As {
   }
   /** O rumo do corte (no chão). */
   rumoDoCorte: THREE.Vector3
+  /** A bola depois da cara (calculada junto com os voos). */
+  rebote: Rebote
   /** Onde a peça capturada defende (a posição 1) e onde quem captura salta: cada uma olha pra outra, e a bola vai de
    * um ao outro (conhecidos antes dos voos, que dependem deles). */
   defesa: THREE.Vector3
   ondeSalta: THREE.Vector3
   receptor: Jogador
-  /** Pra que lado o receptor se joga (1, a esquerda dele). */
-  ladoDoMergulho: number
+  mergulho: Mergulho
   centroDaRoda: THREE.Vector3
   marcos: Set<string>
   /** A bola já acertou a peça capturada: dali em diante ela é do voo. */
   acertou: boolean
   ultimoRastro: number
+  /** O relógio do Ás: anda com o do jogo, mais devagar no braço armado (`LENTO`). */
+  relogio: { ultimo: number; t: number }
+  /** Monta a cópia sem nada de uma peça (null: sem o modelo, joga a própria peça). */
+  montarCorpo: ((tipo: string, cor: 'w' | 'b') => THREE.Object3D | null) | null
   continua: () => boolean
   avisos: AvisosDoAs
 }
@@ -429,7 +518,50 @@ function pelaDistancia(pecas: THREE.Object3D[], de: THREE.Object3D): THREE.Objec
   return [...pecas].sort((a, b) => chave(a) - chave(b))
 }
 
-function prepararJogador(peca: THREE.Object3D): () => void {
+/** Uma peça de cada tipo, a mais perto de `de` de cada um, sem o tipo de `de` (até `quantas`); faltando tipos, as mais
+ * perto. Na ordem da distância. */
+function umaDeCada(pecas: THREE.Object3D[], de: THREE.Object3D, quantas: number): THREE.Object3D[] {
+  const ordem = pelaDistancia(pecas, de)
+  const escolhidas: THREE.Object3D[] = []
+  const tipos = new Set([de.userData.tipo])
+  for (const peca of ordem) {
+    if (escolhidas.length >= quantas) break
+    if (tipos.has(peca.userData.tipo)) continue
+    tipos.add(peca.userData.tipo)
+    escolhidas.push(peca)
+  }
+  for (const peca of ordem) if (escolhidas.length < quantas && !escolhidas.includes(peca)) escolhidas.push(peca)
+  return ordem.filter((peca) => escolhidas.includes(peca))
+}
+
+/** Quem levanta: a dama, que arma o jogo, e depois o bispo, o rei…; o meio de rede: a torre, a mais alta. O cavalo por
+ * último nos dois (o cavaleiro não alcança o alto da cabeça). */
+const LEVANTA_PRIMEIRO = ['q', 'b', 'k', 'r', 'p', 'n']
+const MEIO_PRIMEIRO = ['r', 'k', 'b', 'q', 'p', 'n']
+
+/** Os papéis do time de quem captura, pela quantidade: um, o levantador; dois, mais um passador; três, dois passadores;
+ * quatro, mais o meio; cinco, o terceiro passador. Os passadores pela distância, o cavalo por último. */
+function papeisDoTime(time: THREE.Object3D[]): Map<THREE.Object3D, [Papel, number]> {
+  const papeis = new Map<THREE.Object3D, [Papel, number]>()
+  const resto = [...time]
+  const tirar = (ordem: string[]) => {
+    for (const tipo of ordem) {
+      const i = resto.findIndex((peca) => peca.userData.tipo === tipo)
+      if (i >= 0) return resto.splice(i, 1)[0]
+    }
+    return resto.shift()
+  }
+  const levantador = resto.length ? tirar(LEVANTA_PRIMEIRO) : undefined
+  if (levantador) papeis.set(levantador, ['levantador', 0])
+  const meio = time.length >= 4 ? tirar(MEIO_PRIMEIRO) : undefined
+  if (meio) papeis.set(meio, ['meio', 0])
+  resto.sort((x, y) => Number(ehCavalo(x)) - Number(ehCavalo(y)))
+  resto.forEach((peca, i) => papeis.set(peca, ['passador', i]))
+  return papeis
+}
+
+/** A peça sai do que estava fazendo e fica parada (a de verdade, que vai afundar na casa). */
+function prepararPeca(peca: THREE.Object3D) {
   voltarAoDescanso(peca)
   novaSequenciaRPG(peca)
   mostrarEspadaRPG(peca, false)
@@ -439,15 +571,22 @@ function prepararJogador(peca: THREE.Object3D): () => void {
     acoes.Parado?.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play()
   }
   peca.userData.poseDeHabilidade = true
-  // a arma da mão (cajado, cristal, cetro, lança) vai pras costas: o vôlei é com as mãos
-  return pendurarArmaNasCostas(peca)
+  // parada o tempo todo, sem gestos (como as do Coliseu)
+  peca.userData.foraDoColiseu = true
 }
 
-function novoJogador(peca: THREE.Object3D, papel: Papel, numero: number, doTimeDeQuemCaptura: boolean, lugar: THREE.Vector3, rumoNoLugar: number, atraso: number): Jogador {
+function novoJogador(peca: THREE.Object3D, papel: Papel, numero: number, doTimeDeQuemCaptura: boolean, lugar: THREE.Vector3, rumoNoLugar: number, atraso: number, comCopia: boolean): Jogador {
   // primeiro sai do gesto (que pode tê-la tirado do lugar), depois guarda a casa
-  const devolverArma = prepararJogador(peca)
+  prepararPeca(peca)
+  // sem a cópia, joga a própria peça: a arma da mão (cajado, cristal, cetro, lança) vai pras costas, o vôlei é com as
+  // mãos
+  const devolverArma = comCopia ? () => {} : pendurarArmaNasCostas(peca)
   return {
     peca,
+    corpo: comCopia ? undefined : peca,
+    troca: Infinity,
+    volta: peca.position.clone(),
+    rumoDaVolta: rumoDaPeca(peca),
     papel,
     numero,
     doTime: doTimeDeQuemCaptura,
@@ -494,44 +633,55 @@ function noCaminho(j: Jogador, t: number): { pos: THREE.Vector3; trecho: Trecho 
   return { pos, trecho: null, u: 0 }
 }
 
-export function asDoVolei(atacante: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: 'w' | 'b', continua: () => boolean, avisos: AvisosDoAs) {
+/**
+ * `montarCorpo` monta a cópia sem armadura e sem arma de cada peça que joga (a regra do vôlei); sem ele (ou sem o modelo
+ * da peça), joga a própria peça.
+ */
+export function asDoVolei(
+  atacante: THREE.Object3D,
+  vitima: THREE.Object3D,
+  cena: THREE.Object3D,
+  cor: 'w' | 'b',
+  continua: () => boolean,
+  avisos: AvisosDoAs,
+  montarCorpo: ((tipo: string, cor: 'w' | 'b') => THREE.Object3D | null) | null = null,
+) {
   const lado: 1 | -1 = cor === 'w' ? 1 : -1
   const em = (x: number, fundo: number) => doTime(lado, x, fundo)
   const la = (x: number, fundo: number) => doOutro(lado, x, fundo)
   const corDaVitima = cor === 'w' ? 'b' : 'w'
   const emVolta = pecasEmVolta(atacante, vitima)
-  const doTimeDeQuemCaptura = pelaDistancia(
+  // uma peça de cada tipo em cada time (pedido do usuário): no de quem captura, os outros cinco tipos; no da peça
+  // capturada, dois tipos que não são o dela
+  const doTimeDeQuemCaptura = umaDeCada(
     emVolta.filter((peca) => peca.userData.cor === cor),
     atacante,
-  ).slice(0, 5)
-  const doTimeDaVitima = pelaDistancia(
+    5,
+  )
+  const doTimeDaVitima = umaDeCada(
     emVolta.filter((peca) => peca.userData.cor === corDaVitima),
     vitima,
-  ).slice(0, 2)
+    2,
+  )
   const jogam = new Set([atacante, vitima, ...doTimeDeQuemCaptura, ...doTimeDaVitima])
   const longe = Math.max(1e-6, ...[...emVolta, vitima].map((peca) => peca.position.distanceTo(atacante.position)))
   const atrasoDe = (peca: THREE.Object3D) => (EM_VOLTA * peca.position.distanceTo(atacante.position)) / longe
+  // a cópia sem nada só pras peças de modelo (as que têm os clipes)
+  const comCopia = (peca: THREE.Object3D) => Boolean(montarCorpo && peca.userData.acoesRPG)
 
-  // o time de quem captura: o atacante e, pela ordem, o levantador, os passadores e o meio
+  // o time de quem captura: o atacante e, pelos papéis, o levantador, os passadores e o meio
   const rumoT = rumoDoTime(lado)
   const rumoO = rumoDoOutro(lado)
-  const jogadores: Jogador[] = [novoJogador(atacante, 'atacante', 0, true, em(...LUGAR_DO_ATACANTE), rumoT, 0)]
-  const papeis: [Papel, number][] = [
-    ['levantador', 0],
-    ['passador', 0],
-    ['passador', 1],
-    ['meio', 0],
-    ['passador', 2],
-  ]
-  doTimeDeQuemCaptura.forEach((peca, i) => {
-    const [papel, numero] = papeis[i]
+  const jogadores: Jogador[] = [novoJogador(atacante, 'atacante', 0, true, em(...LUGAR_DO_ATACANTE), rumoT, 0, comCopia(atacante))]
+  const papeis = papeisDoTime(doTimeDeQuemCaptura)
+  for (const peca of doTimeDeQuemCaptura) {
+    const [papel, numero] = papeis.get(peca) ?? ['passador', 0]
     const lugar = papel === 'levantador' ? em(...LUGAR_DO_LEVANTADOR) : papel === 'meio' ? em(...LUGAR_DO_MEIO) : em(...LUGARES_DOS_PASSADORES[numero])
-    jogadores.push(novoJogador(peca, papel, numero, true, lugar, rumoT, atrasoDe(peca)))
-  })
-  const sacador = novoJogador(vitima, 'sacador', 0, false, la(...LUGAR_DO_SAQUE), rumoO, atrasoDe(vitima))
+    jogadores.push(novoJogador(peca, papel, numero, true, lugar, rumoT, atrasoDe(peca), comCopia(peca)))
+  }
+  const sacador = novoJogador(vitima, 'sacador', 0, false, la(...LUGAR_DO_SAQUE), rumoO, atrasoDe(vitima), comCopia(vitima))
   jogadores.push(sacador)
-  doTimeDaVitima.forEach((peca, i) => jogadores.push(novoJogador(peca, 'bloqueio', i, false, la(...LUGARES_DO_BLOQUEIO[i]), rumoO, atrasoDe(peca))))
-  vitima.userData.poseDeHabilidade = true
+  doTimeDaVitima.forEach((peca, i) => jogadores.push(novoJogador(peca, 'bloqueio', i, false, la(...LUGARES_DO_BLOQUEIO[i]), rumoO, atrasoDe(peca), comCopia(peca))))
 
   // as outras peças saem do tabuleiro, afundando nas casas (as que jogam afundam junto e sobem na quadra)
   const outras = emVolta
@@ -542,11 +692,13 @@ export function asDoVolei(atacante: THREE.Object3D, vitima: THREE.Object3D, cena
       return { peca, altura: peca.position.y, atraso: atrasoDe(peca) }
     })
 
-  // o sorteio do saque: pelo tabuleiro todo (as peças e as casas), igual nos dois aparelhos e no replay
+  // o sorteio do saque: pelo tabuleiro todo (as peças e as casas), igual nos dois aparelhos e no replay. O cavalo só
+  // recebe se não houver outro (ele não mergulha)
   const tabuleiro = [atacante, vitima, ...emVolta].map((peca) => `${peca.userData.cor}${peca.userData.tipo}${casaDa(peca).nome}`).sort().join(',')
-  const recebem = jogadores.filter((j) => j.papel === 'atacante' || j.papel === 'passador')
+  const todosQueRecebem = jogadores.filter((j) => j.papel === 'atacante' || j.papel === 'passador')
+  const semCavalo = todosQueRecebem.filter((j) => !j.cavalo)
+  const recebem = semCavalo.length ? semCavalo : todosQueRecebem
   const receptor = recebem[Math.floor(sorteio(tabuleiro, 1) * recebem.length) % recebem.length]
-  const ladoDoMergulho = sorteio(tabuleiro, 2) < 0.5 ? 1 : -1
   const levantador = jogadores.find((j) => j.papel === 'levantador') ?? null
 
   // a hora de cada toque
@@ -560,25 +712,18 @@ export function asDoVolei(atacante: THREE.Object3D, vitima: THREE.Object3D, cena
   const saltaBloqueio = saltaAtacante + BLOQUEIO_DEPOIS
   const pousaBloqueio = saltaBloqueio + NO_AR_DO_BLOQUEIO
   const reune = acerta + REUNE_DEPOIS
-  const tempos: Tempos = { recebe, levanta, corte, acerta, saltaAtacante, pousaAtacante, passadas, saltaBloqueio, pousaBloqueio, reune, reunidos: 0, volta: 0, fim: 0 }
+  const tempos: Tempos = { recebe, levanta, corte, acerta, saltaAtacante, pousaAtacante, passadas, saltaBloqueio, pousaBloqueio, reune, reunidos: 0, volta: 0, desfaz: 0, fim: 0 }
 
-  // os caminhos de cada um
-  const pontoDoMergulho = receptor.lugar.clone().add(new THREE.Vector3(Math.sin(receptor.rumoNoLugar), 0, Math.cos(receptor.rumoNoLugar)).multiplyScalar(0.08))
-  {
-    // o lado do mergulho, no rumo do receptor (a esquerda dele)
-    const esquerda = new THREE.Vector3(Math.cos(receptor.rumoNoLugar), 0, -Math.sin(receptor.rumoNoLugar))
-    pontoDoMergulho.addScaledVector(esquerda, 0.34 * ladoDoMergulho)
-    // sem sair da quadra
-    pontoDoMergulho.x = THREE.MathUtils.clamp(pontoDoMergulho.x, -MEIA_LARGURA + 0.2, MEIA_LARGURA - 0.2)
-  }
-  correr(receptor, receptor.lugar, pontoDoMergulho, SAQUE + 110, false, recebe - 70 - (SAQUE + 110))
+  // o mergulho: pro lado sorteado e, se for sair longe da quadra, pro outro
+  const mergulho = planejarMergulho(receptor, sorteio(tabuleiro, 2) < 0.5 ? 1 : -1)
+  correr(receptor, receptor.lugar, mergulho.dePe, SAQUE + 110, false, recebe + DE_PE_DEPOIS - 50 - (SAQUE + 110))
   const atacanteJ = jogadores[0]
   const saida = em(...SAIDA_DAS_PASSADAS)
   const ondeSalta = em(...ONDE_SALTA)
-  // o atacante: da recepção (ou de onde mergulhou, depois de levantar do chão) até a saída das passadas, e as passadas
+  // o atacante: da recepção (ou de onde levantou do chão, depois do mergulho) até a saída das passadas, e as passadas
   {
     const de = receptor === atacanteJ ? recebe + DE_PE_DEPOIS : recebe + 60
-    const origem = receptor === atacanteJ ? pontoDoMergulho : atacanteJ.lugar
+    const origem = receptor === atacanteJ ? mergulho.dePe : atacanteJ.lugar
     const ate = passadas - 60
     const sai = Math.min(de, ate - 250)
     correr(atacanteJ, origem, saida, sai, true, ate - sai)
@@ -606,18 +751,29 @@ export function asDoVolei(atacante: THREE.Object3D, vitima: THREE.Object3D, cena
   })
   reunidos += 120
   const volta = reunidos + COMEMORA_MS
-  let fim = volta + QUADRA_DESCE_MS + 300
+  const desfaz = volta + 200
+  // em casa, cada cópia troca pela peça de verdade, mas só com a quadra se desfazendo (a peça vestida não pisa na
+  // quadra), uma depois da outra; quem capturou troca na roda e volta do chão na casa da peça capturada
+  const chegam: { j: Jogador; ate: number }[] = []
   for (const j of time) {
     if (j === atacanteJ || !j.naRoda) continue
-    fim = Math.max(fim, correr(j, j.naRoda, j.casa, volta + 80 * j.numero).ate + 250)
+    chegam.push({ j, ate: correr(j, j.naRoda, j.casa, volta + 80 * j.numero).ate })
   }
   for (const j of jogadores) {
     if (j.papel !== 'bloqueio') continue
-    fim = Math.max(fim, correr(j, la(...BLOQUEIO_FECHADO[j.numero]), j.casa, pousaBloqueio + 500 + 150 * j.numero).ate + 250)
+    chegam.push({ j, ate: correr(j, la(...BLOQUEIO_FECHADO[j.numero]), j.casa, pousaBloqueio + 500 + 150 * j.numero).ate })
   }
+  chegam.sort((x, y) => x.ate - y.ate)
+  chegam.forEach(({ j, ate }, i) => (j.troca = Math.max(ate + 60, desfaz + 120 + 70 * i)))
+  atacanteJ.troca = desfaz + 60
+  atacanteJ.volta = sacador.casa.clone()
+  atacanteJ.rumoDaVolta = rumoT
+  let fim = desfaz + QUADRA_DESCE_MS + 100
+  for (const j of jogadores) if (Number.isFinite(j.troca)) fim = Math.max(fim, j.troca + TROCA_AFUNDA + TROCA_SOBE + 120)
   fim = Math.max(fim, volta + 300 + EM_VOLTA + SOME_MS + 150)
   tempos.reunidos = reunidos
   tempos.volta = volta
+  tempos.desfaz = desfaz
   tempos.fim = fim
 
   const a: As = {
@@ -633,14 +789,17 @@ export function asDoVolei(atacante: THREE.Object3D, vitima: THREE.Object3D, cena
     bola: criarBola(cena),
     voos: null as unknown as As['voos'],
     rumoDoCorte: new THREE.Vector3(),
+    rebote: { amostras: [], quiques: [] },
     defesa: la(...LUGAR_DA_DEFESA),
     ondeSalta: ondeSalta.clone(),
     receptor,
-    ladoDoMergulho,
+    mergulho,
     centroDaRoda,
     marcos: new Set(),
     acertou: false,
     ultimoRastro: 0,
+    relogio: { ultimo: agoraDoJogo(), t: 0 },
+    montarCorpo,
     continua,
     avisos,
   }
@@ -654,27 +813,138 @@ export function asDoVolei(atacante: THREE.Object3D, vitima: THREE.Object3D, cena
   // gravidade de sempre, em 2,3 s, subiria quase 3 e sairia da tela); o ponto do meio é desse arco
   const gDoPasse = levantador ? 4.5 : (8 * 0.9) / Math.pow((corte - recebe) / 1000, 2)
   const noToque = levantador ? tocaEm(levantador, levanta, BOLA_NO_TOQUE) : noArco(naManchete, noCorte, (levanta - recebe) / (corte - recebe), corte - recebe, gDoPasse)
-  const noPeito = tocaEm(sacador, acerta, PEITO)
+  const naCara = tocaEm(sacador, acerta, ROSTO)
   a.voos = {
     lancada: { de: nasMaos, ate: noSaque, g: 4.5 },
     saque: { de: noSaque, ate: naManchete, g: gravidadePraPassar(noSaque, naManchete, SAQUE_NO_AR, 3) },
     passe: { de: naManchete, ate: noToque, g: gDoPasse },
     levantada: { de: noToque, ate: noCorte, g: gDoPasse },
-    corte: { de: noCorte, ate: noPeito },
+    corte: { de: noCorte, ate: naCara },
   }
-  a.rumoDoCorte = noPeito.clone().sub(noCorte).setY(0).normalize()
+  a.rumoDoCorte = naCara.clone().sub(noCorte).setY(0).normalize()
+  // a cara da peça capturada, de frente pra quem cortou: a bola volta dela, um pouco pra cima e pra fora da lateral
+  const rumoDaCara = estadoDe(a, sacador, acerta).rumo
+  const fora = new THREE.Vector3(Math.sign(a.defesa.x) || -lado, 0, 0)
+  a.rebote = calcularRebote(naCara, naCara.clone().sub(noCorte).divideScalar(CORTE_NO_AR / 1000), rumoDaCara, fora)
   ases.add(a)
+}
+
+/** O mergulho de quem recebe: o lado sorteado, a não ser que ele o leve longe da quadra; onde fica de pé depois de
+ * rolar (o quadril vai `MERGULHO_LONGE` pro lado e a peça rola de costas, pra trás). */
+function planejarMergulho(j: Jogador, sorteado: number): Mergulho {
+  const frente = new THREE.Vector3(Math.sin(j.rumoNoLugar), 0, Math.cos(j.rumoNoLugar))
+  // a esquerda da peça (o +x do modelo) no mundo
+  const esquerda = new THREE.Vector3(Math.cos(j.rumoNoLugar), 0, -Math.sin(j.rumoNoLugar))
+  const longeDe = (lado: number) => Math.abs(j.lugar.x + esquerda.x * lado * (MERGULHO_LONGE + DESLIZA_NO_CHAO) * j.escala)
+  const lado = longeDe(sorteado) > MEIA_LARGURA + 0.15 && longeDe(-sorteado) < longeDe(sorteado) ? -sorteado : sorteado
+  const lat = esquerda.multiplyScalar(lado)
+  const dePe = j.cavalo
+    ? j.lugar.clone().addScaledVector(lat, 0.3 * j.escala)
+    : j.lugar
+        .clone()
+        .addScaledVector(lat, (MERGULHO_LONGE + DESLIZA_NO_CHAO - LEVANTA_PRA_DENTRO) * j.escala)
+        .addScaledVector(frente, (NO_MERGULHO_PRA_FRENTE - ROLA_PRA_TRAS) * j.escala)
+  return { lugar: j.lugar.clone(), lat, frente, lado, dePe }
+}
+
+/** A bola depois da cara, passo a passo: volta da cara (o rosto inclinado pra cima e pra fora, a força que a cabeça
+ * deixa), cai na gravidade, quica no chão perdendo a força de cima e um pouco da de lado, bate na rede se chegar nela
+ * e, sem força pra quicar, rola freando até parar; passando da beira do tabuleiro, cai na mesa. */
+function calcularRebote(de: THREE.Vector3, chega: THREE.Vector3, rumoDaCara: number, fora: THREE.Vector3): Rebote {
+  const frente = new THREE.Vector3(Math.sin(rumoDaCara), 0, Math.cos(rumoDaCara))
+  // a normal do rosto: de frente, inclinada pra cima e um pouco pra fora da lateral
+  const pro = fora.clone().addScaledVector(frente, -fora.dot(frente))
+  if (pro.lengthSq() > 1e-6) pro.normalize()
+  const normal = frente
+    .clone()
+    .multiplyScalar(Math.cos(ROSTO_PRA_FORA))
+    .addScaledVector(pro, Math.sin(ROSTO_PRA_FORA))
+    .multiplyScalar(Math.cos(ROSTO_PRA_CIMA))
+    .addScaledVector(CIMA, Math.sin(ROSTO_PRA_CIMA))
+    .normalize()
+  // a força de frente volta (o pouco que a cara deixa) e a de raspão quase toda fica na cara
+  const contra = Math.min(0, chega.dot(normal))
+  const raspao = chega.clone().addScaledVector(normal, -contra)
+  const v = normal.clone().multiplyScalar(-QUIQUE_NA_CARA * contra).addScaledVector(raspao, ATRITO_NA_CARA)
+  const p = de.clone()
+  const giro = new THREE.Quaternion()
+  // girando pra trás, do raspão na cara
+  const w = new THREE.Vector3().crossVectors(v.clone().setY(0), CIMA).multiplyScalar(0.6 / RAIO_DA_BOLA)
+  const amostras: Rebote['amostras'] = [{ ponto: p.clone(), giro: giro.clone() }]
+  const quiques: Rebote['quiques'] = []
+  let rolando = false
+  const dt = 0.001
+  const passo = new THREE.Quaternion()
+  for (let ms = 1; ms <= BOLA_ATE; ms++) {
+    const naBeira = Math.abs(p.x) <= BEIRA && Math.abs(p.z) <= BEIRA
+    const chao = (naBeira ? TAMPO : MESA) + RAIO_DA_BOLA
+    if (rolando && naBeira) {
+      // rolando: freia até parar
+      const rapidez = Math.hypot(v.x, v.z)
+      const resta = Math.max(0, rapidez - FREIO_ROLANDO * dt)
+      if (rapidez > 1e-9) v.multiplyScalar(resta / rapidez)
+      v.y = 0
+      p.addScaledVector(v, dt)
+      p.y = chao
+      w.crossVectors(CIMA, v).divideScalar(RAIO_DA_BOLA)
+    } else {
+      rolando = false
+      const antes = p.z
+      v.y -= GRAVIDADE * dt
+      p.addScaledVector(v, dt)
+      // a rede: do poste a poste, da faixa de baixo à de cima (com o raio da bola)
+      if (Math.sign(antes) !== Math.sign(p.z) && Math.abs(p.x) < POSTE && p.y > REDE_BAIXO - RAIO_DA_BOLA && p.y < REDE_ALTO + RAIO_DA_BOLA) {
+        v.z *= -QUIQUE_NA_REDE
+        v.x *= 0.6
+        p.z = antes
+      }
+      if (p.y < chao && v.y < 0) {
+        p.y = chao
+        const forca = -v.y
+        if (forca < ROLA_ABAIXO) {
+          rolando = true
+          v.y = 0
+        } else {
+          v.y = forca * QUIQUE_NO_CHAO
+          v.x *= ATRITO_NO_QUIQUE
+          v.z *= ATRITO_NO_QUIQUE
+          quiques.push({ ms, onde: p.clone(), forca })
+        }
+        // no chão, o giro passa a ser o de quem rola
+        w.crossVectors(CIMA, v.clone().setY(0)).divideScalar(RAIO_DA_BOLA)
+      }
+    }
+    const angulo = w.length() * dt
+    if (angulo > 1e-9) giro.premultiply(passo.setFromAxisAngle(w.clone().normalize(), angulo))
+    if (ms % PASSO_DA_BOLA === 0) amostras.push({ ponto: p.clone(), giro: giro.clone() })
+    if (rolando && Math.hypot(v.x, v.z) < 1e-4) {
+      amostras.push({ ponto: p.clone(), giro: giro.clone() })
+      break
+    }
+  }
+  return { amostras, quiques }
+}
+
+/** Onde a bola está (e o giro), `ms` depois da cara; parada, fica onde parou. */
+function noRebote(r: Rebote, ms: number): { ponto: THREE.Vector3; giro: THREE.Quaternion } {
+  const i = Math.max(0, ms / PASSO_DA_BOLA)
+  const de = Math.min(r.amostras.length - 1, Math.floor(i))
+  const ate = Math.min(r.amostras.length - 1, de + 1)
+  const u = Math.min(1, i - de)
+  return { ponto: r.amostras[de].ponto.clone().lerp(r.amostras[ate].ponto, u), giro: r.amostras[de].giro.clone().slerp(r.amostras[ate].giro, u) }
 }
 
 // --- o estado de cada peça -------------------------------------------------------------------------------------------
 function estadoParado(j: Jogador, pos: THREE.Vector3, rumo: number): Estado {
-  return { pos, rumo, inclina: 0, agacha: 0, salto: 0, afunda: 0, correndo: false, velocidade: 0, bracos: null, pernas: null, tronco: 0, olha: 0 }
+  return { pos, rumo, inclina: 0, agacha: 0, salto: 0, afunda: 0, correndo: false, velocidade: 0, bracos: null, pernas: null, tronco: 0, torce: 0, olha: 0, quadril: null, rola: 0 }
 }
 
 /** O pé esquerdo e o direito parados na base (abertos, um um pouco à frente). */
 const PES_NA_BASE = { esquerdo: [0.1, 0, 0.03] as [number, number, number], direito: [-0.1, 0, -0.03] as [number, number, number] }
-/** No ar: os joelhos dobram e os pés vão pra trás. */
-const PES_NO_AR = { esquerdo: [0.07, 0.13, -0.06] as [number, number, number], direito: [-0.07, 0.1, -0.11] as [number, number, number] }
+/** No ar, armando: os joelhos dobram e os pés vão pra trás (o corpo em arco, um C). */
+const PES_NO_AR = { esquerdo: [0.07, 0.15, -0.1] as [number, number, number], direito: [-0.07, 0.13, -0.15] as [number, number, number] }
+/** No corte: as pernas fecham pra frente junto com o braço (o canivete). */
+const PES_NO_CORTE = { esquerdo: [0.07, 0.13, 0.06] as [number, number, number], direito: [-0.07, 0.11, 0.02] as [number, number, number] }
 
 /** O salto: sobe e desce numa parábola de altura `alto`, entre `de` e `ate`. */
 const noSalto = (t: number, de: number, ate: number, alto: number) => (t > de && t < ate ? alto * 4 * fracao(t, de, ate) * (1 - fracao(t, de, ate)) : 0)
@@ -712,10 +982,12 @@ function olharPraBola(a: As, j: Jogador, t: number, pos: THREE.Vector3): number 
 
 function estadoDe(a: As, j: Jogador, t: number): Estado {
   const e = estadoSemCavalo(a, j, t)
-  // o cavalo não dobra as pernas (agachar o afundaria no chão) e só tomba um pouco no mergulho
+  // o cavalo não dobra as pernas (agachar o afundaria no chão), só tomba um pouco no mergulho e não rola
   if (j.cavalo) {
     e.agacha = 0
     e.inclina = THREE.MathUtils.clamp(e.inclina, -0.3, 0.3)
+    e.quadril = null
+    e.rola = 0
   }
   return e
 }
@@ -808,59 +1080,164 @@ function posarSacador(a: As, j: Jogador, t: number, e: Estado) {
     e.agacha = 0.05 + 0.05 * sobe(t, POUSA_DO_SAQUE + 700, tempos.levanta)
     e.pernas = PES_NA_BASE
     e.tronco = 0.15 * sobe(t, POUSA_DO_SAQUE + 700, tempos.levanta)
-    // a bola vindo: ela se ergue no susto (de pé, como o voo começa) com os braços na frente do rosto
+    e.olha = 0.15
+    // a bola vindo: ela se ergue no susto (de pé, como o voo começa), as mãos no peito, tarde demais pra cobrir o rosto,
+    // e a cabeça reta (a bola acerta o rosto em cheio)
     const medo = sobe(t, tempos.corte - 40, tempos.corte + 90)
     if (medo > 0) {
       e.bracos = misturarPoses(e.bracos, POSES.medo, medo)
-      e.tronco -= 0.2 * medo
+      e.tronco *= 1 - medo
       e.agacha *= 1 - medo
+      e.olha *= 1 - medo
     }
-    e.olha = 0.15
   }
 }
 
-/** No ar, do corte e do saque: os braços sobem, a direita arma atrás da cabeça, o tronco arqueia pra trás, e no alto o
- * braço vem com o corpo todo; depois desce cruzando o corpo. As pernas recolhem e esticam pro pouso. */
-function posarCorteNoAr(e: Estado, t: number, salta: number, toca: number, pousa: number) {
-  const subindo = sobe(t, salta, salta + 100)
-  const arma = sobe(t, salta + 60, toca - 110)
-  const bate = sobe(t, toca - 90, toca)
-  const segue = sobe(t, toca + 20, toca + 200)
+/** No ar, do corte e do saque: os braços vêm de trás com tudo na saída do chão; a esquerda aponta a bola e a direita
+ * arma atrás da cabeça, o cotovelo alto, o tronco em arco pra trás e torcido pra direita, as pernas dobradas pra trás
+ * (o corpo num C), olhando a bola. No alto, o tronco estala pra frente e destorce, a esquerda puxa pra cintura, o braço
+ * vem com o corpo todo e as pernas fecham pra frente; depois a direita desce cruzando o corpo e as pernas esticam pro
+ * pouso. `base`: o quanto estava agachado e curvado pra frente na saída. */
+function posarCorteNoAr(e: Estado, t: number, salta: number, toca: number, pousa: number, base = { agacha: 0.09, tronco: 0 }) {
+  const subindo = sobe(t, salta - 20, salta + 90)
+  const arma = sobe(t, salta + 70, toca - 110)
+  const bate = sobe(t, toca - 85, toca)
+  const segue = sobe(t, toca + 15, toca + 190)
   let bracos = misturarPoses(POSES.embalo, POSES.subindo, subindo)
   bracos = misturarPoses(bracos, POSES.armado, arma)
   bracos = misturarPoses(bracos, POSES.corte, bate)
   e.bracos = misturarPoses(bracos, POSES.segue, segue)
-  e.tronco = -0.32 * arma * (1 - bate) + 0.32 * bate * (1 - 0.5 * sobe(t, toca + 150, pousa))
+  const solta = sobe(t, toca + 150, pousa)
+  e.tronco = base.tronco * (1 - sobe(t, salta - 10, salta + 120)) - 0.42 * arma * (1 - bate) + 0.38 * bate * (1 - 0.45 * solta)
+  e.torce = -0.5 * arma * (1 - bate) + 0.3 * bate * (1 - solta)
+  const recolhe = sobe(t, salta, salta + 120)
+  const fecha = sobe(t, toca - 85, toca + 40)
   const estica = sobe(t, pousa - 130, pousa)
-  e.pernas = {
-    esquerdo: misturar(misturar(PES_NA_BASE.esquerdo, PES_NO_AR.esquerdo, sobe(t, salta, salta + 120)), PES_NA_BASE.esquerdo, estica),
-    direito: misturar(misturar(PES_NA_BASE.direito, PES_NO_AR.direito, sobe(t, salta, salta + 120)), PES_NA_BASE.direito, estica),
-  }
-  e.agacha = 0.09 * (1 - sobe(t, salta - 10, salta + 60))
-  e.olha = 0.35 * (1 - bate)
+  const pe = (lado: 'esquerdo' | 'direito') => misturar(misturar(PES_NA_BASE[lado], misturar(PES_NO_AR[lado], PES_NO_CORTE[lado], fecha), recolhe), PES_NA_BASE[lado], estica)
+  e.pernas = { esquerdo: pe('esquerdo'), direito: pe('direito') }
+  e.agacha = base.agacha * (1 - sobe(t, salta - 10, salta + 60))
+  e.olha = 0.2 * subindo * (1 - arma) + 0.45 * arma * (1 - bate) - 0.12 * segue
 }
 
-/** Quem recebe o saque: se joga pro lado da bola com a manchete, cai no chão e levanta. */
+// --- o mergulho de quem recebe (no tamanho da peça) -----------------------------------------------------------------
+/** O passo largo pro lado, antes de se jogar, e o quanto agacha e tomba nele. */
+const PASSO_DO_MERGULHO = 0.22
+const AGACHA_NO_PASSO = 0.16
+const TOMBA_NO_PASSO = 0.25
+/** No toque: o quadril pro lado, um pouco pra frente e baixo, e o corpo quase deitado. */
+const MERGULHO_LONGE = 0.62
+const NO_MERGULHO_PRA_FRENTE = 0.06
+const QUADRIL_NO_TOQUE = 0.26
+const TOMBA_NO_TOQUE = 1.2
+/** No chão: deitado de lado, o quadril baixo, deslizando mais um pouco. */
+const QUADRIL_DEITADO = 0.15
+const DEITADO = 1.45
+const DESLIZA_NO_CHAO = 0.14
+/** Rola de costas uma volta (indo pra trás) e levanta com o corpo vindo pra dentro, meio agachado. */
+const ROLA_PRA_TRAS = 0.36
+const LEVANTA_PRA_DENTRO = 0.15
+const AGACHA_AO_LEVANTAR = 0.06
+/** As pernas esticadas, um pouco abertas (no espaço do modelo, a partir do pé). */
+const PERNAS_ESTICADAS = { esquerdo: [0.08, 0.01, -0.03] as [number, number, number], direito: [-0.08, 0.01, -0.06] as [number, number, number] }
+
+/** O giro da peça num estado: o rumo, o tombo de lado e o rolar em volta do comprimento. */
+function giroDo(e: Estado): THREE.Quaternion {
+  return new THREE.Quaternion()
+    .setFromAxisAngle(CIMA, e.rumo)
+    .multiply(new THREE.Quaternion().setFromAxisAngle(FRENTE, -e.inclina))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(CIMA, e.rola))
+}
+/** Onde fica a raiz da peça (os pés): em pé, no chão (menos o que agacha, mais o salto); no mergulho, pelo quadril. */
+function raizDo(j: Jogador, e: Estado, giro: THREE.Quaternion): THREE.Vector3 {
+  if (e.quadril) return e.quadril.clone().sub(new THREE.Vector3(0, ALTURA_DO_QUADRIL * j.escala, 0).applyQuaternion(giro)).add(new THREE.Vector3(0, -e.afunda, 0))
+  return new THREE.Vector3(e.pos.x, j.chao + e.salto - e.agacha * j.escala - e.afunda, e.pos.z)
+}
+
+/** Quem recebe o saque: o pulinho de quem espera, o passo largo pro lado (agacha e tomba), o salto de lado com os
+ * braços na manchete (o corpo quase deitado, girando em volta do quadril), a queda deslizando no chão, o rolamento de
+ * costas (uma volta em volta do comprimento) e o levantar, empurrando o chão. O cavalo só dá o passo e tomba um pouco. */
 function posarReceptor(a: As, j: Jogador, t: number, e: Estado) {
   const { tempos } = a
-  const vai = sobe(t, SAQUE + 110, tempos.recebe - 60)
-  if (vai <= 0) return
+  const m = a.mergulho
+  const R = tempos.recebe
+  if (t < SAQUE + 40) return
   e.correndo = false
   e.velocidade = 0
   e.rumo = j.rumoNoLugar
-  const cai = sobe(t, tempos.recebe + 60, tempos.recebe + 330)
-  const levanta = sobe(t, tempos.recebe + 520, tempos.recebe + 880)
-  e.bracos = misturarPoses(misturarPoses(POSES.pronto, POSES.manchete, sobe(t, SAQUE + 160, tempos.recebe - 120)), POSES.pronto, levanta)
-  // deitado de lado, o corpo gira em volta dos pés: sem agachar (senão o quadril e o ombro entram no chão)
-  const deitado = cai * (1 - levanta)
-  e.agacha = (0.05 + 0.08 * vai * (1 - levanta)) * (1 - deitado)
-  e.inclina = a.ladoDoMergulho * (0.32 * vai * (1 - levanta) + 0.85 * deitado)
-  e.tronco = 0.25 * vai * (1 - levanta)
-  // o pé do lado do mergulho vai longe; deitado, as pernas ficam com o clipe
-  const abre = 0.06 * vai
-  e.pernas = cai > 0.3 && levanta < 0.7 ? null : { esquerdo: [0.1 + (a.ladoDoMergulho > 0 ? abre : 0), 0, 0.05], direito: [-0.1 - (a.ladoDoMergulho < 0 ? abre : 0), 0, -0.03] }
   e.olha = 0.1
+  const k = j.escala
+  // o pulinho na hora do saque e a espera, agachado, já pendendo pro lado da bola
+  const pulinho = fracao(t, SAQUE + 40, SAQUE + 190)
+  e.salto = 0.035 * k * 4 * pulinho * (1 - pulinho)
+  const le = sobe(t, SAQUE + 190, R - 300)
+  const passo = sobe(t, R - 300, R - 170)
+  e.pos = m.lugar.clone().addScaledVector(m.lat, (0.06 * le + (PASSO_DO_MERGULHO - 0.06) * passo) * k)
+  e.agacha = 0.06 + 0.04 * sobe(t, SAQUE + 120, SAQUE + 260) + (AGACHA_NO_PASSO - 0.1) * passo
+  e.inclina = m.lado * (0.08 * le + (TOMBA_NO_PASSO - 0.08) * passo)
+  e.tronco = 0.22 * sobe(t, SAQUE + 120, SAQUE + 300) + 0.08 * passo
+  e.bracos = misturarPoses(misturarPoses(POSES.pronto, POSES.defesa, le), POSES.manchete, sobe(t, R - 240, R - 80))
+  // no passo, o pé do lado da bola vai longe e o de trás fica (a raiz anda pro lado)
+  const perto = m.lado > 0 ? 'esquerdo' : 'direito'
+  const longe = m.lado > 0 ? 'direito' : 'esquerdo'
+  const pes = { esquerdo: [...PES_NA_BASE.esquerdo] as [number, number, number], direito: [...PES_NA_BASE.direito] as [number, number, number] }
+  pes[perto][0] += m.lado * 0.05 * passo
+  pes[longe][0] -= m.lado * (PASSO_DO_MERGULHO - 0.06) * passo
+  e.pernas = pes
+  if (j.cavalo) {
+    // o cavalo: o passo de lado e o tombo (o estadoDe limita), e volta
+    const volta = sobe(t, R + 200, R + 700)
+    e.pos = m.lugar.clone().lerp(m.dePe, sobe(t, R - 300, R - 60))
+    e.inclina = m.lado * 0.3 * sobe(t, R - 300, R - 60) * (1 - volta)
+    e.bracos = misturarPoses(e.bracos, POSES.pronto, volta)
+    return
+  }
+  if (t < R - 170) return
+  // daqui em diante, o corpo gira em volta do quadril: de onde ele estava no fim do passo...
+  const noPasso = { ...e, inclina: m.lado * TOMBA_NO_PASSO, agacha: AGACHA_NO_PASSO, salto: 0, rola: 0, quadril: null }
+  noPasso.pos = m.lugar.clone().addScaledVector(m.lat, PASSO_DO_MERGULHO * k)
+  const giroNoPasso = giroDo(noPasso)
+  const q0 = raizDo(j, noPasso, giroNoPasso).add(new THREE.Vector3(0, ALTURA_DO_QUADRIL * k, 0).applyQuaternion(giroNoPasso))
+  // ... até o toque, deitando, até o chão e deslizando, e rolando de costas
+  const q1 = m.lugar.clone().addScaledVector(m.lat, MERGULHO_LONGE * k).addScaledVector(m.frente, NO_MERGULHO_PRA_FRENTE * k).setY(j.chao + QUADRIL_NO_TOQUE * k)
+  const q2 = q1.clone().addScaledVector(m.lat, DESLIZA_NO_CHAO * k).setY(j.chao + QUADRIL_DEITADO * k)
+  const q3 = q2.clone().addScaledVector(m.frente, -ROLA_PRA_TRAS * k)
+  const q4 = m.dePe.clone().setY(j.chao + (ALTURA_DO_QUADRIL - AGACHA_AO_LEVANTAR) * k)
+  const voa = fracao(t, R - 170, R)
+  const cai = sobe(t, R, R + 180)
+  const rola = fracao(t, R + 200, R + 560)
+  const levanta = sobe(t, R + 560, R + DE_PE_DEPOIS - 40)
+  // o salto sai rápido do chão e chega no toque já perdendo a força (um pouco de arco no caminho)
+  const anda = 1 - Math.pow(1 - voa, 2)
+  let quadril = q0.clone().lerp(q1, anda).add(new THREE.Vector3(0, 0.04 * k * Math.sin(Math.PI * voa), 0))
+  if (t >= R) quadril = q1.clone().lerp(q2, cai)
+  if (t >= R + 200) quadril = q2.clone().lerp(q3, suave(rola))
+  if (t >= R + 560) quadril = q3.clone().lerp(q4, levanta).add(new THREE.Vector3(0, 0.05 * k * Math.sin(Math.PI * levanta), 0))
+  e.quadril = quadril
+  e.pos = quadril.clone().setY(0)
+  e.agacha = 0
+  e.salto = 0
+  e.tronco = 0.3 * (1 - suave(voa)) + 0.1 * levanta
+  const tomba = TOMBA_NO_PASSO + (TOMBA_NO_TOQUE - TOMBA_NO_PASSO) * suave(voa) + (DEITADO - TOMBA_NO_TOQUE) * cai
+  e.inclina = m.lado * tomba * (1 - levanta)
+  // rolando de costas: a frente vai pra cima primeiro
+  e.rola = -m.lado * 2 * Math.PI * suave(rola)
+  // os braços: a manchete até o toque, encolhidos no chão e rolando, e as mãos empurram o chão pra levantar
+  e.bracos = misturarPoses(POSES.manchete, POSES.encolhido, sobe(t, R + 60, R + 220))
+  if (t >= R + 480) e.bracos = misturarPoses(misturarPoses(POSES.encolhido, POSES.empurra, sobe(t, R + 480, R + 600)), POSES.pronto, sobe(t, R + 650, R + DE_PE_DEPOIS - 40))
+  // as pernas esticam no salto e voltam pra base ao levantar (os pés no chão, com o quadril meio agachado)
+  const pernas = (lado: 'esquerdo' | 'direito') => {
+    const esticada = misturar(pes[lado], PERNAS_ESTICADAS[lado], sobe(t, R - 170, R - 40))
+    const base: [number, number, number] = [PES_NA_BASE[lado][0], PES_NA_BASE[lado][1] + AGACHA_AO_LEVANTAR, PES_NA_BASE[lado][2]]
+    return misturar(esticada, base, sobe(t, R + 640, R + DE_PE_DEPOIS - 40))
+  }
+  e.pernas = { esquerdo: pernas('esquerdo'), direito: pernas('direito') }
+  e.olha = 0.15 * (1 - cai) - 0.1 * levanta
 }
+
+/** A fincada antes do salto do corte: os pés abertos (o esquerdo à frente), o quanto agacha e curva o tronco. */
+const PES_DA_FINCADA = { esquerdo: [0.11, 0, 0.06] as [number, number, number], direito: [-0.1, 0, -0.02] as [number, number, number] }
+const AGACHA_NA_FINCADA = 0.16
+const CURVA_NA_FINCADA = 0.45
 
 /** O atacante: espera na recepção, vai pra saída, as três passadas (os braços pra trás no fim), o salto e o corte. */
 function posarAtacante(a: As, j: Jogador, t: number, e: Estado) {
@@ -870,14 +1247,16 @@ function posarAtacante(a: As, j: Jogador, t: number, e: Estado) {
     return
   }
   if (t < tempos.saltaAtacante) {
-    // as passadas: a corrida, com os braços indo pra trás na última, e a freada pra saltar (os dois pés juntos)
-    const freia = tempos.saltaAtacante - 130
+    // as passadas: a corrida, com os braços indo bem pra trás na última, e a freada pra saltar: finca os dois pés,
+    // agacha fundo e curva o corpo pra frente, carregando o salto
+    const freia = tempos.saltaAtacante - 140
     e.correndo = t < freia
-    e.bracos = misturarPoses(POSES.pronto, POSES.embalo, sobe(t, tempos.saltaAtacante - 260, tempos.saltaAtacante - 70))
+    e.bracos = misturarPoses(POSES.pronto, POSES.embalo, sobe(t, tempos.saltaAtacante - 280, tempos.saltaAtacante - 60))
     if (!e.correndo) {
-      e.pernas = PES_NA_BASE
-      e.agacha = 0.1 * sobe(t, freia, tempos.saltaAtacante - 30)
-      e.tronco = 0.2 * sobe(t, freia, tempos.saltaAtacante - 30)
+      e.pernas = PES_DA_FINCADA
+      e.agacha = AGACHA_NA_FINCADA * sobe(t, freia, tempos.saltaAtacante - 30)
+      e.tronco = CURVA_NA_FINCADA * sobe(t, freia, tempos.saltaAtacante - 30)
+      e.olha = 0.3 * sobe(t, freia, tempos.saltaAtacante)
     }
     return
   }
@@ -891,7 +1270,7 @@ function posarAtacante(a: As, j: Jogador, t: number, e: Estado) {
   e.rumo = misturarRumo(rumoNaRede, rumoDoSalto, sobe(t, tempos.saltaAtacante, tempos.corte - 60))
   e.salto = noSalto(t, tempos.saltaAtacante, tempos.pousaAtacante, SALTO_DO_CORTE * j.escala)
   if (t < tempos.pousaAtacante) {
-    posarCorteNoAr(e, t, tempos.saltaAtacante, tempos.corte, tempos.pousaAtacante)
+    posarCorteNoAr(e, t, tempos.saltaAtacante, tempos.corte, tempos.pousaAtacante, { agacha: AGACHA_NA_FINCADA, tronco: CURVA_NA_FINCADA })
     return
   }
   // o pouso: agacha e levanta, olhando a peça voar
@@ -997,26 +1376,23 @@ function posarNaFesta(a: As, j: Jogador, t: number, e: Estado, trecho: Trecho | 
 }
 
 // --- aplicar o estado na peça ---------------------------------------------------------------------------------------
-const giroDoRumo = new THREE.Quaternion()
-const giroDeLado = new THREE.Quaternion()
 const FRENTE = new THREE.Vector3(0, 0, 1)
 
 /** Um ponto do espaço do modelo no mundo, com a peça no estado `e` (antes da pose: pros toques da bola). */
 function pontoDaPeca(j: Jogador, e: Estado, ponto: THREE.Vector3): THREE.Vector3 {
-  giroDoRumo.setFromAxisAngle(CIMA, e.rumo)
-  giroDeLado.setFromAxisAngle(FRENTE, -e.inclina)
-  const giro = giroDoRumo.clone().multiply(giroDeLado)
+  const giro = giroDo(e)
   const local = (j.cavalo ? ponto.clone().add(NO_CAVALO) : ponto.clone()).multiplyScalar(j.escala)
-  return local.applyQuaternion(giro).add(new THREE.Vector3(e.pos.x, j.chao + e.salto - e.agacha * j.escala - e.afunda, e.pos.z))
+  return local.applyQuaternion(giro).add(raizDo(j, e, giro))
 }
 
 function trocarClipe(j: Jogador, clipe: Jogador['clipe'], velocidade: number) {
-  const acoes = j.peca.userData.acoesRPG as Record<string, THREE.AnimationAction> | undefined
-  if (!acoes) return
+  const corpo = j.corpo
+  const acoes = corpo?.userData.acoesRPG as Record<string, THREE.AnimationAction> | undefined
+  if (!corpo || !acoes) return
   if (clipe === 'Run') {
     const corrida = acoes.Run ?? acoes.Walk
     if (corrida) {
-      const dados = j.peca.userData.dadosRPG as DadosRPG | undefined
+      const dados = corpo.userData.dadosRPG as DadosRPG | undefined
       const doClipe = (acoes.Run ? (dados?.velocidadeRun ?? 1.88) : (dados?.velocidadeWalk ?? 0.9)) * j.escala
       corrida.setEffectiveTimeScale(THREE.MathUtils.clamp(velocidade / Math.max(0.1, doClipe), 0.6, 2.2))
     }
@@ -1024,7 +1400,7 @@ function trocarClipe(j: Jogador, clipe: Jogador['clipe'], velocidade: number) {
   if (clipe === j.clipe) return
   j.clipe = clipe
   if (clipe === 'Comemorar') {
-    tocarClipeRPGUmaVez(j.peca, 'Comemorar', { entrada: 0.2, saida: 0.3 })
+    tocarClipeRPGUmaVez(corpo, 'Comemorar', { entrada: 0.2, saida: 0.3 })
     return
   }
   const acao = clipe === 'Run' ? (acoes.Run ?? acoes.Walk) : acoes.Parado
@@ -1034,50 +1410,160 @@ function trocarClipe(j: Jogador, clipe: Jogador['clipe'], velocidade: number) {
   if (clipe === 'Parado') acao.setEffectiveTimeScale(1)
 }
 
-function girarTronco(peca: THREE.Object3D, angulo: number) {
-  if (Math.abs(angulo) < 1e-4) return
-  const eixo = new THREE.Vector3(1, 0, 0).transformDirection(peca.matrixWorld)
-  const giro = new THREE.Quaternion().setFromAxisAngle(eixo, angulo / 2)
+/** O tronco curvado pra frente (`angulo`) e torcido em volta do eixo de cima (`torce`), metade em cada osso da coluna. */
+function girarTronco(peca: THREE.Object3D, angulo: number, torce: number) {
+  if (Math.abs(angulo) < 1e-4 && Math.abs(torce) < 1e-4) return
+  const lado = new THREE.Vector3(1, 0, 0).transformDirection(peca.matrixWorld)
+  const cima = new THREE.Vector3(0, 1, 0).transformDirection(peca.matrixWorld)
+  const giro = new THREE.Quaternion().setFromAxisAngle(lado, angulo / 2).multiply(new THREE.Quaternion().setFromAxisAngle(cima, torce / 2))
   for (const nome of ['Spine', 'Spine1']) {
     const osso = ossoRPG(peca, nome)
     if (osso) girarOssoNoMundo(osso, giro)
   }
 }
 
+/** Os pontos do corpo que não podem entrar no chão (o osso e o raio em volta dele, no tamanho do modelo). */
+const NO_CHAO: [string, number][] = [
+  ['Hips', 0.07],
+  ['Spine2', 0.075],
+  ['LeftArm', 0.045],
+  ['RightArm', 0.045],
+  ['LeftForeArm', 0.03],
+  ['RightForeArm', 0.03],
+  ['LeftHand', 0.025],
+  ['RightHand', 0.025],
+  ['LeftLeg', 0.04],
+  ['RightLeg', 0.04],
+  ['LeftFoot', 0.04],
+  ['RightFoot', 0.04],
+]
+/** No mergulho e rolando: o quanto o corpo entra no chão (o que falta pra ele ficar por cima). */
+function quantoEntraNoChao(j: Jogador, corpo: THREE.Object3D): number {
+  let falta = 0
+  const ponto = new THREE.Vector3()
+  for (const [nome, raio] of NO_CHAO) {
+    const osso = ossoRPG(corpo, nome)
+    if (!osso) continue
+    falta = Math.max(falta, j.chao + raio * j.escala - osso.getWorldPosition(ponto).y)
+  }
+  // a cabeça: a esfera de raio 0,07, 0,039 acima do osso
+  const cabeca = ossoRPG(corpo, 'Head')
+  if (cabeca) {
+    cabeca.getWorldPosition(ponto).add(new THREE.Vector3(0, 0.039 * j.escala, 0).applyQuaternion(corpo.quaternion))
+    falta = Math.max(falta, j.chao + 0.075 * j.escala - ponto.y)
+  }
+  return falta
+}
+
 function aplicar(a: As, j: Jogador, e: Estado, t: number) {
-  const { peca } = j
-  peca.position.set(e.pos.x, j.chao + e.salto - e.agacha * j.escala - e.afunda, e.pos.z)
-  giroDoRumo.setFromAxisAngle(CIMA, e.rumo)
-  giroDeLado.setFromAxisAngle(FRENTE, -e.inclina)
-  peca.quaternion.copy(giroDoRumo).multiply(giroDeLado)
-  peca.visible = e.afunda < AFUNDA - 1e-3
+  const corpo = j.corpo
+  if (!corpo) return
+  // a cópia não aparece enquanto a peça de verdade afunda na casa; e afunda quando chega a hora da troca
+  const copia = corpo !== j.peca
+  if (copia && t < TIRA_DE + j.atraso + SOME_MS + ENTRE_SOME_E_SOBE) e.afunda = AFUNDA
+  if (copia && t >= j.troca) e.afunda = Math.max(e.afunda, AFUNDA * Math.pow(fracao(t, j.troca, j.troca + TROCA_AFUNDA), 2))
+  const giro = giroDo(e)
+  corpo.position.copy(raizDo(j, e, giro))
+  corpo.quaternion.copy(giro)
+  corpo.visible = e.afunda < AFUNDA - 1e-3
   // o clipe: a corrida, o Parado ou (na roda) a comemoração, que toca uma vez
   const comemora = j.doTime && t >= a.tempos.reunidos + 80 * (j.numero + (j.papel === 'atacante' ? 0 : 1)) && t < a.tempos.volta && !e.correndo
   trocarClipe(j, e.correndo ? 'Run' : comemora ? 'Comemorar' : j.clipe === 'Comemorar' && t < a.tempos.volta ? 'Comemorar' : 'Parado', e.velocidade)
-  if (!peca.visible) return
-  peca.updateMatrixWorld(true)
-  girarTronco(peca, e.tronco)
-  // as pernas pela IK (o cavalo fica com o clipe: o cavaleiro está montado)
+  if (!corpo.visible) return
+  corpo.updateMatrixWorld(true)
+  girarTronco(corpo, e.tronco, e.torce)
+  // as pernas pela IK (o cavalo fica com o clipe: o cavaleiro está montado). De pé, os pés vão pro chão mesmo com o
+  // corpo tombado de lado; no ar e no mergulho, ficam onde o modelo diz
   if (e.pernas && !j.cavalo) {
-    const pe = ([x, y, z]: [number, number, number]) => peca.localToWorld(new THREE.Vector3(x, y + e.agacha, z))
-    levarPernaAte(peca, 'Left', pe(e.pernas.esquerdo), 1)
-    levarPernaAte(peca, 'Right', pe(e.pernas.direito), 1)
+    const noChao = !e.quadril && e.salto < 1e-3
+    const pe = ([x, y, z]: [number, number, number]) => {
+      const ponto = corpo.localToWorld(new THREE.Vector3(x, y + e.agacha, z))
+      if (noChao) ponto.y = j.chao + y * j.escala - e.afunda
+      return ponto
+    }
+    levarPernaAte(corpo, 'Left', pe(e.pernas.esquerdo), 1)
+    levarPernaAte(corpo, 'Right', pe(e.pernas.direito), 1)
   }
   if (e.bracos) {
     for (const lado of ['Left', 'Right'] as const) {
-      const ombro = ossoRPG(peca, `${lado}Arm`)
+      const ombro = ossoRPG(corpo, `${lado}Arm`)
       if (!ombro) continue
       const alvo = lado === 'Left' ? e.bracos.esquerda : e.bracos.direita
-      const noOmbro = peca.worldToLocal(ombro.getWorldPosition(new THREE.Vector3()))
-      const ponto = peca.localToWorld(noOmbro.add(new THREE.Vector3(...alvo.ponto)))
-      levarBracoAte(peca, lado, ponto, 1, alvo.dobra ? new THREE.Vector3(...alvo.dobra) : undefined)
+      const noOmbro = corpo.worldToLocal(ombro.getWorldPosition(new THREE.Vector3()))
+      const ponto = corpo.localToWorld(noOmbro.add(new THREE.Vector3(...alvo.ponto)))
+      levarBracoAte(corpo, lado, ponto, 1, alvo.dobra ? new THREE.Vector3(...alvo.dobra) : undefined)
     }
-    pedirMao(peca, 'ambas', e.bracos.mao)
+    pedirMao(corpo, 'ambas', e.bracos.mao)
   }
   if (Math.abs(e.olha) > 1e-3) {
-    const pescoco = ossoRPG(peca, 'Neck')
-    if (pescoco) girarOssoNoMundo(pescoco, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0).transformDirection(peca.matrixWorld), -e.olha))
+    const pescoco = ossoRPG(corpo, 'Neck')
+    if (pescoco) girarOssoNoMundo(pescoco, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0).transformDirection(corpo.matrixWorld), -e.olha))
   }
+  // no mergulho e rolando no chão, o corpo fica por cima do chão
+  if (e.quadril && e.afunda < 1e-3) {
+    const falta = quantoEntraNoChao(j, corpo)
+    if (falta > 1e-4) {
+      corpo.position.y += falta
+      corpo.updateMatrixWorld(true)
+    }
+  }
+}
+
+/** A peça de verdade: afunda na casa no começo; na troca, sobe vestida onde volta (quem capturou, na casa da peça
+ * capturada). A peça capturada não volta. */
+function moverPeca(j: Jogador, t: number) {
+  const { peca } = j
+  const some = TIRA_DE + j.atraso
+  const sobe = j.troca + TROCA_AFUNDA + 40
+  let abaixo: number
+  if (t < sobe) {
+    abaixo = AFUNDA * Math.pow(fracao(t, some, some + SOME_MS), 2)
+    peca.position.set(j.casa.x, j.chao - abaixo, j.casa.z)
+  } else {
+    abaixo = AFUNDA * Math.pow(1 - fracao(t, sobe, sobe + TROCA_SOBE), 2)
+    peca.position.set(j.volta.x, j.chao - abaixo, j.volta.z)
+    peca.rotation.set(0, j.rumoDaVolta, 0)
+  }
+  peca.visible = abaixo < AFUNDA - 1e-3
+}
+
+/** A cópia sem nada de cada peça, uma por quadro (a que sobe primeiro antes); a que já devia estar subindo, na hora. */
+function montarCorpos(a: As, t: number) {
+  let montou = false
+  const faltam = a.jogadores.filter((j) => j.corpo === undefined).sort((x, y) => x.atraso - y.atraso)
+  for (const j of faltam) {
+    const sobeEm = TIRA_DE + j.atraso + SOME_MS + ENTRE_SOME_E_SOBE
+    if (montou && t < sobeEm - 60) break
+    montou = true
+    const copia = a.montarCorpo?.(String(j.peca.userData.tipo), j.peca.userData.cor as 'w' | 'b') ?? null
+    if (!copia || !j.peca.parent) {
+      // sem a cópia, joga a própria peça, com a arma nas costas
+      j.corpo = j.peca
+      j.devolverArma = pendurarArmaNasCostas(j.peca)
+      continue
+    }
+    copia.userData.poseDeHabilidade = true
+    copia.userData.foraDoColiseu = true
+    copia.userData.copiaDoAs = true
+    copia.visible = false
+    copia.position.copy(j.lugar).setY(j.chao - AFUNDA)
+    j.peca.parent.add(copia)
+    j.corpo = copia
+  }
+}
+
+/** Tira da cena a cópia de uma peça que jogou o Ás (o clipe parado e as malhas juntadas dela, que são só dela,
+ * descartadas). A própria peça fica. */
+export function descartarCorpoDoAs(corpo: THREE.Object3D) {
+  if (!corpo.userData.copiaDoAs) return
+  corpo.removeFromParent()
+  const mixer = corpo.userData.mixer as THREE.AnimationMixer | undefined
+  mixer?.stopAllAction()
+  mixer?.uncacheRoot(corpo)
+  corpo.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && obj.name.startsWith('juntas:')) obj.geometry.dispose()
+  })
+  delete corpo.userData.copiaDoAs
 }
 
 // --- a quadra, a rede e a bola --------------------------------------------------------------------------------------
@@ -1236,7 +1722,7 @@ export function objetosDoAsParaAquecer(): THREE.Object3D[] {
 
 function moverQuadra(a: As, t: number) {
   const { quadra, tempos } = a
-  const desfaz = sobe(t, tempos.volta + 200, tempos.volta + 200 + QUADRA_DESCE_MS)
+  const desfaz = sobe(t, tempos.desfaz, tempos.desfaz + QUADRA_DESCE_MS)
   const tinta = sobe(t, LINHAS_DE, LINHAS_DE + LINHAS_MS) * (1 - desfaz)
   ;(quadra.piso.material as THREE.MeshStandardMaterial).opacity = 0.6 * tinta
   ;(quadra.zona.material as THREE.MeshStandardMaterial).opacity = 0.45 * tinta
@@ -1279,65 +1765,38 @@ function moverBola(a: As, t: number) {
     ponto = voos.corte.de.clone().lerp(voos.corte.ate, fracao(t, tempos.corte, tempos.acerta))
     velocidade = voos.corte.ate.clone().sub(voos.corte.de).divideScalar(CORTE_NO_AR / 1000)
   } else if (t >= tempos.acerta) {
-    // o rebote: a bola sobe do peito, pra trás e pro lado, e quica até parar e sumir
-    const quica = reboteDaBola(a, t - tempos.acerta)
-    ponto = quica.ponto
-    velocidade = quica.velocidade
-    tamanho = 1 - sobe(t, tempos.acerta + 1500, tempos.acerta + 1800)
+    // depois da cara: a física (calculada no começo), parada onde parou até a quadra se desfazer, e some com ela
+    const depois = noRebote(a.rebote, t - tempos.acerta)
+    ponto = depois.ponto
+    bola.malha.quaternion.copy(depois.giro)
+    tamanho = 1 - sobe(t, tempos.desfaz, tempos.desfaz + 0.6 * QUADRA_DESCE_MS)
   }
   bola.malha.visible = Boolean(ponto) && tamanho > 0.01
   bola.sombra.visible = bola.malha.visible
   if (!ponto) return
   bola.malha.position.copy(ponto)
   bola.malha.scale.setScalar(Math.max(0.01, tamanho))
-  // o giro: em volta do eixo de lado ao voo, na rapidez dele
+  // o giro nos voos: em volta do eixo de lado ao voo, na rapidez dele
   const lado = new THREE.Vector3(velocidade.z, 0, -velocidade.x)
-  if (lado.lengthSq() > 1e-6) bola.malha.quaternion.setFromAxisAngle(lado.normalize(), (t / 1000) * (6 + 2.2 * velocidade.length()))
-  const alto = Math.max(0, ponto.y - TAMPO)
-  bola.sombra.position.set(ponto.x, TAMPO + 0.006, ponto.z)
+  if (t < tempos.acerta && lado.lengthSq() > 1e-6) bola.malha.quaternion.setFromAxisAngle(lado.normalize(), (t / 1000) * (6 + 2.2 * velocidade.length()))
+  // a sombra no chão de baixo dela (a mesa, se passou da beira)
+  const naBeira = Math.abs(ponto.x) <= BEIRA && Math.abs(ponto.z) <= BEIRA
+  const chao = naBeira ? TAMPO : MESA
+  const alto = Math.max(0, ponto.y - chao)
+  bola.sombra.position.set(ponto.x, chao + 0.006, ponto.z)
   bola.sombra.scale.setScalar(tamanho * (1 + 0.6 * alto))
   ;(bola.sombra.material as THREE.MeshBasicMaterial).opacity = 0.35 * Math.max(0.15, 1 - alto / 1.6)
   // os riscos atrás da bola nos voos fortes (o saque e o corte)
-  const forte = (t >= SAQUE && t < tempos.recebe) || (t >= tempos.corte && t < tempos.acerta + 120)
+  const forte = (t >= SAQUE && t < tempos.recebe) || (t >= tempos.corte && t < tempos.acerta)
   if (forte && t - a.ultimoRastro > 35) {
     a.ultimoRastro = t
     a.avisos.aoRastro(ponto.clone(), velocidade.clone())
   }
 }
 
-const GRAVIDADE_DO_REBOTE = 6
-function reboteDaBola(a: As, ms: number): { ponto: THREE.Vector3; velocidade: THREE.Vector3; quicou: boolean } {
-  const de = a.voos.corte.ate.clone()
-  // volta um pouco por onde veio, alto
-  const v = a.rumoDoCorte.clone().multiplyScalar(-0.9).add(new THREE.Vector3(0, 2.2, 0))
-  let s = ms / 1000
-  let quicou = false
-  const ponto = de.clone()
-  const velocidade = v.clone()
-  for (let i = 0; i < 4; i++) {
-    // quando chega no chão (o centro a um raio do tampo)
-    const c = ponto.y - (TAMPO + RAIO_DA_BOLA)
-    const ate = (velocidade.y + Math.sqrt(velocidade.y * velocidade.y + 2 * GRAVIDADE_DO_REBOTE * Math.max(0, c))) / GRAVIDADE_DO_REBOTE
-    if (s < ate) {
-      ponto.addScaledVector(velocidade, s).add(new THREE.Vector3(0, -0.5 * GRAVIDADE_DO_REBOTE * s * s, 0))
-      velocidade.y -= GRAVIDADE_DO_REBOTE * s
-      return { ponto, velocidade, quicou }
-    }
-    ponto.addScaledVector(velocidade, ate).add(new THREE.Vector3(0, -0.5 * GRAVIDADE_DO_REBOTE * ate * ate, 0))
-    ponto.y = TAMPO + RAIO_DA_BOLA
-    velocidade.y = -(velocidade.y - GRAVIDADE_DO_REBOTE * ate) * 0.45
-    velocidade.x *= 0.6
-    velocidade.z *= 0.6
-    s -= ate
-    quicou = true
-  }
-  ponto.addScaledVector(velocidade.setY(0), Math.min(s, 0.6))
-  return { ponto, velocidade, quicou }
-}
-
 /** As outras peças: afundam nas casas no começo e voltam do chão no fim. */
 function moverOutras(a: As, t: number) {
-  const voltam = a.tempos.volta + 300
+  const voltam = a.tempos.desfaz + 100
   a.outras.forEach(({ peca, altura, atraso }, i) => {
     if (!peca.parent) return
     const some = fracao(t, TIRA_DE + atraso, TIRA_DE + atraso + SOME_MS)
@@ -1380,11 +1839,28 @@ function avisar(a: As, t: number) {
   if (primeiraVez(a, 'saque', t, SAQUE)) avisos.aoSacar(voos.saque.de.clone(), voos.saque.ate.clone().sub(voos.saque.de).normalize())
   if (sacador && primeiraVez(a, 'pousaSaque', t, POUSA_DO_SAQUE)) avisos.aoPisar(sacador.peca)
   if (primeiraVez(a, 'recebe', t, tempos.recebe)) avisos.aoReceber(voos.saque.ate.clone())
-  if (primeiraVez(a, 'mergulho', t, tempos.recebe + 300)) avisos.aoMergulhar(noCaminho(a.receptor, t).pos.setY(a.receptor.chao))
-  if (primeiraVez(a, 'enquadraRede', t, tempos.levanta - 300)) {
-    const pontos = [voos.corte.de.clone().setY(voos.corte.de.y + 0.25), noCaminho(atacanteJ, tempos.passadas).pos.setY(0.05), voos.corte.ate.clone().setY(0.05), voos.corte.ate.clone().setY(0.9)]
-    for (const j of a.jogadores) if (j.papel === 'bloqueio') pontos.push(noCaminho(j, tempos.saltaBloqueio).pos.setY(1.5))
-    avisos.aoEnquadrar(pontos, new THREE.Vector3(1, 0, 0))
+  // o corpo de quem mergulhou batendo no chão (o cavalo não deita)
+  if (!a.receptor.cavalo && primeiraVez(a, 'mergulho', t, tempos.recebe + 120)) {
+    const m = a.mergulho
+    avisos.aoMergulhar(m.lugar.clone().addScaledVector(m.lat, (MERGULHO_LONGE + 0.5 * DESLIZA_NO_CHAO) * a.receptor.escala).setY(a.receptor.chao))
+  }
+  // a câmera no ataque: de lado pra linha do corte, com quem ataca (do chão ao alto do salto), a bola no corte e quem
+  // leva a bolada (do chão à cabeça); a peça capturada e a que captura grandes na tela
+  if (primeiraVez(a, 'enquadraAtaque', t, tempos.levanta - 250)) {
+    const k = atacanteJ.escala
+    const pontos = [
+      a.ondeSalta.clone().setY(0.05),
+      a.ondeSalta.clone().setY(atacanteJ.chao + (SALTO_DO_CORTE + 0.95) * k),
+      voos.corte.de.clone().add(new THREE.Vector3(0, 0.12, 0)),
+      a.defesa.clone().setY(0.05),
+      a.defesa.clone().setY(a.receptor.chao + 0.9 * a.vitima.scale.y),
+    ]
+    avisos.aoEnquadrarOAtaque(pontos, a.ondeSalta.clone(), a.defesa.clone())
+  }
+  // o braço armado no alto, com o tempo devagar: o brilho na mão do corte
+  if (primeiraVez(a, 'arma', t, tempos.corte - LENTO_DE)) {
+    const mao = (atacanteJ.corpo && ossoRPG(atacanteJ.corpo, 'RightHand')?.getWorldPosition(new THREE.Vector3())) || voos.corte.de.clone()
+    avisos.aoArmar(mao)
   }
   // sem levantador, ninguém toca a bola no meio do passe
   if (primeiraVez(a, 'levanta', t, tempos.levanta) && a.jogadores.some((j) => j.papel === 'levantador')) avisos.aoLevantar(voos.levantada.de.clone())
@@ -1396,31 +1872,33 @@ function avisar(a: As, t: number) {
   if (primeiraVez(a, 'bloqueio', t, tempos.saltaBloqueio)) {
     avisos.aoBloquear(a.jogadores.filter((j) => j.papel === 'bloqueio').map((j) => noCaminho(j, t).pos.setY(1.4)))
   }
+  const doAtaque = atacanteJ.corpo ?? a.atacante
   if (primeiraVez(a, 'balanca', t, tempos.corte - 90)) {
-    const ombro = ossoRPG(a.atacante, 'RightArm')?.getWorldPosition(new THREE.Vector3()) ?? voos.corte.de.clone()
-    avisos.aoBalancar(ombro, new THREE.Vector3(1, 0, 0).transformDirection(a.atacante.matrixWorld), 1)
+    const ombro = ossoRPG(doAtaque, 'RightArm')?.getWorldPosition(new THREE.Vector3()) ?? voos.corte.de.clone()
+    avisos.aoBalancar(ombro, new THREE.Vector3(1, 0, 0).transformDirection(doAtaque.matrixWorld), 1)
   }
   if (primeiraVez(a, 'corte', t, tempos.corte)) avisos.aoCortar(voos.corte.de.clone(), voos.corte.ate.clone().sub(voos.corte.de).normalize())
   if (primeiraVez(a, 'acerta', t, tempos.acerta)) {
     // a peça capturada sai da quadra: daqui em diante é o voo dela (quem chama a joga longe)
     a.acertou = true
+    const quem = sacador?.corpo ?? a.vitima
     if (sacador) {
       restaurarOssos(sacador.ossos)
       sacador.ossos = []
       sacador.devolverArma()
       if (sacador.clipe !== 'Parado') trocarClipe(sacador, 'Parado', 0)
-      sacador.peca.position.y = sacador.chao
-      endireitarRumo(sacador.peca)
-      sacador.peca.visible = true
-      sacador.peca.updateMatrixWorld(true)
+      quem.position.y = sacador.chao
+      endireitarRumo(quem)
+      quem.visible = true
+      quem.updateMatrixWorld(true)
     }
-    avisos.aoAcertar(voos.corte.ate.clone(), a.rumoDoCorte.clone())
+    avisos.aoAcertar(voos.corte.ate.clone(), a.rumoDoCorte.clone(), quem)
   }
   if (primeiraVez(a, 'pousa', t, tempos.pousaAtacante)) avisos.aoPousar(noCaminho(atacanteJ, t).pos.setY(atacanteJ.chao))
-  if (t > tempos.acerta && !a.marcos.has('quica') && reboteDaBola(a, t - tempos.acerta).quicou) {
-    a.marcos.add('quica')
-    avisos.aoQuicar(a.bola.malha.position.clone())
-  }
+  // a bola batendo no chão, cada vez mais fraco
+  a.rebote.quiques.forEach((quique, i) => {
+    if (primeiraVez(a, `quica${i}`, t, tempos.acerta + quique.ms)) avisos.aoQuicar(quique.onde.clone(), quique.forca)
+  })
   if (primeiraVez(a, 'reune', t, tempos.reune + 250)) {
     const pontos = [a.centroDaRoda.clone().setY(0.05), a.centroDaRoda.clone().setY(1.1)]
     for (const j of a.jogadores) if (j.naRoda) pontos.push(j.naRoda.clone().setY(0.05), j.naRoda.clone().setY(0.95))
@@ -1443,30 +1921,44 @@ export const quadraParaACamera = () => ({ pontos: pontosDaQuadra(), rumo: new TH
 // --- o laço ---------------------------------------------------------------------------------------------------------
 function encerrar(a: As) {
   ases.delete(a)
+  const cortado = !a.continua()
   for (const j of a.jogadores) {
     restaurarOssos(j.ossos)
     j.ossos = []
-    // a peça capturada que já levou a bolada é do voo (e já devolveu a arma)
-    if (j.peca === a.vitima && a.acertou) continue
+    const corpo = j.corpo
+    const voou = j.papel === 'sacador' && a.acertou
+    // a cópia sai; a da peça capturada, voando, sai no fim do voo (quem chamou a tira), a não ser que tenha sido cortado
+    if (corpo && corpo !== j.peca && (!voou || cortado)) descartarCorpoDoAs(corpo)
+    // a peça capturada que já levou a bolada sem cópia é do voo (e já devolveu a arma); com cópia, a de verdade fica
+    // escondida até o lance a tirar
+    if (j.peca === a.vitima && a.acertou && !cortado) continue
     j.devolverArma()
     delete j.peca.userData.poseDeHabilidade
+    delete j.peca.userData.foraDoColiseu
     j.peca.visible = true
-    // quem jogou volta pra casa (já voltou correndo; com outro tabuleiro no meio, na hora); quem capturou fica onde está,
-    // de pé: o lance o leva dali pra casa da peça capturada
-    if (j.peca === a.atacante) {
-      j.peca.position.y = j.chao
-      endireitarRumo(j.peca)
+    if (corpo === j.peca) {
+      // jogou a própria peça: quem jogou volta pra casa (já voltou correndo; com outro tabuleiro no meio, na hora); quem
+      // capturou fica onde está, de pé: o lance o leva dali pra casa da peça capturada
+      if (j.peca === a.atacante) {
+        j.peca.position.y = j.chao
+        endireitarRumo(j.peca)
+      } else {
+        j.peca.position.copy(j.casa)
+        j.peca.rotation.set(0, j.rumoDaCasa, 0)
+      }
+      const acoes = j.peca.userData.acoesRPG as Record<string, THREE.AnimationAction> | undefined
+      if (acoes?.Parado && j.clipe !== 'Parado') {
+        desligarClipesRPG(acoes, acoes.Parado, 0.2)
+        acoes.Parado.reset().setEffectiveTimeScale(1).fadeIn(0.2).play()
+      }
     } else {
-      j.peca.position.copy(j.casa)
-      j.peca.rotation.set(0, j.rumoDaCasa, 0)
-    }
-    const acoes = j.peca.userData.acoesRPG as Record<string, THREE.AnimationAction> | undefined
-    if (acoes?.Parado && j.clipe !== 'Parado') {
-      desligarClipesRPG(acoes, acoes.Parado, 0.2)
-      acoes.Parado.reset().setEffectiveTimeScale(1).fadeIn(0.2).play()
+      // a de verdade, vestida, de pé onde volta (quem capturou, na casa da peça capturada: o lance só a vira)
+      const onde = j.peca === a.atacante && !cortado ? j.volta : j.casa
+      j.peca.position.set(onde.x, j.chao, onde.z)
+      j.peca.rotation.set(0, j.peca === a.atacante && !cortado ? j.rumoDaVolta : j.rumoDaCasa, 0)
     }
   }
-  delete a.vitima.userData.poseDeHabilidade
+  if (!a.acertou || cortado) delete a.vitima.userData.poseDeHabilidade
   for (const { peca, altura } of a.outras) {
     peca.position.y = altura
     peca.visible = true
@@ -1492,15 +1984,23 @@ export function atualizarAses(agora: number) {
       encerrar(a)
       continue
     }
-    const t = agora - a.inicio
+    // o relógio do Ás: anda com o do jogo e mais devagar com o braço armado no alto do salto
+    const passou = Math.max(0, agora - a.relogio.ultimo)
+    a.relogio.ultimo = agora
+    const lento = a.relogio.t >= a.tempos.corte - LENTO_DE && a.relogio.t < a.tempos.corte - LENTO_ATE
+    a.relogio.t += passou * (lento ? LENTO : 1)
+    const t = a.relogio.t
+    montarCorpos(a, t)
     moverQuadra(a, t)
     moverOutras(a, t)
     for (const j of a.jogadores) {
-      // a peça capturada, depois da bolada, é do voo dela
-      if (j.peca === a.vitima && a.acertou) continue
-      if (!j.peca.parent) continue
+      // a peça de verdade afunda na casa e volta no fim (com a cópia jogando no lugar dela)
+      if (j.corpo !== j.peca) moverPeca(j, t)
+      // o corpo da peça capturada, depois da bolada, é do voo dele
+      if (j.papel === 'sacador' && a.acertou) continue
+      if (!j.corpo?.parent) continue
       const e = estadoDe(a, j, t)
-      j.ossos = salvarOssos(j.peca, OSSOS)
+      j.ossos = salvarOssos(j.corpo, OSSOS)
       aplicar(a, j, e, t)
     }
     moverBola(a, t)

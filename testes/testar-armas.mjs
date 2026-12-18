@@ -129,9 +129,9 @@ try {
   conferir('com o machado, o coliseu continua valendo (sem o corte do machado)', naOrdem(coliseuComMachado.tocados, COLISEU) && !coliseuComMachado.tocados.includes('machado:corte') && coliseuComMachado.problemas.length === 0, `${coliseuComMachado.tocados.join(' ')} | ${coliseuComMachado.problemas.join('; ')}`)
   // o Ás (18/12), de qualquer peça: a quadra subindo, o saque, a recepção, o levantamento, o bloqueio, o corte pela
   // paralela, a peça capturada jogada pra fora do tabuleiro e a festa do time
-  const AS = ['anime:brilho', 'as:quadra', 'as:lanca', 'as:saque', 'as:manchete', 'as:levanta', 'as:bloqueio', 'as:corte', 'as:acerta', 'as:grito', 'as:festa', 'as:desce']
+  const AS = ['anime:brilho', 'as:quadra', 'as:lanca', 'as:saque', 'as:manchete', 'as:levanta', 'as:bloqueio', 'as:corte', 'as:acerta', 'as:grito', 'as:quica', 'as:festa', 'as:desce']
   const asDoPeao = await capturar('ás do peão', { pgn: '1. e4 d5', de: 'e4', para: 'd5', vestir: { p: { golpe: 'as' } }, vigiar: true })
-  conferir('ás: a quadra, o saque, a recepção, o levantamento, o corte, a bolada e a festa, e o tabuleiro em ordem', naOrdem(asDoPeao.tocados, AS) && asDoPeao.problemas.length === 0, `${asDoPeao.tocados.join(' ')} | ${asDoPeao.problemas.join('; ')}`)
+  conferir('ás: a quadra, o saque, a recepção, o levantamento, o corte, a bolada, os quiques e a festa, e o tabuleiro em ordem', naOrdem(asDoPeao.tocados, AS) && asDoPeao.problemas.length === 0, `${asDoPeao.tocados.join(' ')} | ${asDoPeao.problemas.join('; ')}`)
   conferir('no ás, a peça capturada vai pra quadra e voa longe', asDoPeao.caminho.andou > 2, JSON.stringify(asDoPeao.caminho))
   const asDaTorre = await capturar('ás da torre', { ...COM_TORRE, vestir: { r: { golpe: 'as' } } })
   conferir('o ás vale em qualquer peça (a torre)', naOrdem(asDaTorre.tocados, AS) && asDaTorre.problemas.length === 0, `${asDaTorre.tocados.join(' ')} | ${asDaTorre.problemas.join('; ')}`)

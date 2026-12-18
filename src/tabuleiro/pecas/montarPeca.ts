@@ -31,6 +31,25 @@ export function buildPieceMesh(tipo: string, cor: 'w' | 'b', { porParte = false 
     return grupo
   }
 
+  return buildPecaGeometrica(tipo, cor)
+}
+
+/** A peça do modelo como ela vem, sem armadura e sem arma (as mãos de sempre ficam), no tamanho e no giro de uma peça
+ * da casa: quem joga o Ás (a regra do vôlei: nada de acessórios). Null sem o modelo carregado. */
+export function pecaSemEquipamento(tipo: string, cor: 'w' | 'b'): THREE.Group | null {
+  const modeloRPG = modelosRPG[tipo]
+  if (!modeloRPG) return null
+  const grupo = buildPecaRPG(modeloRPG, cor)
+  vestirPeca(grupo, tipo, {}, materiaisDaPeca(cor))
+  juntarMalhasPorMaterial(grupo)
+  grupo.userData.tipo = tipo
+  grupo.userData.cor = cor
+  grupo.rotation.y = cor === 'w' ? Math.PI : 0
+  grupo.scale.setScalar((ESCALA_POR_TIPO[tipo] ?? 1) * (ESCALA_MODELO_RPG[tipo] ?? 1))
+  return grupo
+}
+
+function buildPecaGeometrica(tipo: string, cor: 'w' | 'b'): THREE.Group {
   const grupo = new THREE.Group()
   grupo.userData.tipo = tipo
   grupo.userData.cor = cor

@@ -25,7 +25,8 @@ import { congelar } from '../sensacao/relogioDoJogo'
 import { animarImpacto } from './golpes'
 import { ondaDaMarretada, poeiraDaPancada } from './marreta'
 import { puxaoUniversal } from './puxaoUniversal'
-import { asDoVolei } from './asDoVolei'
+import { asDoVolei, descartarCorpoDoAs } from './asDoVolei'
+import { pecaSemEquipamento } from '../pecas/montarPeca'
 import type { ArenaAberta } from '../cena/arenaDaHabilidade'
 
 // A animação de cada habilidade especial na captura. O lance animado acha a habilidade de quem captura (equipada,
@@ -724,9 +725,10 @@ function coliseu(c: CapturaComHabilidade) {
 }
 
 /** O Ás (qualquer peça; pedido do usuário, 18/12): o meio do tabuleiro vira uma quadra de vôlei, a peça capturada
- * saca, o time de quem captura recebe e levanta, e quem captura corta pela paralela, por fora do bloqueio duplo, na
- * peça capturada, que voa pra fora do tabuleiro; o time se reúne no meio da quadra, comemora e volta (ver asDoVolei.ts).
- * O lance segue quando a festa acabou e o voo da peça também. */
+ * saca, o time de quem captura (uma peça de cada, sem armadura e sem arma) recebe e levanta, e quem captura corta pela
+ * paralela, por fora do bloqueio duplo, no rosto da peça capturada, que voa pra fora do tabuleiro; a bola quica até
+ * parar, o time se reúne no meio da quadra, comemora e volta (ver asDoVolei.ts). O lance segue quando a festa acabou e
+ * o voo da peça também. */
 function as(c: CapturaComHabilidade) {
   const cor = corDoBrilho(c)
   const tamanho = c.vitima.scale.x
@@ -787,6 +789,27 @@ function as(c: CapturaComHabilidade) {
       tocarSom('as:bloqueio')
       for (const mao of maos) poeirinha(c.cena, mao.clone().setY(0.04), QUADRA)
     },
+    // a câmera de lado pra linha do corte, no lado em que já está, puxada um pouco pra trás de quem ataca (a vista de
+    // três quartos das costas dela): quem corta e quem leva a bolada grandes na tela, um de cada lado
+    aoEnquadrarOAtaque: (pontos, de, para) => {
+      const linha = Math.atan2(para.x - de.x, para.z - de.z)
+      const meio = de.clone().lerp(para, 0.5)
+      const agora = c.sensacao.rumoDaCamera(meio)
+      const deLado = [linha + Math.PI / 2, linha - Math.PI / 2]
+      const perto = (x: number) => Math.abs(Math.atan2(Math.sin(x - agora), Math.cos(x - agora)))
+      const lado = perto(deLado[0]) <= perto(deLado[1]) ? deLado[0] : deLado[1]
+      const atras = linha + Math.PI
+      const desvio = Math.atan2(Math.sin(atras - lado), Math.cos(atras - lado))
+      const camera = lado + 0.45 * Math.sign(desvio)
+      // o enquadramento põe a câmera de lado pro rumo (um quarto de volta)
+      const rumo = camera - Math.PI / 2
+      c.sensacao.enquadrar(pontos, new THREE.Vector3(Math.sin(rumo), 0, Math.cos(rumo)))
+    },
+    // o braço armado no alto, o tempo devagar: o brilho na mão e as linhas de foco
+    aoArmar: (mao) => {
+      brilhoDeAnime(c, mao, 0.26)
+      c.sensacao.linhasDeFoco(mao, 420)
+    },
     // o braço do corte vindo, no plano dele
     aoBalancar: (ponto, eixo, forca) => redemoinhoDeAr(c.cena, ponto, 0.22 * c.atacante.scale.x, Math.random() * Math.PI, 1, forca, cor, 240, eixo),
     // o corte: o golpe saindo
@@ -797,19 +820,20 @@ function as(c: CapturaComHabilidade) {
       faisca(c.cena, bola, cor, 0.4 * c.atacante.scale.x, 200)
       anelDeImpacto(c.cena, bola, rumo, cor, 0.3 * c.atacante.scale.x, 260)
     },
-    // a bola no peito da peça capturada: o golpe que decide, e ela voa pra fora do tabuleiro
-    aoAcertar: (peito, rumo) => {
+    // a bola no rosto da peça capturada: o golpe que decide, e ela (o corpo que jogou) voa pra fora do tabuleiro
+    aoAcertar: (rosto, rumo, quem) => {
       tocarSom('as:acerta')
       tocarSom(`dor:${tipoVitima}`, 0.02)
-      impactoDeAnime(c, peito)
-      anelDeImpacto(c.cena, peito, rumo, cor, 0.45 * tamanho, 320)
-      estouroDeRiscos(c.cena, peito, 14, 0.22 * tamanho, cor, 260)
-      respingos(c.cena, peito, rumo, 0.01 * tamanho, 480)
+      impactoDeAnime(c, rosto)
+      imobilizar(quem)
+      anelDeImpacto(c.cena, rosto, rumo, cor, 0.4 * tamanho, 320)
+      estouroDeRiscos(c.cena, rosto, 14, 0.2 * tamanho, cor, 260)
+      respingos(c.cena, rosto, rumo, 0.01 * tamanho, 480)
       c.sentirImpacto(1.3, true)
       c.sensacao.acompanharVoo(nocautear(
         c.cena,
-        c.vitima,
-        { direcao: { x: rumo.x, z: rumo.z }, forca: 2.6, massaDeQuemBate: massaDaPeca(tipoAtacante), massaDaVitima: massaDaPeca(tipoVitima), altura: 0.47, foraDoTabuleiro: true },
+        quem,
+        { direcao: { x: rumo.x, z: rumo.z }, forca: 2.6, massaDeQuemBate: massaDaPeca(tipoAtacante), massaDaVitima: massaDaPeca(tipoVitima), altura: 0.8, foraDoTabuleiro: true },
         [],
         c.vigente,
         {
@@ -818,7 +842,10 @@ function as(c: CapturaComHabilidade) {
             animarImpacto(c.cena, onde.x, onde.z)
             tremerTabuleiro(c.cena, 0.01 + 0.004 * massa, 200)
           },
-          aoTerminar: pronto,
+          aoTerminar: () => {
+            descartarCorpoDoAs(quem)
+            pronto()
+          },
         },
       ))
     },
@@ -826,7 +853,11 @@ function as(c: CapturaComHabilidade) {
       tocarUmPasso(tipoAtacante, true)
       poeirinha(c.cena, onde.clone().setY(0.04), QUADRA)
     },
-    aoQuicar: () => tocarSom('as:manchete', 0, 0.8),
+    // a bola quicando no chão, cada vez mais fraco (o som pela força com que chega)
+    aoQuicar: (onde, forca) => {
+      tocarSom(forca > 2.4 ? 'as:quica' : forca > 1.4 ? 'as:quica2' : forca > 0.8 ? 'as:quica3' : 'as:quica4')
+      if (forca > 1.4) poeirinha(c.cena, onde.clone().setY(0.04), QUADRA)
+    },
     aoReunir: () => tocarSom('as:grito'),
     aoComemorar: (centro) => {
       tocarSom('as:festa')
@@ -838,7 +869,7 @@ function as(c: CapturaComHabilidade) {
       tremerTabuleiro(c.cena, 0.02, 800)
     },
     aoTerminar: pronto,
-  })
+  }, pecaSemEquipamento)
 }
 
 /** A captura de cada habilidade, pelo nome dela no catálogo. */

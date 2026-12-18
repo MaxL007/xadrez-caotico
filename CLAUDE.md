@@ -843,37 +843,70 @@ momentos com a análise.
     fileira 1). O piso laranja e a zona livre azul por cima das casas, as linhas se desenhando de ponta a ponta (as
     laterais, os fundos, a do meio e as de ataque, a 1 casa da rede) e a rede subindo do chão (os postes, a malha, as
     faixas e as antenas listradas). As outras peças afundam nas casas, como no Coliseu (`foraDoColiseu`), e voltam no fim.
-  - Os jogadores (`Papel`): quem captura é o atacante, na entrada de rede da esquerda (a posição 4); do time dele, as
-    cinco peças mais perto (pelas casas, com desempate pela coluna e pela fileira) são, na ordem, o levantador, dois
-    passadores, o meio e o terceiro passador. Do outro lado, a peça capturada saca e as duas mais perto dela fazem o
-    bloqueio duplo. Cada uma afunda na casa e sobe no lugar dela na quadra. Com poucas peças: uma aliada levanta e o
-    atacante recebe; sozinho, ele passa pra si mesmo num arco só; com uma peça do outro lado, o bloqueio é simples.
+  - Os jogadores (`Papel`; refeito a pedido do usuário, 18/12: uma peça de cada, pra ficar mais vistoso): quem captura
+    é o atacante, na entrada de rede da esquerda (a posição 4); do time dele, uma peça de cada tipo que não é o dele, a
+    mais perto de cada tipo (`umaDeCada`; faltando tipos, as mais perto, pelas casas, com desempate pela coluna e pela
+    fileira). Os papéis vão pela quantidade (`papeisDoTime`): o levantador (a dama primeiro, `LEVANTA_PRIMEIRO`), dois
+    passadores, o meio (a torre primeiro, `MEIO_PRIMEIRO`) e o terceiro passador; o cavalo por último. Do outro lado, a
+    peça capturada saca e duas peças de tipos que não são o dela fazem o bloqueio duplo. Com poucas peças: uma aliada
+    levanta e o atacante recebe; sozinho, ele passa pra si mesmo num arco só; com uma peça do outro lado, o bloqueio é
+    simples.
+  - Sem armadura e sem arma na quadra (pedido do usuário, 18/12: a regra do vôlei, nada de acessórios): cada peça afunda
+    na casa e quem sobe no lugar dela na quadra é uma cópia sem nada (`pecaSemEquipamento`, em montarPeca.ts: o modelo
+    como vem, com as mãos de sempre), montada aos poucos, uma por quadro, enquanto as de verdade afundam
+    (`montarCorpos`). A cópia é filha do grupo das peças (o mixer anda com as outras), com `poseDeHabilidade` e
+    `foraDoColiseu`. No fim, cada cópia afunda na casa quando a quadra já está se desfazendo (`troca`), e a peça de
+    verdade volta do chão, vestida (`moverPeca`). Quem capturou troca na roda e volta do chão já na casa da peça
+    capturada (o lance só o vira). A cópia da peça capturada é a que voa no nocaute; quem chama a tira no fim do voo
+    (`descartarCorpoDoAs`, que descarta só as malhas juntadas dela). Sem o modelo (a peça geométrica), joga a própria
+    peça, com a arma nas costas, como antes.
   - O ponto: a peça capturada lança a bola, dá as passadas, salta e saca viagem num dos que recebem (o atacante e os
-    passadores), sorteado pelo tabuleiro (as peças e as casas num hash: igual nos dois aparelhos e no replay), que se
-    joga de lado e recebe na manchete, cai e levanta. O levantador entra na rede, vira pra entrada de rede e levanta; o
-    meio salta numa bola rápida que não vem (a finta); o atacante faz as três passadas (os braços pra trás na última),
-    salta, arma o braço em arco e corta pela paralela, por fora do bloqueio duplo, que deu os passos de lado e fechou a
-    diagonal. A peça capturada, que depois do saque entrou na defesa (a posição 1), se ergue no susto e leva a bolada
-    no peito (o golpe que decide): o `nocautear` a joga pra fora do tabuleiro, e a bola volta quicando.
+    passadores; o cavalo só sem outro), sorteado pelo tabuleiro (as peças e as casas num hash: igual nos dois aparelhos
+    e no replay). Quem recebe (`posarReceptor`, pedido do usuário: mais dinâmico) dá o pulinho no saque, espera
+    agachado pendendo pro lado, dá o passo largo, se joga de lado com os braços na manchete (o corpo quase deitado no
+    toque, girando em volta do quadril: `quadril` no estado), cai deslizando, rola de costas uma volta em volta do
+    comprimento (`rola`) e levanta empurrando o chão. Nada do corpo entra no chão (`quantoEntraNoChao` ergue a peça). O
+    lado sorteado vira pro outro se o levaria longe da quadra (`planejarMergulho`). O cavalo só dá o passo e tomba um
+    pouco. O levantador entra na rede, vira pra entrada de rede e levanta; o meio salta numa bola rápida que não vem (a
+    finta).
+  - O ataque (pedido do usuário: a postura e a ênfase): as três passadas, a fincada (agacha fundo, o tronco curvado, os
+    braços bem pra trás, `PES_DA_FINCADA`), os braços vindo com tudo na saída do chão; no ar, a esquerda aponta a bola, a
+    direita arma atrás da cabeça com o cotovelo alto, o tronco em arco e torcido (`torce`, em volta do eixo de cima), as
+    pernas dobradas pra trás (o C). No braço armado o tempo do Ás corre a 1/4 (`LENTO`, entre `LENTO_DE` e `LENTO_ATE`
+    antes do corte; o relógio próprio `relogio`), com o brilho na mão e as linhas de foco (`aoArmar`); o corte sai no
+    tempo de sempre: o tronco estala pra frente e destorce, as pernas fecham (o canivete, `PES_NO_CORTE`) e a direita
+    cruza o corpo. A câmera passa a olhar de lado pra linha do corte (`aoEnquadrarOAtaque`), no lado em que já está e
+    puxada uns 26° pra trás de quem ataca: quem corta e quem leva a bolada grandes na tela.
+  - A bolada é no rosto (pedido do usuário): `ROSTO`, o centro da esfera da cabeça e a bola encostando na frente. A
+    peça capturada, que entrou na defesa (a posição 1), se ergue no susto com as mãos no peito, tarde demais pra cobrir
+    o rosto (o golpe que decide); o `nocautear` (altura 0,8) a joga pra fora do tabuleiro.
+  - A bola depois da cara segue a física (pedido do usuário), calculada passo a passo no começo (`calcularRebote`, 1 ms
+    por passo, guardada a cada 10): volta da cara com a força de frente que a cabeça deixa (`QUIQUE_NA_CARA`) e pouco
+    do raspão (`ATRITO_NA_CARA`), o rosto inclinado pra cima e um pouco pra fora da lateral; cai na gravidade das peças
+    (4,5), quica no chão perdendo a força de cima (`QUIQUE_NO_CHAO`) e um pouco da de lado, bate na rede se chegar nela
+    e, sem força pra quicar, rola freando até parar; passando da beira do tabuleiro, cai na mesa. Fica parada até a
+    quadra se desfazer e some com ela. Cada quique tem o som pela força (`as:quica` a `as:quica4`).
   - Quem recebe é o atacante: o passe sobe mais (`PASSE_MAIS_ALTO`), pra ele levantar do chão e ir pras passadas.
   - Depois: o bloqueio volta pras casas, o time corre pra uma roda no meio da quadra, comemora (o clipe `Comemorar`,
-    um depois do outro) e cada um volta pra casa; a quadra se desfaz e a rede desce. Quem capturou fica no meio da
-    quadra, e o lance o leva dali pra casa. O lance segue com a festa acabada e o voo da peça terminado (os dois).
+    um depois do outro) e cada um volta pra casa; a quadra se desfaz, a rede desce e as cópias trocam pelas peças de
+    verdade. O lance segue com a festa acabada e o voo da peça terminado (os dois).
   - Os toques são contas, não física: cada voo da bola é um arco de gravidade (`noArco`) entre os pontos em que a mão (ou
     os antebraços) da peça vai estar naquela hora (`pontoDaPeca`, pelo mesmo `estadoDe` que posa a peça: `BOLA_NO_CORTE`,
-    `BOLA_NO_TOQUE`, `BOLA_NA_MANCHETE`, `PEITO`; no cavalo, mais alto, `NO_CAVALO`). O saque passa a rede com folga
+    `BOLA_NO_TOQUE`, `BOLA_NA_MANCHETE`, `ROSTO`; no cavalo, mais alto, `NO_CAVALO`). O saque passa a rede com folga
     (`gravidadePraPassar`). O cavalo não agacha nem deita (só tomba um pouco no mergulho).
-  - A câmera: a quadra inteira vista do fundo de um dos times (`quadra` em `areaDaLuta`, com o rumo de lado), a rede e o
-    ataque antes do levantamento, o voo da peça e a roda da festa (`enquadrar`).
+  - A câmera: a quadra inteira vista do fundo de um dos times (`quadra` em `areaDaLuta`, com o rumo de lado), o ataque de
+    lado antes do levantamento, o voo da peça e a roda da festa (`enquadrar`).
 
   Os sons são `as:apito`, `as:quadra`, `as:lanca`, `as:saque`, `as:zune`, `as:manchete`, `as:mergulho`,
-  `as:levanta`, `as:salta`, `as:bloqueio`, `as:corte`, `as:acerta`, `as:grito`, `as:festa` e `as:desce`. O símbolo é
-  nosso (`asDoVolei` em emblemas.ts): a bola com as costuras, os riscos de velocidade e duas estrelas de quatro pontas.
-  A quadra é montada a cada vez (descartada no fim); a bola, uma vez só; os materiais entram no aquecimento
-  (`objetosDoAsParaAquecer`). Conferido fora do navegador com os modelos de verdade, nas brancas e nas pretas, com o
-  cavalo, com poucas peças e sozinho: a mão em cada toque a 0,05 a 0,09 do centro da bola, a bola passando a rede (1,16
-  no saque, 1,25 no corte) e a 0,29 das mãos do bloqueio, ninguém afundando no mergulho, o lance cortado no meio e nada
-  sobrando na cena. Ainda não visto na tela. `testar-armas` confere os sons na ordem (o peão e a torre). Fotos:
+  `as:levanta`, `as:salta`, `as:bloqueio`, `as:corte`, `as:acerta`, `as:quica` (a `as:quica4`), `as:grito`, `as:festa` e
+  `as:desce`. A quadra é montada a cada vez (descartada no fim); a bola, uma vez só; os materiais entram no aquecimento
+  (`objetosDoAsParaAquecer`). Conferido fora do navegador com os modelos de verdade (as cópias montadas sem vestir), nas
+  brancas e nas pretas, com o cavalo atacando, com poucas peças, sozinho e sem as cópias: o time com uma peça de cada, a
+  mão em cada toque a 0,06 a 0,08 do centro da bola, a bola passando a rede (1,16 no saque, 1,26 no corte) e a 0,22 das
+  mãos do bloqueio, o centro da bola a 0,125 do centro da cabeça no acerto (encostando, de frente), a bola voltando a
+  1,37 de altura e quicando seis vezes (a força de 3,4 a 0,3) até parar dentro do tabuleiro, ninguém entrando no chão
+  no mergulho, as cópias tiradas, as peças de volta nas casas, quem capturou de pé na casa da capturada e o lance
+  cortado no meio sem deixar nada. `testar-armas` confere os sons na ordem (o peão e a torre). Fotos:
   `SO=as node testes/fotos-armas.mjs`.
 - Nas outras habilidades a vítima também reage: no Puxão, vê a rainha carregando, vira pra ela e se inclina pra trás com
   os braços na frente; puxada, resiste inclinada pra trás e arrastando os pés, se debatendo, até ser arrancada do chão
