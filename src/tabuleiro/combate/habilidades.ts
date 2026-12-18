@@ -25,6 +25,7 @@ import { congelar } from '../sensacao/relogioDoJogo'
 import { animarImpacto } from './golpes'
 import { ondaDaMarretada, poeiraDaPancada } from './marreta'
 import { puxaoUniversal } from './puxaoUniversal'
+import { asDoVolei } from './asDoVolei'
 import type { ArenaAberta } from '../cena/arenaDaHabilidade'
 
 // A animação de cada habilidade especial na captura. O lance animado acha a habilidade de quem captura (equipada,
@@ -722,8 +723,126 @@ function coliseu(c: CapturaComHabilidade) {
   })
 }
 
+/** O Ás (qualquer peça; pedido do usuário, 18/12): o meio do tabuleiro vira uma quadra de vôlei, a peça capturada
+ * saca, o time de quem captura recebe e levanta, e quem captura corta pela paralela, por fora do bloqueio duplo, na
+ * peça capturada, que voa pra fora do tabuleiro; o time se reúne no meio da quadra, comemora e volta (ver asDoVolei.ts).
+ * O lance segue quando a festa acabou e o voo da peça também. */
+function as(c: CapturaComHabilidade) {
+  const cor = corDoBrilho(c)
+  const tamanho = c.vitima.scale.x
+  const tipoAtacante = String(c.atacante.userData.tipo ?? 'p')
+  const tipoVitima = String(c.vitima.userData.tipo ?? 'p')
+  const QUADRA = 0xe8c9a0
+  // o lance só segue com as duas coisas prontas: a festa acabou (a quadra desfeita) e a peça capturada já saiu; as
+  // aliadas não comemoram de novo (o time já comemorou na quadra)
+  let falta = 2
+  const pronto = () => {
+    falta--
+    if (falta > 0 || !c.vigente()) return
+    c.fim()
+  }
+  novaSequenciaRPG(c.vitima)
+  mostrarEspadaRPG(c.vitima, false)
+  asDoVolei(c.atacante, c.vitima, c.cena, c.corAtacante, c.vigente, {
+    aoBrilhar: (olhos) => brilhoDeAnime(c, olhos, 0.3),
+    aoApitar: () => tocarSom('as:apito'),
+    aoErguerAQuadra: () => {
+      tocarSom('as:quadra')
+      tremerTabuleiro(c.cena, 0.02, 900)
+    },
+    aoTirarUmaPeca: (onde) => poeirinha(c.cena, onde, QUADRA),
+    aoPorUmaPeca: (onde) => poeirinha(c.cena, onde, QUADRA),
+    aoEnquadrar: (pontos, rumo) => c.sensacao.enquadrar(pontos, rumo),
+    aoSurgirABola: (onde) => faisca(c.cena, onde, cor, 0.22 * tamanho, 220),
+    aoLancar: () => tocarSom('as:lanca'),
+    aoSaltar: (pes) => {
+      tocarSom('as:salta')
+      poeirinha(c.cena, pes.clone().setY(0.04), QUADRA)
+    },
+    aoPisar: (quem) => tocarUmPasso(String(quem.userData.tipo ?? 'p'), true),
+    // o saque viagem: o impulso de anime, com a bola zunindo
+    aoSacar: (bola, rumo) => {
+      tocarSom('as:saque')
+      tocarSom('as:zune', 0.05)
+      tocarSom(`voz:${tipoVitima}`, 0.02)
+      faisca(c.cena, bola, 0xffffff, 0.3 * tamanho, 180)
+      anelDeImpacto(c.cena, bola, rumo, cor, 0.22 * tamanho, 240)
+      c.sensacao.linhasDeFoco(bola, 200)
+    },
+    aoRastro: (ponto, velocidade) => linhasDeVelocidade(c.cena, ponto, velocidade, 0.16, 0xffffff, 1),
+    aoReceber: (bola) => {
+      tocarSom('as:manchete')
+      faisca(c.cena, bola, 0xffffff, 0.24 * tamanho, 160)
+      redemoinhoDeAr(c.cena, bola, 0.14, 0, 1, 0.6, cor, 260)
+    },
+    aoMergulhar: (onde) => {
+      tocarSom('as:mergulho')
+      poeiraDaPancada(c.cena, onde.x, onde.z)
+    },
+    aoLevantar: (bola) => {
+      tocarSom('as:levanta')
+      faisca(c.cena, bola, cor, 0.18 * tamanho, 160)
+    },
+    aoBloquear: (maos) => {
+      tocarSom('as:bloqueio')
+      for (const mao of maos) poeirinha(c.cena, mao.clone().setY(0.04), QUADRA)
+    },
+    // o braço do corte vindo, no plano dele
+    aoBalancar: (ponto, eixo, forca) => redemoinhoDeAr(c.cena, ponto, 0.22 * c.atacante.scale.x, Math.random() * Math.PI, 1, forca, cor, 240, eixo),
+    // o corte: o golpe saindo
+    aoCortar: (bola, rumo) => {
+      tocarSom('as:corte')
+      tocarSom(`voz:${tipoAtacante}`, 0.01)
+      impulsoDeAnime(c, bola)
+      faisca(c.cena, bola, cor, 0.4 * c.atacante.scale.x, 200)
+      anelDeImpacto(c.cena, bola, rumo, cor, 0.3 * c.atacante.scale.x, 260)
+    },
+    // a bola no peito da peça capturada: o golpe que decide, e ela voa pra fora do tabuleiro
+    aoAcertar: (peito, rumo) => {
+      tocarSom('as:acerta')
+      tocarSom(`dor:${tipoVitima}`, 0.02)
+      impactoDeAnime(c, peito)
+      anelDeImpacto(c.cena, peito, rumo, cor, 0.45 * tamanho, 320)
+      estouroDeRiscos(c.cena, peito, 14, 0.22 * tamanho, cor, 260)
+      respingos(c.cena, peito, rumo, 0.01 * tamanho, 480)
+      c.sentirImpacto(1.3, true)
+      c.sensacao.acompanharVoo(nocautear(
+        c.cena,
+        c.vitima,
+        { direcao: { x: rumo.x, z: rumo.z }, forca: 2.6, massaDeQuemBate: massaDaPeca(tipoAtacante), massaDaVitima: massaDaPeca(tipoVitima), altura: 0.47, foraDoTabuleiro: true },
+        [],
+        c.vigente,
+        {
+          aoPousar: (onde, massa) => {
+            tocarSom(`queda:${tipoVitima}`)
+            animarImpacto(c.cena, onde.x, onde.z)
+            tremerTabuleiro(c.cena, 0.01 + 0.004 * massa, 200)
+          },
+          aoTerminar: pronto,
+        },
+      ))
+    },
+    aoPousar: (onde) => {
+      tocarUmPasso(tipoAtacante, true)
+      poeirinha(c.cena, onde.clone().setY(0.04), QUADRA)
+    },
+    aoQuicar: () => tocarSom('as:manchete', 0, 0.8),
+    aoReunir: () => tocarSom('as:grito'),
+    aoComemorar: (centro) => {
+      tocarSom('as:festa')
+      faisca(c.cena, centro, cor, 0.5, 320)
+      estouroDeRiscos(c.cena, centro, 10, 0.3, cor, 300)
+    },
+    aoDesfazerAQuadra: () => {
+      tocarSom('as:desce')
+      tremerTabuleiro(c.cena, 0.02, 800)
+    },
+    aoTerminar: pronto,
+  })
+}
+
 /** A captura de cada habilidade, pelo nome dela no catálogo. */
-export const CAPTURAS: Record<string, (c: CapturaComHabilidade) => void> = { retalhamento: retalhar, puxao: puxar, dempsey, empurrao: empurrar, espiral, caixao, trovao, presenca, coliseu }
+export const CAPTURAS: Record<string, (c: CapturaComHabilidade) => void> = { retalhamento: retalhar, puxao: puxar, dempsey, empurrao: empurrar, espiral, caixao, trovao, presenca, coliseu, as }
 
 /** O que falta em cada habilidade do catálogo: o cadastro, a peça certa, a animação, o símbolo, o preço na Loja e os
  * textos nos três idiomas. Vazio quando está tudo certo (o teste das armas confere). */

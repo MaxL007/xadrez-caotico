@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { efeitosPreparados } from '../../app/carregamento'
 import { objetosDoColiseuParaAquecer } from '../combate/coliseu'
+import { objetosDoAsParaAquecer } from '../combate/asDoVolei'
 import { materialDaBolha } from '../combate/empurraoUniversal'
 import { prepararMuralhaAosPoucos } from '../combate/muralhaDoColiseu'
 import { objetosDaArenaParaAquecer } from './arenaDaHabilidade'
@@ -144,6 +145,8 @@ export async function aquecerEfeitos(renderer: THREE.WebGLRenderer, cena: THREE.
     // o Coliseu: a pedra das colunas (inteira e nas lascas), os elos das correntes, a muralha e a areia (os materiais de
     // verdade: as texturas dele também ficam prontas antes; a pedra da muralha é montada aos poucos, no fim)
     guardados.add(...objetosDoColiseuParaAquecer())
+    // o Ás: o piso, as linhas e a rede da quadra, e a bola
+    guardados.add(...objetosDoAsParaAquecer())
     guardados.updateMatrixWorld(true)
   }
   // o cristal da rainha e a cerimônia da promoção acendem uma luz: o número de luzes faz parte do programa de todo

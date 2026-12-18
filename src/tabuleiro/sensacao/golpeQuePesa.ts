@@ -55,7 +55,7 @@ export function areaDaLuta(
   vitima: THREE.Object3D,
   deLonge: boolean,
   joga: boolean,
-  jeito: { alto?: boolean; parada?: number; praFora?: boolean; espiral?: boolean; caixao?: boolean; trovao?: boolean; salto?: boolean; coliseu?: boolean; martelos?: boolean; recuo?: { x: number; z: number }; giro?: number } = {},
+  jeito: { alto?: boolean; parada?: number; praFora?: boolean; espiral?: boolean; caixao?: boolean; trovao?: boolean; salto?: boolean; coliseu?: boolean; martelos?: boolean; recuo?: { x: number; z: number }; giro?: number; quadra?: { pontos: THREE.Vector3[]; rumo: THREE.Vector3 } } = {},
 ): AreaDaLuta {
   const distanciaDaParada = jeito.parada ?? 0.45
   const alturaDe = (peca: THREE.Object3D) => Math.max(0.5, new THREE.Box3().setFromObject(peca).max.y)
@@ -103,6 +103,8 @@ export function areaDaLuta(
   // os Martelos do Juízo: a peça é jogada pra trás e cai de costas, longe da torre, e o martelo arremessado desce em cima
   // dela (o alto do arco pode sair da tela; a descida aparece)
   if (jeito.martelos) pontos.push(v.clone().addScaledVector(rumo, 1.3 * alturaV).setY(0.05), v.clone().addScaledVector(rumo, 0.5 * alturaV).setY(alturaA * 1.9))
+  // o Ás: a quadra inteira, vista do fundo de um dos times (a rede atravessando a tela)
+  if (jeito.quadra) pontos.push(...jeito.quadra.pontos)
   if (jeito.coliseu) pontos.push(v.clone().addScaledVector(rumo, -1).setY(alturaA + 0.6), v.clone().addScaledVector(rumo, -1.6).setY(0.02))
   // o Empurrão: a barreira em volta de quem ataca (a bolha cobre o corpo inteiro e abre pros lados) e o começo do voo,
   // alto, pra fora do tabuleiro (o resto do voo sai da tela, como no anime)
@@ -128,7 +130,7 @@ export function areaDaLuta(
             return () => (maior = Math.max(maior, 1 - new THREE.Vector3(atacante.position.x, 0, atacante.position.z).distanceTo(parada) / caminho))
           })(),
         }
-  return { pontos, rumo, envolvidas: [atacante, vitima], comeco }
+  return { pontos, rumo: jeito.quadra?.rumo ?? rumo, envolvidas: [atacante, vitima], comeco }
 }
 
 export interface SensacaoDaPartida {
