@@ -206,6 +206,26 @@ try {
       ['coliseu:esmaga', 60, 'coliseu-esmaga.png'],
     ],
   })
+  // o Ás (18/12): a quadra subindo, o saque, a recepção, o levantamento, o corte com o bloqueio duplo, a bolada, a festa
+  // e a quadra descendo
+  await fotografar('as', {
+    pgn: '1. e4 d5',
+    de: 'e4',
+    para: 'd5',
+    camera: null,
+    vestir: { p: { golpe: 'as' } },
+    momentos: [
+      ['as:quadra', 900, 'as-quadra.png'],
+      ['as:saque', 0, 'as-saque.png'],
+      ['as:manchete', 0, 'as-recepcao.png'],
+      ['as:levanta', 0, 'as-levantamento.png'],
+      ['as:bloqueio', 180, 'as-bloqueio.png'],
+      ['as:corte', 0, 'as-corte.png'],
+      ['as:acerta', 0, 'as-bolada.png'],
+      ['as:festa', 600, 'as-festa.png'],
+      ['as:desce', 300, 'as-volta.png'],
+    ],
+  })
   // os golpes simples, fortes de verdade, e a vítima jogada pela força (nocaute.ts): o jab que sacode, o direto que
   // arremessa, o voo e a peça estirada; o chute na barriga; e peão contra peão, que joga bem mais perto
   await fotografar('golpe', { pgn: '1. e4 e5 2. Qh5 a6', de: 'h5', para: 'e5', alvo: 'd5', golpe: 'socos', camera: [4, -30, 72], vestir: {}, momentos: [['chute:ar', 120, 'golpe-pulo.png'], ['soco', 0, 'golpe-direto.png'], ['soco', 220, 'golpe-voando.png'], ['soco', 650, 'golpe-no-chao.png']] })

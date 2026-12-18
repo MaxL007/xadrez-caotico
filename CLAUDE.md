@@ -468,6 +468,12 @@ momentos com a análise.
   servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
   (`data-item="q:cabeca:elmo"`, pro expositor e o "Ver na peça"), e a compra vai com o `todas:` (`compraDoItem`); o item
   aberto diz "Todas as peças" (`data-vale-pra`).
+- A habilidade de todas as peças (o Ás, pedido do usuário, 18/12) também é uma compra só pras seis: o preço fica em
+  `habilidadesDeTodas` no catálogo (fora da `loja`), o nome entra em `habilidades.<peça>` de cada uma, e o item é
+  `todas:golpe:<nome>` (`itemDaCompra`; `precoPraTodas` no servidor, que aceita também o `peça:golpe:<nome>`). O
+  cadastro diz `peca: 'todas'` (`habilidadeDaPeca`). Na Loja, ela abre a aba Habilidades num grupo próprio, "Habilidades
+  de todas as peças" (`data-habilidades-da-peca="todas"`), e o cartão diz "Todas as peças". Equipar continua por peça,
+  em qualquer um dos três blocos.
 - Brancas e pretas se vestem separadas (pedido do usuário, 13/12: a configuração de uma não vale pra outra). O banco
   guarda `{ brancas, pretas }` (`worker/src/vestimentas.ts`); a personalização de antes, de um bloco só, vale pras duas
   até a primeira mudança, que grava os dois blocos. `POST /perfil/personalizacao` leva a `cor`; sem ela (o site antigo),
@@ -829,6 +835,46 @@ momentos com a análise.
   desenhados, com as peças nas casas como no jogo (a corrida, o pulo, o acerto, as colunas, os puxões, a queda e a
   volta pra casa), das brancas e das pretas, com a peça vizinha, longe, na beira e no tabuleiro cheio (a posição do
   teste). Fotos: `SO=coliseu node testes/fotos-armas.mjs`.
+- O Ás (`todas:golpe:as`, 1000 óticoins, uma compra pras seis peças; a ideia e o preço são do usuário, 18/12): de
+  qualquer peça, de longe (`aDistancia`: o lance só a vira). O meio do tabuleiro vira uma quadra de vôlei e a captura é
+  um ponto (`combate/asDoVolei.ts`, as peças por cima do clipe, no relógio do jogo, desfeito e refeito no laço como o
+  Coliseu):
+  - A quadra: 3 casas por 6 no meio do tabuleiro, a rede em z = 0 e cada time do lado dele (as brancas do lado da
+    fileira 1). O piso laranja e a zona livre azul por cima das casas, as linhas se desenhando de ponta a ponta (as
+    laterais, os fundos, a do meio e as de ataque, a 1 casa da rede) e a rede subindo do chão (os postes, a malha, as
+    faixas e as antenas listradas). As outras peças afundam nas casas, como no Coliseu (`foraDoColiseu`), e voltam no fim.
+  - Os jogadores (`Papel`): quem captura é o atacante, na entrada de rede da esquerda (a posição 4); do time dele, as
+    cinco peças mais perto (pelas casas, com desempate pela coluna e pela fileira) são, na ordem, o levantador, dois
+    passadores, o meio e o terceiro passador. Do outro lado, a peça capturada saca e as duas mais perto dela fazem o
+    bloqueio duplo. Cada uma afunda na casa e sobe no lugar dela na quadra. Com poucas peças: uma aliada levanta e o
+    atacante recebe; sozinho, ele passa pra si mesmo num arco só; com uma peça do outro lado, o bloqueio é simples.
+  - O ponto: a peça capturada lança a bola, dá as passadas, salta e saca viagem num dos que recebem (o atacante e os
+    passadores), sorteado pelo tabuleiro (as peças e as casas num hash: igual nos dois aparelhos e no replay), que se
+    joga de lado e recebe na manchete, cai e levanta. O levantador entra na rede, vira pra entrada de rede e levanta; o
+    meio salta numa bola rápida que não vem (a finta); o atacante faz as três passadas (os braços pra trás na última),
+    salta, arma o braço em arco e corta pela paralela, por fora do bloqueio duplo, que deu os passos de lado e fechou a
+    diagonal. A peça capturada, que depois do saque entrou na defesa (a posição 1), se ergue no susto e leva a bolada
+    no peito (o golpe que decide): o `nocautear` a joga pra fora do tabuleiro, e a bola volta quicando.
+  - Quem recebe é o atacante: o passe sobe mais (`PASSE_MAIS_ALTO`), pra ele levantar do chão e ir pras passadas.
+  - Depois: o bloqueio volta pras casas, o time corre pra uma roda no meio da quadra, comemora (o clipe `Comemorar`,
+    um depois do outro) e cada um volta pra casa; a quadra se desfaz e a rede desce. Quem capturou fica no meio da
+    quadra, e o lance o leva dali pra casa. O lance segue com a festa acabada e o voo da peça terminado (os dois).
+  - Os toques são contas, não física: cada voo da bola é um arco de gravidade (`noArco`) entre os pontos em que a mão (ou
+    os antebraços) da peça vai estar naquela hora (`pontoDaPeca`, pelo mesmo `estadoDe` que posa a peça: `BOLA_NO_CORTE`,
+    `BOLA_NO_TOQUE`, `BOLA_NA_MANCHETE`, `PEITO`; no cavalo, mais alto, `NO_CAVALO`). O saque passa a rede com folga
+    (`gravidadePraPassar`). O cavalo não agacha nem deita (só tomba um pouco no mergulho).
+  - A câmera: a quadra inteira vista do fundo de um dos times (`quadra` em `areaDaLuta`, com o rumo de lado), a rede e o
+    ataque antes do levantamento, o voo da peça e a roda da festa (`enquadrar`).
+
+  Os sons são `as:apito`, `as:quadra`, `as:lanca`, `as:saque`, `as:zune`, `as:manchete`, `as:mergulho`,
+  `as:levanta`, `as:salta`, `as:bloqueio`, `as:corte`, `as:acerta`, `as:grito`, `as:festa` e `as:desce`. O símbolo é
+  nosso (`asDoVolei` em emblemas.ts): a bola com as costuras, os riscos de velocidade e duas estrelas de quatro pontas.
+  A quadra é montada a cada vez (descartada no fim); a bola, uma vez só; os materiais entram no aquecimento
+  (`objetosDoAsParaAquecer`). Conferido fora do navegador com os modelos de verdade, nas brancas e nas pretas, com o
+  cavalo, com poucas peças e sozinho: a mão em cada toque a 0,05 a 0,09 do centro da bola, a bola passando a rede (1,16
+  no saque, 1,25 no corte) e a 0,29 das mãos do bloqueio, ninguém afundando no mergulho, o lance cortado no meio e nada
+  sobrando na cena. Ainda não visto na tela. `testar-armas` confere os sons na ordem (o peão e a torre). Fotos:
+  `SO=as node testes/fotos-armas.mjs`.
 - Nas outras habilidades a vítima também reage: no Puxão, vê a rainha carregando, vira pra ela e se inclina pra trás com
   os braços na frente; puxada, resiste inclinada pra trás e arrastando os pés, se debatendo, até ser arrancada do chão
   (`ARRASTA_ATE`, `ARRANCA_ATE`). No Retalhamento, recua e cambaleia a cada corte, um pra cada lado (`sacudir`).
@@ -927,7 +973,8 @@ momentos com a análise.
     Uma peça sem nenhuma não teria bloco à venda até ganhar a primeira. O 3º pede o 2º antes (`falta-o-bloco-anterior`). O aparelho
     (`NA_LOJA`) e o servidor (`precoNaLoja`) seguem a mesma regra.
   - Cada bloco é uma parte da peça: `golpe`, `golpe2` e `golpe3`, com as mesmas opções. O servidor confere o bloco
-    comprado (`bloco-bloqueado`) e a habilidade comprada (a parte `golpe` do catálogo vale pros três). A mesma
+    comprado (`bloco-bloqueado`) e a habilidade comprada (a parte `golpe` do catálogo vale pros três; até 18/12, a do
+    2º e do 3º bloco passava sem a compra conferida). A mesma
     habilidade escolhida noutro bloco muda de bloco, no servidor e no aparelho.
   - A Personalização mostra os três blocos ao tocar em Habilidade; a Loja vende os blocos na aba Habilidades, depois
     das habilidades da peça, com o símbolo de placas (`emblemaDoBloco`).
@@ -1019,7 +1066,8 @@ momentos com a análise.
 
 1. **Catálogo** (`src/catalogos/personalizacao.json`): o nome em `habilidades.<peça>` e o preço em
    `loja.<peça>["golpe:<nome>"]`. O servidor lê o catálogo, então publica o servidor junto (`wrangler deploy`). A 2ª e a
-   3ª habilidade de uma peça abrem sozinhas a venda do 2º e do 3º bloco dela.
+   3ª habilidade de uma peça abrem sozinhas a venda do 2º e do 3º bloco dela. Uma habilidade de todas as peças vai em
+   `habilidades.<peça>` das seis e o preço em `habilidadesDeTodas` (ver o Ás), com `peca: 'todas'` no cadastro.
 2. **Cadastro** em `src/conta/habilidades.ts`: a peça, o alcance, a arma exigida e, se precisa de um campo maior que o
    tabuleiro, `arena: true` (ver "A arena da habilidade"). Uma arma nova exigida pede dois
    textos: o aviso na Personalização e o complemento na Loja.
