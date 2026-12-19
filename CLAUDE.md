@@ -35,7 +35,8 @@ As pastas de `src` são por função:
     recebe o que usa num objeto (`dependencias`): o que é `let` compartilhado mora no `andamento`.
   - `tabuleiro/pecas/`: as peças. `modelosRPG.ts` (carregar os .glb, os clipes, a espada do peão), `geometricas.ts` (o
     boneco de madeira, se o modelo não carregar), `materiais.ts`, `montarPeca.ts` (a peça de uma casa), `vestimenta.ts`
-    (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `capa.ts` (a capa de pano), `ossos.ts` (o
+    (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `armaduraDoTirano.ts` (as partes da armadura do
+    Tirano), `capa.ts` (a capa de pano), `ossos.ts` (o
     IK de dois ossos), `expositor.ts`, `vitrine.ts`, `emblemas.ts` (os símbolos das habilidades) e `medalhao.ts` (o
     disco claro em que eles aparecem nos cartões).
   - `tabuleiro/animacoes/`: `movimento.ts` (andar, correr, virar, o salto do cavalo), `gestos.ts` (gestos, gesto
@@ -481,12 +482,34 @@ momentos com a análise.
   `loja`, com o item `todas:parte:opção` (`itemDaCompra` no aparelho, `precoNaLoja('todas', …)` no servidor). O preço é
   a metade da soma dos seis preços que cada peça tinha, arredondada de 5 em 5, e no empate pra baixo (escolha do usuário): elmo 110, palha 90,
   serpente 90, lunar 150, placas 80, espinhos 110, manoplas 50, garras 100, brasão 170, grevas 130 e botas de ferro 110.
-  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
+  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
   (pedido do usuário): a migração 0025 deu o item `todas:` com o que a pessoa pagou somado, sem devolver óticoins. As
   compras antigas (`p:cabeca:elmo`) ficam no banco e continuam valendo na peça delas (`antes` em `acessoDaOpcao`; o
   servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
   (`data-item="q:cabeca:elmo"`, pro expositor e o "Ver na peça"), e a compra vai com o `todas:` (`compraDoItem`); o item
   aberto diz "Todas as peças" (`data-vale-pra`).
+- O Tirano (pedido do usuário, 19/12, com a imagem de uma armadura de outro jogo, que só tinha o peito e os ombros; a
+  cabeça, as mãos, a calça e as botas fomos nós que fizemos, no mesmo feitio): seis partes separadas, `tirano` em cabeça, ombros, mãos, peito,
+  calça e botas (`pecas/armaduraDoTirano.ts`). Da imagem, só a forma; o nome é nosso, e as cores são os papéis (as
+  placas na armadura, o pano no detalhe, os chifres e os frisos na coroa, o medalhão e as pedras no brilho e no vidro).
+  - O peito: a placa que estreita até a cintura com a ponta em V, o medalhão de nó na frente, a pedra com o espinho no
+    alto, o cinto com a fivela em volutas e três faixas de pano penduradas (a do meio mais curta). As faixas do lado
+    seguem as coxas (o osso misturado entre a coxa e o quadril). No cavalo, a do meio e o nó saem: bateriam na sela.
+    Conta como couraça (`COURACAS`), como o brasão.
+  - Os ombros: a canga em trapézio com os chifres grandes curvando pra cima e pra dentro, os espinhos em cima e os
+    chifres pequenos embaixo. Presos no osso do ombro (`Shoulder`, a clavícula), não no braço: assim ficam em pé com o
+    braço caído. No Comemorar e no Mortal, os braços sobem quase 90° e passam por dentro da canga por um instante;
+    seguir o braço jogaria os chifres na cabeça, e misturar os ossos amassaria a canga.
+  - A cabeça: o elmo com a testa em V, a pedra com o espinho na testa e os chifres saindo da têmpora pra trás (os que
+    sobem são os dos ombros). Abre na boca do chapéu de cada peça (`BOCA_DO_CHAPEU`), e o chapéu, a coroa, a mitra e a
+    ameia saem por ela. O expositor o mostra fechado.
+  - As mãos: os punhos com o chifre virado pro cotovelo e a placa no dorso da mão, com os nós dourados e a pedra; a mão
+    de sempre continua por baixo (`DEIXAM_A_MAO`).
+  - A calça (no pano, com as dobras e a barra dourada) e a joelheira com o espinho. As botas: o cano de placa, a tira
+    no tornozelo, o pé e a ponta dourada enrolada.
+  - As partes em par dizem o lado (`lado` na `Parte`, `ladoDaParte`): presas em x 0, o expositor não acharia o lado
+    esquerdo pela posição.
+  - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando e no Comemorar. Na tela, ainda não.
 - A capa é uma parte equipável e se mexe com a peça (pedido do usuário, 19/12; `pecas/capa.ts`). A parte `capa` do
   `corpo` tem o padrão (a capa do modelo: a rainha, o rei e o cavaleiro; o peão, a torre e o bispo ficam sem), o Manto
   (`manto`, com os broches na coroa), a Capa de guerra (`rasgada`, comprida, de barra rasgada) e o Manto real (`real`,

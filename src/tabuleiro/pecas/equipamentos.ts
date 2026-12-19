@@ -11,6 +11,7 @@ import { CABO as CABO_DA_CEIFADORA, ceifadoraSozinha, elosEmEspiral, geometriaDo
 import { BASTAO as BASTAO_DO_NUNCHAKU, LADO_A_LADO, nunchakuSozinho, pecasDoNunchakuDobrado } from './nunchaku'
 import { CABO as CABO_DA_TONFA, parDeTonfas, pecasDaTonfa, RAIO as RAIO_DA_TONFA } from './tonfa'
 import { foiceSozinha, pecasDaFoice } from './foiceDosCaminhos'
+import { botasDoTirano, calcaDoTirano, capaceteDoTirano, manoplasDoTirano, ombreirasDoTirano, peitoralDoTirano, type PedacoDaArmadura } from './armaduraDoTirano'
 
 // Armaduras e armas da personalização. Todas as peças têm o mesmo corpo e o mesmo esqueleto do Mixamo, em
 // pose de braços abertos: as medidas abaixo são as desse corpo, no espaço do modelo (frente em +Z, braço
@@ -120,7 +121,14 @@ interface Parte {
   /** A parte da personalização de onde ela vem (cabeca, arma, sela…): vestida com `porParte`, cada uma vira malha
    * própria, que pode aparecer sozinha. */
   parte?: string
+  /** Nas partes em par feitas já no lugar (a armadura do Tirano), o lado; nas outras, vale o lado da posição. */
+  lado?: 1 | -1
 }
+
+/** O lado de uma parte em par: o expositor mostra só a do lado esquerdo, e a promoção faz voar uma pra cada lado. */
+const ladoDaParte = (parte: Parte) => parte.lado ?? (parte.pos[0] >= 0 ? 1 : -1)
+/** Os pedaços da armadura do Tirano (armaduraDoTirano.ts), já no lugar. */
+const daArmadura = (pedacos: PedacoDaArmadura[]): Parte[] => pedacos.map((pedaco) => ({ ...pedaco, pos: [0, 0, 0] }))
 
 type Lado = 'Left' | 'Right'
 /** O braço e a perna esquerdos ficam em +X. */
@@ -506,6 +514,7 @@ const CABECA: Record<string, (tipo?: string) => Parte[]> = {
   palha: chapeuDePalha,
   serpente: mascaraDaSerpente,
   lunar: capaceteDaLua,
+  tirano: (tipo) => daArmadura(capaceteDoTirano(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
 }
 
 // --- ombros: trocam as ombreiras redondas do modelo -----------------------------------------------
@@ -523,6 +532,7 @@ const OMBROS: Record<string, () => Parte[]> = {
       { geo: cone(0.012, 0.05), papel: 'detalhe', osso: `${lado}Arm`, pos: [s * 0.142, 0.628, 0.03], rot: [0.35, 0, -s * 0.55] },
       { geo: cone(0.012, 0.05), papel: 'detalhe', osso: `${lado}Arm`, pos: [s * 0.142, 0.628, -0.03], rot: [-0.35, 0, -s * 0.55] },
     ]),
+  tirano: () => daArmadura(ombreirasDoTirano()),
 }
 
 // --- mãos: o modelo não tem mão, o antebraço termina no punho ---------------------------------------
@@ -544,7 +554,10 @@ const MAOS: Record<string, () => Parte[]> = {
       ),
     ),
   ],
+  tirano: () => daArmadura(manoplasDoTirano()),
 }
+/** As que deixam a mão de sempre por baixo, com os dedos à vista. */
+const DEIXAM_A_MAO = new Set(['tirano'])
 
 /** As mãos de sempre (pedido do usuário, 5/12: o modelo não tinha mão, o braço acabava no punho): a palma e os cinco
  * dedos em blocos como o resto da peça, na cor do corpo. Sem `parte`: não são equipamento (a promoção não as esconde, a
@@ -583,13 +596,16 @@ function couraca(): Parte[] {
   ]
 }
 
-const PEITO: Record<string, () => Parte[]> = {
+const PEITO: Record<string, (tipo?: string) => Parte[]> = {
   brasao: () => [
     ...couraca(),
     { geo: caixa(0.088, 0.092, 0.016, 0.008), papel: 'detalhe', osso: TRONCO, pos: [0, 0.522, 0.11], rot: [0.11, 0, 0] },
     { geo: esfera(0.02), papel: 'brilho', osso: TRONCO, pos: [0, 0.527, 0.12] },
   ],
+  tirano: (tipo) => daArmadura(peitoralDoTirano(tipo)),
 }
+/** Os peitos de placa: a tira das costas, a bandoleira e a capa passam por fora deles. */
+const COURACAS = new Set(['brasao', 'tirano'])
 
 // --- calça ----------------------------------------------------------------------------------------
 const CALCA: Record<string, () => Parte[]> = {
@@ -599,6 +615,7 @@ const CALCA: Record<string, () => Parte[]> = {
       { geo: esfera(0.032), papel: 'coroa', osso: `${lado}Leg`, pos: [s * 0.09, 0.178, 0.04] },
       { geo: caixa(0.07, 0.12, 0.03, 0.01), papel: 'detalhe', osso: `${lado}UpLeg`, pos: [s * 0.056, 0.265, 0.04] },
     ]),
+  tirano: () => daArmadura(calcaDoTirano()),
 }
 
 // --- botas: o pé do modelo é o fim da perna, que segue o osso da perna -------------------------------
@@ -610,7 +627,7 @@ function ferro(): Parte[] {
   ])
 }
 
-const BOTAS: Record<string, () => Parte[]> = { ferro }
+const BOTAS: Record<string, () => Parte[]> = { ferro, tirano: () => daArmadura(botasDoTirano()) }
 
 // --- cajados do bispo, da rainha e do rei -----------------------------------------------------------
 // Ficam na mão como os do modelo: ao longo do braço aberto, com o enfeite do lado do corpo, que fica em
@@ -1396,7 +1413,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
 
   // a capa de pano (capa.ts): os ossos dela entram no esqueleto agora, antes de as partes se ligarem a ele, e a placa
   // que vinha no modelo (a da rainha, a do rei, a tira do cavaleiro) sai
-  const comCouraca = escolha('peito') === 'brasao'
+  const comCouraca = COURACAS.has(escolha('peito') ?? '')
   const capa = modeloDaCapa(tipo, escolha('capa'))
   const ossoDaCapa = capa ? prepararCapa(grupo, corpo, malhas, capa, comCouraca, tipo) : null
   const perfilNasCostas = capa && ossoDaCapa ? perfilDaCapa(capa, comCouraca) : undefined
@@ -1417,8 +1434,8 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     if (parte === 'ombros') regras.push(ESCONDER.ombros)
     if (parte === 'cabeca' && COBREM_O_ROSTO.has(escolha(parte) ?? '')) regras.push(ESCONDER.rosto)
   }
-  // as mãos, quando nada as cobre
-  if (!MAOS[escolha('maos') ?? '']) partes.push(...maosDeSempre())
+  // as mãos, quando nada as cobre (as manoplas do Tirano deixam a mão por baixo)
+  if (!MAOS[escolha('maos') ?? ''] || DEIXAM_A_MAO.has(escolha('maos') ?? '')) partes.push(...maosDeSempre())
 
   // sem escolha, a peça fica sem arma: as armas saem pela Loja. A katana e o cajado de sempre vêm no modelo
   const arma = escolha('arma') ?? 'nenhuma'
@@ -1647,7 +1664,7 @@ export function equipamentoSozinho(tipo: string, parte: string, opcao: string, m
     // sem a peça: o chapéu de palha vem inteiro, com a ponta, como na vitrine de loja
     partes = DO_CORPO[parte]?.[opcao]?.() ?? []
   }
-  if (EM_PAR.has(parte)) partes = partes.filter((p) => p.pos[0] >= 0)
+  if (EM_PAR.has(parte)) partes = partes.filter((p) => ladoDaParte(p) > 0)
   if (partes.length === 0) return null
   const grupo = new THREE.Group()
   for (const p of partes) {
@@ -1766,7 +1783,7 @@ export function pecasDoEquipamento(tipo: string, parte: string, opcao: string, m
   }
   // as tonfas voam uma pra cada mão
   const tonfas = tipo === 'q' && parte === 'arma' && opcao === 'tonfa' ? LADOS.map(([s, lado]) => tonfaNaMao(s, lado)) : null
-  const lados = tonfas ?? (EM_PAR.has(parte) ? [partes.filter((p) => p.pos[0] >= 0), partes.filter((p) => p.pos[0] < 0)] : [partes])
+  const lados = tonfas ?? (EM_PAR.has(parte) ? [partes.filter((p) => ladoDaParte(p) > 0), partes.filter((p) => ladoDaParte(p) < 0)] : [partes])
   return lados
     .filter((lista) => lista.length > 0)
     .map((lista) => {

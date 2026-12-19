@@ -13,21 +13,25 @@
       "elmo",
       "palha",
       "serpente",
-      "lunar"
+      "lunar",
+      "tirano"
     ],
     "ombros": [
       "padrao",
       "placas",
-      "espinhos"
+      "espinhos",
+      "tirano"
     ],
     "maos": [
       "padrao",
       "manoplas",
-      "garras"
+      "garras",
+      "tirano"
     ],
     "peito": [
       "padrao",
-      "brasao"
+      "brasao",
+      "tirano"
     ],
     "capa": [
       "padrao",
@@ -37,11 +41,13 @@
     ],
     "calca": [
       "padrao",
-      "grevas"
+      "grevas",
+      "tirano"
     ],
     "botas": [
       "padrao",
-      "ferro"
+      "ferro",
+      "tirano"
     ]
   },
   "armas": {
@@ -140,16 +146,22 @@
     "cabeca:palha": 90,
     "cabeca:serpente": 90,
     "cabeca:lunar": 150,
+    "cabeca:tirano": 20,
     "ombros:placas": 80,
     "ombros:espinhos": 110,
+    "ombros:tirano": 20,
     "maos:manoplas": 50,
     "maos:garras": 100,
+    "maos:tirano": 15,
     "peito:brasao": 170,
+    "peito:tirano": 40,
     "capa:manto": 70,
     "capa:rasgada": 90,
     "capa:real": 150,
     "calca:grevas": 130,
-    "botas:ferro": 110
+    "calca:tirano": 30,
+    "botas:ferro": 110,
+    "botas:tirano": 20
   },
   "habilidadesDeTodas": {
     "as": 1000
