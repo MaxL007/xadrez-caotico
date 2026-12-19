@@ -346,19 +346,9 @@ export function capaceteDoTirano(boca?: [number, number]): PedacoDaArmadura[] {
   // a pedra escura na testa, com o espinho até a ponta do V
   const testa = naSuperficie(ponto, 0.5, (0.736 - baixo(0)) / (yDoAlto - baixo(0)))
   for (const { geo, papel } of pedraComEspinho(testa.p, testa.n, 0.012, 0.011)) pedacos.push(naCabeca(geo, papel))
+  // sem chifres (pedido do usuário, 19/12): os chifres do Tirano são os das ombreiras
   for (const [s] of LADOS) {
-    // o chifre de cada lado, saindo da têmpora por fora do que a peça tem na cabeça (a ameia da torre) e curvando pra
-    // trás: os chifres que sobem são os das ombreiras
-    const pontos = [
-      [0.076, 0.718, 0.012],
-      [0.104, 0.73, 0.004],
-      [0.122, 0.758, -0.018],
-      [0.126, 0.786, -0.05],
-      [0.115, 0.799, -0.079],
-      [0.097, 0.795, -0.096],
-    ].map(([x, y, z]) => v3(s * x, y, z))
-    pedacos.push(naCabeca(chifre(pontos, 0.0115, 10), 'coroa'))
-    // os dois espinhos atrás do chifre
+    // os dois espinhos de cada lado, atrás da têmpora
     for (const [a, altura] of [
       [1.95, 0.02],
       [2.35, 0.017],

@@ -500,8 +500,8 @@ momentos com a análise.
     chifres pequenos embaixo. Presos no osso do ombro (`Shoulder`, a clavícula), não no braço: assim ficam em pé com o
     braço caído. No Comemorar e no Mortal, os braços sobem quase 90° e passam por dentro da canga por um instante;
     seguir o braço jogaria os chifres na cabeça, e misturar os ossos amassaria a canga.
-  - A cabeça: o elmo com a testa em V, a pedra com o espinho na testa e os chifres saindo da têmpora pra trás (os que
-    sobem são os dos ombros). Abre na boca do chapéu de cada peça (`BOCA_DO_CHAPEU`), e o chapéu, a coroa, a mitra e a
+  - A cabeça: o elmo com a testa em V, a pedra com o espinho na testa e dois espinhos atrás de cada têmpora, sem
+    chifres (pedido do usuário, 19/12: os chifres ficam nos ombros). Abre na boca do chapéu de cada peça (`BOCA_DO_CHAPEU`), e o chapéu, a coroa, a mitra e a
     ameia saem por ela. O expositor o mostra fechado.
   - As mãos: os punhos com o chifre virado pro cotovelo e a placa no dorso da mão, com os nós dourados e a pedra; a mão
     de sempre continua por baixo (`DEIXAM_A_MAO`).
