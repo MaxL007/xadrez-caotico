@@ -15,7 +15,7 @@ import { Avatar, Oticoin } from './ElementosDoJogador'
 import { useMeuTitulo } from '../conta/titulos'
 import { useMinhaAparencia } from '../conta/minhaAparencia'
 import { RECOMPENSAS_POR_HORA, verificarConquistas, type Conquista, type SituacaoDasConquistas } from '../conta/conquistas'
-import { carregarPersonalizacao } from '../conta/personalizacao'
+import { carregarPersonalizacao, type Peca } from '../conta/personalizacao'
 import { PainelLoja } from './PainelLoja'
 import { PainelPrivacidade } from './PainelPrivacidade'
 import { marcarPasseioVisto, PasseioInicial, passeioJaVisto, passeioNaAutomacao } from './PasseioInicial'
@@ -805,6 +805,9 @@ export function MenuXadrez({
   // a privacidade, a conta e as conquistas voltam pra tela de onde foram abertas (as Configurações, o Perfil ou a tela
   // inicial)
   const [voltarPara, setVoltarPara] = useState<Painel>('inicio')
+  // a Loja aberta por uma coleção da Personalização ("Comprar na Loja"): começa nela, e o Voltar volta pra
+  // Personalização, na mesma peça e com a coleção aberta
+  const [lojaDaColecao, setLojaDaColecao] = useState<{ peca: Peca; colecao: string } | null>(null)
   // o tabuleiro de fundo desenha menos com um painel cobrindo a tela (ver o ritmo dos quadros no ChessBoard3D)
   useEffect(() => {
     marcarPainelAberto(painel !== 'inicio')
@@ -814,7 +817,7 @@ export function MenuXadrez({
     setVoltarPara(painel)
     setPainel(destino)
   }
-  const voltar = () => setPainel(painel === 'privacidade' || painel === 'conta' || painel === 'conquistas' ? voltarPara : 'inicio')
+  const voltar = () => setPainel(painel === 'privacidade' || painel === 'conta' || painel === 'conquistas' ? voltarPara : painel === 'loja' && lojaDaColecao ? 'personalizacao' : 'inicio')
   const configuracoes = (
     <Configuracoes
       t={t}
@@ -949,8 +952,23 @@ export function MenuXadrez({
                 selo={novidades}
                 online={amigosOnline}
               />
-              <BotaoDaBarra atalho="loja" rotulo={t('menu.loja')} onClick={() => setPainel('loja')} passeio="loja" />
-              <BotaoDaBarra atalho="personalizacao" rotulo={t('menu.personalizacao')} onClick={() => setPainel('personalizacao')} />
+              <BotaoDaBarra
+                atalho="loja"
+                rotulo={t('menu.loja')}
+                onClick={() => {
+                  setLojaDaColecao(null)
+                  setPainel('loja')
+                }}
+                passeio="loja"
+              />
+              <BotaoDaBarra
+                atalho="personalizacao"
+                rotulo={t('menu.personalizacao')}
+                onClick={() => {
+                  setLojaDaColecao(null)
+                  setPainel('personalizacao')
+                }}
+              />
               <BotaoDaBarra atalho="conquistas" rotulo={t('menu.conquistas')} onClick={() => abrirPorCima('conquistas')} />
               <BotaoDaBarra atalho="configuracoes" rotulo={t('menu.configuracoes')} onClick={() => setPainel('configuracoes')} />
             </nav>
@@ -1058,9 +1076,21 @@ export function MenuXadrez({
               montarVitrine={montarVitrine}
               situacao={conquistas}
               onVerEmAcao={onVerEmAcao}
+              colecaoInicial={lojaDaColecao}
             />
           )}
-          {painel === 'personalizacao' && <PainelPersonalizacao t={t} montarVitrine={montarVitrine} montarExpositor={montarExpositor} />}
+          {painel === 'personalizacao' && (
+            <PainelPersonalizacao
+              t={t}
+              montarVitrine={montarVitrine}
+              montarExpositor={montarExpositor}
+              inicial={lojaDaColecao}
+              onComprarColecao={(peca, colecao) => {
+                setLojaDaColecao({ peca, colecao })
+                setPainel('loja')
+              }}
+            />
+          )}
           {painel === 'conta' && <PainelConta t={t} onConcluir={() => setPainel('inicio')} onCodigoNaTela={setMostrandoCodigo} privacidade={<PainelPrivacidade idioma={config.idioma} />} />}
           {painel === 'privacidade' && <PainelPrivacidade idioma={config.idioma} />}
           {painel === 'perfil' && (

@@ -15,6 +15,7 @@ import { Oticoin } from './ElementosDoJogador'
 import { criarExpositor, desenharNoExpositor, noSuporte } from '../tabuleiro/pecas/expositor'
 import type { VitrineDaPeca } from '../tabuleiro/pecas/equipamentos'
 import { HABILIDADES, textoDoQueFaz } from '../conta/habilidades'
+import { colecaoDaOpcao, comAColecao, NOMES_DAS_COLECOES, oQueFalta, partesDaColecao } from '../conta/colecoes'
 
 // A Loja tem três abas: Armaduras, peça por peça; Armas e Habilidades especiais, cada uma numa lista só, separada pela
 // peça que usa. A compra vale só pra aquela peça (o item é 'peça:parte:opção'): cada arma é de uma peça só. Cada equipamento aparece em 3D num expositor (a habilidade, pelo símbolo dela);
@@ -32,6 +33,13 @@ type MontarVitrine = (tipo: string, escolhas: Record<string, string>, cor?: CorD
 /** O item vestido na peça (pedido do usuário, 29/11: ver na Loja o equipamento na peça, mais chamativo): o mesmo item
  * com este final, no palco, é a peça inteira vestida com o que a pessoa já escolheu e o item no lugar. */
 const NA_PECA = '#naPeca'
+/** A vista de uma coleção no palco: 'peça:colecao:nome' é a peça vestida com o conjunto inteiro. */
+const COLECAO = 'colecao'
+/** A armadura que faz parte de uma coleção fica dentro dela, não na grade das outras. */
+const daColecao = (id: string) => {
+  const [parte, opcao] = id.split(':')
+  return !!colecaoDaOpcao(parte, opcao)
+}
 type Aba = 'armaduras' | 'armas' | 'habilidades'
 /** As abas que são uma lista só, separada por peça. */
 type AbaPorPeca = Exclude<Aba, 'armaduras'>
@@ -155,6 +163,17 @@ function usePalco(
             continue
           }
           const { peca, parte, opcao } = partesDoItem(item)
+          if (parte === COLECAO) {
+            // a coleção: a peça inteira, vestida com o conjunto por cima do que ela já usa
+            const vitrine = montarVitrine?.(peca, comAColecao(escolhasRef.current[peca] ?? {}, opcao), corRef.current)
+            if (!vitrine) continue
+            vitrine.atualizar(0)
+            const suporte = noSuporte(vitrine.grupo, true)
+            equipamentos.set(item, suporte)
+            vitrines.set(item, vitrine)
+            expositor.cena.add(suporte)
+            continue
+          }
           const equipamento = montarExpositor(peca, parte, opcao, corRef.current)
           if (!equipamento) continue
           const suporte = noSuporte(equipamento)
@@ -248,6 +267,7 @@ export function PainelLoja({
   situacao = null,
   onVerEmAcao,
   montarVitrine,
+  colecaoInicial,
 }: {
   t: Traduzir
   saldo: number | null
@@ -259,11 +279,15 @@ export function PainelLoja({
   onVerEmAcao?: (item: string) => void
   /** A peça vestida, pra ver o item aberto nela. */
   montarVitrine?: MontarVitrine
+  /** Aberta pela Personalização ("Comprar na Loja" de uma coleção): começa nessa peça, com a coleção aberta. */
+  colecaoInicial?: { peca: Peca; colecao: string } | null
 }) {
   const personalizacao = usePersonalizacao()
   const corDaVitrine = useCorDaVitrine()
   const [aba, setAba] = useState<Aba>('armaduras')
-  const [peca, setPeca] = useState<Peca>('p')
+  const [peca, setPeca] = useState<Peca>(colecaoInicial?.peca ?? 'p')
+  /** A coleção aberta na aba Armaduras: a peça grande com o conjunto e as partes à venda. */
+  const [colecaoAberta, setColecaoAberta] = useState<string | null>(colecaoInicial?.colecao ?? null)
   /** O item aberto grande, inteiro ('peça:parte:opção'). */
   const [aberto, setAberto] = useState<string | null>(null)
   /** O item aberto vestido na peça (o começo) ou sozinho. */
@@ -273,19 +297,26 @@ export function PainelLoja({
   const vistaDoAberto = aberto && naPeca && podeVerNaPeca(aberto) ? `${aberto}${NA_PECA}` : aberto
   /** Depois de trocar de tela, rola até esse elemento: a parte de uma peça nas Armas (ou Habilidades) ou o cartão que
    * estava aberto. */
-  const [rolarAte, setRolarAte] = useState<string | null>(null)
+  const [rolarAte, setRolarAte] = useState<string | null>(colecaoInicial ? `[data-colecao="${colecaoInicial.colecao}"]` : null)
   const [comprando, setComprando] = useState(false)
   /** O item cuja prévia a pessoa acabou de ver: o convite pra comprar fica em destaque. */
   const [acabouDeVer, setAcabouDeVer] = useState<string | null>(null)
   const [erro, setErro] = useState<ChaveTexto | null>(null)
   const raizRef = useRef<HTMLDivElement>(null)
   const arrasteRef = useRef<{ x: number; giro: number } | null>(null)
+  /** As armaduras fora das coleções (as das coleções ficam dentro delas). */
   const armaduras = Object.entries(NA_LOJA[peca])
-    .filter(([id]) => !daAbaPorPeca(id))
+    .filter(([id]) => !daAbaPorPeca(id) && !daColecao(id))
     .map(([id, preco]): [string, number] => [`${peca}:${id}`, preco])
+  const vistaDaColecao = (nome: string) => `${peca}:${COLECAO}:${nome}`
+  const partesDaAberta = colecaoAberta ? partesDaColecao(personalizacao, peca, colecaoAberta) : []
+  const itemDaParte = (parte: string, opcao: string) => `${peca}:${parte}:${opcao}`
   /** No fim das armaduras, os atalhos pras armas e as habilidades daquela peça. */
   const atalhos = (['armas', 'habilidades'] as AbaPorPeca[]).filter((a) => POR_PECA[a].some((daPeca) => daPeca.peca === peca))
-  const listaDoPalco = aba === 'armaduras' ? armaduras.map(([item]) => item) : TODOS_POR_PECA[aba]
+  const listaDoPalco =
+    aba === 'armaduras'
+      ? [...NOMES_DAS_COLECOES.map(vistaDaColecao), ...partesDaAberta.map((p) => itemDaParte(p.parte, p.opcao)), ...armaduras.map(([item]) => item)]
+      : TODOS_POR_PECA[aba]
   const { vistasRef, giroManualRef, giroAtualRef, toqueRef } = usePalco(raizRef, montarExpositor, vistaDoAberto?.endsWith(NA_PECA) ? [...listaDoPalco, vistaDoAberto] : listaDoPalco, montarVitrine, personalizacao.porCor[corDaVitrine], corDaVitrine)
 
   useEffect(() => {
@@ -311,6 +342,20 @@ export function PainelLoja({
     }
   }
 
+  /** Compra as partes da coleção que faltam, pelo preço somado: uma compra por parte, parando no primeiro erro (as que
+   * já saíram ficam). */
+  async function comprarColecao(nome: string) {
+    setComprando(true)
+    setErro(null)
+    try {
+      for (const parte of oQueFalta(personalizacao, peca, nome).faltam) onSaldo(await comprarItem(parte.item))
+    } catch (falha) {
+      setErro(falha instanceof ErroDoServidor && falha.message === 'saldo-insuficiente' ? 'loja.semSaldo' : 'conta.erroConexao')
+    } finally {
+      setComprando(false)
+    }
+  }
+
   const nomeDaPeca = (p: Peca) => t(`personalizacao.peca.${p}` as ChaveTexto)
   const nomeDoItem = (item: string) => {
     const { parte, opcao } = partesDoItem(item)
@@ -321,6 +366,21 @@ export function PainelLoja({
   function soltar() {
     arrasteRef.current = null
     toqueRef.current = { arrastando: false, soltoEm: performance.now() }
+  }
+
+  /** Girar com o dedo a vista grande (o item aberto ou a coleção aberta). */
+  const giroComODedo = {
+    onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+      arrasteRef.current = { x: e.clientX, giro: giroAtualRef.current }
+      giroManualRef.current = arrasteRef.current.giro
+      toqueRef.current.arrastando = true
+      e.currentTarget.setPointerCapture(e.pointerId)
+    },
+    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+      if (arrasteRef.current) giroManualRef.current = arrasteRef.current.giro + (e.clientX - arrasteRef.current.x) * 0.012
+    },
+    onPointerUp: soltar,
+    onPointerCancel: soltar,
   }
 
   function abrir(item: string) {
@@ -482,6 +542,78 @@ export function PainelLoja({
     )
   }
 
+  function cartaoDaColecao(nome: string) {
+    const partes = partesDaColecao(personalizacao, peca, nome)
+    const falta = oQueFalta(personalizacao, peca, nome)
+    const tem = partes.length - falta.faltam.length
+    const quantas = (
+      <span className="block text-[0.65rem] text-[#c9b48a]" data-partes-que-tem={`${tem}-${partes.length}`}>
+        {falta.faltam.length === 0 ? <span className="font-semibold text-[#9fe0a8]">✓ {t('colecao.completa')}</span> : t('colecao.partes', { n: tem, total: partes.length })}
+      </span>
+    )
+    if (colecaoAberta !== nome)
+      return (
+        <button
+          key={nome}
+          type="button"
+          aria-expanded={false}
+          onClick={() => {
+            giroManualRef.current = null
+            setColecaoAberta(nome)
+            setRolarAte(`[data-colecao="${nome}"]`)
+          }}
+          className="flex w-full scroll-mt-2 items-center gap-3 rounded-lg border border-[#c9a24a]/40 bg-[#2a1c10] p-2 text-left transition hover:border-[#e6c675]"
+          data-colecao={nome}
+        >
+          <span ref={vista(vistaDaColecao(nome))} className="block aspect-square w-24 shrink-0 rounded-md bg-[radial-gradient(ellipse_at_center,#3a2614_0%,#1c120a_80%)]" />
+          <span className="min-w-0 flex-1 space-y-1">
+            <span className="block truncate font-display text-base font-semibold">{t(`colecao.${nome}` as ChaveTexto)}</span>
+            {quantas}
+            {falta.faltam.length > 0 && (
+              <span className="flex items-center gap-1 text-xs text-[#e9dcc0]">
+                <Oticoin tamanho={14} />
+                {falta.preco}
+              </span>
+            )}
+            <span className="block text-[0.7rem] font-semibold text-[#e6c675]">{t('colecao.ver')} ▸</span>
+          </span>
+        </button>
+      )
+    return (
+      <div key={nome} className="scroll-mt-2 space-y-2.5 rounded-xl border border-[#e6c675] bg-[#2a1c10] p-2.5" data-colecao={nome} data-colecao-aberta={nome}>
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate font-display text-lg font-semibold">{t(`colecao.${nome}` as ChaveTexto)}</p>
+            {quantas}
+          </div>
+          <button type="button" onClick={() => setColecaoAberta(null)} className="rounded-lg border border-[#c9a24a]/60 px-2.5 py-1 text-xs font-semibold text-[#f5e6c8] hover:bg-[#3a2614]">
+            {t('colecao.fechar')}
+          </button>
+        </div>
+        <div
+          ref={vista(vistaDaColecao(nome))}
+          className="mx-auto aspect-square w-full max-w-[16rem] cursor-grab touch-none rounded-xl bg-[radial-gradient(ellipse_at_center,#3a2614_0%,#1c120a_75%)] active:cursor-grabbing"
+          {...giroComODedo}
+        />
+        <p className="text-center text-[0.65rem] text-[#c9b48a]">{t('personalizacao.girar')}</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{partes.map((p) => cartao(itemDaParte(p.parte, p.opcao), p.preco))}</div>
+        {falta.faltam.length > 0 && (
+          <button
+            type="button"
+            disabled={saldo == null || saldo < falta.preco || comprando}
+            onClick={() => void comprarColecao(nome)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#c9a24a] to-[#e6c675] px-4 py-2.5 text-sm font-bold text-[#1c120a] shadow transition enabled:hover:brightness-110 disabled:opacity-50"
+            data-comprar-o-que-falta={nome}
+          >
+            {t('colecao.comprarOQueFalta')}
+            <Oticoin tamanho={16} />
+            {falta.preco}
+          </button>
+        )}
+      </div>
+    )
+  }
+
   const precoAberto = aberto ? precoDoItem(aberto) : undefined
 
   return (
@@ -568,17 +700,7 @@ export function PainelLoja({
           <div
             ref={vista(vistaDoAberto ?? aberto)}
             className="mx-auto aspect-square w-full max-w-[18rem] cursor-grab touch-none rounded-xl bg-[radial-gradient(ellipse_at_center,#3a2614_0%,#1c120a_75%)] active:cursor-grabbing"
-            onPointerDown={(e: PointerEvent<HTMLDivElement>) => {
-              arrasteRef.current = { x: e.clientX, giro: giroAtualRef.current }
-              giroManualRef.current = arrasteRef.current.giro
-              toqueRef.current.arrastando = true
-              e.currentTarget.setPointerCapture(e.pointerId)
-            }}
-            onPointerMove={(e) => {
-              if (arrasteRef.current) giroManualRef.current = arrasteRef.current.giro + (e.clientX - arrasteRef.current.x) * 0.012
-            }}
-            onPointerUp={soltar}
-            onPointerCancel={soltar}
+            {...giroComODedo}
           />
           <p className="text-center text-[0.65rem] text-[#c9b48a]">{t('personalizacao.girar')}</p>
           {podeVerNaPeca(aberto) && (
@@ -627,6 +749,14 @@ export function PainelLoja({
         </div>
       ) : (
         <>
+          {NOMES_DAS_COLECOES.length > 0 && (
+            <div className="space-y-2" data-colecoes>
+              <h4 className="border-b border-[#c9a24a]/30 pb-1.5 font-display text-base font-semibold">{t('colecao.titulo')}</h4>
+              <p className="text-[0.65rem] text-[#c9b48a]">{t('colecao.explicacao')}</p>
+              {NOMES_DAS_COLECOES.map(cartaoDaColecao)}
+            </div>
+          )}
+          {NOMES_DAS_COLECOES.length > 0 && armaduras.length > 0 && <h4 className="border-b border-[#c9a24a]/30 pb-1.5 pt-1 font-display text-base font-semibold">{t('colecao.outras')}</h4>}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{armaduras.map(([item, preco]) => cartao(item, preco))}</div>
           {atalhos.map((destino) => (
             <button

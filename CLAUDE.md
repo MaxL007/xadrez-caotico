@@ -50,8 +50,8 @@ As pastas de `src` são por função:
   `PainelPrivacidade.tsx` (texto em `textos/privacidade.ts`), `PainelConta.tsx`, `PainelAmigos.tsx`, `PainelPerfil.tsx`,
   `PainelConquistas.tsx`, `PainelLoja.tsx`, `PainelPersonalizacao.tsx`, `QrCode.tsx` e `ui/`. `ElementosDoJogador.tsx`
   tem o avatar com moldura, o ID e o placar que amigos e perfil dividem.
-- `conta/`: `senha.ts` (PBKDF2 no aparelho; a fórmula do sal não pode mudar sem migrar as contas), `personalizacao.ts`,
-  `conquistas.ts`, `bilhete.ts`, `tutorial.ts` (o bônus das aulas), `aparencia.ts`, `foto.ts`, `presenca.ts`,
+- `conta/`: `senha.ts` (PBKDF2 no aparelho; a fórmula do sal não pode mudar sem migrar as contas), `personalizacao.ts`, `colecoes.ts`
+  (as coleções de armadura), `conquistas.ts`, `bilhete.ts`, `tutorial.ts` (o bônus das aulas), `aparencia.ts`, `foto.ts`, `presenca.ts`,
   `conviteDeAmizade.ts`, `titulos.ts` e
   `minhaAparencia.ts` (o avatar e a moldura da conta, pro cartão da tela inicial).
 - `dados/`: `db.ts` (salva primeiro no aparelho, IndexedDB com um banco por conta, e depois na nuvem, com fila),
@@ -510,6 +510,26 @@ momentos com a análise.
   - As partes em par dizem o lado (`lado` na `Parte`, `ladoDaParte`): presas em x 0, o expositor não acharia o lado
     esquerdo pela posição.
   - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando e no Comemorar. Na tela, ainda não.
+- As coleções de armadura (pedido do usuário, 19/12; `conta/colecoes.ts`): as partes que formam um conjunto, vistas
+  juntas. Ficam em `colecoes` no catálogo (o nome e a opção de cada parte do corpo): o Tirano e o Cavaleiro (Elmo,
+  Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário). Cada parte continua sendo uma armadura comum,
+  comprada pras seis peças e vestida por peça e por cor; o servidor não lê as coleções.
+  - Na Personalização, os cartões das coleções ficam entre a cor e a peça (`data-colecao`, com quantas partes a conta já
+    tem). Tocar abre a coleção: a peça mostra o conjunto inteiro por cima do que veste (só a prévia), e embaixo, no
+    lugar das opções da parte, as partes com o que já é da conta (`data-colecao-aberta`, `data-parte-da-colecao`),
+    "Vestir o conjunto" (veste as partes que a conta tem e a peça ainda não veste, `data-vestir-colecao`) e "Comprar na
+    Loja" com o preço do que falta (`data-comprar-colecao`). Tocar num quadrado fecha a coleção.
+  - "Comprar na Loja" abre a Loja na mesma peça com a coleção aberta (`lojaDaColecao` no MenuXadrez, `colecaoInicial`
+    na Loja); o Voltar da Loja volta pra Personalização, na peça e na coleção de onde saiu. Pela barra, a Loja começa
+    com as coleções fechadas.
+  - Na Loja, a aba Armaduras mostra as coleções primeiro (`data-colecoes`): fechada, a peça vestida com o conjunto (a
+    vista `peça:colecao:nome` no palco), quantas partes tem e o preço do que falta; aberta, a peça grande pra girar
+    com o dedo, os cartões das partes e "Comprar o que falta" (`data-comprar-o-que-falta`), pelo preço somado, sem
+    desconto (escolha do usuário): uma compra por parte, na ordem, parando no primeiro erro (as que saíram ficam). Uma
+    coleção aberta por vez. Embaixo, "Outras armaduras": as que não fazem parte de nenhuma.
+  - Conferido fora do navegador: as duas telas de verdade empacotadas com o esbuild-wasm, com um servidor e um WebGL
+    falsos, no happy-dom (a prévia, vestir só o que falta vestir, o caminho pra Loja, comprar o que falta e o saldo).
+    Na tela, ainda não.
 - A capa é uma parte equipável e se mexe com a peça (pedido do usuário, 19/12; `pecas/capa.ts`). A parte `capa` do
   `corpo` tem o padrão (a capa do modelo: a rainha, o rei e o cavaleiro; o peão, a torre e o bispo ficam sem), o Manto
   (`manto`, com os broches na coroa), a Capa de guerra (`rasgada`, comprida, de barra rasgada) e o Manto real (`real`,

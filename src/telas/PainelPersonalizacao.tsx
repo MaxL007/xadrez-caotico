@@ -11,6 +11,8 @@ import { BLOCOS_DE_HABILIDADE, HABILIDADES, habilidadesDaPeca, numeroDoBloco, PR
 import { criarExpositor, desenharNoExpositor, giroDaCaixa, noSuporte } from '../tabuleiro/pecas/expositor'
 import { useCorDaVitrine, type CorDaVitrine } from './corDaVitrine'
 import { SeletorDeCor } from './SeletorDeCor'
+import { Oticoin } from './ElementosDoJogador'
+import { comAColecao, NOMES_DAS_COLECOES, oQueFalta, partesDaColecao } from '../conta/colecoes'
 
 // Personalização, como no desenho do peão: a peça no meio e, dos lados, um quadrado por parte, ligado a ela por um
 // traço. O quadrado é um expositor: o equipamento daquela parte sozinho, girando sobre um pedestal, ou vazio. Na peça
@@ -488,20 +490,123 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
   )
 }
 
+/** A coleção aberta embaixo da peça (que já mostra o conjunto inteiro): as partes, com o que a conta já tem, vestir o
+ * que tem e o caminho pra Loja com o que falta. */
+function ColecaoAberta({
+  t,
+  peca,
+  colecao,
+  onFechar,
+  onErro,
+  onComprar,
+}: {
+  t: Traduzir
+  peca: Peca
+  colecao: string
+  onFechar: () => void
+  onErro: () => void
+  onComprar?: (peca: Peca, colecao: string) => void
+}) {
+  const personalizacao = usePersonalizacao()
+  const cor = useCorDaVitrine()
+  const partes = partesDaColecao(personalizacao, peca, colecao)
+  const falta = oQueFalta(personalizacao, peca, colecao)
+  const escolhas = personalizacao.porCor[cor]
+  const daPeca = (parte: string) => partesDaPeca(peca).find((p) => p.parte === parte)
+  // as partes que a conta tem e a peça ainda não veste
+  const paraVestir = partes.filter((p) => {
+    const parte = daPeca(p.parte)
+    return p.liberada && parte && escolhaDaParte(escolhas, peca, parte) !== p.opcao
+  })
+  const vestida = partes.some((p) => p.liberada) && paraVestir.length === 0
+
+  function vestir() {
+    for (const p of paraVestir) {
+      const parte = daPeca(p.parte)
+      if (parte) escolherOpcao(cor, peca, parte, p.opcao).catch(onErro)
+    }
+  }
+
+  return (
+    <div className="space-y-2.5 rounded-xl border border-[#c9a24a]/50 bg-[#2a1c10]/70 p-2.5" data-colecao-aberta={colecao}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-display text-base font-semibold">{t(`colecao.${colecao}` as ChaveTexto)}</p>
+        <button type="button" onClick={onFechar} className="rounded-lg border border-[#c9a24a]/60 px-2.5 py-1 text-xs font-semibold text-[#f5e6c8] hover:bg-[#3a2614]">
+          {t('colecao.fechar')}
+        </button>
+      </div>
+      <p className="text-[0.65rem] leading-snug text-[#c9b48a]">{t('colecao.previa')}</p>
+      <ul className="grid grid-cols-2 gap-1.5">
+        {partes.map((p) => (
+          <li key={p.parte} className="flex items-center justify-between gap-1.5 rounded-lg bg-[#1c120a]/70 px-2 py-1.5" data-parte-da-colecao={p.parte} data-tem={p.liberada || undefined}>
+            <span className="min-w-0">
+              <span className="block truncate text-[0.6rem] text-[#c9b48a]">{rotuloDaParte(t, peca, p.parte)}</span>
+              <span className="block truncate text-xs font-semibold">{t(`personalizacao.opcao.${p.opcao}` as ChaveTexto)}</span>
+            </span>
+            {p.liberada ? (
+              <span className="shrink-0 text-xs font-semibold text-[#9fe0a8]">✓</span>
+            ) : (
+              <span className="flex shrink-0 items-center gap-0.5 text-[0.65rem] text-[#e9dcc0]">
+                🔒
+                <Oticoin tamanho={12} />
+                {p.preco}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {personalizacao.conta && partes.some((p) => p.liberada) && (
+        <div className="space-y-1">
+          <button
+            type="button"
+            disabled={vestida}
+            onClick={vestir}
+            className="w-full rounded-lg border border-[#e6c675] px-3 py-2 text-sm font-semibold text-[#f5e6c8] transition enabled:hover:bg-[#3a2614] disabled:opacity-70"
+            data-vestir-colecao={colecao}
+          >
+            {vestida ? `✓ ${t('colecao.vestida')}` : t('colecao.vestir')}
+          </button>
+          {!vestida && falta.faltam.length > 0 && <p className="text-[0.6rem] leading-snug text-[#c9b48a]">{t('colecao.soOQueTem')}</p>}
+        </div>
+      )}
+      {falta.faltam.length > 0 && onComprar && (
+        <button
+          type="button"
+          onClick={() => onComprar(peca, colecao)}
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#c9a24a] to-[#e6c675] px-4 py-2.5 text-sm font-bold text-[#1c120a] shadow transition hover:brightness-110"
+          data-comprar-colecao={colecao}
+        >
+          {t('colecao.naLoja')}
+          <Oticoin tamanho={16} />
+          {falta.preco}
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function PainelPersonalizacao({
   t,
   montarVitrine,
   montarExpositor,
+  inicial,
+  onComprarColecao,
 }: {
   t: Traduzir
   montarVitrine: MontarVitrine
   /** O equipamento sozinho, fora da peça, pro expositor de cada quadrado. */
   montarExpositor: MontarExpositor
+  /** Na volta da Loja aberta por uma coleção: a peça e a coleção de onde a pessoa saiu. */
+  inicial?: { peca: Peca; colecao: string } | null
+  /** "Comprar na Loja" de uma coleção: abre a Loja nela, com a peça à vista. */
+  onComprarColecao?: (peca: Peca, colecao: string) => void
 }) {
   const personalizacao = usePersonalizacao()
   const corDaVitrine = useCorDaVitrine()
-  const [peca, setPeca] = useState<Peca>('p')
+  const [peca, setPeca] = useState<Peca>(inicial?.peca ?? 'p')
   const [selecionada, setSelecionada] = useState('cabeca')
+  /** A coleção aberta: a peça mostra o conjunto inteiro (só a prévia; nada muda até vestir) e, embaixo, as partes. */
+  const [colecao, setColecao] = useState<string | null>(inicial?.colecao ?? null)
   const [erro, setErro] = useState(false)
   const parte = partesDaPeca(peca).find((p) => p.parte === selecionada) ?? partesDaPeca(peca)[0]
   // a cor escolhida no seletor é o bloco que se edita: brancas e pretas se vestem separadas
@@ -585,12 +690,49 @@ export function PainelPersonalizacao({
         </p>
       </div>
 
+      {NOMES_DAS_COLECOES.length > 0 && (
+        <div className="space-y-1.5" data-colecoes>
+          <p className="text-sm font-medium">{t('colecao.titulo')}</p>
+          <div className="grid grid-cols-2 gap-2">
+            {NOMES_DAS_COLECOES.map((nome) => {
+              const partes = partesDaColecao(personalizacao, peca, nome)
+              const tem = partes.filter((p) => p.liberada).length
+              const aberta = colecao === nome
+              return (
+                <button
+                  key={nome}
+                  type="button"
+                  aria-expanded={aberta}
+                  onClick={() => setColecao(aberta ? null : nome)}
+                  className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition ${aberta ? 'border-[#e6c675] bg-[#c9a24a] text-[#1c120a]' : 'border-[#c9a24a]/40 text-[#f5e6c8] hover:bg-[#3a2614]'}`}
+                  data-colecao={nome}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-semibold">{t(`colecao.${nome}` as ChaveTexto)}</span>
+                    <span className={`block text-[0.6rem] ${aberta ? '' : 'text-[#c9b48a]'}`} data-partes-que-tem={`${tem}-${partes.length}`}>
+                      {tem === partes.length ? `✓ ${t('colecao.completa')}` : t('colecao.partes', { n: tem, total: partes.length })}
+                    </span>
+                  </span>
+                  <span aria-hidden="true" className="text-xs">
+                    {aberta ? '▾' : '▸'}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       <Vitrine
         t={t}
         peca={peca}
-        escolhas={escolhas[peca] ?? {}}
-        selecionada={parte.parte}
-        onSelecionar={setSelecionada}
+        escolhas={colecao ? comAColecao(escolhas[peca] ?? {}, colecao) : (escolhas[peca] ?? {})}
+        selecionada={colecao ? '' : parte.parte}
+        onSelecionar={(escolhida) => {
+          // tocar num quadrado volta pras opções daquela parte, no que a peça veste de verdade
+          setColecao(null)
+          setSelecionada(escolhida)
+        }}
         montarVitrine={montarVitrine}
         montarExpositor={montarExpositor}
         cor={corDaVitrine}
@@ -603,7 +745,8 @@ export function PainelPersonalizacao({
         </p>
       )}
 
-      {!ehHabilidade && (
+      {colecao && <ColecaoAberta t={t} peca={peca} colecao={colecao} onFechar={() => setColecao(null)} onErro={() => setErro(true)} onComprar={onComprarColecao} />}
+      {!colecao && !ehHabilidade && (
         <div className="space-y-2" data-opcoes={parte.parte}>
           <p className="text-sm font-medium">{rotuloDaParte(t, peca, parte.parte)}</p>
           <div role="radiogroup" aria-label={rotuloDaParte(t, peca, parte.parte)} className="grid grid-cols-2 gap-2">
@@ -611,7 +754,7 @@ export function PainelPersonalizacao({
           </div>
         </div>
       )}
-      {ehHabilidade && (
+      {!colecao && ehHabilidade && (
         // os três blocos de habilidade: o 1º grátis, o 2º e o 3º liberados na Loja (só existem se a peça tiver
         // habilidades pra eles). Com duas ou mais equipadas, quem joga escolhe qual usar na hora da captura
         <div className="space-y-2" data-blocos-de-habilidade>
@@ -646,7 +789,7 @@ export function PainelPersonalizacao({
         </div>
       )}
       <div className="space-y-2">
-        {ehHabilidade && (
+        {!colecao && ehHabilidade && (
           // o que a habilidade da peça faz. O retalhamento é da katana: sem ela na mão, a habilidade fica guardada
           <p className="text-[0.65rem] leading-snug text-[#c9b48a]" data-dica-habilidade>
             {habilidadeMostrada && t(textoDoQueFaz(habilidadeMostrada))}

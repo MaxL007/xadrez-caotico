@@ -163,6 +163,24 @@
     "botas:ferro": 110,
     "botas:tirano": 20
   },
+  "colecoes": {
+    "tirano": {
+      "cabeca": "tirano",
+      "ombros": "tirano",
+      "maos": "tirano",
+      "peito": "tirano",
+      "calca": "tirano",
+      "botas": "tirano"
+    },
+    "cavaleiro": {
+      "cabeca": "elmo",
+      "ombros": "placas",
+      "maos": "manoplas",
+      "peito": "brasao",
+      "calca": "grevas",
+      "botas": "ferro"
+    }
+  },
   "habilidadesDeTodas": {
     "as": 1000
   },
