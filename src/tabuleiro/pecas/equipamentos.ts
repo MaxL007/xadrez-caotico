@@ -5,7 +5,8 @@ import { criarLivro, livroSozinho, type Livro } from './livroFlutuante'
 import { linhaDaBainhaDaKatana, type LinhaDaBainha } from './bainha'
 import { dedosNoModelo, nomeDaFalange, prepararDedos } from './dedos'
 import { ARMAS_DA_TORRE, matrizDoMarteloNasCostas, matrizNasCostasDaTorre, pedacosDaArmaDaTorre, raioDoCaboDaTorre, raioDoCaboDoMartelo } from './armasDaTorre'
-import { CAPA_NAS_COSTAS, fundoDoTalabarte, geometriaDaPresilha, geometriaDoTalabarte, type Talabarte } from './suporteNasCostas'
+import { fundoDoTalabarte, geometriaDaPresilha, geometriaDoTalabarte, type Capa as PerfilDaCapa, type Talabarte } from './suporteNasCostas'
+import { capaSozinha, ehACapaDoModelo, malhasDaCapa, modeloDaCapa, perfilDaCapa, prenderNaTira, prepararCapa } from './capa'
 import { CABO as CABO_DA_CEIFADORA, ceifadoraSozinha, elosEmEspiral, geometriaDoElo, pecasDaCeifadora, pecasDoAro } from './ceifadora'
 import { BASTAO as BASTAO_DO_NUNCHAKU, LADO_A_LADO, nunchakuSozinho, pecasDoNunchakuDobrado } from './nunchaku'
 import { CABO as CABO_DA_TONFA, parDeTonfas, pecasDaTonfa, RAIO as RAIO_DA_TONFA } from './tonfa'
@@ -57,13 +58,19 @@ export interface ArmaDaTorreNasCostas {
  * atravessaria. As presilhas do suporte crescem junto. */
 const ARMA_LONGE_DAS_COSTAS: Record<string, number> = { palha: 0.035 }
 
-/** O suporte da arma da torre (pedido do usuário, 8/12): a tira por baixo do cabo, nas costas, subindo pro ombro
- * esquerdo e descendo pela frente até o quadril direito, e duas presilhas abraçando o cabo, acima da pegada. */
-function suporteDaArmaDaTorre(noModelo: THREE.Matrix4, couraca: boolean, presilhas = [0.245, 0.345], raioDoCabo = raioDoCaboDaTorre): Parte[] {
+/** A tira da arma da torre: segue a reta do cabo nas costas, por cima da capa, se houver. */
+function talabarteDoCabo(noModelo: THREE.Matrix4, couraca: boolean, capa?: PerfilDaCapa): Talabarte {
   const base = new THREE.Vector3().setFromMatrixPosition(noModelo)
   const eixo = new THREE.Vector3().setFromMatrixColumn(noModelo, 1).normalize()
-  // a tira segue a reta do cabo nas costas
-  const talabarte: Talabarte = { ombro: eixo.x > 0 ? 1 : -1, yCostas: base.y - (base.x * eixo.y) / eixo.x, subidaCostas: Math.abs(eixo.y / eixo.x), couraca }
+  return { ombro: eixo.x > 0 ? 1 : -1, yCostas: base.y - (base.x * eixo.y) / eixo.x, subidaCostas: Math.abs(eixo.y / eixo.x), couraca, capa }
+}
+
+/** O suporte da arma da torre (pedido do usuário, 8/12): a tira por baixo do cabo, nas costas, subindo pro ombro
+ * esquerdo e descendo pela frente até o quadril direito, e duas presilhas abraçando o cabo, acima da pegada. */
+function suporteDaArmaDaTorre(noModelo: THREE.Matrix4, couraca: boolean, capa?: PerfilDaCapa, presilhas = [0.245, 0.345], raioDoCabo = raioDoCaboDaTorre): Parte[] {
+  const base = new THREE.Vector3().setFromMatrixPosition(noModelo)
+  const eixo = new THREE.Vector3().setFromMatrixColumn(noModelo, 1).normalize()
+  const talabarte = talabarteDoCabo(noModelo, couraca, capa)
   const { tira, fivela } = geometriaDoTalabarte(talabarte)
   const partes: Parte[] = [noLugar(tira, 'detalhe', TRONCO), noLugar(fivela, 'coroa', TRONCO)]
   for (const t of presilhas) {
@@ -76,8 +83,8 @@ function suporteDaArmaDaTorre(noModelo: THREE.Matrix4, couraca: boolean, presilh
 /** A tira das costas da arma de mão do bispo, da rainha e do rei. A arma vai pras costas atravessada, com o enfeite pro
  * lado do ombro da mão vazia (armaNasCostas.ts): a tira passa pelo ombro da mão da arma e cruza com ela em X no meio das
  * costas, por cima da capa. É de couro (a palha): a túnica dessas peças já é o detalhe, e a tira sumiria nela. */
-function talabarteDaArmaDeMao(tipo: string, lado: 1 | -1, couraca: boolean): Talabarte {
-  return { ombro: lado, yCostas: 0.47, subidaCostas: 2, capa: CAPA_NAS_COSTAS[tipo], couraca }
+function talabarteDaArmaDeMao(lado: 1 | -1, couraca: boolean, capa?: PerfilDaCapa): Talabarte {
+  return { ombro: lado, yCostas: 0.47, subidaCostas: 2, capa, couraca }
 }
 
 /** A arma da torre nas costas, presa ao peito, `longe` a mais das costas. Os Martelos do Juízo são dois, em V (o da mão
@@ -96,8 +103,8 @@ function armaDaTorreNasCostas(arma: string, longe = 0): { partes: Parte[]; noMod
 
 /** O suporte dos martelos: uma tira pra cada um, pela reta do cabo (as duas cruzam no peito e nas costas, como
  * suspensórios), com as presilhas no aço, entre a corda e a cabeça. */
-function suporteDosMartelos(noModelo: THREE.Matrix4, noModeloEsquerdo: THREE.Matrix4, couraca: boolean): Parte[] {
-  return [noModelo, noModeloEsquerdo].flatMap((matriz) => suporteDaArmaDaTorre(matriz, couraca, [0.23, 0.29], raioDoCaboDoMartelo))
+function suporteDosMartelos(noModelo: THREE.Matrix4, noModeloEsquerdo: THREE.Matrix4, couraca: boolean, capa?: PerfilDaCapa): Parte[] {
+  return [noModelo, noModeloEsquerdo].flatMap((matriz) => suporteDaArmaDaTorre(matriz, couraca, capa, [0.23, 0.29], raioDoCaboDoMartelo))
 }
 
 interface Parte {
@@ -1387,6 +1394,14 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   /** Cada pedaço sabe de que parte da personalização ele é. */
   const daParte = (lista: Parte[], parte: string) => lista.map((p) => ({ ...p, parte }))
 
+  // a capa de pano (capa.ts): os ossos dela entram no esqueleto agora, antes de as partes se ligarem a ele, e a placa
+  // que vinha no modelo (a da rainha, a do rei, a tira do cavaleiro) sai
+  const comCouraca = escolha('peito') === 'brasao'
+  const capa = modeloDaCapa(tipo, escolha('capa'))
+  const ossoDaCapa = capa ? prepararCapa(grupo, corpo, malhas, capa, comCouraca, tipo) : null
+  const perfilNasCostas = capa && ossoDaCapa ? perfilDaCapa(capa, comCouraca) : undefined
+  if (ossoDaCapa) regras.push((v) => ehACapaDoModelo(tipo, v))
+
   const doCorpo: [string, Record<string, (tipo?: string) => Parte[]>][] = [
     ['cabeca', CABECA],
     ['ombros', OMBROS],
@@ -1436,14 +1451,18 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   // a arma da torre fica nas costas e sai delas no golpe (pedido do usuário, 6/12; antes só aparecia na mão, no golpe)
   const armaDaTorre = tipo === 'r' && ARMAS_DA_TORRE.includes(arma) ? armaDaTorreNasCostas(arma, ARMA_LONGE_DAS_COSTAS[escolha('cabeca')] ?? 0) : null
   if (armaDaTorre) {
-    const couraca = escolha('peito') === 'brasao'
-    const suporte = armaDaTorre.noModeloEsquerdo ? suporteDosMartelos(armaDaTorre.noModelo, armaDaTorre.noModeloEsquerdo, couraca) : suporteDaArmaDaTorre(armaDaTorre.noModelo, couraca)
+    const { noModelo, noModeloEsquerdo } = armaDaTorre
+    const suporte = noModeloEsquerdo ? suporteDosMartelos(noModelo, noModeloEsquerdo, comCouraca, perfilNasCostas) : suporteDaArmaDaTorre(noModelo, comCouraca, perfilNasCostas)
     partes.push(...daParte([...armaDaTorre.partes, ...suporte], 'arma'))
+    // a tira passa por cima da capa e a segura nas costas
+    prenderNaTira(grupo, [noModelo, ...(noModeloEsquerdo ? [noModeloEsquerdo] : [])].map((matriz) => talabarteDoCabo(matriz, comCouraca)), true)
   }
   // a tira que segura nas costas a arma de mão do bispo, da rainha e do rei, na luta de mãos: fora das partes da
   // personalização (a promoção mostra a parte inteira quando ela chega), escondida até a arma ir pra lá
-  const talabarte = maoDoCajado && (arma === 'cajado' || CAJADOS[arma]) ? talabarteDaArmaDeMao(tipo, maoDoCajado[0], escolha('peito') === 'brasao') : undefined
+  const talabarte = maoDoCajado && (arma === 'cajado' || CAJADOS[arma]) ? talabarteDaArmaDeMao(maoDoCajado[0], comCouraca, perfilNasCostas) : undefined
   if (talabarte) {
+    // com a arma nas costas, a tira segura a capa
+    prenderNaTira(grupo, [talabarte], false)
     const { tira, fivela } = geometriaDoTalabarte(talabarte)
     partes.push({ ...noLugar(tira, 'palha', TRONCO), camada: 'suporte' }, { ...noLugar(fivela, 'coroa', TRONCO), camada: 'suporte' })
   }
@@ -1490,7 +1509,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     }
   }
   // as duas kunais: uma em cada mão quando o peão saca, nas bolsas das coxas quando guarda (no lugar da katana, como a espada)
-  if (tipo === 'p' && arma === 'kunai') partes.push(...daParte([...kunaisNasMaos(), ...kunaisNasBolsas(), ...kunaisNaBandoleira(escolha('peito') === 'brasao')], 'arma'))
+  if (tipo === 'p' && arma === 'kunai') partes.push(...daParte([...kunaisNasMaos(), ...kunaisNasBolsas(), ...kunaisNaBandoleira(comCouraca)], 'arma'))
 
   if (tipo === 'n') {
     for (const [parte, catalogo] of Object.entries(MONTARIA)) {
@@ -1502,6 +1521,12 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   }
 
   if (regras.length) for (const malha of malhas) esconderNaMalha(malha, regras)
+
+  // a capa: a gola e os broches ficam duros no peito; o pano segue os ossos da capa (a pele dele vem pronta)
+  const daCapa = capa && ossoDaCapa ? malhasDaCapa(capa, comCouraca, ossoDaCapa) : null
+  /** A capa que vem no modelo não é equipamento: na promoção, ela já está na peça. */
+  const parteDaCapa = escolha('capa') && escolha('capa') !== 'padrao' ? 'capa' : undefined
+  if (daCapa) for (const { geo, papel } of daCapa.duras) partes.push({ ...noLugar(geo, papel, 'Spine2'), parte: parteDaCapa })
 
   // as partes novas, juntas por material e por camada (e por parte da personalização, com `porParte`)
   const indiceDoOsso = indicesDosOssos(corpo)
@@ -1542,6 +1567,19 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
       malha.visible = false
       suporte.push(malha)
     }
+  }
+  for (const { papel, geo } of daCapa?.pano ?? []) {
+    const malha = new THREE.SkinnedMesh(geo, materiais[papel])
+    malha.name = `vestimenta:fixa:capa-${papel}`
+    if (porParte && parteDaCapa) malha.userData.parte = parteDaCapa
+    malha.castShadow = true
+    malha.receiveShadow = true
+    malha.frustumCulled = false
+    malha.position.copy(corpo.position)
+    malha.quaternion.copy(corpo.quaternion)
+    malha.scale.copy(corpo.scale)
+    malha.bind(corpo.skeleton, corpo.bindMatrix)
+    corpo.parent?.add(malha)
   }
   grupo.userData.suporteNasCostas = talabarte ? ({ malhas: suporte, talabarte } satisfies SuporteNasCostas) : undefined
   grupo.userData.armaDaTorreNasCostas = armaDaTorre ? ({ malhas: nasCostas, noModelo: armaDaTorre.noModelo } satisfies ArmaDaTorreNasCostas) : undefined
@@ -1599,6 +1637,10 @@ export function equipamentoSozinho(tipo: string, parte: string, opcao: string, m
     else if (tipo === 'p' && opcao === 'katana') return katanaSozinha(materiais)
     else if (tipo === 'n' && opcao === 'lanca') partes = lanca()
     else if (MAO_DO_CAJADO[tipo] && CAJADOS[opcao]) partes = CAJADOS[opcao](1, 'Left')
+  } else if (parte === 'capa') {
+    // a capa parada, com a face de fora pra frente (a capa de sempre da rainha e do rei é o padrão: o expositor fica vazio)
+    const modelo = opcao !== 'padrao' ? modeloDaCapa(tipo, opcao) : null
+    return modelo && capaSozinha(modelo, materiais)
   } else if (tipo === 'n' && MONTARIA[parte]) {
     partes = MONTARIA[parte][opcao]?.() ?? []
   } else {
@@ -1701,6 +1743,15 @@ export interface PedacoQueVoa {
 export function pecasDoEquipamento(tipo: string, parte: string, opcao: string, materiais: MateriaisDaPeca): PedacoQueVoa[] {
   // o livro de magia voa fechado até o peito, e lá aparece o de verdade, flutuando
   if (tipo === 'b' && parte === 'arma' && opcao === 'livro') return [{ objeto: livroSozinho(materiais, 0.1), osso: 'Spine2' }]
+  // a capa voa inteira pras costas
+  if (parte === 'capa') {
+    const modelo = opcao !== 'padrao' ? modeloDaCapa(tipo, opcao) : null
+    if (!modelo) return []
+    const objeto = new THREE.Group()
+    objeto.add(...capaSozinha(modelo, materiais, false).children)
+    centrar(objeto)
+    return [{ objeto, osso: 'Spine2' }]
+  }
   let partes: Parte[] = []
   if (parte === 'arma') {
     if (tipo === 'n' && opcao === 'lanca') partes = lanca()

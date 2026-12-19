@@ -29,6 +29,12 @@
       "padrao",
       "brasao"
     ],
+    "capa": [
+      "padrao",
+      "manto",
+      "rasgada",
+      "real"
+    ],
     "calca": [
       "padrao",
       "grevas"
@@ -139,6 +145,9 @@
     "maos:manoplas": 50,
     "maos:garras": 100,
     "peito:brasao": 170,
+    "capa:manto": 70,
+    "capa:rasgada": 90,
+    "capa:real": 150,
     "calca:grevas": 130,
     "botas:ferro": 110
   },

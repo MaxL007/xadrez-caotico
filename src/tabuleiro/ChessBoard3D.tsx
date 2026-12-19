@@ -38,6 +38,7 @@ import { atualizarDestaquesDasArmas } from './combate/destaqueDaArma'
 import { atualizarFoices, desfazerPosesDasFoices } from './combate/foice'
 import { atualizarMartelos, desfazerPosesDosMartelos } from './combate/martelosDoJuizo'
 import { atualizarDedos } from './pecas/dedos'
+import { atualizarCapas } from './pecas/capa'
 import { desesmaecer, esmaecer } from './cena/esmaecer'
 import { definirMenosMovimento, menosMovimento, type SensacaoDaPartida } from './sensacao/golpeQuePesa'
 import { passarQuadro } from './sensacao/relogioDoJogo'
@@ -1995,6 +1996,8 @@ export function ChessBoard3D() {
       atualizarDedos(piecesGroup.children, congelado ? 0 : delta)
       // a inércia é a última pose: o tronco inclinando ao andar e balançando ao parar
       aplicarInercia(piecesGroup.children, congelado ? 0 : delta)
+      // a capa de pano segue o corpo já posto (no congelamento, fica onde está)
+      atualizarCapas(piecesGroup.children, congelado ? 0 : delta, agora)
       // o livro de magia dos bispos que o têm, flutuando ao lado deles
       moverLivros(piecesGroup.children, agora)
       pecasCapturadas.quadro(agora)

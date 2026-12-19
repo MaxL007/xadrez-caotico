@@ -7,23 +7,19 @@ import * as THREE from 'three'
 // ela, cruzando a arma em X no meio das costas, onde uma presilha a segura.
 //
 // Tudo no espaço do modelo (frente em +Z, a esquerda da peça em +X), medido nos modelos: o tronco é um cone, do raio
-// 0,07 em y 0,30 ao 0,10 em 0,62; a couraça e a placa do brasão vão por cima dele, e a capa da rainha e do rei é uma
-// placa atrás das costas. A tira passa por fora de tudo isso, como uma correia esticada: ela contorna o fecho convexo do
-// corte do tronco em cada altura.
+// 0,07 em y 0,30 ao 0,10 em 0,62; a couraça e a placa do brasão vão por cima dele, e a capa (de qualquer peça que vista
+// uma) é um pano atrás das costas, que a tira segura (capa.ts). A tira passa por fora de tudo isso, como uma correia
+// esticada: ela contorna o fecho convexo do corte do tronco em cada altura.
 
 const raioDoTronco = (y: number) => 0.04 + 0.1 * THREE.MathUtils.clamp(y, 0.3, 0.62)
 /** A couraça (o peito do brasão): um cone de 0,09 em y 0,395 a 0,112 em 0,595, com a faixa de 0,095 embaixo. */
 const raioDaCouraca = (y: number) => (y < 0.41 ? 0.097 : 0.09 + 0.022 * Math.min(1, (y - 0.395) / 0.2))
 
-/** A capa nas costas: até onde ela vai pros lados e quão atrás das costas fica a face de fora, em cada altura. */
+/** A capa nas costas, parada (capa.ts, `perfilDaCapa`): até onde ela vai pros lados e quão atrás das costas fica a face
+ * de fora, em cada altura (0 onde ela não chega). */
 export interface Capa {
   meiaLargura: number
   fundo: (y: number) => number
-}
-/** As capas da rainha e do rei, medidas no modelo. */
-export const CAPA_NAS_COSTAS: Record<string, Capa> = {
-  q: { meiaLargura: 0.075, fundo: (y) => 0.11 + (y - 0.18) * 0.08 },
-  k: { meiaLargura: 0.08, fundo: (y) => 0.119 + (y - 0.3) * 0.1 },
 }
 
 export interface Talabarte {

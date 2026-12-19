@@ -41,6 +41,7 @@ function ossoDaParte(peca: Peca, parte: string): string {
     ombros: 'mixamorigLeftArm',
     maos: 'mixamorigLeftHand',
     peito: 'mixamorigSpine2',
+    capa: 'mixamorigNeck',
     calca: 'mixamorigLeftLeg',
     botas: 'mixamorigLeftFoot',
     cavalo: 'Cavalo',
@@ -58,10 +59,10 @@ const rotuloDaParte = (t: Traduzir, _peca: Peca, parte: string) => t(`personaliz
 /** Embaixo do quadrado cabe pouco: a habilidade especial vira só "Habilidade". */
 const rotuloDoQuadrado = (t: Traduzir, peca: Peca, parte: string) => (parte === 'golpe' ? t('personalizacao.parte.golpeCurto') : rotuloDaParte(t, peca, parte))
 
-/** Metade dos quadrados em cada coluna, a esquerda com o que sobrar: o corpo de cima à esquerda e o de baixo, a arma e
- * a habilidade à direita (4 e 4); no cavalo, o cavaleiro inteiro à esquerda e a montaria, a arma e a habilidade à
- * direita (6 e 5). Antes a esquerda tinha sempre 4, e no cavalo a direita ficava com 7, um encostado no outro (pedido
- * do usuário, 18/12: separados e equilibrados). */
+/** Metade dos quadrados em cada coluna, a esquerda com o que sobrar: o corpo de cima à esquerda, até a capa, e o de
+ * baixo, a arma e a habilidade à direita (5 e 4); no cavalo, o cavaleiro até a calça à esquerda e as botas, a montaria,
+ * a arma e a habilidade à direita (6 e 6). Antes a esquerda tinha sempre 4, e no cavalo a direita ficava com 7, um
+ * encostado no outro (pedido do usuário, 18/12: separados e equilibrados). */
 const linhasDaVitrine = (peca: Peca) => Math.ceil(partesDaPeca(peca).length / 2)
 const ladoDoQuadrado = (peca: Peca, indice: number) => (indice < linhasDaVitrine(peca) ? 'esquerda' : 'direita')
 

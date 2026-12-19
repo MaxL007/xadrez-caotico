@@ -1,0 +1,739 @@
+import * as THREE from 'three'
+import type { Capa as PerfilNasCostas, Talabarte } from './suporteNasCostas'
+
+// A capa (pedido do usuário, 19/12: "Faça com que a capa seja uma parte equipável, e que ela se mova de acordo com a
+// peça"). A da rainha e a do rei vinham no modelo como uma placa dura nas costas (a malha do detalhe, presa ao quadril
+// e ao peito), e o cavaleiro tinha uma tira menor. Agora a capa é uma parte da personalização, de qualquer peça, e é
+// de pano: uma malha com ossos próprios, filhos do osso do peito, mexidos a cada quadro por uma simulação de tecido.
+//
+// A simulação é uma grade de pontos (`COLUNAS` × `LINHAS`) no mundo, por Verlet: a linha de cima fica presa nos ombros
+// e o resto cai pela gravidade, freado pelo ar, preso aos vizinhos por varetas (as do lado, as de baixo, as das
+// diagonais e as de dois em dois, que seguram a dobra). O corpo empurra o pano pra fora: cápsulas presas aos ossos (o
+// tronco, a cabeça, as coxas, as canelas e os braços; no cavalo, o corpo dele), e o chão embaixo da peça. A peça que
+// corre deixa a capa pra trás, a que pula a vê subir, a que gira a vê abrir. Cada ponto é um osso: a posição é a do
+// ponto, e o giro sai dos vizinhos (o rumo de lado e o de cima), então a luz acompanha as dobras.
+//
+// Os ossos são do esqueleto da peça (como os dos dedos), pra a capa continuar numa malha só com o resto do mesmo
+// material (juntarMalhas.ts). Fora da simulação (a vitrine parada, a peça capturada na mesa), a capa fica como foi
+// montada, presa ao peito.
+
+/** Os papéis de material que a capa usa (os de MateriaisDaPeca). */
+export type PapelDaCapa = 'detalhe' | 'coroa' | 'palha' | 'armadura' | 'brilho'
+
+export interface ModeloDaCapa {
+  /** A meia largura nos ombros e na barra. */
+  largura: [number, number]
+  /** A altura da barra, no espaço do modelo (o alto fica nos ombros, em `ALTO`). */
+  barra: number
+  /** O quanto a barra fica atrás do alto, parada (a capa abre um pouco pra trás). */
+  abre: number
+  /** A barra recortada em pontas (a capa de guerra). */
+  rasgada?: boolean
+  /** A faixa das bordas (o dourado do manto real). */
+  debrum?: PapelDaCapa
+  /** A gola de pele em volta do pescoço (o manto real). */
+  gola?: boolean
+  /** Os broches nos cantos de cima. */
+  broches?: PapelDaCapa
+}
+
+/** As capas da Loja. Os nomes são nossos. */
+const CAPAS: Record<string, ModeloDaCapa> = {
+  manto: { largura: [0.088, 0.125], barra: 0.07, abre: 0.02, broches: 'coroa' },
+  rasgada: { largura: [0.085, 0.112], barra: 0.17, abre: 0.015, rasgada: true, broches: 'armadura' },
+  real: { largura: [0.1, 0.15], barra: 0.025, abre: 0.03, debrum: 'coroa', gola: true, broches: 'coroa' },
+}
+/** A capa que vem no modelo (o padrão), do tamanho da placa de antes: a da rainha, a do rei e a do cavaleiro. */
+const DE_SEMPRE: Record<string, ModeloDaCapa> = {
+  q: { largura: [0.078, 0.085], barra: 0.18, abre: 0.01 },
+  k: { largura: [0.08, 0.09], barra: 0.14, abre: 0.01 },
+  n: { largura: [0.045, 0.05], barra: 0.41, abre: 0.005 },
+}
+/** No cavaleiro a capa acaba na sela: mais comprida, entraria no cavalo. */
+const BARRA_DO_CAVALEIRO = 0.36
+
+/** A capa que a peça veste com essa escolha (null: sem capa). */
+export function modeloDaCapa(tipo: string, opcao: string | undefined): ModeloDaCapa | null {
+  const modelo = opcao && opcao !== 'padrao' ? CAPAS[opcao] : DE_SEMPRE[tipo]
+  if (!modelo) return null
+  return tipo === 'n' && modelo.barra < BARRA_DO_CAVALEIRO ? { ...modelo, barra: BARRA_DO_CAVALEIRO } : modelo
+}
+
+/** Esconde do modelo a capa que vinha nele (a placa da rainha e do rei, a tira do cavaleiro): o detalhe preso ao quadril
+ * e ao peito, atrás das costas (a túnica, que também é o detalhe, fica na frente dessa linha). */
+export function ehACapaDoModelo(tipo: string, v: { material: string; osso: string; y: number; z: number }): boolean {
+  if (!DE_SEMPRE[tipo] || v.material !== 'Detalhe' || (v.osso !== 'Hips' && v.osso !== 'Spine2')) return false
+  return tipo === 'n' ? v.z < -0.07 : v.z < -0.075 - (v.y - 0.14) * 0.08
+}
+
+// --- a forma -------------------------------------------------------------------------------------------
+/** A altura dos ombros, onde a capa se prende, e a distância das costas até o meio do pano ali. */
+const ALTO = 0.618
+const FUNDO = 0.112
+/** Com a couraça do brasão, que é mais larga nas costas. */
+const FUNDO_COM_COURACA = 0.124
+/** A grossura do pano. */
+const GROSSURA = 0.006
+/** Os ossos: a grade da simulação. A linha 0 é a dos ombros. */
+const COLUNAS = 5
+const LINHAS = 5
+/** A grade da malha, mais fina que a dos ossos (cada vértice segue os quatro ossos em volta). */
+const COLUNAS_DA_MALHA = 17
+const LINHAS_DA_MALHA = 13
+/** A largura do debrum. */
+const DEBRUM = 0.016
+/** O alto da capa dobrado por cima dos ombros: o comprimento do pano que dobra, e quanto o alto avança e sobe. */
+const DOBRA = { comprimento: 0.055, avanca: 0.05, sobe: 0.012 }
+
+const fundoDe = (couraca: boolean) => (couraca ? FUNDO_COM_COURACA : FUNDO)
+
+/** O meio do pano no ponto (u, v) da capa parada: u de -1 (o lado direito da peça, -X) a 1, v de 0 (os ombros) a 1 (a
+ * barra). Os cantos de cima abraçam os ombros (mais pra frente e um pouco mais baixos), e o alto dobra por cima deles até
+ * a base do pescoço (`DOBRA`): sem isso, o topo do tronco aparecia acima da capa. */
+function pontoDaCapa(m: ModeloDaCapa, fundo: number, u: number, v: number, alvo = new THREE.Vector3()): THREE.Vector3 {
+  const meia = m.largura[0] + (m.largura[1] - m.largura[0]) * v
+  const alto = ALTO - 0.015 * u * u
+  const abraca = 0.03 * u * u * (1 - v) * (1 - v)
+  const dobra = Math.max(0, 1 - (v * (ALTO - m.barra)) / DOBRA.comprimento) ** 2
+  return alvo.set(u * meia, alto + (m.barra - alto) * v + DOBRA.sobe * dobra, -fundo + abraca - m.abre * v + DOBRA.avanca * dobra)
+}
+
+/** A normal pra fora (pra trás da peça) no ponto (u, v). */
+function normalDaCapa(m: ModeloDaCapa, fundo: number, u: number, v: number): THREE.Vector3 {
+  const e = 1e-3
+  const du = pontoDaCapa(m, fundo, Math.min(1, u + e), v).sub(pontoDaCapa(m, fundo, Math.max(-1, u - e), v))
+  const dv = pontoDaCapa(m, fundo, u, Math.min(1, v + e)).sub(pontoDaCapa(m, fundo, u, Math.max(0, v - e)))
+  const n = du.cross(dv).normalize()
+  return n.z > 0 ? n.negate() : n
+}
+
+/** Até onde vai a coluna da malha: na capa de guerra, a barra em pontas, uma comprida e outra curta. */
+function fimDaColuna(m: ModeloDaCapa, j: number): number {
+  if (!m.rasgada) return 1
+  if (j % 2 === 0) return 1 - 0.04 * Math.abs(Math.sin(j * 2.3))
+  return 0.8 + 0.07 * Math.sin(j * 1.7)
+}
+
+/** Como a capa parada passa nas costas, pra a tira das armas passar por cima dela (suporteNasCostas.ts). */
+export function perfilDaCapa(m: ModeloDaCapa, couraca: boolean): PerfilNasCostas {
+  const fundo = fundoDe(couraca)
+  return {
+    meiaLargura: m.largura[0] + (m.largura[1] - m.largura[0]) * 0.35,
+    fundo: (y) => {
+      if (y < m.barra) return 0
+      const v = THREE.MathUtils.clamp((ALTO - y) / (ALTO - m.barra), 0, 1)
+      return fundo + m.abre * v + GROSSURA / 2 + 0.002
+    },
+  }
+}
+
+/** Monta as malhas: o pano por papel (as duas faces e a borda) e o que fica duro, preso ao peito (a gola e os broches).
+ * `osso` dá o índice do osso da grade (linha, coluna) no esqueleto; sem ele, a malha sai sem pele (o expositor). */
+function montarCapa(m: ModeloDaCapa, couraca: boolean, osso?: (linha: number, coluna: number) => number) {
+  const fundo = fundoDe(couraca)
+  const comprimento = ALTO - m.barra
+  const porPapel = new Map<PapelDaCapa, Montagem>()
+  const montagem = (papel: PapelDaCapa) => {
+    let montada = porPapel.get(papel)
+    if (!montada) {
+      montada = new Montagem(osso)
+      porPapel.set(papel, montada)
+    }
+    return montada
+  }
+  // as linhas de cada coluna: iguais até a barra; com o debrum, a última bem perto da barra (a faixa de baixo)
+  const vs = (fim: number): number[] => {
+    const lista: number[] = []
+    const faixa = m.debrum ? DEBRUM / comprimento : 0
+    const ate = fim - faixa
+    for (let i = 0; i < LINHAS_DA_MALHA; i++) lista.push((ate * i) / (LINHAS_DA_MALHA - 1))
+    if (faixa) lista.push(fim)
+    return lista
+  }
+  const us: number[] = []
+  for (let j = 0; j < COLUNAS_DA_MALHA; j++) us.push(-1 + (2 * j) / (COLUNAS_DA_MALHA - 1))
+  // no debrum, a primeira e a última coluna são a faixa dos lados: a coluna vizinha fica a `DEBRUM` da borda
+  const uDaColuna = (j: number, v: number) => {
+    if (!m.debrum || (j !== 1 && j !== COLUNAS_DA_MALHA - 2)) return us[j]
+    const meia = m.largura[0] + (m.largura[1] - m.largura[0]) * v
+    return Math.sign(us[j]) * (1 - DEBRUM / meia)
+  }
+  const colunas = us.map((_, j) => vs(fimDaColuna(m, j)))
+  const p = new THREE.Vector3()
+  const pontos = colunas.map((linhas, j) => linhas.map((v) => ({ u: uDaColuna(j, v), v })))
+  const papelDoQuadro = (j: number, i: number, ultima: number) => (m.debrum && (j === 0 || j === COLUNAS_DA_MALHA - 2 || i === ultima - 1) ? m.debrum : 'detalhe')
+
+  for (const lado of [1, -1] as const) {
+    // as duas faces: a de fora (pra trás da peça) e o forro, cada uma meia grossura pro seu lado
+    const indices = pontos.map((linhas) =>
+      linhas.map(({ u, v }) => {
+        const n = normalDaCapa(m, fundo, u, v)
+        pontoDaCapa(m, fundo, u, v, p).addScaledVector(n, (lado * GROSSURA) / 2)
+        return { p: p.clone(), n: n.multiplyScalar(lado), u, v }
+      }),
+    )
+    // cada ponto da grade vira um vértice por papel (a faixa do debrum e o pano dividem a beira entre eles)
+    const feitos = new Map<string, number>()
+    const vertice = (papel: PapelDaCapa, j: number, i: number) => {
+      const chave = `${papel}:${j}:${i}`
+      let feito = feitos.get(chave)
+      if (feito === undefined) {
+        const q = indices[j][i]
+        feito = montagem(papel).vertice(q.p, q.n, q.u, q.v)
+        feitos.set(chave, feito)
+      }
+      return feito
+    }
+    for (let j = 0; j < COLUNAS_DA_MALHA - 1; j++) {
+      const ultima = indices[j].length - 1
+      for (let i = 0; i < ultima; i++) {
+        const papel = papelDoQuadro(j, i, ultima)
+        const quer = indices[j][i].n
+        const montada = montagem(papel)
+        montada.triangulo(vertice(papel, j, i), vertice(papel, j + 1, i), vertice(papel, j, i + 1), quer)
+        montada.triangulo(vertice(papel, j + 1, i), vertice(papel, j + 1, i + 1), vertice(papel, j, i + 1), quer)
+      }
+    }
+  }
+  // a borda: as duas faces ligadas em volta (dos lados, embaixo e em cima)
+  const borda: { u: number; v: number }[] = []
+  for (let j = 0; j < COLUNAS_DA_MALHA; j++) borda.push(pontos[j][0])
+  for (const ponto of pontos[COLUNAS_DA_MALHA - 1].slice(1)) borda.push(ponto)
+  for (let j = COLUNAS_DA_MALHA - 2; j >= 0; j--) borda.push(pontos[j][pontos[j].length - 1])
+  for (const ponto of pontos[0].slice(1, -1).reverse()) borda.push(ponto)
+  const meio = pontoDaCapa(m, fundo, 0, 0.5)
+  const daBorda = montagem(m.debrum ?? 'detalhe')
+  for (let k = 0; k < borda.length; k++) {
+    const a = borda[k]
+    const b = borda[(k + 1) % borda.length]
+    const quinas = [a, b].flatMap(({ u, v }) => {
+      const n = normalDaCapa(m, fundo, u, v)
+      const centro = pontoDaCapa(m, fundo, u, v)
+      const fora = centro.clone().sub(meio).projectOnPlane(n).normalize()
+      return [1, -1].map((lado) => ({ p: centro.clone().addScaledVector(n, (lado * GROSSURA) / 2), fora, u, v }))
+    })
+    const [a1, a2, b1, b2] = quinas.map((q) => daBorda.vertice(q.p, q.fora, q.u, q.v))
+    daBorda.triangulo(a1, b1, a2, quinas[0].fora)
+    daBorda.triangulo(b1, b2, a2, quinas[0].fora)
+  }
+
+  // o que fica duro, preso ao peito
+  const duras: { geo: THREE.BufferGeometry; papel: PapelDaCapa }[] = []
+  if (m.gola) duras.push({ geo: geometriaDaGola(fundo), papel: 'palha' })
+  if (m.broches) {
+    for (const u of [-1, 1]) {
+      const n = normalDaCapa(m, fundo, u * 0.86, 0.02)
+      const centro = pontoDaCapa(m, fundo, u * 0.86, 0.02).addScaledVector(n, GROSSURA / 2 + 0.003)
+      const giro = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n)
+      const disco = new THREE.CylinderGeometry(0.017, 0.017, 0.006, 14)
+      disco.applyQuaternion(giro)
+      disco.translate(centro.x, centro.y, centro.z)
+      duras.push({ geo: disco, papel: m.broches })
+      if (m.debrum) {
+        const joia = new THREE.SphereGeometry(0.0075, 10, 8)
+        joia.translate(centro.x + n.x * 0.004, centro.y + n.y * 0.004, centro.z + n.z * 0.004)
+        duras.push({ geo: joia, papel: 'brilho' })
+      }
+    }
+  }
+  return { porPapel, duras }
+}
+
+/** A gola de pele: um rolo grosso em volta do pescoço, pelas costas e pelos ombros, aberto na frente, mais fino nas
+ * pontas e com uns tufos. */
+function geometriaDaGola(fundo: number): THREE.BufferGeometry {
+  const VOLTA = 26
+  const TUBO = 10
+  const ABRE = 0.62 * Math.PI
+  const raio = fundo - 0.012
+  const posicoes: number[] = []
+  const indices: number[] = []
+  for (let k = 0; k <= VOLTA; k++) {
+    const t = k / VOLTA
+    const angulo = -ABRE + 2 * ABRE * t
+    const fora = new THREE.Vector3(Math.sin(angulo), 0, -Math.cos(angulo))
+    const centro = fora.clone().multiplyScalar(raio).setY(ALTO + 0.012)
+    const grossura = 0.024 * Math.pow(Math.sin(Math.PI * t), 0.35)
+    for (let i = 0; i < TUBO; i++) {
+      const a = (2 * Math.PI * i) / TUBO
+      const tufo = 1 + 0.16 * Math.sin(7 * angulo + 3 * a) * Math.sin(5 * a)
+      const ponto = centro
+        .clone()
+        .addScaledVector(fora, Math.cos(a) * grossura * tufo)
+        .addScaledVector(new THREE.Vector3(0, 1, 0), Math.sin(a) * grossura * tufo * 0.85)
+      posicoes.push(ponto.x, ponto.y, ponto.z)
+    }
+  }
+  for (let k = 0; k < VOLTA; k++) {
+    for (let i = 0; i < TUBO; i++) {
+      const a = k * TUBO + i
+      const b = k * TUBO + ((i + 1) % TUBO)
+      const c = (k + 1) * TUBO + i
+      const d = (k + 1) * TUBO + ((i + 1) % TUBO)
+      // a volta do tubo × a volta da gola: a normal pra fora do tubo
+      indices.push(a, b, c, b, d, c)
+    }
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(posicoes, 3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  return geo
+}
+
+/** Junta vértices e triângulos de um papel, com a pele: cada vértice segue os quatro ossos da grade em volta dele. */
+class Montagem {
+  posicoes: number[] = []
+  normais: number[] = []
+  indices: number[] = []
+  ossos: number[] = []
+  pesos: number[] = []
+  constructor(private osso?: (linha: number, coluna: number) => number) {}
+
+  vertice(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number): number {
+    this.posicoes.push(p.x, p.y, p.z)
+    this.normais.push(n.x, n.y, n.z)
+    if (this.osso) {
+      const fl = THREE.MathUtils.clamp(v, 0, 1) * (LINHAS - 1)
+      const l0 = Math.min(LINHAS - 2, Math.floor(fl))
+      const t = fl - l0
+      const fc = ((THREE.MathUtils.clamp(u, -1, 1) + 1) / 2) * (COLUNAS - 1)
+      const c0 = Math.min(COLUNAS - 2, Math.floor(fc))
+      const s = fc - c0
+      this.ossos.push(this.osso(l0, c0), this.osso(l0, c0 + 1), this.osso(l0 + 1, c0), this.osso(l0 + 1, c0 + 1))
+      this.pesos.push((1 - t) * (1 - s), (1 - t) * s, t * (1 - s), t * s)
+    }
+    return this.posicoes.length / 3 - 1
+  }
+
+  /** O triângulo virado pro lado de `quer`. */
+  triangulo(a: number, b: number, c: number, quer: THREE.Vector3) {
+    const ponto = (i: number) => new THREE.Vector3(this.posicoes[i * 3], this.posicoes[i * 3 + 1], this.posicoes[i * 3 + 2])
+    const pa = ponto(a)
+    const normal = ponto(b).sub(pa).cross(ponto(c).sub(pa))
+    if (normal.lengthSq() < 1e-14) return
+    if (normal.dot(quer) >= 0) this.indices.push(a, b, c)
+    else this.indices.push(a, c, b)
+  }
+
+  geometria(): THREE.BufferGeometry {
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(this.posicoes, 3))
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.normais, 3))
+    if (this.osso) {
+      geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.ossos, 4))
+      geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.pesos, 4))
+    }
+    geo.setIndex(this.indices)
+    return geo
+  }
+}
+
+/** A capa parada, sem pele: o expositor da Personalização e da Loja (`deFrente`: a face de fora virada pra câmera) e a
+ * que voa na promoção. */
+export function capaSozinha(m: ModeloDaCapa, materiais: Record<PapelDaCapa, THREE.Material>, deFrente = true): THREE.Group {
+  const { porPapel, duras } = montarCapa(m, false)
+  const grupo = new THREE.Group()
+  for (const [papel, montada] of porPapel) grupo.add(new THREE.Mesh(montada.geometria(), materiais[papel]))
+  for (const { geo, papel } of duras) grupo.add(new THREE.Mesh(geo, materiais[papel]))
+  if (deFrente) grupo.rotation.y = Math.PI
+  return grupo
+}
+
+// --- os ossos e a simulação -------------------------------------------------------------------------------
+
+/** Uma cápsula do corpo que empurra o pano: os dois pontos e o raio no espaço do modelo, presa a um osso. */
+interface ColisorNoModelo {
+  osso: string
+  a: [number, number, number]
+  b: [number, number, number]
+  raio: number
+}
+const espelhar = (c: ColisorNoModelo): ColisorNoModelo => ({ ...c, osso: c.osso.replace('Left', 'Right'), a: [-c.a[0], c.a[1], c.a[2]], b: [-c.b[0], c.b[1], c.b[2]] })
+const DE_UM_LADO: ColisorNoModelo[] = [
+  { osso: 'LeftUpLeg', a: [0.05, 0.36, 0], b: [0.07, 0.18, 0], raio: 0.05 },
+  { osso: 'LeftLeg', a: [0.07, 0.18, 0], b: [0.105, 0.01, 0], raio: 0.048 },
+  { osso: 'LeftArm', a: [0.137, 0.576, 0], b: [0.232, 0.566, 0], raio: 0.036 },
+  { osso: 'LeftForeArm', a: [0.232, 0.566, 0], b: [0.332, 0.562, 0], raio: 0.032 },
+  { osso: 'LeftHand', a: [0.332, 0.562, 0], b: [0.385, 0.558, 0], raio: 0.03 },
+]
+const DO_CORPO: ColisorNoModelo[] = [
+  { osso: 'Spine', a: [0, 0.33, 0], b: [0, 0.49, 0], raio: 0.086 },
+  { osso: 'Spine2', a: [0, 0.49, 0], b: [0, 0.585, 0], raio: 0.1 },
+  { osso: 'Head', a: [0, 0.7, 0], b: [0, 0.7, 0], raio: 0.08 },
+  ...DE_UM_LADO,
+  ...DE_UM_LADO.map(espelhar),
+]
+/** O corpo do cavalo, por baixo do cavaleiro (medido no modelo: uma caixa de 0,16 por 0,15 por 0,46, e a sela). */
+const DO_CAVALO: ColisorNoModelo[] = [{ osso: 'Cavalo', a: [0, 0.41, -0.16], b: [0, 0.41, 0.16], raio: 0.095 }]
+/** Com a couraça, o peito é mais largo. */
+const RAIO_COM_COURACA = 0.115
+/** A folga do pano até o corpo (além da meia grossura). */
+const FOLGA = 0.004
+
+interface Colisor {
+  osso: THREE.Bone
+  /** Os pontos no espaço do osso e, a cada quadro, no mundo. */
+  a: THREE.Vector3
+  b: THREE.Vector3
+  raio: number
+  noMundoA: THREE.Vector3
+  noMundoB: THREE.Vector3
+  raioNoMundo: number
+}
+
+/** A capa viva de uma peça (`userData.capa`). */
+interface CapaViva {
+  pai: THREE.Bone
+  /** Do espaço do modelo pro do osso do peito, na pose de ligação. */
+  doModelo: THREE.Matrix4
+  ossos: THREE.Bone[]
+  /** Cada ponto da grade parado, no espaço do modelo. */
+  descanso: Float32Array
+  /** Os pontos acima da tira das costas (`prenderNaTira`): presos nas costas enquanto a tira está lá. */
+  presos: Uint8Array
+  /** A tira está sempre lá (a arma da torre), ou só quando a arma de mão vai pras costas. */
+  tiraSempre: boolean
+  /** A tira estava lá no quadro de antes (o pano preso agora começa de onde ele está). */
+  naTiraAntes: boolean
+  pos: Float32Array
+  ant: Float32Array
+  alvo: Float32Array
+  alvoAntes: Float32Array
+  livre: Float32Array
+  varetas: { a: Uint16Array; b: Uint16Array; comprimento: Float32Array; rigidez: Float32Array }
+  colisores: Colisor[]
+  /** A simulação começou (senão, a próxima começa da capa parada). */
+  viva: boolean
+  fase: number
+}
+
+const nomeDoOsso = (osso: THREE.Bone) => osso.name.replace(/^mixamorig:?/, '')
+const quase = (a: THREE.Matrix4, b: THREE.Matrix4) => a.elements.every((x, i) => Math.abs(x - b.elements[i]) < 1e-5)
+
+/** O giro do pano num ponto da grade, pelos vizinhos: x pro lado (+u), y pra cima (-v) e z saindo da face de dentro. */
+function giroDaGrade(pontos: Float32Array, linha: number, coluna: number, alvo: THREE.Quaternion): THREE.Quaternion {
+  const i = (l: number, c: number) => (l * COLUNAS + c) * 3
+  const cE = Math.max(0, coluna - 1)
+  const cD = Math.min(COLUNAS - 1, coluna + 1)
+  const lC = Math.max(0, linha - 1)
+  const lB = Math.min(LINHAS - 1, linha + 1)
+  const ie = i(linha, cE)
+  const id = i(linha, cD)
+  const ic = i(lC, coluna)
+  const ib = i(lB, coluna)
+  _x.set(pontos[id] - pontos[ie], pontos[id + 1] - pontos[ie + 1], pontos[id + 2] - pontos[ie + 2]).normalize()
+  _y.set(pontos[ic] - pontos[ib], pontos[ic + 1] - pontos[ib + 1], pontos[ic + 2] - pontos[ib + 2])
+  _z.crossVectors(_x, _y).normalize()
+  _y.crossVectors(_z, _x)
+  _base.makeBasis(_x, _y, _z)
+  return alvo.setFromRotationMatrix(_base)
+}
+const _x = new THREE.Vector3()
+const _y = new THREE.Vector3()
+const _z = new THREE.Vector3()
+const _base = new THREE.Matrix4()
+
+/**
+ * Põe os ossos da capa na peça e estende o esqueleto das malhas do modelo com eles. Chamada ao vestir, antes de as
+ * partes se ligarem aos ossos. Devolve o índice do osso de cada ponto da grade, pra pele da malha da capa.
+ */
+export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, malhas: THREE.SkinnedMesh[], m: ModeloDaCapa, couraca: boolean, tipo: string): ((linha: number, coluna: number) => number) | null {
+  const esqueleto = corpo.skeleton
+  const iPai = esqueleto.bones.findIndex((osso) => nomeDoOsso(osso) === 'Spine2')
+  if (iPai < 0) return null
+  const pai = esqueleto.bones[iPai]
+  const doModelo = esqueleto.boneInverses[iPai].clone().multiply(corpo.bindMatrix)
+  const semLigacao = corpo.bindMatrix.clone().invert()
+  const fundo = fundoDe(couraca)
+  const descanso = new Float32Array(COLUNAS * LINHAS * 3)
+  const p = new THREE.Vector3()
+  for (let l = 0; l < LINHAS; l++) {
+    for (let c = 0; c < COLUNAS; c++) {
+      pontoDaCapa(m, fundo, -1 + (2 * c) / (COLUNAS - 1), l / (LINHAS - 1), p).toArray(descanso, (l * COLUNAS + c) * 3)
+    }
+  }
+  const ossos: THREE.Bone[] = []
+  const inversas: THREE.Matrix4[] = []
+  const giro = new THREE.Quaternion()
+  const um = new THREE.Vector3(1, 1, 1)
+  for (let l = 0; l < LINHAS; l++) {
+    for (let c = 0; c < COLUNAS; c++) {
+      // o osso parado: no ponto, com o giro do pano ali (no espaço do modelo)
+      const noModelo = new THREE.Matrix4().compose(p.fromArray(descanso, (l * COLUNAS + c) * 3), giroDaGrade(descanso, l, c, giro), um)
+      const osso = new THREE.Bone()
+      osso.name = `Capa${l}_${c}`
+      new THREE.Matrix4().multiplyMatrices(doModelo, noModelo).decompose(osso.position, osso.quaternion, osso.scale)
+      pai.add(osso)
+      ossos.push(osso)
+      inversas.push(noModelo.clone().invert().multiply(semLigacao))
+    }
+  }
+  const base = esqueleto.bones.length
+  const estendido = new THREE.Skeleton([...esqueleto.bones, ...ossos], [...esqueleto.boneInverses, ...inversas])
+  for (const malha of malhas) {
+    const outro = malha.skeleton
+    const igual = outro === esqueleto || (outro.bones.length === esqueleto.bones.length && outro.bones.every((osso, i) => osso === esqueleto.bones[i]) && outro.boneInverses.every((mat, i) => quase(mat, esqueleto.boneInverses[i])))
+    if (igual) malha.bind(estendido, malha.bindMatrix)
+  }
+
+  // as varetas: dos lados, de baixo, as diagonais e as de dois em dois (a dobra)
+  const pares: [number, number, number][] = []
+  const k = (l: number, c: number) => l * COLUNAS + c
+  for (let l = 0; l < LINHAS; l++) {
+    for (let c = 0; c < COLUNAS; c++) {
+      if (c + 1 < COLUNAS) pares.push([k(l, c), k(l, c + 1), 1])
+      if (l + 1 < LINHAS) pares.push([k(l, c), k(l + 1, c), 1])
+      if (l + 1 < LINHAS && c + 1 < COLUNAS) pares.push([k(l, c), k(l + 1, c + 1), 0.7], [k(l, c + 1), k(l + 1, c), 0.7])
+      if (c + 2 < COLUNAS) pares.push([k(l, c), k(l, c + 2), 0.35])
+      if (l + 2 < LINHAS) pares.push([k(l, c), k(l + 2, c), 0.35])
+    }
+  }
+  // as da linha de cima, presas as duas pontas, não contam
+  const varetas = pares.filter(([a, b]) => a >= COLUNAS || b >= COLUNAS)
+  const comprimento = new Float32Array(varetas.length)
+  varetas.forEach(([a, b], i) => {
+    comprimento[i] = Math.hypot(descanso[a * 3] - descanso[b * 3], descanso[a * 3 + 1] - descanso[b * 3 + 1], descanso[a * 3 + 2] - descanso[b * 3 + 2])
+  })
+
+  const colisores: Colisor[] = []
+  const indiceDoOsso = new Map(esqueleto.bones.map((osso, i) => [nomeDoOsso(osso), i]))
+  for (const colisor of [...DO_CORPO, ...(tipo === 'n' ? DO_CAVALO : [])]) {
+    const i = indiceDoOsso.get(colisor.osso)
+    if (i === undefined) continue
+    // do espaço do modelo pro do osso, na pose de ligação
+    const paraOOsso = esqueleto.boneInverses[i].clone().multiply(corpo.bindMatrix)
+    const raio = couraca && colisor.osso === 'Spine2' ? RAIO_COM_COURACA : colisor.raio
+    const a = new THREE.Vector3(...colisor.a).applyMatrix4(paraOOsso)
+    const b = new THREE.Vector3(...colisor.b).applyMatrix4(paraOOsso)
+    colisores.push({ osso: esqueleto.bones[i], a, b, raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0 })
+  }
+
+  const total = COLUNAS * LINHAS
+  const viva: CapaViva = {
+    pai,
+    doModelo,
+    ossos,
+    descanso,
+    presos: new Uint8Array(total),
+    tiraSempre: false,
+    naTiraAntes: false,
+    pos: new Float32Array(total * 3),
+    ant: new Float32Array(total * 3),
+    alvo: new Float32Array(total * 3),
+    alvoAntes: new Float32Array(total * 3),
+    livre: new Float32Array(total).map((_, i) => (i < COLUNAS ? 0 : 1)),
+    varetas: { a: Uint16Array.from(varetas, (v) => v[0]), b: Uint16Array.from(varetas, (v) => v[1]), comprimento, rigidez: Float32Array.from(varetas, (v) => v[2]) },
+    colisores,
+    viva: false,
+    fase: Math.random() * Math.PI * 2,
+  }
+  grupo.userData.capa = viva
+  return (linha, coluna) => base + linha * COLUNAS + coluna
+}
+
+/** As tiras que passam por cima da capa nas costas (a das armas): o pano acima delas fica preso nas costas enquanto a
+ * tira está lá (sempre, na torre com a arma nas costas; na luta de mãos, no bispo, na rainha e no rei). */
+export function prenderNaTira(grupo: THREE.Object3D, tiras: Talabarte[], sempre: boolean) {
+  const capa = grupo.userData.capa as CapaViva | undefined
+  if (!capa || !tiras.length) return
+  capa.tiraSempre = sempre
+  for (let i = COLUNAS; i < COLUNAS * LINHAS; i++) {
+    const x = capa.descanso[i * 3]
+    const y = capa.descanso[i * 3 + 1]
+    // a altura da tira nas costas, no lado do ponto (a reta das costas, deitada no ombro e no quadril)
+    capa.presos[i] = tiras.some((t) => y >= THREE.MathUtils.clamp(t.yCostas + t.subidaCostas * 0.9 * x * t.ombro, 0.385, 0.608) - 0.015) ? 1 : 0
+  }
+}
+
+/** As malhas da capa (o pano por papel, com a pele) e o que fica duro no peito (a gola, os broches), no espaço do
+ * modelo. */
+export function malhasDaCapa(m: ModeloDaCapa, couraca: boolean, osso: (linha: number, coluna: number) => number) {
+  const { porPapel, duras } = montarCapa(m, couraca, osso)
+  return { pano: [...porPapel].map(([papel, montada]) => ({ papel, geo: montada.geometria() })), duras }
+}
+
+// a cada quadro
+const _m = new THREE.Matrix4()
+const _semPai = new THREE.Matrix4()
+const _mundo = new THREE.Matrix4()
+const _local = new THREE.Matrix4()
+const _p = new THREE.Vector3()
+const _q = new THREE.Quaternion()
+const _s = new THREE.Vector3()
+const _a = new THREE.Vector3()
+const _b = new THREE.Vector3()
+const _e = new THREE.Vector3()
+const _costas = new THREE.Vector3()
+const _lado = new THREE.Vector3()
+
+/** A gravidade das peças, no espaço do modelo (a peça tem uns 0,77 de altura pra 1,75 m). */
+const GRAVIDADE = 4.3
+/** O ar freando o pano (por segundo). */
+const ARRASTO = 1.6
+/** O passo da simulação e o máximo de passos por quadro (no ritmo de descanso, o quadro de 0,1 s). */
+const PASSO = 1 / 60
+const MAXIMO_DE_PASSOS = 6
+const VOLTAS_DAS_VARETAS = 3
+
+/**
+ * A cada quadro, depois de todas as poses: a capa de cada peça segue o corpo. `segundos` 0 (o congelamento do impacto)
+ * deixa o pano onde está.
+ */
+export function atualizarCapas(pecas: Iterable<THREE.Object3D>, segundos: number, agora = performance.now()) {
+  if (segundos <= 0) return
+  for (const peca of pecas) {
+    const capa = peca.userData.capa as CapaViva | undefined
+    if (!capa || !peca.visible || !capa.pai.parent) continue
+    simular(capa, peca, Math.min(segundos, MAXIMO_DE_PASSOS * PASSO), agora)
+  }
+}
+
+function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: number) {
+  peca.updateWorldMatrix(true, true)
+  _m.multiplyMatrices(capa.pai.matrixWorld, capa.doModelo)
+  const escala = _e.setFromMatrixColumn(_m, 0).length()
+  if (!(escala > 1e-6)) return
+  const { pos, ant, alvo, alvoAntes, descanso, livre, presos } = capa
+  const total = COLUNAS * LINHAS
+  // a tira das costas está lá?
+  const suporte = peca.userData.suporteNasCostas as { malhas: THREE.Object3D[] } | undefined
+  const naTira = capa.tiraSempre || Boolean(suporte?.malhas.some((malha) => malha.visible))
+  for (let i = 0; i < total; i++) {
+    if (i >= COLUNAS && !(naTira && presos[i])) continue
+    _p.fromArray(descanso, i * 3).applyMatrix4(_m).toArray(alvo, i * 3)
+    // o pano que a tira acabou de prender sai de onde ele está
+    if (i >= COLUNAS && !capa.naTiraAntes) for (let e = 0; e < 3; e++) alvoAntes[i * 3 + e] = pos[i * 3 + e]
+  }
+  capa.naTiraAntes = naTira
+  // a primeira vez, ou a peça que mudou de lugar de uma vez (o tabuleiro montado de novo): a capa parada
+  const meio = Math.floor(COLUNAS / 2) * 3
+  const pulou = Math.hypot(alvo[meio] - alvoAntes[meio], alvo[meio + 1] - alvoAntes[meio + 1], alvo[meio + 2] - alvoAntes[meio + 2]) > 0.7 * escala
+  if (!capa.viva || pulou) {
+    for (let i = 0; i < total; i++) {
+      _p.fromArray(descanso, i * 3).applyMatrix4(_m)
+      _p.toArray(pos, i * 3)
+      _p.toArray(ant, i * 3)
+      _p.toArray(alvo, i * 3)
+    }
+    alvoAntes.set(alvo)
+    capa.viva = true
+  }
+
+  // as cápsulas do corpo, no mundo
+  const margem = (GROSSURA / 2 + FOLGA) * escala
+  for (const c of capa.colisores) {
+    c.noMundoA.copy(c.a).applyMatrix4(c.osso.matrixWorld)
+    c.noMundoB.copy(c.b).applyMatrix4(c.osso.matrixWorld)
+    c.raioNoMundo = c.raio * escala + margem
+  }
+  const chao = peca.getWorldPosition(_a).y + margem
+  // um vento leve, pra trás da peça e de lado, que vai e volta
+  _costas.set(0, 0, -1).transformDirection(_m)
+  _lado.set(1, 0, 0).transformDirection(_m)
+  const t = agora / 1000 + capa.fase
+  const brisa = GRAVIDADE * escala * 0.08
+  const ventoX = (_costas.x * (0.6 + 0.4 * Math.sin(t * 0.9)) + _lado.x * 0.35 * Math.sin(t * 1.3)) * brisa
+  const ventoZ = (_costas.z * (0.6 + 0.4 * Math.sin(t * 0.9)) + _lado.z * 0.35 * Math.sin(t * 1.3)) * brisa
+
+  const passos = Math.max(1, Math.ceil(segundos / PASSO - 1e-6))
+  const h = segundos / passos
+  const freio = 1 - ARRASTO * h
+  const queda = GRAVIDADE * escala * h * h
+  const { a: va, b: vb, comprimento, rigidez } = capa.varetas
+  for (let passo = 1; passo <= passos; passo++) {
+    const f = passo / passos
+    for (let i = 0; i < total; i++) {
+      const k = i * 3
+      if (i < COLUNAS || (naTira && presos[i])) {
+        // presos: andam junto com o corpo, de onde estavam até onde estão agora
+        for (let e = 0; e < 3; e++) {
+          ant[k + e] = pos[k + e]
+          pos[k + e] = alvoAntes[k + e] + (alvo[k + e] - alvoAntes[k + e]) * f
+        }
+        continue
+      }
+      const x = pos[k]
+      const y = pos[k + 1]
+      const z = pos[k + 2]
+      pos[k] += (x - ant[k]) * freio + ventoX * h * h
+      pos[k + 1] += (y - ant[k + 1]) * freio - queda
+      pos[k + 2] += (z - ant[k + 2]) * freio + ventoZ * h * h
+      ant[k] = x
+      ant[k + 1] = y
+      ant[k + 2] = z
+    }
+    for (let volta = 0; volta < VOLTAS_DAS_VARETAS; volta++) {
+      for (let n = 0; n < va.length; n++) {
+        const a = va[n] * 3
+        const b = vb[n] * 3
+        const la = naTira && presos[va[n]] ? 0 : livre[va[n]]
+        const lb = naTira && presos[vb[n]] ? 0 : livre[vb[n]]
+        const soma = la + lb
+        if (soma === 0) continue
+        const dx = pos[b] - pos[a]
+        const dy = pos[b + 1] - pos[a + 1]
+        const dz = pos[b + 2] - pos[a + 2]
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
+        if (d < 1e-9) continue
+        const corrige = (((d - comprimento[n] * escala) / d) * rigidez[n]) / soma
+        pos[a] += dx * corrige * la
+        pos[a + 1] += dy * corrige * la
+        pos[a + 2] += dz * corrige * la
+        pos[b] -= dx * corrige * lb
+        pos[b + 1] -= dy * corrige * lb
+        pos[b + 2] -= dz * corrige * lb
+      }
+    }
+    // o corpo empurra o pano pra fora, e o chão o segura (o que encosta perde a velocidade contra eles)
+    for (let i = COLUNAS; i < total; i++) {
+      if (naTira && presos[i]) continue
+      const k = i * 3
+      _p.fromArray(pos, k)
+      for (const c of capa.colisores) {
+        _b.subVectors(c.noMundoB, c.noMundoA)
+        const comprimento2 = _b.lengthSq()
+        const s = comprimento2 > 1e-12 ? THREE.MathUtils.clamp(_a.subVectors(_p, c.noMundoA).dot(_b) / comprimento2, 0, 1) : 0
+        _a.copy(c.noMundoA).addScaledVector(_b, s)
+        _s.subVectors(_p, _a)
+        const d = _s.length()
+        if (d >= c.raioNoMundo) continue
+        if (d < 1e-9) _s.copy(_costas)
+        else _s.divideScalar(d)
+        const entra = c.raioNoMundo - d
+        _p.addScaledVector(_s, entra)
+        ant[k] += _s.x * entra
+        ant[k + 1] += _s.y * entra
+        ant[k + 2] += _s.z * entra
+      }
+      if (_p.y < chao) {
+        ant[k + 1] = chao
+        _p.y = chao
+        ant[k] += (_p.x - ant[k]) * 0.3
+        ant[k + 2] += (_p.z - ant[k + 2]) * 0.3
+      }
+      _p.toArray(pos, k)
+    }
+  }
+  alvoAntes.set(alvo)
+
+  // os ossos: no ponto, com o giro do pano ali, no tamanho da peça
+  _semPai.copy(capa.pai.matrixWorld).invert()
+  _s.set(escala, escala, escala)
+  for (let l = 0; l < LINHAS; l++) {
+    for (let c = 0; c < COLUNAS; c++) {
+      const i = l * COLUNAS + c
+      giroDaGrade(pos, l, c, _q)
+      _mundo.compose(_p.fromArray(pos, i * 3), _q, _s)
+      _local.multiplyMatrices(_semPai, _mundo)
+      const osso = capa.ossos[i]
+      _local.decompose(osso.position, osso.quaternion, osso.scale)
+    }
+  }
+}
+
+/** A capa volta a ficar parada no corpo (a próxima simulação começa dela): a peça que muda de lugar de uma vez. */
+export function assentarCapa(peca: THREE.Object3D) {
+  const capa = peca.userData.capa as CapaViva | undefined
+  if (capa) capa.viva = false
+}

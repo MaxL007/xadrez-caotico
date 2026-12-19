@@ -35,7 +35,7 @@ As pastas de `src` são por função:
     recebe o que usa num objeto (`dependencias`): o que é `let` compartilhado mora no `andamento`.
   - `tabuleiro/pecas/`: as peças. `modelosRPG.ts` (carregar os .glb, os clipes, a espada do peão), `geometricas.ts` (o
     boneco de madeira, se o modelo não carregar), `materiais.ts`, `montarPeca.ts` (a peça de uma casa), `vestimenta.ts`
-    (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `ossos.ts` (o
+    (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `capa.ts` (a capa de pano), `ossos.ts` (o
     IK de dois ossos), `expositor.ts`, `vitrine.ts`, `emblemas.ts` (os símbolos das habilidades) e `medalhao.ts` (o
     disco claro em que eles aparecem nos cartões).
   - `tabuleiro/animacoes/`: `movimento.ts` (andar, correr, virar, o salto do cavalo), `gestos.ts` (gestos, gesto
@@ -476,17 +476,37 @@ momentos com a análise.
   ela: a migração 0017 a registrou como comprada, em cada peça que a usava (pedido do usuário: o que foi ganho continua). A conta com
   `tudo_liberado` usa tudo. A escolha fica em `usuarios.personalizacao`, só o que foge do padrão; opção que saiu do
   catálogo é ignorada.
-- As armaduras (cabeça, ombros, mãos, peito, calça e botas) são uma compra só pras seis peças (pedido do usuário, 15/12:
+- As armaduras (cabeça, ombros, mãos, peito, capa, calça e botas) são uma compra só pras seis peças (pedido do usuário, 15/12:
   o jogo crescendo, comprar a mesma armadura seis vezes não fazia sentido). Ficam em `armaduras` no catálogo, fora da
   `loja`, com o item `todas:parte:opção` (`itemDaCompra` no aparelho, `precoNaLoja('todas', …)` no servidor). O preço é
   a metade da soma dos seis preços que cada peça tinha, arredondada de 5 em 5, e no empate pra baixo (escolha do usuário): elmo 110, palha 90,
   serpente 90, lunar 150, placas 80, espinhos 110, manoplas 50, garras 100, brasão 170, grevas 130 e botas de ferro 110.
-  Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
+  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
   (pedido do usuário): a migração 0025 deu o item `todas:` com o que a pessoa pagou somado, sem devolver óticoins. As
   compras antigas (`p:cabeca:elmo`) ficam no banco e continuam valendo na peça delas (`antes` em `acessoDaOpcao`; o
   servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
   (`data-item="q:cabeca:elmo"`, pro expositor e o "Ver na peça"), e a compra vai com o `todas:` (`compraDoItem`); o item
   aberto diz "Todas as peças" (`data-vale-pra`).
+- A capa é uma parte equipável e se mexe com a peça (pedido do usuário, 19/12; `pecas/capa.ts`). A parte `capa` do
+  `corpo` tem o padrão (a capa do modelo: a rainha, o rei e o cavaleiro; o peão, a torre e o bispo ficam sem), o Manto
+  (`manto`, com os broches na coroa), a Capa de guerra (`rasgada`, comprida, de barra rasgada) e o Manto real (`real`,
+  larga, com o debrum na coroa, a gola de pele na palha e a pedra no broche). Nas cores da peça, pelos papéis.
+  - É pano de verdade: uma grade de 5 × 5 ossos filhos do `Spine2`, no esqueleto da peça (como os dedos), e a malha
+    pesada em quatro deles (`prepararCapa`). A capa de pano tira a do modelo do `Detalhe` (`ehACapaDoModelo`). A
+    primeira linha fica presa nas costas, e a dobra de cima passa por cima dos ombros até o pescoço (`DOBRA`).
+  - `atualizarCapas` (no laço do ChessBoard3D, depois da inércia, e em `vitrine.atualizar`) simula no mundo, em
+    passos de 1/60 s: Verlet com gravidade (`GRAVIDADE`, no tamanho das peças), arrasto, a brisa, as varetas (de
+    estrutura, de través e de dobra) e cápsulas nos ossos (o tronco, a cabeça, as coxas, as canelas, os braços e, no
+    cavaleiro, o corpo do cavalo), mais o chão da peça. Na corrida ela levanta atrás; girando, abre. No congelamento
+    para. Um salto grande da peça (a casa nova montada, mais de 0,7 do tamanho) a põe de novo em descanso.
+  - O talabarte das armas das costas passa por cima dela e prende o que fica acima da tira (`prenderNaTira`): na torre
+    sempre; no bispo, na rainha e no rei, só com a tira à vista. O perfil da capa (`perfilDaCapa`) diz onde a tira
+    contorna as costas.
+  - As cópias do `SkeletonUtils.clone` (o corte ao meio, o cavalo solto) levam os ossos da capa, sem a simulação. Os
+    quadrados da Personalização ficam em 5 e 4 (no cavalo, 6 e 6). Custa uns 0,5 a 1 ms por quadro com 12 capas.
+  - Conferido fora do navegador, com os modelos de verdade e quadros desenhados: a pele (índices e pesos), a capa do
+    modelo tirada, o descanso preso ao `Spine2`, nada de NaN, a capa caindo, levantando na corrida e abrindo no giro, a
+    folga das cápsulas e a tira por cima dela, nas três opções e no padrão de cada peça. Na tela, ainda não.
 - A habilidade de todas as peças (o Ás, pedido do usuário, 18/12) também é uma compra só pras seis: o preço fica em
   `habilidadesDeTodas` no catálogo (fora da `loja`), o nome entra em `habilidades.<peça>` de cada uma, e o item é
   `todas:golpe:<nome>` (`itemDaCompra`; `precoPraTodas` no servidor, que aceita também o `peça:golpe:<nome>`). O
@@ -1462,7 +1482,7 @@ momentos com a análise.
 - O suporte das armas das costas (pedido do usuário, 8/12): um talabarte, a tira atravessada no tronco de um ombro ao
   quadril do outro lado, com a fivela no peito, e presilhas douradas (anel em volta da haste e o pé até a tira). Fica em
   `pecas/suporteNasCostas.ts`: a tira contorna o fecho convexo do corte do tronco em cada altura (o cone do corpo, a
-  couraça e a placa do brasão, e a capa da rainha e do rei, `CAPA_NAS_COSTAS`, medidas no modelo), numa reta na
+  couraça e a placa do brasão, e a capa vestida, `perfilDaCapa` em capa.ts), numa reta na
   frente e outra nas costas, deitando em volta do tronco embaixo do ombro e em cima do quadril. Na torre ela vai sempre
   (é da parte `arma`): por baixo do cabo, na reta dele, e duas presilhas acima da pegada (`suporteDaArmaDaTorre`,
   `raioDoCaboDaTorre`). No bispo, na rainha e no rei, só na luta de mãos: a tira é a camada `suporte`, escondida

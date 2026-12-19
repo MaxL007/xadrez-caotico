@@ -4,6 +4,7 @@ import { noMedalhao } from './medalhao'
 import { cajadoDoModelo, equipamentoSozinho, vestirPeca, type VitrineDaPeca } from './equipamentos'
 import { ARMAS_DA_TORRE, criarMarreta, parDeMartelos } from '../combate/marreta'
 import { atualizarDedos } from './dedos'
+import { atualizarCapas } from './capa'
 import { materiaisDaPeca } from './materiais'
 import { buildPecaRPG, modelosRPG, mostrarEspadaRPG } from './modelosRPG'
 import { moverLivro } from './livroFlutuante'
@@ -27,6 +28,8 @@ export function montarVitrine(tipo: string, escolhas: Record<string, string>, co
       moverLivro(grupo, performance.now())
       // os dedos seguem o clipe e a arma na mão (dedos.ts)
       atualizarDedos([grupo], delta)
+      // a capa balança com a peça girando na vitrine
+      atualizarCapas([grupo], delta)
     },
   }
 }
