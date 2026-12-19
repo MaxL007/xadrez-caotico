@@ -14,13 +14,15 @@
       "palha",
       "serpente",
       "lunar",
-      "tirano"
+      "tirano",
+      "peste"
     ],
     "ombros": [
       "padrao",
       "placas",
       "espinhos",
-      "tirano"
+      "tirano",
+      "peste"
     ],
     "maos": [
       "padrao",
@@ -31,7 +33,8 @@
     "peito": [
       "padrao",
       "brasao",
-      "tirano"
+      "tirano",
+      "peste"
     ],
     "capa": [
       "padrao",
@@ -42,12 +45,14 @@
     "calca": [
       "padrao",
       "grevas",
-      "tirano"
+      "tirano",
+      "peste"
     ],
     "botas": [
       "padrao",
       "ferro",
-      "tirano"
+      "tirano",
+      "peste"
     ]
   },
   "armas": {
@@ -147,21 +152,26 @@
     "cabeca:serpente": 90,
     "cabeca:lunar": 150,
     "cabeca:tirano": 20,
+    "cabeca:peste": 40,
     "ombros:placas": 80,
     "ombros:espinhos": 110,
     "ombros:tirano": 20,
+    "ombros:peste": 20,
     "maos:manoplas": 50,
     "maos:garras": 100,
     "maos:tirano": 15,
     "peito:brasao": 170,
     "peito:tirano": 40,
+    "peito:peste": 60,
     "capa:manto": 70,
     "capa:rasgada": 90,
     "capa:real": 150,
     "calca:grevas": 130,
     "calca:tirano": 30,
+    "calca:peste": 30,
     "botas:ferro": 110,
-    "botas:tirano": 20
+    "botas:tirano": 20,
+    "botas:peste": 20
   },
   "colecoes": {
     "tirano": {
@@ -179,6 +189,13 @@
       "peito": "brasao",
       "calca": "grevas",
       "botas": "ferro"
+    },
+    "peste": {
+      "cabeca": "peste",
+      "ombros": "peste",
+      "peito": "peste",
+      "calca": "peste",
+      "botas": "peste"
     }
   },
   "habilidadesDeTodas": {

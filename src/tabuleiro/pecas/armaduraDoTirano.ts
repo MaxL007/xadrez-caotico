@@ -9,33 +9,37 @@ import type { MateriaisDaPeca } from './equipamentos'
 // bordas no dourado, as joias no brilho e a pedra no vidro) e o nome é nosso. O capacete, as manoplas, a calça e as botas
 // completam o conjunto no mesmo feitio. Cada parte se compra e se veste sozinha.
 //
+// As formas daqui (o tubo, a placa, o fio…) servem também às outras armaduras feitas assim (armaduraDoMedico.ts).
+//
 // As medidas são as do corpo de todas as peças, no espaço do modelo (frente em +Z, braço esquerdo em +X): o tronco é um
 // cone de raio 0,07 em y 0,31 a 0,1 em 0,62, a cabeça uma esfera de raio 0,07 em 0,70.
 
-type Papel = keyof MateriaisDaPeca
-type Osso = string | { baixo: string; alto: string; y0: number; y1: number }
+export type Papel = keyof MateriaisDaPeca
+export type Osso = string | { baixo: string; alto: string; y0: number; y1: number }
 /** Um pedaço já no lugar, no espaço do modelo, o osso que ele segue e, nas partes em par, o lado. */
 export interface PedacoDaArmadura {
   geo: THREE.BufferGeometry
   papel: Papel
   osso: Osso
   lado?: 1 | -1
+  /** Fica nas costas por fora da capa: sai quando a peça veste uma. */
+  soSemCapa?: boolean
 }
 
-const LADOS: [1 | -1, 'Left' | 'Right'][] = [
+export const LADOS: [1 | -1, 'Left' | 'Right'][] = [
   [1, 'Left'],
   [-1, 'Right'],
 ]
-const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
-const lerp = THREE.MathUtils.lerp
-const VOLTA = Math.PI * 2
+export const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+export const lerp = THREE.MathUtils.lerp
+export const VOLTA = Math.PI * 2
 /** O tronco dobra entre o quadril e o peito, como a couraça. */
-const TRONCO: Osso = { baixo: 'Hips', alto: 'Spine2', y0: 0.31, y1: 0.61 }
-const raioDoTronco = (y: number) => 0.07 + (y - 0.31) * (0.03 / 0.31)
+export const TRONCO: Osso = { baixo: 'Hips', alto: 'Spine2', y0: 0.31, y1: 0.61 }
+export const raioDoTronco = (y: number) => 0.07 + (y - 0.31) * (0.03 / 0.31)
 
 /** Um tubo pela curva dos pontos, com o raio em cada trecho (0 na base, 1 na ponta): o chifre, que afina até a ponta, a
  * borda dourada, a argola (`fechado`). Liso, com as tampas nas pontas. */
-function tubo(pontos: THREE.Vector3[], raio: (t: number) => number, { lados = 8, passos = 20, fechado = false } = {}): THREE.BufferGeometry {
+export function tubo(pontos: THREE.Vector3[], raio: (t: number) => number, { lados = 8, passos = 20, fechado = false } = {}): THREE.BufferGeometry {
   const curva = new THREE.CatmullRomCurve3(pontos, fechado, 'centripetal')
   const quadros = curva.computeFrenetFrames(passos, fechado)
   const posicoes: number[] = []
@@ -80,14 +84,14 @@ function tubo(pontos: THREE.Vector3[], raio: (t: number) => number, { lados = 8,
 }
 
 /** Um chifre: da base à ponta pelos pontos, afinando do raio da base a quase nada. */
-const chifre = (pontos: THREE.Vector3[], raio: number, lados = 8) => tubo(pontos, (t) => raio * (1 - t) ** 0.85 + 0.0008, { lados, passos: 18 })
+export const chifre = (pontos: THREE.Vector3[], raio: number, lados = 8) => tubo(pontos, (t) => raio * (1 - t) ** 0.85 + 0.0008, { lados, passos: 18 })
 /** A borda dourada: um fio de grossura igual pelos pontos. */
-const fio = (pontos: THREE.Vector3[], raio: number, fechado = false) => tubo(pontos, () => raio, { lados: 6, passos: Math.max(8, pontos.length * 3), fechado })
+export const fio = (pontos: THREE.Vector3[], raio: number, fechado = false) => tubo(pontos, () => raio, { lados: 6, passos: Math.max(8, pontos.length * 3), fechado })
 
 /** Uma placa com grossura: a face de fora é `ponto(u, v)`, virada pro lado de u × v, e a de dentro fica `espessura`
  * pra dentro; as beiradas fecham a volta. `fechadoU`: a placa dá a volta (u = 1 é u = 0), sem beirada ali. Cada
  * triângulo com a própria normal: as facetas aparecem, como no resto da peça. */
-function placa(nu: number, nv: number, ponto: (u: number, v: number) => THREE.Vector3, espessura: number, fechadoU = false): THREE.BufferGeometry {
+export function placa(nu: number, nv: number, ponto: (u: number, v: number) => THREE.Vector3, espessura: number, fechadoU = false): THREE.BufferGeometry {
   const h = 1e-4
   const fora: THREE.Vector3[][] = []
   const dentro: THREE.Vector3[][] = []
@@ -137,14 +141,14 @@ function placa(nu: number, nv: number, ponto: (u: number, v: number) => THREE.Ve
 }
 
 /** Uma forma pronta do three.js levada ao lugar: o giro (Euler), a escala e a posição. */
-function noLugar(geo: THREE.BufferGeometry, pos: THREE.Vector3, giro: [number, number, number] = [0, 0, 0], escala: [number, number, number] = [1, 1, 1]): THREE.BufferGeometry {
+export function noLugar(geo: THREE.BufferGeometry, pos: THREE.Vector3, giro: [number, number, number] = [0, 0, 0], escala: [number, number, number] = [1, 1, 1]): THREE.BufferGeometry {
   geo.deleteAttribute('uv')
   geo.applyMatrix4(new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromEuler(new THREE.Euler(...giro)), new THREE.Vector3(...escala)))
   return geo
 }
 
 /** Um ponto da superfície e a normal pra fora, pela conta da placa. */
-function naSuperficie(ponto: (u: number, v: number) => THREE.Vector3, u: number, v: number): { p: THREE.Vector3; n: THREE.Vector3 } {
+export function naSuperficie(ponto: (u: number, v: number) => THREE.Vector3, u: number, v: number): { p: THREE.Vector3; n: THREE.Vector3 } {
   const h = 1e-4
   const du = ponto(u + h, v).sub(ponto(u - h, v))
   const dv = ponto(u, v + h).sub(ponto(u, v - h))
@@ -152,7 +156,7 @@ function naSuperficie(ponto: (u: number, v: number) => THREE.Vector3, u: number,
 }
 
 /** O giro que leva o +Z da forma pra `normal`. */
-const deFrentePara = (normal: THREE.Vector3) => new THREE.Quaternion().setFromUnitVectors(v3(0, 0, 1), normal)
+export const deFrentePara = (normal: THREE.Vector3) => new THREE.Quaternion().setFromUnitVectors(v3(0, 0, 1), normal)
 
 /** A pedra escura em losango, com a ponta pra baixo, deitada na placa, e o espinho dourado embaixo dela. */
 function pedraComEspinho(centro: THREE.Vector3, normal: THREE.Vector3, tamanho: number, espinho: number): PedacoComPapel[] {

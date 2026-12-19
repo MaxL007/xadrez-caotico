@@ -36,7 +36,7 @@ As pastas de `src` são por função:
   - `tabuleiro/pecas/`: as peças. `modelosRPG.ts` (carregar os .glb, os clipes, a espada do peão), `geometricas.ts` (o
     boneco de madeira, se o modelo não carregar), `materiais.ts`, `montarPeca.ts` (a peça de uma casa), `vestimenta.ts`
     (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `armaduraDoTirano.ts` (as partes da armadura do
-    Tirano), `capa.ts` (a capa de pano), `ossos.ts` (o
+    Tirano e as formas que as outras armaduras usam), `armaduraDoMedico.ts` (as do Médico da Peste), `capa.ts` (a capa de pano), `ossos.ts` (o
     IK de dois ossos), `expositor.ts`, `vitrine.ts`, `emblemas.ts` (os símbolos das habilidades) e `medalhao.ts` (o
     disco claro em que eles aparecem nos cartões).
   - `tabuleiro/animacoes/`: `movimento.ts` (andar, correr, virar, o salto do cavalo), `gestos.ts` (gestos, gesto
@@ -482,7 +482,7 @@ momentos com a análise.
   `loja`, com o item `todas:parte:opção` (`itemDaCompra` no aparelho, `precoNaLoja('todas', …)` no servidor). O preço é
   a metade da soma dos seis preços que cada peça tinha, arredondada de 5 em 5, e no empate pra baixo (escolha do usuário): elmo 110, palha 90,
   serpente 90, lunar 150, placas 80, espinhos 110, manoplas 50, garras 100, brasão 170, grevas 130 e botas de ferro 110.
-  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
+  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
   (pedido do usuário): a migração 0025 deu o item `todas:` com o que a pessoa pagou somado, sem devolver óticoins. As
   compras antigas (`p:cabeca:elmo`) ficam no banco e continuam valendo na peça delas (`antes` em `acessoDaOpcao`; o
   servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
@@ -510,9 +510,26 @@ momentos com a análise.
   - As partes em par dizem o lado (`lado` na `Parte`, `ladoDaParte`): presas em x 0, o expositor não acharia o lado
     esquerdo pela posição.
   - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando e no Comemorar. Na tela, ainda não.
+- O Médico da Peste (pedido do usuário, 19/12, com o vídeo de uma roupa de outro jogo; o nome é do usuário, um termo
+  comum): cinco partes separadas, `peste` em cabeça, ombros, peito, calça e botas (`pecas/armaduraDoMedico.ts`; sem
+  mãos, como o usuário pediu). Do vídeo, só a forma; as cores são os papéis (o metal na armadura, o pano e o couro no
+  detalhe, as fivelas e os botões na coroa, as lentes e os frascos no brilho, o cachecol e as bolsas na palha, a sola e
+  a mangueira no vidro). As formas são as do Tirano (exportadas de `armaduraDoTirano.ts`).
+  - A cabeça: o capuz, que abre na boca do chapéu (o chapéu da peça faz a ponta dele; no expositor, fechado, a ponta
+    vira pra trás), a máscara com o bico comprido e os óculos redondos (cobre o rosto, `COBREM_O_ROSTO`) e o cachecol.
+  - Os ombros são diferentes de cada lado: a ombreira acolchoada no direito e a capinha de pano no esquerdo, presas no
+    osso do ombro, como as do Tirano. O expositor mostra os dois (`LADOS_DIFERENTES`).
+  - O peito: o colete trespassado com os botões e a gola, a bandoleira com os frascos (três na frente e três atrás), o
+    cinto com as bolsas e as poções, o cantil nas costas com a mangueira, os panos na frente e atrás (no cavalo, saem) e
+    o laço no quadril direito. Conta como couraça (`COURACAS`). Com capa, o cantil e os frascos de trás saem
+    (`soSemCapa`): o pano passaria por eles.
+  - A calça (com as tiras e a bolsa na coxa esquerda) e as botas altas, com o cano dobrado, as tiras no tornozelo e a
+    tacha que brilha.
+  - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando, no Comemorar e com capa. Na tela,
+    ainda não.
 - As coleções de armadura (pedido do usuário, 19/12; `conta/colecoes.ts`): as partes que formam um conjunto, vistas
   juntas. Ficam em `colecoes` no catálogo (o nome e a opção de cada parte do corpo): o Tirano e o Cavaleiro (Elmo,
-  Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário). Cada parte continua sendo uma armadura comum,
+  Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário) e o Médico da Peste. Cada parte continua sendo uma armadura comum,
   comprada pras seis peças e vestida por peça e por cor; o servidor não lê as coleções.
   - Na Personalização, os cartões das coleções ficam entre a cor e a peça (`data-colecao`, com quantas partes a conta já
     tem). Tocar abre a coleção: a peça mostra o conjunto inteiro por cima do que veste (só a prévia), e embaixo, no
