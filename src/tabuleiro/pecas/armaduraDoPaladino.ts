@@ -425,7 +425,9 @@ export function couracaDoPaladino(tipo?: string): PedacoDaArmadura[] {
   pedacos.push(noPeito(fio(aoLongoDeU(placaDeBaixo, 1, 26, 0.001), 0.0022), 'coroa'), noPeito(fio(aoLongoDeU(placaDeBaixo, 0.72, 26, 0.0011, 0.12, 0.88), 0.0012), 'coroa'))
   for (const u of [0.04, 0.96]) for (const v of [0.25, 0.65]) pedacos.push(noPeito(rebite(placaDeBaixo(u, v, 0.0012), 0.0021), 'lamina'))
 
-  // as faldas: três lâminas abrindo pra baixo, com a beira dourada
+  // as faldas: três lâminas abrindo pra baixo, com a beira dourada; atrás abrem menos e o cinto fica mais justo, pra
+  // capa não passar por eles
+  const naFrente = (a: number) => (Math.cos(a) + 1) / 2
   for (const [y0, y1] of [
     [0.372, 0.392],
     [0.356, 0.376],
@@ -434,16 +436,17 @@ export function couracaDoPaladino(tipo?: string): PedacoDaArmadura[] {
     const falda: Ponto = (u, v, mais = 0) => {
       const a = (u - 0.5) * VOLTA
       const y = lerp(y0, y1, v)
-      return noTronco(a, y, COURACA.folga + 0.004 + (0.392 - y) * 0.25 + mais)
+      return noTronco(a, y, COURACA.folga + 0.002 + 0.002 * naFrente(a) + (0.392 - y) * lerp(0.08, 0.25, naFrente(a)) + mais)
     }
     pedacos.push(noQuadril(placa(48, 2, falda, 0.0035, true), 'armadura'), noQuadril(fio(volta(falda, 0, 56, 0.0012), 0.002, true), 'coroa'))
   }
 
   // o cinto com a fivela dourada e as tachas
-  pedacos.push(noQuadril(cintaNoTronco(0.378, 0.391, 0.024, { nu: 48 }), 'palha'))
+  const folgaDoCinto = (a: number) => lerp(0.0185, 0.024, naFrente(a))
+  pedacos.push(noQuadril(cintaNoTronco(0.378, 0.391, folgaDoCinto, { nu: 48 }), 'palha'))
   for (let i = 0; i < 10; i++) {
     const a = ((i + 0.5) / 10 - 0.5) * VOLTA
-    if (Math.abs(a) > 0.35) pedacos.push(noQuadril(rebite(noTronco(a, 0.3845, 0.0262), 0.0022), 'coroa'))
+    if (Math.abs(a) > 0.35) pedacos.push(noQuadril(rebite(noTronco(a, 0.3845, folgaDoCinto(a) + 0.0022), 0.0022), 'coroa'))
   }
   {
     const a = 0.12
