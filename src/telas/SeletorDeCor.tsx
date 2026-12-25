@@ -1,8 +1,9 @@
 import type { ChaveTexto, Traduzir } from '../textos/idiomas'
 import { escolherCorDaVitrine, useCorDaVitrine, type CorDaVitrine } from './corDaVitrine'
 
-/** Brancas ou pretas: a cor das peças e dos equipamentos na Personalização e na Loja. */
-export function SeletorDeCor({ t }: { t: Traduzir }) {
+/** Brancas ou pretas: a cor das peças e dos equipamentos na Personalização e na Loja. `compacto`: sem o rótulo à vista
+ * (o grupo continua com o nome, pro leitor de tela), na linha do aviso da Personalização. */
+export function SeletorDeCor({ t, compacto = false }: { t: Traduzir; compacto?: boolean }) {
   const cor = useCorDaVitrine()
   const opcoes: [CorDaVitrine, string, ChaveTexto][] = [
     ['w', '♔', 'cor.brancas'],
@@ -10,7 +11,7 @@ export function SeletorDeCor({ t }: { t: Traduzir }) {
   ]
   return (
     <div role="radiogroup" aria-label={t('vitrine.cor')} className="flex items-center justify-end gap-1.5" data-cor-da-vitrine={cor}>
-      <span className="mr-1 text-[0.7rem] text-[#c9b48a]">{t('vitrine.cor')}</span>
+      {!compacto && <span className="mr-1 text-[0.7rem] text-[#c9b48a]">{t('vitrine.cor')}</span>}
       {opcoes.map(([valor, simbolo, nome]) => (
         <button
           key={valor}

@@ -13,6 +13,7 @@ import { useCorDaVitrine, type CorDaVitrine } from './corDaVitrine'
 import { SeletorDeCor } from './SeletorDeCor'
 import { Oticoin } from './ElementosDoJogador'
 import { comAColecao, NOMES_DAS_COLECOES, oQueFalta, partesDaColecao } from '../conta/colecoes'
+import { IconeDaPeca } from '../tabuleiro/IconeDaPeca'
 
 // Personalização, como no desenho do peão: a peça no meio e, dos lados, um quadrado por parte, ligado a ela por um
 // traço. O quadrado é um expositor: o equipamento daquela parte sozinho, girando sobre um pedestal, ou vazio. Na peça
@@ -544,8 +545,8 @@ function ColecaoAberta({
     <div className="space-y-2.5 rounded-xl border border-[#c9a24a]/50 bg-[#2a1c10]/70 p-2.5" data-colecao-aberta={colecao}>
       <div className="flex items-center justify-between gap-2">
         <p className="font-display text-base font-semibold">{t(`colecao.${colecao}` as ChaveTexto)}</p>
-        <button type="button" onClick={onFechar} className="rounded-lg border border-[#c9a24a]/60 px-2.5 py-1 text-xs font-semibold text-[#f5e6c8] hover:bg-[#3a2614]">
-          {t('colecao.fechar')}
+        <button type="button" onClick={onFechar} className="rounded-lg border border-[#c9a24a]/60 px-2.5 py-1 text-xs font-semibold text-[#f5e6c8] hover:bg-[#3a2614]" data-fechar-colecao>
+          ← {t('colecao.titulo')}
         </button>
       </div>
       <p className="text-[0.65rem] leading-snug text-[#c9b48a]">{t('colecao.previa')}</p>
@@ -598,6 +599,157 @@ function ColecaoAberta({
   )
 }
 
+/** Partes (cada parte, pelo quadrado da vitrine) ou Coleções (o conjunto inteiro). */
+type Aba = 'partes' | 'colecoes'
+
+/** As opções de uma parte (um bloco de habilidade é uma parte): o que a conta tem em botões, e o resto recolhido em
+ * "Mais N na Loja", aberto um de cada vez (`lojaAberta`). Sem nada liberado (sem conta), a lista trancada fica à vista. */
+function OpcoesDaParte({
+  t,
+  peca,
+  daParte,
+  cor,
+  lojaAberta,
+  onAbrirLoja,
+  onErro,
+}: {
+  t: Traduzir
+  peca: Peca
+  daParte: ParteDaPeca
+  cor: CorDaVitrine
+  lojaAberta: boolean
+  onAbrirLoja: (aberta: boolean) => void
+  /** Falhou (true) ou começou uma escolha nova (false, o aviso sai). */
+  onErro: (houve: boolean) => void
+}) {
+  const personalizacao = usePersonalizacao()
+  const escolhas = personalizacao.porCor[cor]
+  const escolhida = escolhaDaParte(escolhas, peca, daParte)
+  const liberadas = daParte.opcoes.filter((opcao) => opcaoLiberada(personalizacao, peca, daParte.parte, opcao))
+  const trancadas = daParte.opcoes.filter((opcao) => !liberadas.includes(opcao))
+  const trancadasAVista = liberadas.length === 0 || lojaAberta
+  const nome = (opcao: string) => t(`personalizacao.opcao.${opcao}` as ChaveTexto)
+  return (
+    <div className="space-y-1.5">
+      {liberadas.length > 0 && (
+        <div role="radiogroup" aria-label={rotuloDaParte(t, peca, daParte.parte)} className="grid grid-cols-3 gap-1.5">
+          {liberadas.map((opcao) => {
+            // a habilidade que já está noutro bloco: escolher aqui muda ela de bloco
+            const emOutroBloco =
+              numeroDoBloco(daParte.parte) > 0 && opcao !== 'nenhuma'
+                ? BLOCOS_DE_HABILIDADE.find((outro) => outro !== daParte.parte && escolhas[peca]?.[outro] === opcao)
+                : undefined
+            const marcada = escolhida === opcao
+            return (
+              <button
+                key={opcao}
+                type="button"
+                role="radio"
+                aria-checked={marcada}
+                onClick={() => {
+                  onErro(false)
+                  escolherOpcao(cor, peca, daParte, opcao).catch(() => onErro(true))
+                }}
+                className={`min-h-[2.5rem] rounded-lg border px-2 py-1.5 text-left text-xs font-semibold leading-tight transition ${
+                  marcada ? 'border-[#e6c675] bg-[#c9a24a] text-[#1c120a] shadow-[0_0_0_1px_#e6c675]' : 'border-[#c9a24a]/35 bg-[#241810] text-[#f5e6c8] hover:bg-[#3a2614]'
+                }`}
+              >
+                {nome(opcao)}
+                {emOutroBloco && <span className="mt-0.5 block text-[0.55rem] font-normal leading-snug opacity-80">{t('personalizacao.noBloco', { n: numeroDoBloco(emOutroBloco) })}</span>}
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {trancadas.length > 0 && liberadas.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={lojaAberta}
+          onClick={() => onAbrirLoja(!lojaAberta)}
+          className="flex w-full items-center justify-between rounded-lg px-1 py-1 text-[0.7rem] font-semibold text-[#c9b48a] hover:text-[#f5e6c8]"
+          data-mais-na-loja={trancadas.length}
+        >
+          <span>🔒 {t('personalizacao.maisNaLoja', { n: trancadas.length })}</span>
+          <span aria-hidden="true">{lojaAberta ? '▾' : '▸'}</span>
+        </button>
+      )}
+      {trancadas.length > 0 && trancadasAVista && (
+        <div className="grid grid-cols-2 gap-1" data-trancadas>
+          {trancadas.map((opcao) => {
+            const acesso = acessoDaOpcao(peca, daParte.parte, opcao)
+            const conquista = acesso.tipo !== 'livre' && acesso.conquista ? CONQUISTAS.find((c) => c.id === acesso.conquista) : undefined
+            return (
+              <button
+                key={opcao}
+                type="button"
+                role="radio"
+                aria-checked={false}
+                disabled
+                className="flex min-w-0 cursor-not-allowed items-center justify-between gap-1 rounded-lg border border-[#c9a24a]/15 bg-[#140d07]/70 px-2 py-1.5 text-left"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-[0.7rem] text-[#c9b48a]">🔒 {nome(opcao)}</span>
+                  {personalizacao.conta && acesso.tipo === 'conquista' && conquista && (
+                    <span className="block truncate text-[0.55rem] text-[#8f7a58]">{t('personalizacao.pelaConquista', { conquista: nomeDaConquista(t, conquista) })}</span>
+                  )}
+                </span>
+                {personalizacao.conta && acesso.tipo === 'loja' && (
+                  <span className="flex shrink-0 items-center gap-0.5 text-[0.65rem] font-semibold text-[#e9dcc0]">
+                    <Oticoin tamanho={12} />
+                    {acesso.preco}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** As coleções, num cartão cada: o nome, a barra de quantas partes a conta tem e "Vestindo" na que a peça já veste
+ * inteira. */
+function ListaDeColecoes({ t, peca, cor, onAbrir }: { t: Traduzir; peca: Peca; cor: CorDaVitrine; onAbrir: (colecao: string) => void }) {
+  const personalizacao = usePersonalizacao()
+  const escolhas = personalizacao.porCor[cor]
+  return (
+    <div className="grid grid-cols-2 gap-1.5" data-colecoes>
+      {NOMES_DAS_COLECOES.map((nome) => {
+        const partes = partesDaColecao(personalizacao, peca, nome)
+        const tem = partes.filter((p) => p.liberada).length
+        const vestindo =
+          partes.length > 0 &&
+          partes.every((p) => {
+            const parte = partesDaPeca(peca).find((d) => d.parte === p.parte)
+            return !!parte && escolhaDaParte(escolhas, peca, parte) === p.opcao
+          })
+        return (
+          <button
+            key={nome}
+            type="button"
+            aria-expanded={false}
+            onClick={() => onAbrir(nome)}
+            className={`rounded-lg border px-2.5 py-2 text-left transition hover:bg-[#3a2614] ${vestindo ? 'border-[#e6c675] bg-[#2a1c10]' : 'border-[#c9a24a]/30 bg-[#241810]'}`}
+            data-colecao={nome}
+          >
+            <span className="flex items-center justify-between gap-1">
+              <span className="truncate text-xs font-semibold text-[#f5e6c8]">{t(`colecao.${nome}` as ChaveTexto)}</span>
+              {vestindo && <span className="shrink-0 rounded bg-[#c9a24a] px-1 text-[0.55rem] font-bold text-[#1c120a]">{t('colecao.vestindo')}</span>}
+            </span>
+            <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-[#3a2614]" aria-hidden="true">
+              <span className="block h-full rounded-full bg-gradient-to-r from-[#c9a24a] to-[#e6c675]" style={{ width: `${partes.length ? (tem / partes.length) * 100 : 0}%` }} />
+            </span>
+            <span className="mt-1 block text-[0.6rem] text-[#c9b48a]" data-partes-que-tem={`${tem}-${partes.length}`}>
+              {tem === partes.length ? `✓ ${t('colecao.completa')}` : t('colecao.partes', { n: tem, total: partes.length })}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function PainelPersonalizacao({
   t,
   montarVitrine,
@@ -618,6 +770,7 @@ export function PainelPersonalizacao({
   const corDaVitrine = useCorDaVitrine()
   const [peca, setPeca] = useState<Peca>(inicial?.peca ?? 'p')
   const [selecionada, setSelecionada] = useState('cabeca')
+  const [aba, setAba] = useState<Aba>(inicial?.colecao ? 'colecoes' : 'partes')
   /** A coleção aberta: a peça mostra o conjunto inteiro (só a prévia; nada muda até vestir) e, embaixo, as partes. */
   const [colecao, setColecao] = useState<string | null>(inicial?.colecao ?? null)
   // a prévia é da peça e da cor em que a coleção foi aberta: trocar de cor fecha (como trocar de peça, no botão dela),
@@ -627,6 +780,8 @@ export function PainelPersonalizacao({
     setCorDaColecao(corDaVitrine)
     setColecao(null)
   }
+  /** A parte (ou o bloco) com a lista do que está na Loja aberta: uma de cada vez. */
+  const [lojaAberta, setLojaAberta] = useState<string | null>(null)
   const [erro, setErro] = useState(false)
   const parte = partesDaPeca(peca).find((p) => p.parte === selecionada) ?? partesDaPeca(peca)[0]
   // a cor escolhida no seletor é o bloco que se edita: brancas e pretas se vestem separadas
@@ -638,113 +793,56 @@ export function PainelPersonalizacao({
   const armaDaHabilidade = habilidadeMostrada ? HABILIDADES[habilidadeMostrada]?.arma : undefined
   const faltaAArma = atual !== 'nenhuma' && !!armaDaHabilidade && (!parteDaArma || escolhaDaParte(escolhas, peca, parteDaArma) !== armaDaHabilidade.opcao)
   const ehHabilidade = parte.parte === 'golpe'
-  /** Os botões das opções de uma parte (um bloco de habilidade é uma parte). */
-  const opcoesDaParte = (daParte: ParteDaPeca) => {
-    const escolhida = escolhaDaParte(escolhas, peca, daParte)
-    return daParte.opcoes.map((opcao) => {
-      const liberada = opcaoLiberada(personalizacao, peca, daParte.parte, opcao)
-      const acesso = acessoDaOpcao(peca, daParte.parte, opcao)
-      const conquista = acesso.tipo !== 'livre' && acesso.conquista ? CONQUISTAS.find((c) => c.id === acesso.conquista) : undefined
-      // a habilidade que já está noutro bloco: escolher aqui muda ela de bloco
-      const emOutroBloco =
-        numeroDoBloco(daParte.parte) > 0 && opcao !== 'nenhuma'
-          ? BLOCOS_DE_HABILIDADE.find((outro) => outro !== daParte.parte && escolhas[peca]?.[outro] === opcao)
-          : undefined
-      return (
-        <button
-          key={opcao}
-          type="button"
-          role="radio"
-          aria-checked={escolhida === opcao}
-          disabled={!liberada}
-          onClick={() => {
-            setErro(false)
-            escolherOpcao(corDaVitrine, peca, daParte, opcao).catch(() => setErro(true))
-          }}
-          className={`rounded-lg border px-2.5 py-2 text-left transition disabled:cursor-not-allowed ${
-            escolhida === opcao ? 'border-[#e6c675] bg-[#c9a24a] text-[#1c120a]' : 'border-[#c9a24a]/40 text-[#f5e6c8] enabled:hover:bg-[#3a2614]'
-          }`}
-        >
-          <span className={`block text-xs font-semibold ${liberada ? '' : 'opacity-60'}`}>
-            {liberada ? '' : '🔒 '}
-            {t(`personalizacao.opcao.${opcao}` as ChaveTexto)}
-          </span>
-          {emOutroBloco && <span className="mt-0.5 block text-[0.6rem] leading-snug opacity-80">{t('personalizacao.noBloco', { n: numeroDoBloco(emOutroBloco) })}</span>}
-          {!liberada && personalizacao.conta && acesso.tipo !== 'livre' && (
-            <span className="mt-0.5 block text-[0.6rem] leading-snug text-[#c9b48a]">
-              {acesso.tipo === 'loja'
-                ? conquista
-                  ? t('personalizacao.naLojaOuConquista', { preco: acesso.preco, conquista: nomeDaConquista(t, conquista) })
-                  : t('personalizacao.naLoja', { preco: acesso.preco })
-                : conquista && t('personalizacao.pelaConquista', { conquista: nomeDaConquista(t, conquista) })}
-            </span>
-          )}
-        </button>
-      )
-    })
-  }
   // quantas habilidades a peça leva pra captura: com duas ou mais, quem joga escolhe na hora
   const equipadas = new Set(BLOCOS_DE_HABILIDADE.map((bloco) => escolhas[peca]?.[bloco]).filter((id) => id && id !== 'nenhuma')).size
+  const opcoes = (daParte: ParteDaPeca) => (
+    <OpcoesDaParte
+      t={t}
+      peca={peca}
+      daParte={daParte}
+      cor={corDaVitrine}
+      lojaAberta={lojaAberta === daParte.parte}
+      onAbrirLoja={(aberta) => setLojaAberta(aberta ? daParte.parte : null)}
+      onErro={setErro}
+    />
+  )
+  function trocarDeAba(nova: Aba) {
+    setAba(nova)
+    // as partes mostram o que a peça veste de verdade
+    if (nova === 'partes') setColecao(null)
+  }
 
   return (
     <div className="space-y-3">
-      <div role="tablist" aria-label={t('menu.personalizacao')} className="grid grid-cols-6 gap-1">
-        {PECAS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            role="tab"
-            aria-selected={peca === p}
-            onClick={() => {
-              if (p !== peca) setColecao(null)
-              setPeca(p)
-            }}
-            className={`truncate rounded-lg border px-1 py-1.5 text-[0.7rem] font-semibold transition ${peca === p ? 'border-[#e6c675] bg-[#c9a24a] text-[#1c120a]' : 'border-[#c9a24a]/40 text-[#f5e6c8] hover:bg-[#3a2614]'}`}
-          >
-            {t(`personalizacao.peca.${p}` as ChaveTexto)}
-          </button>
-        ))}
-      </div>
-
-      <div className="space-y-1">
-        <SeletorDeCor t={t} />
-        <p className="text-right text-[0.65rem] leading-snug text-[#c9b48a]" data-bloco-da-cor={corDaVitrine}>
-          {t(corDaVitrine === 'w' ? 'personalizacao.soDasBrancas' : 'personalizacao.soDasPretas')}
-        </p>
-      </div>
-
-      {NOMES_DAS_COLECOES.length > 0 && (
-        <div className="space-y-1.5" data-colecoes>
-          <p className="text-sm font-medium">{t('colecao.titulo')}</p>
-          <div className="grid grid-cols-2 gap-2">
-            {NOMES_DAS_COLECOES.map((nome) => {
-              const partes = partesDaColecao(personalizacao, peca, nome)
-              const tem = partes.filter((p) => p.liberada).length
-              const aberta = colecao === nome
-              return (
-                <button
-                  key={nome}
-                  type="button"
-                  aria-expanded={aberta}
-                  onClick={() => setColecao(aberta ? null : nome)}
-                  className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition ${aberta ? 'border-[#e6c675] bg-[#c9a24a] text-[#1c120a]' : 'border-[#c9a24a]/40 text-[#f5e6c8] hover:bg-[#3a2614]'}`}
-                  data-colecao={nome}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold">{t(`colecao.${nome}` as ChaveTexto)}</span>
-                    <span className={`block text-[0.6rem] ${aberta ? '' : 'text-[#c9b48a]'}`} data-partes-que-tem={`${tem}-${partes.length}`}>
-                      {tem === partes.length ? `✓ ${t('colecao.completa')}` : t('colecao.partes', { n: tem, total: partes.length })}
-                    </span>
-                  </span>
-                  <span aria-hidden="true" className="text-xs">
-                    {aberta ? '▾' : '▸'}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+      {/* a peça (o desenho dela, na cor à vista) e a cor, que diz qual bloco se edita */}
+      <div className="space-y-2">
+        <div role="tablist" aria-label={t('menu.personalizacao')} className="grid grid-cols-6 gap-1">
+          {PECAS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="tab"
+              aria-selected={peca === p}
+              onClick={() => {
+                if (p !== peca) setColecao(null)
+                setPeca(p)
+              }}
+              className={`flex min-w-0 flex-col items-center gap-0.5 rounded-lg border px-0.5 pb-1 pt-1.5 transition ${
+                peca === p ? 'border-[#e6c675] bg-[#3a2614] text-[#f5e6c8] shadow-[inset_0_-2px_0_#e6c675]' : 'border-[#c9a24a]/25 text-[#c9b48a] hover:bg-[#2a1c10]'
+              }`}
+            >
+              <IconeDaPeca tipo={p} cor={corDaVitrine} className="h-6 w-6" />
+              <span className="max-w-full truncate text-[0.6rem] font-semibold">{t(`personalizacao.peca.${p}` as ChaveTexto)}</span>
+            </button>
+          ))}
         </div>
-      )}
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 text-[0.65rem] leading-snug text-[#c9b48a]" data-bloco-da-cor={corDaVitrine}>
+            {t(corDaVitrine === 'w' ? 'personalizacao.soDasBrancas' : 'personalizacao.soDasPretas')}
+          </p>
+          <SeletorDeCor t={t} compacto />
+        </div>
+      </div>
 
       <Vitrine
         t={t}
@@ -754,6 +852,7 @@ export function PainelPersonalizacao({
         onSelecionar={(escolhida) => {
           // tocar num quadrado volta pras opções daquela parte, no que a peça veste de verdade
           setColecao(null)
+          setAba('partes')
           setSelecionada(escolhida)
         }}
         montarVitrine={montarVitrine}
@@ -768,27 +867,51 @@ export function PainelPersonalizacao({
         </p>
       )}
 
-      {colecao && <ColecaoAberta t={t} peca={peca} colecao={colecao} onFechar={() => setColecao(null)} onErro={() => setErro(true)} onComprar={onComprarColecao} />}
-      {!colecao && !ehHabilidade && (
-        <div className="space-y-2" data-opcoes={parte.parte}>
-          <p className="text-sm font-medium">{rotuloDaParte(t, peca, parte.parte)}</p>
-          <div role="radiogroup" aria-label={rotuloDaParte(t, peca, parte.parte)} className="grid grid-cols-2 gap-2">
-            {opcoesDaParte(parte)}
-          </div>
+      {NOMES_DAS_COLECOES.length > 0 && (
+        <div role="tablist" aria-label={t('personalizacao.abas')} className="grid grid-cols-2 gap-1 rounded-xl border border-[#c9a24a]/30 bg-[#140d07] p-1" data-abas-da-personalizacao>
+          {(['partes', 'colecoes'] as const).map((nome) => (
+            <button
+              key={nome}
+              type="button"
+              role="tab"
+              aria-selected={aba === nome}
+              onClick={() => trocarDeAba(nome)}
+              className={`rounded-lg py-1.5 text-sm font-semibold transition ${aba === nome ? 'bg-[#c9a24a] text-[#1c120a]' : 'text-[#c9b48a] hover:bg-[#2a1c10]'}`}
+              data-aba={nome}
+            >
+              {nome === 'partes' ? t('personalizacao.aba.partes') : t('colecao.titulo')}
+            </button>
+          ))}
         </div>
       )}
-      {!colecao && ehHabilidade && (
+
+      {aba === 'colecoes' &&
+        (colecao ? (
+          <ColecaoAberta t={t} peca={peca} colecao={colecao} onFechar={() => setColecao(null)} onErro={() => setErro(true)} onComprar={onComprarColecao} />
+        ) : (
+          <ListaDeColecoes t={t} peca={peca} cor={corDaVitrine} onAbrir={setColecao} />
+        ))}
+      {aba === 'partes' && !ehHabilidade && (
+        <div className="space-y-2" data-opcoes={parte.parte}>
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-sm font-semibold">{rotuloDaParte(t, peca, parte.parte)}</p>
+            <p className="min-w-0 truncate text-xs font-semibold text-[#e6c675]">{t(`personalizacao.opcao.${atual}` as ChaveTexto)}</p>
+          </div>
+          {opcoes(parte)}
+        </div>
+      )}
+      {aba === 'partes' && ehHabilidade && (
         // os três blocos de habilidade: o 1º grátis, o 2º e o 3º liberados na Loja (só existem se a peça tiver
         // habilidades pra eles). Com duas ou mais equipadas, quem joga escolhe qual usar na hora da captura
         <div className="space-y-2" data-blocos-de-habilidade>
-          <p className="text-sm font-medium">{rotuloDaParte(t, peca, parte.parte)}</p>
+          <p className="text-sm font-semibold">{rotuloDaParte(t, peca, parte.parte)}</p>
           {BLOCOS_DE_HABILIDADE.map((bloco, i) => {
             const numero = i + 1
             const daParte: ParteDaPeca = { parte: bloco, opcoes: parte.opcoes }
             const existe = numero <= Math.max(1, habilidadesDaPeca(peca).length)
             const aberto = existe && blocoLiberado(personalizacao, peca, numero)
             return (
-              <div key={bloco} className="space-y-1.5 rounded-lg border border-[#c9a24a]/30 bg-[#2a1c10]/60 p-2" data-bloco={numero} data-opcoes={bloco}>
+              <div key={bloco} className="space-y-1.5 rounded-lg border border-[#c9a24a]/25 bg-[#241810]/70 p-2" data-bloco={numero} data-opcoes={bloco}>
                 <p className="flex items-center justify-between gap-2 text-xs font-semibold">
                   <span>
                     {aberto ? '' : '🔒 '}
@@ -797,9 +920,7 @@ export function PainelPersonalizacao({
                   {numero === 1 && <span className="text-[0.65rem] font-normal text-[#9fe0a8]">{t('personalizacao.blocoGratis')}</span>}
                 </p>
                 {aberto ? (
-                  <div role="radiogroup" aria-label={t('personalizacao.bloco', { n: numero })} className="grid grid-cols-2 gap-2">
-                    {opcoesDaParte(daParte)}
-                  </div>
+                  opcoes(daParte)
                 ) : (
                   <p className="text-[0.65rem] leading-snug text-[#c9b48a]" data-bloco-trancado>
                     {existe ? t('personalizacao.blocoNaLoja', { preco: PRECO_DO_BLOCO[numero] }) : t('personalizacao.blocoEmBreve', { n: numero })}
@@ -809,19 +930,13 @@ export function PainelPersonalizacao({
             )
           })}
           {equipadas > 1 && <p className="text-[0.65rem] leading-snug text-[#9fe0a8]">{t('personalizacao.escolheNaCaptura')}</p>}
-        </div>
-      )}
-      <div className="space-y-2">
-        {!colecao && ehHabilidade && (
-          // o que a habilidade da peça faz. O retalhamento é da katana: sem ela na mão, a habilidade fica guardada
+          {/* o que a habilidade da peça faz, e o aviso da arma que ela pede, se não estiver na mão */}
           <p className="text-[0.65rem] leading-snug text-[#c9b48a]" data-dica-habilidade>
             {habilidadeMostrada && t(textoDoQueFaz(habilidadeMostrada))}
-            {faltaAArma && armaDaHabilidade && (
-              <span className="mt-0.5 block font-semibold text-[#ffcf8a]">⚠ {t(armaDaHabilidade.aviso)}</span>
-            )}
+            {faltaAArma && armaDaHabilidade && <span className="mt-0.5 block font-semibold text-[#ffcf8a]">⚠ {t(armaDaHabilidade.aviso)}</span>}
           </p>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

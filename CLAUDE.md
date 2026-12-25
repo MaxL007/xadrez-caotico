@@ -690,8 +690,8 @@ momentos com a análise.
   Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário), o Médico da Peste e as cinco de 25/12 (Samurai,
   Viking, Faraó, Steampunk e Pirata) o Templário, o Assassino, o Paladino, o Gatuno e a Valquíria, que levam a capa junto. Cada parte continua sendo uma armadura comum,
   comprada pras seis peças e vestida por peça e por cor; o servidor não lê as coleções.
-  - Na Personalização, os cartões das coleções ficam entre a cor e a peça (`data-colecao`, com quantas partes a conta já
-    tem). Tocar abre a coleção: a peça mostra o conjunto inteiro por cima do que veste (só a prévia), e embaixo, no
+  - Na Personalização, as coleções ficam na aba Coleções, embaixo da peça (`data-colecao`, com a barra de quantas partes
+    a conta já tem e "Vestindo" na que a peça veste inteira). Tocar abre a coleção: a peça mostra o conjunto inteiro por cima do que veste (só a prévia), e embaixo, no
     lugar das opções da parte, as partes com o que já é da conta (`data-colecao-aberta`, `data-parte-da-colecao`),
     "Vestir o conjunto" (veste as partes que a conta tem e a peça ainda não veste, `data-vestir-colecao`) e "Comprar na
     Loja" com o preço do que falta (`data-comprar-colecao`). Tocar num quadrado fecha a coleção, e trocar de peça ou de
@@ -1895,6 +1895,18 @@ momentos com a análise.
   tela) abre a vista de perto: só a peça, sem os quadrados e os traços, numa caixa mais alta (`data-de-perto`), com o
   "← Voltar". Trocar um equipamento mantém a câmera onde está, pra comparar de perto; trocar de peça, entrar ou sair da
   vista de perto, volta pro começo.
+- A tela da Personalização (refeita a pedido do usuário, 25/12: com tanta armadura, a aba tinha ficado poluída; as
+  13 coleções ficavam em cima da peça, e cada parte listava umas 17 opções, quase todas trancadas): em cima, as seis
+  peças com o desenho de cada uma na cor à vista (o do registro de lances, `IconeDaPeca`) e, na mesma linha, o aviso
+  curto da cor e o seletor (`SeletorDeCor` `compacto`); a vitrine logo embaixo; depois as abas Partes e Coleções
+  (`data-abas-da-personalizacao`, `data-aba`). Em Partes, a parte do quadrado tocado, com o que veste à direita: o que a
+  conta tem em botões, três por linha (`OpcoesDaParte`), e o resto recolhido em "Mais N na Loja"
+  (`data-mais-na-loja`), que abre a lista trancada com o preço (`data-trancadas`), uma parte de cada vez (`lojaAberta`).
+  Sem conta, sem nada liberado, a lista trancada fica à vista. A habilidade tem os três blocos, cada um assim. Em
+  Coleções, os cartões (`ListaDeColecoes`) ou a coleção aberta, com "← Coleções" (`data-fechar-colecao`). Tocar num
+  quadrado vai pra Partes, e trocar pra Partes fecha a coleção. Fotos no celular em pé:
+  `node testes/fotos-tela-personalizacao.mjs` (com o simulador e o site no ar; `FOTOS_NO_LOG=1` põe no log). Conferida
+  fora do navegador também (o painel de verdade no happy-dom): as abas, a lista recolhida, os blocos e as coleções.
 - Os quadrados da vitrine ficam metade em cada coluna, a esquerda com o que sobrar (`linhasDaVitrine`): o corpo de cima
   à esquerda e o de baixo, a arma e a habilidade à direita (4 e 4); no cavalo, o cavaleiro inteiro à esquerda e a
   montaria, a arma e a habilidade à direita (6 e 5), as duas colunas no mesmo passo, a mais curta no meio da altura, e
