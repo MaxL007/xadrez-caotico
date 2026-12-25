@@ -1908,6 +1908,13 @@ momentos com a análise.
   `node testes/fotos-tela-personalizacao.mjs` (com o simulador e o site no ar; `FOTOS_NO_LOG=1` põe no log), e no CI
   com "[fotos-personalizacao]" na mensagem do commit (o `testar-passeio-e-configuracoes` o chama). Conferida
   fora do navegador também (o painel de verdade no happy-dom): as abas, a lista recolhida, os blocos e as coleções.
+- O tamanho da peça na vitrine (pedido do usuário, 25/12: as peças pequenas). `enquadrar` mede a peça com `medirAPeca`:
+  só o que está à vista (`traverseVisible`), no espaço da peça (o giro dela não estica a caixa), e o raio do giro pelos
+  cantos da caixa de cada parte. Antes, a caixa do grupo inteiro (`setFromObject`) contava as camadas escondidas: a
+  katana da mão guardada esticava o raio do peão de 0,18 pra 0,67, e ele ocupava um quarto da altura. O giro inteiro
+  pode chegar até o meio dos quadrados (parada, a peça cabe entre eles). Na conta, com a vitrine de um celular em pé:
+  as cinco peças de pé ocupam 87% da altura (a altura é que manda), o cavalo 45% (o corpo comprido girando) e a torre
+  com a marreta, 49% (o cabo sai na diagonal das costas).
 - Os quadrados da vitrine ficam metade em cada coluna, a esquerda com o que sobrar (`linhasDaVitrine`): o corpo de cima
   à esquerda e o de baixo, a arma e a habilidade à direita (4 e 4); no cavalo, o cavaleiro inteiro à esquerda e a
   montaria, a arma e a habilidade à direita (6 e 5), as duas colunas no mesmo passo, a mais curta no meio da altura, e

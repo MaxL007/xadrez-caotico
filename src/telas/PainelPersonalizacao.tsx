@@ -8,7 +8,7 @@ import { CONQUISTAS } from '../conta/conquistas'
 import { acessoDaOpcao, blocoLiberado, escolhaDaParte, escolherOpcao, opcaoLiberada, partesDaPeca, PECAS, usePersonalizacao, type ParteDaPeca, type Peca } from '../conta/personalizacao'
 import { nomeDaConquista } from './PainelConquistas'
 import { BLOCOS_DE_HABILIDADE, HABILIDADES, habilidadesDaPeca, numeroDoBloco, PRECO_DO_BLOCO, textoDoQueFaz } from '../conta/habilidades'
-import { criarExpositor, desenharNoExpositor, giroDaCaixa, noSuporte } from '../tabuleiro/pecas/expositor'
+import { criarExpositor, desenharNoExpositor, noSuporte } from '../tabuleiro/pecas/expositor'
 import { useCorDaVitrine, type CorDaVitrine } from './corDaVitrine'
 import { SeletorDeCor } from './SeletorDeCor'
 import { Oticoin } from './ElementosDoJogador'
@@ -79,6 +79,39 @@ const alturaDaVitrine = (peca: Peca) => {
 
 /** O expositor fica vazio quando a parte está no padrão (e a arma, quando a peça está sem arma). */
 const temAlgoVestido = (parte: ParteDaPeca, escolha: string) => escolha !== parte.opcoes[0]
+
+const caixaDaParte = new THREE.Box3()
+const praPeca = new THREE.Matrix4()
+const naPecaInversa = new THREE.Matrix4()
+/** A caixa da peça no espaço dela (`caixa`) e o raio do giro em volta do eixo, só com o que está à vista. A caixa do
+ * grupo inteiro (`setFromObject`) contava as camadas escondidas: a katana da mão do peão guardada esticava o raio de
+ * 0,18 pra 0,67, e ele aparecia com um quarto da altura da vitrine (visto nas fotos, 25/12). O raio é o dos cantos da
+ * caixa de cada parte, não da caixa de tudo, que juntava a largura de uma com a profundidade de outra. */
+function medirAPeca(grupo: THREE.Object3D, caixa: THREE.Box3): number {
+  grupo.updateWorldMatrix(true, true)
+  naPecaInversa.copy(grupo.matrixWorld).invert()
+  caixa.makeEmpty()
+  let raio = 0
+  grupo.traverseVisible((objeto) => {
+    const malha = objeto as THREE.Mesh | THREE.SkinnedMesh | THREE.InstancedMesh
+    if (!malha.isMesh) return
+    // a malha com esqueleto e a instanciada têm a caixa própria (a pose de agora, as cópias); as outras, a da geometria
+    if ('boundingBox' in malha) {
+      if (!malha.boundingBox) malha.computeBoundingBox()
+      caixaDaParte.copy(malha.boundingBox!)
+    } else {
+      if (!malha.geometry.boundingBox) malha.geometry.computeBoundingBox()
+      caixaDaParte.copy(malha.geometry.boundingBox!)
+    }
+    if (caixaDaParte.isEmpty()) return
+    caixaDaParte.applyMatrix4(praPeca.multiplyMatrices(naPecaInversa, malha.matrixWorld))
+    caixa.union(caixaDaParte)
+    for (const x of [caixaDaParte.min.x, caixaDaParte.max.x])
+      for (const z of [caixaDaParte.min.z, caixaDaParte.max.z]) raio = Math.max(raio, Math.hypot(x, z))
+  })
+  if (caixa.isEmpty()) caixa.set(new THREE.Vector3(-0.15, 0, -0.15), new THREE.Vector3(0.15, 1, 0.15))
+  return raio || 0.15
+}
 
 interface CenaDaVitrine {
   trocar: (vitrine: VitrineDaPeca, tipo: Peca, expositores: (THREE.Object3D | null)[]) => void
@@ -158,18 +191,19 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
 
     function enquadrar() {
       if (!vitrine) return
-      caixaDaPeca.setFromObject(vitrine.grupo)
-      const tamanho = caixaDaPeca.getSize(new THREE.Vector3())
       // a peça gira em volta do próprio eixo (a origem dela): a câmera mira o eixo, não o meio da caixa, que a arma na
       // mão, o livro do lado do bispo ou o corpo comprido do cavalo puxam pro lado (bug visto pelo usuário, 1/12: peças
       // fora do meio); a largura é a do giro inteiro
-      const { raio, eixo } = giroDaCaixa(caixaDaPeca, vitrine.grupo)
-      raioDoGiro = raio
+      const eixo = vitrine.grupo.getWorldPosition(new THREE.Vector3())
+      raioDoGiro = medirAPeca(vitrine.grupo, caixaDaPeca)
+      caixaDaPeca.translate(eixo)
+      const altura = caixaDaPeca.max.y - caixaDaPeca.min.y
       centro.set(eixo.x, (caixaDaPeca.min.y + caixaDaPeca.max.y) / 2, eixo.z)
-      // a peça fica no meio, entre as duas colunas de quadrados (de perto, sem os quadrados, ela usa a caixa toda)
-      const largura = caixa!.clientWidth - (dePertoRef.current ? 16 : 2 * (LADO_DO_QUADRADO + 24))
+      // a peça fica no meio, entre as duas colunas de quadrados: parada, cabe entre eles, e o giro inteiro (o cavalo
+      // de lado) pode chegar até o meio deles (de perto, sem os quadrados, ela usa a caixa toda)
+      const largura = caixa!.clientWidth - (dePertoRef.current ? 16 : 2 * (6 + LADO_DO_QUADRADO / 2))
       const proporcao = Math.max(largura, 60) / caixa!.clientHeight
-      const visivel = Math.max(tamanho.y, (2 * raio) / proporcao) * 1.15
+      const visivel = Math.max(altura, (2 * raioDoGiro) / proporcao) * 1.15
       distanciaInteira = visivel / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
       posicionar()
     }
