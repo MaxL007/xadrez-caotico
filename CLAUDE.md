@@ -646,15 +646,19 @@ momentos com a análise.
     enfaixadas em X, com o nó e a faquinha no cano esquerdo.
   - A Capa do Gatuno (`capa.ts`, `gatuno`): curta (até o meio da coxa), esfarrapada, o forro escuro e os remendos de
     couro costurados (`emblema` com `forma: 'remendos'`).
-  - O lado do tronco do modelo sai debaixo do colete (`ESCONDEM_O_TRONCO`, em equipamentos.ts; visto em 25/12). O tronco
-    do modelo é um cone preso só em dois anéis (0,31 no quadril e 0,61 no `Spine2`): cada face vira uma corda reta quando
-    o peito se curva, e a corda passa pela frente de um peito preso com o peso misturado (o `TRONCO`), que segue a curva.
-    Medido (`w(1-w)` vezes a diferença dos dois ossos na aresta): na frente, uns 3 cm no andar, 4 na corrida, 5 no mortal
-    e 7 a 8 na reverência e no sacrifício. Vale pra todo peito: nas armaduras de antes, a frente do peito some atrás do
-    corpo andando (visto no Assassino). Só sai o lado do cone (as tampas ficam), e só debaixo de um peito que cobre o
-    tronco inteiro, de 0,31 a 0,61, sem fresta.
   - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando, no Comemorar, no cavalo e no
     expositor. Na tela, ainda não.
+- O tronco do modelo debaixo das couraças (visto no Gatuno, 25/12, e corrigido em todas): o tronco é um cone preso só em
+  dois anéis (0,31 no quadril e 0,61 no `Spine2`), e cada face virava uma corda reta quando o peito se curvava. A corda
+  passava pela frente do peito da armadura, preso com o peso misturado (o `TRONCO`), que segue a curva. Medido
+  (`w(1-w)` vezes a diferença dos dois ossos na aresta): na frente, uns 3 cm no andar, 4 na corrida, 5 no mortal e 7 a 8
+  na reverência e no sacrifício. Com um peito de `COURACAS`, `refazerOLadoDoTronco` (equipamentos.ts) troca cada face do
+  lado do cone por uma grade de 10 × 10 no mesmo lugar, presa com o mesmo peso misturado (as tampas e os anéis ficam, sem
+  fresta na emenda; onde a roupa tem fresta, o corpo continua lá). E `dividirNaAltura` divide os triângulos mais altos
+  que 3 cm das partes presas no `TRONCO`, que também seriam cordas (o cilindro do Brasão tinha uma face de 20 cm): uns
+  2,6 mil triângulos a mais nas doze. Um peito novo que cobre o tronco entra em `COURACAS`, e isso já liga as duas coisas.
+  Conferido fora do navegador, com o corpo pintado de magenta: as doze couraças andando, a reverência do peão, a corrida
+  do bispo (com o tronco no detalhe) e o cavaleiro. Na tela, ainda não.
 - As coleções de armadura (pedido do usuário, 19/12; `conta/colecoes.ts`): as partes que formam um conjunto, vistas
   juntas. Ficam em `colecoes` no catálogo (o nome e a opção de cada parte do corpo): o Tirano e o Cavaleiro (Elmo,
   Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário), o Médico da Peste e as cinco de 25/12 (Samurai,

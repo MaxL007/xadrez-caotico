@@ -1297,28 +1297,81 @@ const ESCONDER: Record<string, Esconder> = {
 }
 /** O lado do tronco do modelo: o cone do anel de 0,31 (no quadril) ao de 0,61 (no peito), no corpo ou no detalhe (a
  * túnica do bispo, da rainha e do rei). Preso só nos dois anéis, cada face vira uma corda reta quando o peito se curva,
- * e a corda passa pela frente do peito da armadura (preso com o peso misturado, que segue a curva): uns 3 cm no andar,
- * 4 na corrida e 7 a 8 na reverência e no sacrifício (medido, 25/12). Os peitos que cobrem o tronco inteiro o tiram. */
+ * e a corda passa pela frente do peito da armadura (preso com o peso misturado, o `TRONCO`, que segue a curva): uns 3 cm
+ * no andar, 4 na corrida e 7 a 8 na reverência e no sacrifício (medido, 25/12). */
 const ladoDoTronco: Esconder = (v) =>
   (v.material === 'Corpo' || v.material === 'Detalhe') && (v.osso === 'Hips' || v.osso === 'Spine2') && v.y > 0.305 && v.y < 0.615 && Math.abs(Math.hypot(v.x, v.z) - raioDoTronco(v.y)) < 0.004
-/** Os peitos que cobrem o tronco inteiro, de 0,31 a 0,61, sem fresta: o lado do tronco do modelo sai debaixo deles. */
-const ESCONDEM_O_TRONCO = new Set(['gatuno'])
+/** Em quantas partes cada lado de cada triângulo do lado do tronco é dividido. */
+const DIVISOES_DO_TRONCO = 10
 
-/** Tira do modelo as faces do lado do tronco (`ladoDoTronco`): só as que ligam os dois anéis; as tampas de cima e de
- * baixo, que têm os vértices nos mesmos anéis, ficam. */
-function esconderOLadoDoTronco(malha: THREE.SkinnedMesh) {
+/** Refaz o lado do tronco do modelo (`ladoDoTronco`) debaixo de uma couraça: cada triângulo que liga os dois anéis (as
+ * tampas, com os vértices num anel só, ficam como estão) vira uma grade fina no mesmo lugar, com a mesma normal e o
+ * mesmo uv, presa com o peso misturado do `TRONCO`. Assim o corpo se curva junto com o peito da armadura e fica sempre
+ * a folga dele por dentro, e onde a roupa tem fresta (a camisa, as abas) o corpo continua lá. Os anéis não mudam: a
+ * emenda com as tampas fica fechada. */
+function refazerOLadoDoTronco(malha: THREE.SkinnedMesh) {
   const { dentro, fora } = separarTriangulos(malha, [ladoDoTronco])
-  const posicoes = malha.geometry.attributes.position
+  const geo = malha.geometry
+  const posicoes = geo.attributes.position
   const ficam = [...fora]
-  let saem = 0
+  const lados: number[] = []
   for (let t = 0; t < dentro.length; t += 3) {
-    const ys = [dentro[t], dentro[t + 1], dentro[t + 2]].map((i) => posicoes.getY(i))
-    if (Math.max(...ys) - Math.min(...ys) > 0.1) saem++
-    else ficam.push(dentro[t], dentro[t + 1], dentro[t + 2])
+    const triangulo = [dentro[t], dentro[t + 1], dentro[t + 2]]
+    const ys = triangulo.map((i) => posicoes.getY(i))
+    ;(Math.max(...ys) - Math.min(...ys) > 0.1 ? lados : ficam).push(...triangulo)
   }
-  if (saem === 0) return
-  const nova = malha.geometry.clone()
+  const nomes = malha.skeleton.bones.map(nomeDoOsso)
+  const [quadril, peito] = [nomes.indexOf('Hips'), nomes.indexOf('Spine2')]
+  if (lados.length === 0 || quadril < 0 || peito < 0) return
+  const L = DIVISOES_DO_TRONCO
+  const porTriangulo = ((L + 1) * (L + 2)) / 2
+  const antes = posicoes.count
+  const total = antes + (lados.length / 3) * porTriangulo
+  // os atributos com espaço pros vértices novos, com os de antes copiados
+  const nova = geo.clone()
+  const atributos = Object.entries(geo.attributes).map(([nome, velho]) => {
+    const Tipo = velho.array.constructor as new (n: number) => THREE.TypedArray
+    const novo = new THREE.BufferAttribute(new Tipo(total * velho.itemSize), velho.itemSize, velho.normalized)
+    for (let i = 0; i < antes; i++) for (let c = 0; c < velho.itemSize; c++) novo.setComponent(i, c, velho.getComponent(i, c))
+    nova.setAttribute(nome, novo)
+    return { nome, velho, novo }
+  })
+  let proximo = antes
+  for (let t = 0; t < lados.length; t += 3) {
+    const [a, b, c] = [lados[t], lados[t + 1], lados[t + 2]]
+    const id = (i: number, j: number) => proximo + (i * (2 * L + 3 - i)) / 2 + j
+    for (let i = 0; i <= L; i++) {
+      for (let j = 0; j <= L - i; j++) {
+        const [pa, pb, pc] = [1 - (i + j) / L, i / L, j / L]
+        const v = id(i, j)
+        for (const { nome, velho, novo } of atributos) {
+          if (nome === 'skinIndex' || nome === 'skinWeight') continue
+          for (let k = 0; k < velho.itemSize; k++) novo.setComponent(v, k, pa * velho.getComponent(a, k) + pb * velho.getComponent(b, k) + pc * velho.getComponent(c, k))
+        }
+        const y = pa * posicoes.getY(a) + pb * posicoes.getY(b) + pc * posicoes.getY(c)
+        const w = THREE.MathUtils.clamp((y - 0.31) / (0.61 - 0.31), 0, 1)
+        for (const { nome, novo } of atributos) {
+          if (nome === 'skinIndex') novo.setXYZW(v, quadril, peito, 0, 0)
+          if (nome === 'skinWeight') novo.setXYZW(v, 1 - w, w, 0, 0)
+        }
+      }
+    }
+    // os triângulos pequenos, na mesma volta do grande (a, b, c)
+    for (let i = 0; i < L; i++) {
+      for (let j = 0; j < L - i; j++) {
+        ficam.push(id(i, j), id(i + 1, j), id(i, j + 1))
+        if (j < L - i - 1) ficam.push(id(i + 1, j), id(i + 1, j + 1), id(i, j + 1))
+      }
+    }
+    proximo += porTriangulo
+  }
+  const normais = nova.attributes.normal
+  if (normais) for (let i = antes; i < total; i++) {
+    const n = new THREE.Vector3().fromBufferAttribute(normais, i).normalize()
+    normais.setXYZ(i, n.x, n.y, n.z)
+  }
   nova.setIndex(ficam)
+  nova.computeBoundingSphere()
   malha.geometry = nova
 }
 
@@ -1346,6 +1399,75 @@ function matrizDaParte(parte: Parte): THREE.Matrix4 {
   return new THREE.Matrix4().compose(new THREE.Vector3(...parte.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(ex, ey, ez))
 }
 
+/** O passo, na altura, dos triângulos de uma parte presa no `TRONCO`: com o peso misturado, cada vértice se curva com o
+ * peito, mas um triângulo alto fica reto entre os cantos (uma corda) e passa pelo lado do tronco refeito
+ * (`refazerOLadoDoTronco`), que se curva. Com 3 cm, a corda que sobra fica abaixo de meio milímetro no andar. */
+const PASSO_NO_TRONCO = 0.03
+/** O máximo de partes em que um lado de um triângulo é dividido. */
+const DIVISOES_NA_ALTURA = 10
+
+/** Divide em L × L cada triângulo mais alto que o `passo` (L pela altura dele); os baixos ficam como estão. A beira entre
+ * dois triângulos divididos de jeitos diferentes fica com pontos diferentes dos dois lados, mas todos na mesma curva da
+ * pele, então a fresta é do tamanho da corda de um passo. Os atributos vão pelo meio (as normais, normalizadas). Sai sem
+ * índice, como as partes ficam pra serem juntadas. */
+function dividirNaAltura(geo: THREE.BufferGeometry, passo: number): THREE.BufferGeometry {
+  const posicoes = geo.attributes.position
+  const lista = geo.index?.array
+  const quantos = lista ? lista.length : posicoes.count
+  const indice = (k: number) => (lista ? lista[k] : k)
+  const divisoes = new Uint8Array(quantos / 3)
+  let total = 0
+  for (let t = 0; t < divisoes.length; t++) {
+    const [ya, yb, yc] = [posicoes.getY(indice(t * 3)), posicoes.getY(indice(t * 3 + 1)), posicoes.getY(indice(t * 3 + 2))]
+    const alto = Math.max(ya, yb, yc) - Math.min(ya, yb, yc)
+    divisoes[t] = Math.min(DIVISOES_NA_ALTURA, Math.max(1, Math.ceil(alto / passo - 1e-6)))
+    total += divisoes[t] * divisoes[t]
+  }
+  if (total === divisoes.length) return geo
+  const atributos = Object.entries(geo.attributes).map(([nome, velho]) => ({
+    normal: nome === 'normal',
+    velho,
+    tamanho: velho.itemSize,
+    valores: new Float32Array(total * 3 * velho.itemSize),
+  }))
+  let v = 0
+  const vertice = (a: number, b: number, c: number, pa: number, pb: number, pc: number) => {
+    for (const { normal, velho, tamanho, valores } of atributos) {
+      let comprimento = 0
+      for (let k = 0; k < tamanho; k++) {
+        const x = pa * velho.getComponent(a, k) + pb * velho.getComponent(b, k) + pc * velho.getComponent(c, k)
+        valores[v * tamanho + k] = x
+        comprimento += x * x
+      }
+      if (normal && comprimento > 0) for (let k = 0; k < tamanho; k++) valores[v * tamanho + k] /= Math.sqrt(comprimento)
+    }
+    v++
+  }
+  for (let t = 0; t < divisoes.length; t++) {
+    const [a, b, c] = [indice(t * 3), indice(t * 3 + 1), indice(t * 3 + 2)]
+    const L = divisoes[t]
+    const canto = (i: number, j: number) => vertice(a, b, c, 1 - (i + j) / L, i / L, j / L)
+    for (let i = 0; i < L; i++) {
+      for (let j = 0; j < L - i; j++) {
+        canto(i, j)
+        canto(i + 1, j)
+        canto(i, j + 1)
+        if (j < L - i - 1) {
+          canto(i + 1, j)
+          canto(i + 1, j + 1)
+          canto(i, j + 1)
+        }
+      }
+    }
+  }
+  const nova = new THREE.BufferGeometry()
+  for (const [nome, velho] of Object.entries(geo.attributes)) {
+    const { valores } = atributos.find((x) => x.velho === velho)!
+    nova.setAttribute(nome, new THREE.BufferAttribute(valores, velho.itemSize))
+  }
+  return nova
+}
+
 /** Geometria da parte no espaço do modelo, com os ossos que cada vértice segue. */
 function geometriaComOssos(parte: Parte, indiceDoOsso: (nome: string) => number): THREE.BufferGeometry | null {
   // os ossos da parte, procurados uma vez (e não a cada vértice)
@@ -1354,9 +1476,11 @@ function geometriaComOssos(parte: Parte, indiceDoOsso: (nome: string) => number)
   const b = typeof osso === 'string' ? -1 : indiceDoOsso(osso.alto)
   if (a < 0 || (typeof osso !== 'string' && b < 0)) return null
   // a cópia simples (ver `forma`): o `clone` de uma forma do three.js montaria uma forma padrão antes
-  const geo = new THREE.BufferGeometry().copy(parte.geo)
+  let geo = new THREE.BufferGeometry().copy(parte.geo)
   geo.applyMatrix4(matrizDaParte(parte))
   geo.deleteAttribute('uv')
+  // no tronco, os triângulos altos divididos, pra se curvarem com o peito (`PASSO_NO_TRONCO`)
+  if (typeof osso !== 'string' && osso.baixo === 'Hips' && osso.alto === 'Spine2') geo = dividirNaAltura(geo, PASSO_NO_TRONCO)
   const posicoes = geo.attributes.position
   const indices = new Uint16Array(posicoes.count * 4)
   const pesos = new Float32Array(posicoes.count * 4)
@@ -1640,7 +1764,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   }
 
   if (regras.length) for (const malha of malhas) esconderNaMalha(malha, regras)
-  if (ESCONDEM_O_TRONCO.has(escolha('peito') ?? '')) for (const malha of malhas) esconderOLadoDoTronco(malha)
+  if (comCouraca) for (const malha of malhas) refazerOLadoDoTronco(malha)
 
   // a capa: a gola e os broches ficam duros no peito; o pano segue os ossos da capa (a pele dele vem pronta)
   const daCapa = capa && ossoDaCapa ? malhasDaCapa(capa, comCouraca, ossoDaCapa) : null

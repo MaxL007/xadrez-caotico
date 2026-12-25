@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { fio, LADOS, lerp, naSuperficie, noLugar, placa, raioDoTronco, TRONCO, v3, VOLTA, type Osso, type Papel, type PedacoDaArmadura } from './armaduraDoTirano'
+import { fio, LADOS, lerp, naSuperficie, noLugar, placa, raioDoTronco, TRONCO, tubo, v3, VOLTA, type Osso, type Papel, type PedacoDaArmadura } from './armaduraDoTirano'
 import { faca, foraDoTronco } from './armaduraDoAssassino'
 import {
   aoLongoDeU,
@@ -618,7 +618,8 @@ export function coleteDoGatuno(tipo?: string): PedacoDaArmadura[] {
             .addScaledVector(f, 0.0013 * Math.sin(giro) + 0.0008 * Math.sin(t * 40 + desvio * 300)),
         )
       }
-      pedacos.push(noPeito(fio(pontos, 0.00185, true), 'palha'))
+      // fino e comprido: 5 lados e uns 8 passos por volta da torção bastam (com os 660 do `fio`, eram 47 mil triângulos)
+      pedacos.push(noPeito(tubo(pontos, () => 0.00185, { lados: 5, passos: 330, fechado: true }), 'palha'))
     }
   }
   for (const t of [0.12, 0.3, 0.52, 0.86]) {
@@ -664,8 +665,7 @@ export function coleteDoGatuno(tipo?: string): PedacoDaArmadura[] {
     }
   }
 
-  // as fraldas da camisa embaixo do cinto, com a barra desfiada, uma por cima da outra nas beiras: o colete, o cinto e
-  // elas cobrem o tronco inteiro, e o lado do tronco do modelo sai debaixo (ESCONDEM_O_TRONCO, em equipamentos.ts)
+  // as fraldas da camisa embaixo do cinto, com a barra desfiada, uma por cima da outra nas beiras
   const cavalo = tipo === 'n'
   const r0 = raioDoTronco(0.39) + 0.017
   for (const [a0, meia, baixo, abre] of [
