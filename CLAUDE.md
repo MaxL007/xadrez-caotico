@@ -1199,7 +1199,10 @@ momentos com a análise.
     olha pro céu, tremendo.
   - O céu abre: a coluna de luz dourada desce, a roda de luz gira no alto e a palma gigante se forma dentro dela (dourada,
     com a borda acesa, `materiaisDaPalma`), com uns 4,7 de comprido e 3,9 de largo (em casas), descendo até o "ma" (3,2 de altura). Quem atacou reaparece
-    no ar atrás do pulso, a palma estendida pra baixo e a outra mão em pé no peito; os dois tremendo em dois.
+    no ar atrás do pulso, a palma estendida pra baixo e a outra mão em pé no peito; os dois tremendo em dois. A câmera da
+    luta olha de lado e de baixo (20° a 46°), e as nuvens do lado dela ficariam na frente da palma: as que tampam a palma
+    parada no "ma", vistas da câmera (`tampaAPalma`, com a câmera passada por `atualizarPalmas`), se abrem de vez
+    (encolhem até sumir) quando o céu abre, e não voltam.
   - A descida: a palma e quem ataca caem juntos, acelerando, com o vento; a palma esmaga a peça contra o tabuleiro (o
     golpe que decide: `impactoDeAnime`, os anéis, a onda, a poeira em volta da mão, as rachaduras e o tremor). Quem
     atacou pousa agachado atrás do pulso, com a palma no chão (o cavaleiro estende a mão pra frente).
@@ -1218,9 +1221,9 @@ momentos com a análise.
     `palma:desce`, `palma:esmaga`, `palma:desfaz` e `palma:fecha`. O símbolo é nosso (`emblemas.ts`): a palma dourada em
     pé, dentro do anel de aço com os raios.
   - Conferido fora do navegador, com os modelos de verdade e quadros desenhados: o peão no meio, a captura no canto e na
-    beira, o rei e o cavalo de lança (a mão esquerda); a marca dentro do tabuleiro, a peça achatada no fundo, as outras de
-    volta nas casas, nada sobrando na cena. `testar-armas` confere os sons na ordem (o peão e o cavalo). Fotos:
-    `SO=palma node testes/fotos-armas.mjs`. Na tela, ainda não.
+    beira, o rei e o cavalo de lança (a mão esquerda), vistos da câmera da luta (em perspectiva, de lado); a marca dentro
+    do tabuleiro, a peça achatada no fundo, as outras de volta nas casas, nada sobrando na cena. `testar-armas` confere
+    os sons na ordem (o peão e o cavalo). Fotos: `SO=palma node testes/fotos-armas.mjs`. Na tela, ainda não.
 - Nas outras habilidades a vítima também reage: no Puxão, vê a rainha carregando, vira pra ela e se inclina pra trás com
   os braços na frente; puxada, resiste inclinada pra trás e arrastando os pés, se debatendo, até ser arrancada do chão
   (`ARRASTA_ATE`, `ARRANCA_ATE`). No Retalhamento, recua e cambaleia a cada corte, um pra cada lado (`sacudir`).

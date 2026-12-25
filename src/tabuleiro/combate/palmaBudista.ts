@@ -1048,11 +1048,34 @@ function fundoEm(c: Palma, x: number, z: number, t: number): number {
   return fundoDaMarca(u, v) * cedeu * aberta
 }
 
-function moverCeu(c: Palma, t: number, agora: number) {
+/** O quanto a palma (no alto, a meia largura dela) fica no caminho da câmera: as nuvens do lado de cá, vistas de lado e
+ * de baixo (a câmera da luta olha de 20° a 46°), ficariam na frente dela. */
+const RAIO_DA_PALMA = 3.3
+
+/** O quanto a nuvem (no mundo, do tamanho `raio`) tampa a palma vista da câmera: 0 longe dela, 1 bem na frente. */
+function tampaAPalma(nuvem: THREE.Vector3, raio: number, palma: THREE.Vector3, camera: THREE.Vector3): number {
+  const praNuvem = nuvem.clone().sub(camera)
+  const praPalma = palma.clone().sub(camera)
+  const ate = praNuvem.length()
+  const atePalma = praPalma.length()
+  // atrás da palma (a mão é larga: a beira de cá fica bem mais perto que o meio), ou a câmera dentro dela: não tampa
+  if (ate >= atePalma + RAIO_DA_PALMA || ate < 1e-3) return 0
+  const angulo = praNuvem.angleTo(praPalma)
+  const daPalma = Math.atan(RAIO_DA_PALMA / atePalma)
+  const daNuvem = Math.atan(raio / ate)
+  return suave(Math.min(1, Math.max(0, (daPalma + daNuvem - angulo) / (1.4 * daNuvem))))
+}
+
+function moverCeu(c: Palma, t: number, agora: number, camera?: THREE.Vector3) {
   const mat = materiaisDaPalma()
   const junta = fracao(t, NUVENS_DE, NUVENS_ATE)
   const abre = sobe(t, ABRE_DE, ABRE_ATE)
   const some = sobe(t, NUVENS_SOME_DE, NUVENS_SOME_ATE)
+  // com o céu abrindo, as nuvens entre a câmera e a palma parada no "ma" se abrem de vez (encolhem até sumir) e não
+  // voltam: na descida e no chão, a palma fica mais baixa que elas
+  const abreDeVez = camera ? sobe(t, ABRE_DE, PALMA_DE + 200) : 0
+  const palma = c.lugar.meio.clone().setY(c.chao + ALTURA_DO_MA + 0.25)
+  const noMundo = new THREE.Vector3()
   mat.nuvem.opacity = Math.min(1, junta * 1.8) * (1 - some) * 0.95
   mat.nuvem.emissiveIntensity = 0.1 + 0.75 * abre * (1 - some)
   for (const n of c.nuvens) {
@@ -1063,8 +1086,9 @@ function moverCeu(c: Palma, t: number, agora: number) {
     const distancia = n.distancia + abre * (2.3 + 0.3 * acaso(n.fase)) + some * 0.8
     const angulo = n.angulo + agora / 9000
     n.malha.position.set(Math.cos(angulo) * distancia, n.altura + some * 0.6, Math.sin(angulo) * distancia)
-    n.malha.scale.set(tamanho, tamanho * 0.62, tamanho)
-    n.malha.visible = tamanho > 1e-3
+    const sai = abreDeVez > 0 && camera ? abreDeVez * tampaAPalma(noMundo.copy(n.malha.position).add(c.ceu.position), tamanho, palma, camera) : 0
+    n.malha.scale.set(tamanho * (1 - sai), tamanho * 0.62 * (1 - sai), tamanho * (1 - sai))
+    n.malha.visible = n.malha.scale.x > 1e-3
   }
   // a coluna de luz desce do vão das nuvens (cresce de cima pra baixo), tremula e, depois do golpe, apaga
   const desce = sobe(t, ABRE_DE + 150, ABRE_ATE + 200)
@@ -1224,7 +1248,9 @@ export function desfazerPosesDasPalmas() {
 }
 
 /** Depois dos clipes, a cada quadro. */
-export function atualizarPalmas(agora: number) {
+/** `camera`: as nuvens na frente da palma se abrem de vez. */
+export function atualizarPalmas(agora: number, camera?: THREE.Camera) {
+  const deOnde = camera?.getWorldPosition(new THREE.Vector3())
   for (const c of [...palmas]) {
     if (!c.continua() || !c.atacante.parent) {
       c.atacante.visible = true
@@ -1257,7 +1283,7 @@ export function atualizarPalmas(agora: number) {
     c.atacante.updateWorldMatrix(true, true)
     posarQuemAtaca(c, t, agora)
     posarVitima(c, t, agora)
-    moverCeu(c, t, agora)
+    moverCeu(c, t, agora, deOnde)
     moverMao(c, t, agora)
     moverMarca(c, t)
     moverOutras(c, t)

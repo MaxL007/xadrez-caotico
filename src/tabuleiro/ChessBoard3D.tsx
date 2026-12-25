@@ -1985,7 +1985,7 @@ export function ChessBoard3D() {
       // a câmera diz que parte da muralha do Coliseu esmaece (a que fica na frente da luta)
       atualizarColiseus(agoraDoCorpo, camera)
       atualizarAses(agoraDoCorpo)
-      atualizarPalmas(agoraDoCorpo)
+      atualizarPalmas(agoraDoCorpo, camera)
       atualizarNocautes(agoraDoCorpo)
       atualizarIaidos(agoraDoCorpo)
       atualizarCeifadoras(agoraDoCorpo)
