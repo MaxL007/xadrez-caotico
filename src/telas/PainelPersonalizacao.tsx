@@ -55,6 +55,8 @@ function ossoDaParte(peca: Peca, parte: string): string {
 
 type MontarExpositor = (tipo: string, parte: string, opcao: string, cor?: CorDaVitrine) => THREE.Object3D | null
 type MontarVitrine = (tipo: string, escolhas: Record<string, string>, cor?: CorDaVitrine) => VitrineDaPeca | null
+/** Quantas peças vestidas a vitrine guarda pra voltar a elas sem montar de novo. */
+const VITRINES_GUARDADAS = 4
 
 // a arma de cada peça se chama só "Arma" (pedido do usuário, 1/12: com o livro no bispo, "Cajado" não batia)
 const rotuloDaParte = (t: Traduzir, _peca: Peca, parte: string) => t(`personalizacao.parte.${parte}` as ChaveTexto)
@@ -392,17 +394,28 @@ function Vitrine({ t, peca, escolhas, selecionada, onSelecionar, montarVitrine, 
     cenaRef.current?.reenquadrar()
   }, [dePerto])
 
-  // troca a peça quando muda a escolha; enquanto os modelos não chegam, tenta de novo
+  // troca a peça quando muda a escolha; enquanto os modelos não chegam, tenta de novo. As últimas peças vestidas ficam
+  // guardadas (`VITRINES_GUARDADAS`): fechar a coleção (ou desfazer uma troca) volta na hora, sem montar de novo (pedido
+  // do usuário, 25/12: travava ao abrir e ao fechar a coleção)
   const assinatura = JSON.stringify(escolhas)
+  const vitrinesRef = useRef({ de: montarVitrine, guardadas: new Map<string, VitrineDaPeca>() })
   useEffect(() => {
     let tentativa = 0
     function montar() {
       const vestido = JSON.parse(assinatura) as Record<string, string>
-      const vitrine = montarVitrine(peca, vestido, cor)
+      // as guardadas são de quem as montou: outro montador (os modelos chegaram) começa do zero
+      if (vitrinesRef.current.de !== montarVitrine) vitrinesRef.current = { de: montarVitrine, guardadas: new Map() }
+      const { guardadas } = vitrinesRef.current
+      const chave = `${peca}|${cor}|${assinatura}`
+      let vitrine = guardadas.get(chave) ?? null
+      if (vitrine) guardadas.delete(chave)
+      else vitrine = montarVitrine(peca, vestido, cor)
       if (!vitrine) {
         tentativa = window.setTimeout(montar, 400)
         return
       }
+      guardadas.set(chave, vitrine)
+      for (const velha of guardadas.keys()) if (guardadas.size > VITRINES_GUARDADAS) guardadas.delete(velha)
       const equipamentos = partesDaPeca(peca).map((parte) => {
         const escolha = vestido[parte.parte] ?? parte.opcoes[0]
         return temAlgoVestido(parte, escolha) ? montarExpositor(peca, parte.parte, escolha, cor) : null

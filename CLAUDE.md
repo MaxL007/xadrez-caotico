@@ -1803,6 +1803,31 @@ momentos com a análise.
   (`giroDaCaixa`, `noSuporte(…, noEixo)`; bug visto pelo usuário, 1/12). Na Loja, o equipamento girado com o dedo volta
   a girar sozinho 3 s depois de solto, de onde ficou e começando devagar (pedido do usuário, 1/12), e o "Voltar para a
   Loja" é um botão dourado cheio, com a seta.
+- A Loja não trava ao abrir e fechar (pedido do usuário, 25/12: abrir uma coleção ou um item, e voltar, dava uma travada).
+  O palco (`usePalco`) refazia todos os itens a cada mudança da lista: as treze peças vestidas das coleções (uns 250 ms
+  cada) e os expositores, uns 3 s de tela parada. Agora ele guarda o que montou (`montados`, pela chave do item com a cor
+  e as escolhas da peça, `chaveDe`) e só monta o que entrou ou mudou; o que sai da lista é descartado. A montagem vai aos
+  poucos, no laço do desenho (`montarAosPoucos`, até `MONTAR_POR_QUADRO_MS` por quadro e ao menos um): primeiro o que
+  está à vista, depois o que fica a uma tela dele; o mais longe espera a rolagem. O que mudou continua à vista até o novo
+  ficar pronto.
+  - Cada peça gira sozinha com o dedo (pedido do usuário, 25/12: girar a peça sem girar o conjunto todo): o giro é por
+    item (`girosRef`), e o automático, um só pra todos (`giroSozinhoRef`). No cartão, o arraste de lado (8 px, mais de
+    lado que de pé, `giroComODedo(item, true)`) gira só aquela peça e não abre o item; o de pé rola a lista
+    (`touch-pan-y`), e o toque abre. Na peça grande (a coleção aberta e o item aberto), qualquer arraste gira. Solta, ela
+    volta a girar sozinha 3 s depois, de onde ficou, emendando no giro de todos aos poucos (`desvio`, `embalo`).
+  - As partes de armadura são montadas uma vez (`umaVez`, em equipamentos.ts, em volta de `CABECA`, `OMBROS`, `MAOS`,
+    `PEITO`, `CALCA` e `BOTAS`): a mesma parte, na mesma peça (`montar(tipo)`, só pra quem recebe a peça), devolve as
+    mesmas geometrias, que ninguém altera (`geometriaComOssos` copia antes de mexer, e o descarte das peças só leva os
+    materiais). Guarda até `VERTICES_GUARDADOS` (1,5 milhão), soltando a usada há mais tempo. Vestir a peça inteira de
+    Valquíria caiu de uns 300 ms (a primeira vez) pra uns 135 (a capa, refeita a cada vez, é uns 40 deles).
+  - A Personalização guarda as quatro últimas vitrines (`VITRINES_GUARDADAS`, pela peça, a cor e o que ela veste): abrir
+    e fechar uma coleção, ou voltar pro que estava, não monta a peça de novo.
+  - Conferido fora do navegador: o painel de verdade empacotado com o esbuild-wasm, com um WebGL falso e montagens de
+    mentira cronometradas, no happy-dom. Abrir a Loja não monta nada de uma vez (um por quadro); abrir uma coleção monta
+    só os sete expositores dela; fechar e abrir de novo, nada; abrir um item, só a peça vestida; voltar, nada. Longe da
+    tela, só as coleções à vista. O arraste de lado gira só aquela peça e não abre; o de pé não gira; o toque abre. E as
+    seis peças com a Valquíria, montadas com as partes guardadas, cada uma com o elmo aberto no chapéu dela. Na tela,
+    ainda não.
 - A prévia da Loja ("Ver em ação", pedido do usuário pra dar vontade de comprar): cada arma e habilidade tem o botão, no
   cartão e no item aberto. O menu some (fica montado, escondido, pra Loja voltar no item), o tabuleiro da tela inicial
   carrega uma posição pronta pra peça do item (`tabuleiro/fluxo/previaDaLoja.ts`, `CENAS`), veste a peça de quem joga com

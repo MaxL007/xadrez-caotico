@@ -143,6 +143,42 @@ const ladoDaParte = (parte: Parte) => parte.lado ?? (parte.pos[0] >= 0 ? 1 : -1)
 /** Os pedaços das armaduras feitas já no lugar (armaduraDoTirano.ts, armaduraDoMedico.ts). */
 const daArmadura = (pedacos: PedacoDaArmadura[]): Parte[] => pedacos.map((pedaco) => ({ ...pedaco, pos: [0, 0, 0] }))
 
+/** As partes de cada armadura, geradas uma vez por peça e guardadas (pedido do usuário, 25/12: a Loja e a
+ * Personalização travavam gerando de novo as mesmas armaduras a cada vista; só gerar uma coleção inteira leva uns
+ * 180 ms no celular, e a Personalização gerava duas vezes, a peça e os quadrados). Quem usa não muda o que está
+ * guardado: `geometriaComOssos` copia a geometria antes de mexer, e os expositores (`equipamentoSozinho`,
+ * `pecasDoEquipamento`) só a desenham. A que não depende da peça (sem parâmetro) fica uma vez só. Passando do teto de
+ * vértices (`VERTICES_GUARDADOS`, uns 36 MB), saem as usadas há mais tempo. */
+const VERTICES_GUARDADOS = 1_500_000
+const partesProntas = new Map<string, { partes: Parte[]; vertices: number }>()
+let verticesGuardados = 0
+function umaVez<T extends Record<string, (tipo?: string) => Parte[]>>(parte: string, catalogo: T): T {
+  const guardado: Record<string, (tipo?: string) => Parte[]> = {}
+  for (const [opcao, montar] of Object.entries(catalogo)) {
+    guardado[opcao] = (tipo) => {
+      const chave = `${parte}:${opcao}:${montar.length > 0 ? (tipo ?? '') : ''}`
+      const pronta = partesProntas.get(chave)
+      if (pronta) {
+        // a usada agora vai pro fim da fila (as do começo são as que saem)
+        partesProntas.delete(chave)
+        partesProntas.set(chave, pronta)
+        return pronta.partes
+      }
+      const partes = montar(tipo)
+      const vertices = partes.reduce((soma, p) => soma + p.geo.attributes.position.count, 0)
+      partesProntas.set(chave, { partes, vertices })
+      verticesGuardados += vertices
+      for (const [velha, guardada] of partesProntas) {
+        if (verticesGuardados <= VERTICES_GUARDADOS || velha === chave) break
+        partesProntas.delete(velha)
+        verticesGuardados -= guardada.vertices
+      }
+      return partes
+    }
+  }
+  return guardado as T
+}
+
 type Lado = 'Left' | 'Right'
 /** O braço e a perna esquerdos ficam em +X. */
 const LADOS: [1 | -1, Lado][] = [
@@ -522,7 +558,7 @@ function capaceteDaLua(tipo?: string): Parte[] {
 }
 
 /** Os equipamentos da cabeça. Recebem a peça: o chapéu de palha abre a boca no tamanho do chapéu de cada uma. */
-const CABECA: Record<string, (tipo?: string) => Parte[]> = {
+const CABECA: Record<string, (tipo?: string) => Parte[]> = umaVez('cabeca', {
   elmo,
   palha: chapeuDePalha,
   serpente: mascaraDaSerpente,
@@ -539,10 +575,10 @@ const CABECA: Record<string, (tipo?: string) => Parte[]> = {
   paladino: (tipo) => daArmadura(elmoDoPaladino(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
   gatuno: (tipo) => daArmadura(toucaDoGatuno(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
   valquiria: (tipo) => daArmadura(elmoDaValquiria(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
-}
+})
 
 // --- ombros: trocam as ombreiras redondas do modelo -----------------------------------------------
-const OMBROS: Record<string, () => Parte[]> = {
+const OMBROS: Record<string, () => Parte[]> = umaVez('ombros', {
   placas: () =>
     porLado((s, lado) => [
       { geo: caixa(0.118, 0.028, 0.112), papel: 'armadura', osso: `${lado}Arm`, pos: [s * 0.115, 0.607, 0], rot: [0, 0, -s * 0.32] },
@@ -568,7 +604,7 @@ const OMBROS: Record<string, () => Parte[]> = {
   paladino: () => daArmadura(ombreirasDoPaladino()),
   gatuno: () => daArmadura(ombreirasDoGatuno()),
   valquiria: () => daArmadura(ombreirasDaValquiria()),
-}
+})
 
 // --- mãos: o modelo não tem mão, o antebraço termina no punho ---------------------------------------
 function manoplas(): Parte[] {
@@ -579,7 +615,7 @@ function manoplas(): Parte[] {
   ])
 }
 
-const MAOS: Record<string, () => Parte[]> = {
+const MAOS: Record<string, () => Parte[]> = umaVez('maos', {
   manoplas,
   garras: () => [
     ...manoplas(),
@@ -600,7 +636,7 @@ const MAOS: Record<string, () => Parte[]> = {
   paladino: () => daArmadura(manoplasDoPaladino()),
   gatuno: () => daArmadura(luvasDoGatuno()),
   valquiria: () => daArmadura(bracaisDaValquiria()),
-}
+})
 /** As que deixam a mão de sempre por baixo, com os dedos à vista. */
 const DEIXAM_A_MAO = new Set(['tirano', 'samurai', 'viking', 'farao', 'steampunk', 'pirata', 'assassino', 'templario', 'paladino', 'gatuno', 'valquiria'])
 
@@ -641,7 +677,7 @@ function couraca(): Parte[] {
   ]
 }
 
-const PEITO: Record<string, (tipo?: string) => Parte[]> = {
+const PEITO: Record<string, (tipo?: string) => Parte[]> = umaVez('peito', {
   brasao: () => [
     ...couraca(),
     { geo: caixa(0.088, 0.092, 0.016, 0.008), papel: 'detalhe', osso: TRONCO, pos: [0, 0.522, 0.11], rot: [0.11, 0, 0] },
@@ -659,12 +695,12 @@ const PEITO: Record<string, (tipo?: string) => Parte[]> = {
   paladino: (tipo) => daArmadura(couracaDoPaladino(tipo)),
   gatuno: (tipo) => daArmadura(coleteDoGatuno(tipo)),
   valquiria: (tipo) => daArmadura(couracaDaValquiria(tipo)),
-}
+})
 /** Os peitos de placa: a tira das costas, a bandoleira e a capa passam por fora deles. */
 const COURACAS = new Set(['brasao', 'tirano', 'peste', 'samurai', 'viking', 'farao', 'steampunk', 'pirata', 'assassino', 'templario', 'paladino', 'gatuno', 'valquiria'])
 
 // --- calça ----------------------------------------------------------------------------------------
-const CALCA: Record<string, () => Parte[]> = {
+const CALCA: Record<string, () => Parte[]> = umaVez('calca', {
   grevas: () =>
     porLado((s, lado) => [
       { geo: caixa(0.076, 0.13, 0.035, 0.01), papel: 'armadura', osso: `${lado}Leg`, pos: [s * 0.09, 0.092, 0.045] },
@@ -683,7 +719,7 @@ const CALCA: Record<string, () => Parte[]> = {
   paladino: () => daArmadura(calcaDoPaladino()),
   gatuno: () => daArmadura(calcaDoGatuno()),
   valquiria: () => daArmadura(calcaDaValquiria()),
-}
+})
 
 // --- botas: o pé do modelo é o fim da perna, que segue o osso da perna -------------------------------
 function ferro(): Parte[] {
@@ -694,7 +730,7 @@ function ferro(): Parte[] {
   ])
 }
 
-const BOTAS: Record<string, () => Parte[]> = {
+const BOTAS: Record<string, () => Parte[]> = umaVez('botas', {
   ferro,
   tirano: () => daArmadura(botasDoTirano()),
   peste: () => daArmadura(botasDoMedico()),
@@ -708,7 +744,7 @@ const BOTAS: Record<string, () => Parte[]> = {
   paladino: () => daArmadura(botasDoPaladino()),
   gatuno: () => daArmadura(botasDoGatuno()),
   valquiria: () => daArmadura(botasDaValquiria()),
-}
+})
 
 // --- cajados do bispo, da rainha e do rei -----------------------------------------------------------
 // Ficam na mão como os do modelo: ao longo do braço aberto, com o enfeite do lado do corpo, que fica em
