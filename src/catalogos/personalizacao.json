@@ -20,7 +20,9 @@
       "viking",
       "farao",
       "steampunk",
-      "pirata"
+      "pirata",
+      "templario",
+      "assassino"
     ],
     "ombros": [
       "padrao",
@@ -32,7 +34,9 @@
       "viking",
       "farao",
       "steampunk",
-      "pirata"
+      "pirata",
+      "templario",
+      "assassino"
     ],
     "maos": [
       "padrao",
@@ -43,7 +47,9 @@
       "viking",
       "farao",
       "steampunk",
-      "pirata"
+      "pirata",
+      "templario",
+      "assassino"
     ],
     "peito": [
       "padrao",
@@ -54,13 +60,17 @@
       "viking",
       "farao",
       "steampunk",
-      "pirata"
+      "pirata",
+      "templario",
+      "assassino"
     ],
     "capa": [
       "padrao",
       "manto",
       "rasgada",
-      "real"
+      "real",
+      "templario",
+      "assassino"
     ],
     "calca": [
       "padrao",
@@ -71,7 +81,9 @@
       "viking",
       "farao",
       "steampunk",
-      "pirata"
+      "pirata",
+      "templario",
+      "assassino"
     ],
     "botas": [
       "padrao",
@@ -82,7 +94,9 @@
       "viking",
       "farao",
       "steampunk",
-      "pirata"
+      "pirata",
+      "templario",
+      "assassino"
     ]
   },
   "armas": {
@@ -188,6 +202,8 @@
     "cabeca:farao": 45,
     "cabeca:steampunk": 50,
     "cabeca:pirata": 35,
+    "cabeca:templario": 45,
+    "cabeca:assassino": 45,
     "ombros:placas": 80,
     "ombros:espinhos": 110,
     "ombros:tirano": 20,
@@ -197,6 +213,8 @@
     "ombros:farao": 30,
     "ombros:steampunk": 25,
     "ombros:pirata": 20,
+    "ombros:templario": 30,
+    "ombros:assassino": 25,
     "maos:manoplas": 50,
     "maos:garras": 100,
     "maos:tirano": 15,
@@ -205,6 +223,8 @@
     "maos:farao": 20,
     "maos:steampunk": 20,
     "maos:pirata": 15,
+    "maos:templario": 20,
+    "maos:assassino": 25,
     "peito:brasao": 170,
     "peito:tirano": 40,
     "peito:peste": 60,
@@ -213,9 +233,13 @@
     "peito:farao": 55,
     "peito:steampunk": 60,
     "peito:pirata": 45,
+    "peito:templario": 60,
+    "peito:assassino": 55,
     "capa:manto": 70,
     "capa:rasgada": 90,
     "capa:real": 150,
+    "capa:templario": 80,
+    "capa:assassino": 90,
     "calca:grevas": 130,
     "calca:tirano": 30,
     "calca:peste": 30,
@@ -224,6 +248,8 @@
     "calca:farao": 30,
     "calca:steampunk": 30,
     "calca:pirata": 25,
+    "calca:templario": 30,
+    "calca:assassino": 25,
     "botas:ferro": 110,
     "botas:tirano": 20,
     "botas:peste": 20,
@@ -231,7 +257,9 @@
     "botas:viking": 20,
     "botas:farao": 20,
     "botas:steampunk": 30,
-    "botas:pirata": 25
+    "botas:pirata": 25,
+    "botas:templario": 25,
+    "botas:assassino": 20
   },
   "colecoes": {
     "tirano": {
@@ -296,6 +324,24 @@
       "peito": "pirata",
       "calca": "pirata",
       "botas": "pirata"
+    },
+    "templario": {
+      "cabeca": "templario",
+      "ombros": "templario",
+      "maos": "templario",
+      "peito": "templario",
+      "capa": "templario",
+      "calca": "templario",
+      "botas": "templario"
+    },
+    "assassino": {
+      "cabeca": "assassino",
+      "ombros": "assassino",
+      "maos": "assassino",
+      "peito": "assassino",
+      "capa": "assassino",
+      "calca": "assassino",
+      "botas": "assassino"
     }
   },
   "habilidadesDeTodas": {

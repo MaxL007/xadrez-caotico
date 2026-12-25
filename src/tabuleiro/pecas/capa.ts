@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import type { Capa as PerfilNasCostas, Talabarte } from './suporteNasCostas'
 
+const lerp = THREE.MathUtils.lerp
+
 // A capa (pedido do usuário, 19/12: "Faça com que a capa seja uma parte equipável, e que ela se mova de acordo com a
 // peça"). A da rainha e a do rei vinham no modelo como uma placa dura nas costas (a malha do detalhe, presa ao quadril
 // e ao peito), e o cavaleiro tinha uma tira menor. Agora a capa é uma parte da personalização, de qualquer peça, e é
@@ -18,7 +20,7 @@ import type { Capa as PerfilNasCostas, Talabarte } from './suporteNasCostas'
 // montada, presa ao peito.
 
 /** Os papéis de material que a capa usa (os de MateriaisDaPeca). */
-export type PapelDaCapa = 'detalhe' | 'coroa' | 'palha' | 'armadura' | 'brilho'
+export type PapelDaCapa = 'detalhe' | 'coroa' | 'palha' | 'armadura' | 'brilho' | 'vidro'
 
 export interface ModeloDaCapa {
   /** A meia largura nos ombros e na barra. */
@@ -35,6 +37,18 @@ export interface ModeloDaCapa {
   gola?: boolean
   /** Os broches nos cantos de cima. */
   broches?: PapelDaCapa
+  /** O papel do pano por fora (sem dizer, o detalhe) e o do forro, por dentro (sem dizer, o do pano). */
+  pano?: PapelDaCapa
+  forro?: PapelDaCapa
+  /** A barra em ponta: o meio desce até o fim, e os lados ficam o tanto dado mais curtos (em v). */
+  ponta?: number
+  /** As pregas do pano pendurado: o fundo delas na barra (somem no alto, onde o pano fica preso). */
+  pregas?: number
+  /** O cordão entre os broches, na frente do pescoço (fica duro, no peito). */
+  cordao?: PapelDaCapa
+  /** O emblema bordado nas costas, que dobra com o pano: a cruz larga (pátea), com o meio a `v` e o braço de
+   * `tamanho`. */
+  emblema?: { papel: PapelDaCapa; v: number; tamanho: number }
 }
 
 /** As capas da Loja. Os nomes são nossos. */
@@ -42,6 +56,11 @@ const CAPAS: Record<string, ModeloDaCapa> = {
   manto: { largura: [0.088, 0.125], barra: 0.07, abre: 0.02, broches: 'coroa' },
   rasgada: { largura: [0.085, 0.112], barra: 0.17, abre: 0.015, rasgada: true, broches: 'armadura' },
   real: { largura: [0.1, 0.15], barra: 0.025, abre: 0.03, debrum: 'coroa', gola: true, broches: 'coroa' },
+  // o manto do Templário (25/12): comprido, com o forro de couro, as pregas, o cordão dourado e a cruz bordada nas costas
+  templario: { largura: [0.098, 0.142], barra: 0.05, abre: 0.025, forro: 'palha', pregas: 0.0055, broches: 'coroa', cordao: 'coroa', emblema: { papel: 'coroa', v: 0.27, tamanho: 0.05 } },
+  // a capa do Assassino (25/12, pedido do usuário: "uma capa com capuz que vai praticamente até os pés"): quase no chão,
+  // a barra em ponta com a faixa escura, o forro preto, as pregas fundas e o cordão de couro
+  assassino: { largura: [0.094, 0.136], barra: 0.022, abre: 0.02, forro: 'vidro', debrum: 'vidro', ponta: 0.09, pregas: 0.0065, broches: 'armadura', cordao: 'palha' },
 }
 /** A capa que vem no modelo (o padrão), do tamanho da placa de antes: a da rainha, a do rei e a do cavaleiro. */
 const DE_SEMPRE: Record<string, ModeloDaCapa> = {
@@ -107,8 +126,26 @@ function normalDaCapa(m: ModeloDaCapa, fundo: number, u: number, v: number): THR
   return n.z > 0 ? n.negate() : n
 }
 
+/** O ponto da malha com as pregas (só a malha as tem: os ossos ficam na capa lisa, e a pele as carrega junto). */
+function pontoComPregas(m: ModeloDaCapa, fundo: number, u: number, v: number, alvo = new THREE.Vector3()): THREE.Vector3 {
+  pontoDaCapa(m, fundo, u, v, alvo)
+  if (!m.pregas) return alvo
+  return alvo.addScaledVector(normalDaCapa(m, fundo, u, v), m.pregas * Math.sin(Math.PI * 3.5 * u) * Math.pow(Math.min(1, v), 0.8))
+}
+
+/** A normal pra fora no ponto (u, v) da malha com as pregas. */
+function normalComPregas(m: ModeloDaCapa, fundo: number, u: number, v: number): THREE.Vector3 {
+  if (!m.pregas) return normalDaCapa(m, fundo, u, v)
+  const e = 1e-3
+  const du = pontoComPregas(m, fundo, Math.min(1, u + e), v).sub(pontoComPregas(m, fundo, Math.max(-1, u - e), v))
+  const dv = pontoComPregas(m, fundo, u, Math.min(1, v + e)).sub(pontoComPregas(m, fundo, u, Math.max(0, v - e)))
+  const n = du.cross(dv).normalize()
+  return n.dot(normalDaCapa(m, fundo, u, v)) < 0 ? n.negate() : n
+}
+
 /** Até onde vai a coluna da malha: na capa de guerra, a barra em pontas, uma comprida e outra curta. */
 function fimDaColuna(m: ModeloDaCapa, j: number): number {
+  if (m.ponta) return 1 - m.ponta * Math.abs(-1 + (2 * j) / (COLUNAS_DA_MALHA - 1)) ** 1.6
   if (!m.rasgada) return 1
   if (j % 2 === 0) return 1 - 0.04 * Math.abs(Math.sin(j * 2.3))
   return 0.8 + 0.07 * Math.sin(j * 1.7)
@@ -161,14 +198,16 @@ function montarCapa(m: ModeloDaCapa, couraca: boolean, osso?: (linha: number, co
   const colunas = us.map((_, j) => vs(fimDaColuna(m, j)))
   const p = new THREE.Vector3()
   const pontos = colunas.map((linhas, j) => linhas.map((v) => ({ u: uDaColuna(j, v), v })))
-  const papelDoQuadro = (j: number, i: number, ultima: number) => (m.debrum && (j === 0 || j === COLUNAS_DA_MALHA - 2 || i === ultima - 1) ? m.debrum : 'detalhe')
+  const pano = m.pano ?? 'detalhe'
+  const papelDoQuadro = (j: number, i: number, ultima: number, lado: number) =>
+    m.debrum && (j === 0 || j === COLUNAS_DA_MALHA - 2 || i === ultima - 1) ? m.debrum : lado > 0 ? pano : (m.forro ?? pano)
 
   for (const lado of [1, -1] as const) {
     // as duas faces: a de fora (pra trás da peça) e o forro, cada uma meia grossura pro seu lado
     const indices = pontos.map((linhas) =>
       linhas.map(({ u, v }) => {
-        const n = normalDaCapa(m, fundo, u, v)
-        pontoDaCapa(m, fundo, u, v, p).addScaledVector(n, (lado * GROSSURA) / 2)
+        const n = normalComPregas(m, fundo, u, v)
+        pontoComPregas(m, fundo, u, v, p).addScaledVector(n, (lado * GROSSURA) / 2)
         return { p: p.clone(), n: n.multiplyScalar(lado), u, v }
       }),
     )
@@ -187,7 +226,7 @@ function montarCapa(m: ModeloDaCapa, couraca: boolean, osso?: (linha: number, co
     for (let j = 0; j < COLUNAS_DA_MALHA - 1; j++) {
       const ultima = indices[j].length - 1
       for (let i = 0; i < ultima; i++) {
-        const papel = papelDoQuadro(j, i, ultima)
+        const papel = papelDoQuadro(j, i, ultima, lado)
         const quer = indices[j][i].n
         const montada = montagem(papel)
         montada.triangulo(vertice(papel, j, i), vertice(papel, j + 1, i), vertice(papel, j, i + 1), quer)
@@ -202,13 +241,13 @@ function montarCapa(m: ModeloDaCapa, couraca: boolean, osso?: (linha: number, co
   for (let j = COLUNAS_DA_MALHA - 2; j >= 0; j--) borda.push(pontos[j][pontos[j].length - 1])
   for (const ponto of pontos[0].slice(1, -1).reverse()) borda.push(ponto)
   const meio = pontoDaCapa(m, fundo, 0, 0.5)
-  const daBorda = montagem(m.debrum ?? 'detalhe')
+  const daBorda = montagem(m.debrum ?? pano)
   for (let k = 0; k < borda.length; k++) {
     const a = borda[k]
     const b = borda[(k + 1) % borda.length]
     const quinas = [a, b].flatMap(({ u, v }) => {
-      const n = normalDaCapa(m, fundo, u, v)
-      const centro = pontoDaCapa(m, fundo, u, v)
+      const n = normalComPregas(m, fundo, u, v)
+      const centro = pontoComPregas(m, fundo, u, v)
       const fora = centro.clone().sub(meio).projectOnPlane(n).normalize()
       return [1, -1].map((lado) => ({ p: centro.clone().addScaledVector(n, (lado * GROSSURA) / 2), fora, u, v }))
     })
@@ -216,6 +255,8 @@ function montarCapa(m: ModeloDaCapa, couraca: boolean, osso?: (linha: number, co
     daBorda.triangulo(a1, b1, a2, quinas[0].fora)
     daBorda.triangulo(b1, b2, a2, quinas[0].fora)
   }
+
+  if (m.emblema) bordarACruz(m, fundo, montagem(m.emblema.papel))
 
   // o que fica duro, preso ao peito
   const duras: { geo: THREE.BufferGeometry; papel: PapelDaCapa }[] = []
@@ -235,8 +276,92 @@ function montarCapa(m: ModeloDaCapa, couraca: boolean, osso?: (linha: number, co
         duras.push({ geo: joia, papel: 'brilho' })
       }
     }
+    if (m.cordao) duras.push({ geo: geometriaDoCordao(m, fundo, couraca), papel: m.cordao })
   }
   return { porPapel, duras }
+}
+
+/** O centro de cada broche, um pouco pra fora do pano. */
+function centroDoBroche(m: ModeloDaCapa, fundo: number, u: number): THREE.Vector3 {
+  return pontoDaCapa(m, fundo, u * 0.86, 0.02).addScaledVector(normalDaCapa(m, fundo, u * 0.86, 0.02), GROSSURA / 2 + 0.003)
+}
+
+/** O cordão que prende os dois broches, caído em U na frente do peito, rente a ele (e por fora da couraça). */
+function geometriaDoCordao(m: ModeloDaCapa, fundo: number, couraca: boolean): THREE.BufferGeometry {
+  const pontos = [centroDoBroche(m, fundo, 1)]
+  for (let k = 0; k <= 12; k++) {
+    const a = lerp(1.75, -1.75, k / 12)
+    const t = (a / 1.75) ** 2
+    const y = 0.568 + 0.036 * t
+    // rente ao peito (o cone do tronco, 0,07 em 0,31 e 0,1 em 0,62), por fora da couraça
+    const raio = 0.07 + (y - 0.31) * 0.0968 + (couraca ? 0.026 : 0.007) + 0.006 * t
+    pontos.push(new THREE.Vector3(Math.sin(a) * raio, y, Math.cos(a) * raio))
+  }
+  pontos.push(centroDoBroche(m, fundo, -1))
+  const curva = new THREE.CatmullRomCurve3(pontos, false, 'centripetal')
+  const geo = new THREE.TubeGeometry(curva, 40, 0.0021, 6, false)
+  geo.deleteAttribute('uv')
+  return geo
+}
+
+
+/** A cruz larga bordada nas costas: o quadrado do meio e os quatro braços que abrem até a ponta, cada um uma grade que
+ * deita no pano (com as pregas) e leva a mesma pele dele, um fio acima da face de fora. As medidas são no pano: x de
+ * lado e s descendo pelo comprimento. */
+function bordarACruz(m: ModeloDaCapa, fundo: number, montada: Montagem) {
+  const { v: vDoMeio, tamanho } = m.emblema!
+  const comprimento = ALTO - m.barra
+  const sDoMeio = vDoMeio * comprimento
+  const miolo = tamanho * 0.13
+  const larguraNaPonta = tamanho * 0.52
+  const ACIMA = GROSSURA / 2 + 0.0012
+  const noPano = (x: number, s: number) => {
+    const v = THREE.MathUtils.clamp(s / comprimento, 0, 1)
+    const meia = m.largura[0] + (m.largura[1] - m.largura[0]) * v
+    const u = THREE.MathUtils.clamp(x / meia, -1, 1)
+    const n = normalComPregas(m, fundo, u, v)
+    return { p: pontoComPregas(m, fundo, u, v).addScaledVector(n, ACIMA), n, u, v }
+  }
+  const grade = (ponto: (a: number, b: number) => [number, number], na: number, nb: number) => {
+    const ids: number[][] = []
+    const ns: THREE.Vector3[][] = []
+    for (let i = 0; i <= na; i++) {
+      ids.push([])
+      ns.push([])
+      for (let j = 0; j <= nb; j++) {
+        const [x, s] = ponto(i / na, j / nb)
+        const q = noPano(x, s)
+        ids[i].push(montada.vertice(q.p, q.n, q.u, q.v))
+        ns[i].push(q.n)
+      }
+    }
+    for (let i = 0; i < na; i++) {
+      for (let j = 0; j < nb; j++) {
+        montada.triangulo(ids[i][j], ids[i + 1][j], ids[i + 1][j + 1], ns[i][j])
+        montada.triangulo(ids[i][j], ids[i + 1][j + 1], ids[i][j + 1], ns[i][j])
+      }
+    }
+  }
+  // o miolo
+  grade((a, b) => [lerp(-miolo, miolo, a), sDoMeio + lerp(-miolo, miolo, b)], 2, 2)
+  // os quatro braços: de `miolo` até `tamanho`, abrindo em curva; a ponta um pouco funda no meio
+  for (const [dx, ds] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    grade(
+      (t, w) => {
+        const largura = lerp(miolo, larguraNaPonta, t ** 1.7)
+        const ao = lerp(miolo, tamanho - tamanho * 0.08 * (1 - (2 * w - 1) ** 2), t)
+        const de = (2 * w - 1) * largura
+        return [dx * ao + ds * de, sDoMeio + ds * ao + dx * de]
+      },
+      8,
+      4,
+    )
+  }
 }
 
 /** A gola de pele: um rolo grosso em volta do pescoço, pelas costas e pelos ombros, aberto na frente, mais fino nas

@@ -160,7 +160,7 @@ try {
   await ana.locator('[data-loja] [data-item]').first().waitFor()
   await ana.getByRole('tab', { name: 'Rainha', exact: true }).click()
   // as armaduras de um conjunto ficam dentro da coleção (19/12): o Elmo e as Manoplas, no Cavaleiro
-  conferir('a loja tem as oito coleções (Tirano, Cavaleiro, Médico da Peste, Samurai, Viking, Faraó, Steampunk e Pirata), fechadas', (await ana.locator('button[data-colecao]').count()) === 8 && (await ana.locator('[data-colecao-aberta]').count()) === 0 && (await ana.locator('[data-item="q:cabeca:elmo"]').count()) === 0)
+  conferir('a loja tem as dez coleções (Tirano, Cavaleiro, Médico da Peste, Samurai, Viking, Faraó, Steampunk, Pirata, Templário e Assassino), fechadas', (await ana.locator('button[data-colecao]').count()) === 10 && (await ana.locator('[data-colecao-aberta]').count()) === 0 && (await ana.locator('[data-item="q:cabeca:elmo"]').count()) === 0)
   await ana.locator('button[data-colecao="cavaleiro"]').click()
   await ana.locator('[data-item="q:cabeca:elmo"]').waitFor()
   conferir('sem conta, o Cavaleiro não se compra de uma vez', (await ana.locator('[data-comprar-o-que-falta="cavaleiro"]').innerText()).includes('650') && (await ana.locator('[data-comprar-o-que-falta="cavaleiro"]').isDisabled()))
