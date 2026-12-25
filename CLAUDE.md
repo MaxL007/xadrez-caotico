@@ -38,7 +38,7 @@ As pastas de `src` são por função:
     (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `armaduraDoTirano.ts` (as partes da armadura do
     Tirano e as formas que as outras armaduras usam), `armaduraDoMedico.ts` (as do Médico da Peste), `formasDeArmadura.ts` (as formas que as armaduras novas dividem: a cúpula que abre na
     boca do chapéu, as cintas, os painéis, os punhos, os canos), `armaduraDoSamurai.ts`, `armaduraViking.ts`,
-    `armaduraDoFarao.ts`, `armaduraDoAstronauta.ts` e `armaduraDoPirata.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
+    `armaduraDoFarao.ts`, `armaduraSteampunk.ts` e `armaduraDoPirata.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
     IK de dois ossos), `expositor.ts`, `vitrine.ts`, `emblemas.ts` (os símbolos das habilidades) e `medalhao.ts` (o
     disco claro em que eles aparecem nos cartões).
   - `tabuleiro/animacoes/`: `movimento.ts` (andar, correr, virar, o salto do cavalo), `gestos.ts` (gestos, gesto
@@ -484,7 +484,7 @@ momentos com a análise.
   `loja`, com o item `todas:parte:opção` (`itemDaCompra` no aparelho, `precoNaLoja('todas', …)` no servidor). O preço é
   a metade da soma dos seis preços que cada peça tinha, arredondada de 5 em 5, e no empate pra baixo (escolha do usuário): elmo 110, palha 90,
   serpente 90, lunar 150, placas 80, espinhos 110, manoplas 50, garras 100, brasão 170, grevas 130 e botas de ferro 110.
-  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Astronauta 50, 25, 20, 60, 30 e 30; Pirata 35, 20, 15, 45, 25 e 25. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
+  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Steampunk 50, 25, 20, 60, 30 e 30 (os do Astronauta, que ela substituiu); Pirata 35, 20, 15, 45, 25 e 25. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
   (pedido do usuário): a migração 0025 deu o item `todas:` com o que a pessoa pagou somado, sem devolver óticoins. As
   compras antigas (`p:cabeca:elmo`) ficam no banco e continuam valendo na peça delas (`antes` em `acessoDaOpcao`; o
   servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
@@ -530,37 +530,53 @@ momentos com a análise.
   - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando, no Comemorar e com capa. Na tela,
     ainda não.
 - Cinco armaduras novas (pedido do usuário, 25/12: "mais uns 5 tipos de armaduras aleatórios"; os temas e os nomes são
-  nossos): Samurai (`samurai`), Viking (`viking`), Faraó (`farao`), Astronauta (`astronauta`) e Pirata (`pirata`), as seis
-  partes cada uma, cada uma com a coleção dela. As formas que elas dividem ficam em `formasDeArmadura.ts`, por cima das
-  do Tirano. As cores são os papéis, como nas outras. As cinco deixam a mão de sempre (`DEIXAM_A_MAO`: a luva do
-  Astronauta é a própria mão, na cor do traje), os cinco peitos contam como couraça (`COURACAS`) e o capacete do
-  Astronauta cobre o rosto (`COBREM_O_ROSTO`). No cavalo, os painéis de trás das saias saem e os outros ficam mais
-  curtos (a sela).
+  nossos): Samurai (`samurai`), Viking (`viking`), Faraó (`farao`), Steampunk (`steampunk`) e Pirata (`pirata`), as seis
+  partes cada uma, cada uma com a coleção dela. A Steampunk entrou no mesmo dia no lugar do Astronauta (o usuário não
+  gostou dele; nada tinha subido, então o id mudou sem migração), aproveitando a cúpula, a ombreira, o traje e as botas
+  dele; no mesmo pedido, as outras quatro ganharam mais detalhe. As formas que elas dividem ficam em
+  `formasDeArmadura.ts`, por cima das do Tirano (com a engrenagem, o mostrador e o rebite, da Steampunk). As cores são
+  os papéis, como nas outras. As cinco deixam a mão de sempre (`DEIXAM_A_MAO`), os cinco peitos contam como couraça
+  (`COURACAS`) e o escafandro da Steampunk cobre o rosto (`COBREM_O_ROSTO`). No cavalo, os painéis de trás das saias
+  saem e os outros ficam mais curtos (a sela). O que fica nas costas por fora (o laço do Samurai, o escudo do Viking, a
+  trança do Faraó, a caldeira da Steampunk) sai com a capa (`soSemCapa`).
   - Samurai: o elmo de gomos com a gola de três lâminas (a de cima virada pra fora na frente), a aba, o crescente
-    dourado e a meia máscara; as placas largas dos ombros, em pé por fora do braço caído; as mangas com as talas; a
-    couraça de lâminas atadas com a placa do peito e o brasão, a faixa da cintura com o nó e a saia de cinco painéis; a
-    calça larga com o avental de tachas; as caneleiras de três talas e a sandália de palha.
-  - Viking: o elmo com as faixas, a guarda dos olhos, o nasal e a cortina de malha; as peles nos ombros, com os tufos e
-    os broches; as braçadeiras com as tachas e a gola de pele; a cota de malha com a saia, o cinto da fivela redonda, a
-    bolsa e o medalhão; a calça com as faixas cruzadas na canela; as botas com a pele no cano.
+    dourado e a meia máscara com o bigode; as placas largas dos ombros, em pé por fora do braço caído, com os cordões
+    entre as lâminas e os nós em X; as mangas com as talas; a couraça de lâminas atadas com a placa do peito e o brasão
+    de três vírgulas, o laço grande nas costas, a faixa da cintura com o nó e a saia de cinco painéis; a calça larga com
+    o avental de tachas; as caneleiras de três talas e a sandália de palha.
+  - Viking: o elmo com as faixas e os rebites, a guarda dos olhos, o nasal e a cortina de malha de ferro (era um pano
+    preto, que parecia cabelo); as peles nos ombros, com os tufos e os broches; as braçadeiras com as tachas e a gola de
+    pele; a cota de malha com a saia, o cinto da fivela redonda, a bolsa, o chifre de beber, o medalhão e o escudo
+    redondo nas costas; a calça com as faixas cruzadas na canela; as botas com a pele no cano.
   - Faraó: o toucado listrado (as abas abrem nas têmporas e caem retas; as pontas da frente passam por cima do colar,
     `raioDoColar`), a faixa e a cobra na testa; o colar largo de anéis lisos e de contas em xadrez, diferente das listras
-    do toucado (com as duas listradas, viravam um cone só); os braceletes; a túnica de pregas com o escaravelho, o cinto
-    de pedras e o avental listrado; a saia em quatro painéis; as sandálias com a tornozeleira.
-  - Astronauta: o capacete redondo até o pescoço, com o visor, as lanternas, a antena e o aro do pescoço; as ombreiras
-    acolchoadas com o emblema; os punhos grossos; o traje acolchoado com a caixa de controle, as mangueiras e a mochila
-    (`soSemCapa`); a calça com a joelheira e o bolso; as botas de sola grossa.
+    do toucado (com as duas listradas, viravam um cone só); a trança atrás; os braceletes; a túnica de pregas com o
+    escaravelho segurando o disco do sol e as asas de três fileiras, o cinto de pedras e o avental listrado; a saia em
+    quatro painéis; as sandálias com a tornozeleira.
+  - Steampunk (`armaduraSteampunk.ts`): o escafandro de metal com a vigia da frente (a flange rente à casca, os
+    parafusos, a grade e os olhos acesos atrás do vidro), as vigias dos lados, as costuras rebitadas, o volante e o cano
+    de ar, e a gola aparafusada; as ombreiras de domo com a engrenagem e a correia, e duas lâminas no osso do braço
+    (`LeftArm`: em volta do braço aberto, por cima, que caído é o lado de fora); os braceletes de couro com a placa, os
+    dois pistões, a engrenagem e o manômetro; o colete com o peitoral rebitado, o reator de três engrenagens com o fogo
+    aceso por trás, os manômetros, os suspensórios, as mangueiras, o cinto com as bolsas, as abas de couro e, nas costas,
+    a caldeira (os dois tanques, a fornalha acesa e a chaminé); a calça com o friso, a bolsa com a chave inglesa e a
+    joelheira de engrenagem; as botas de couro com a biqueira, a caneleira, as tiras, a engrenagem do tornozelo e o
+    pistão da panturrilha. O mostrador tem o fundo na palha, as marcas no vidro e o ponteiro no brilho: no vidro
+    inteiro, virava um ponto preto.
   - Pirata: o chapéu de três pontas (uma na frente, duas atrás) com o laço e a pluma; as dragonas com a franja; os
-    punhos de couro com o babado; a casaca aberta com as lapelas, os botões, as abas, o babado da camisa, o cinto da
-    fivela grande e o boldrié; o calção listrado; as botas altas de cano largo.
+    punhos de couro com o babado; a casaca aberta com as lapelas, os botões, as abas com os bolsos de tampa recortada,
+    o babado da camisa, o cinto da fivela grande com a pistola enfiada e o boldrié; o calção listrado; as botas altas
+    de cano largo. A caveira com os ossos cruzados fica na parede direita da aba, do outro lado do laço: na copa não
+    cabe (a da torre tem 1 cm).
   - O osso do ombro quase não gira no Parado (quem cai é o braço, a partir de x 0,11): o que pende do ombro fica em pé
     por fora dele (x 0,165), não aberto. E o que se assenta numa superfície com relevo (pregas, anéis, pelo) usa a
     normal da superfície lisa: a do relevo inclinava o peitoral do Faraó uns 30°, e uma asa entrava no pano.
-  - Conferido fora do navegador, nas seis peças e nas duas cores, parado, e no expositor. Na tela, ainda não.
+  - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando, no Comemorar e no expositor. Na
+    tela, ainda não.
 - As coleções de armadura (pedido do usuário, 19/12; `conta/colecoes.ts`): as partes que formam um conjunto, vistas
   juntas. Ficam em `colecoes` no catálogo (o nome e a opção de cada parte do corpo): o Tirano e o Cavaleiro (Elmo,
   Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário), o Médico da Peste e as cinco de 25/12 (Samurai,
-  Viking, Faraó, Astronauta e Pirata). Cada parte continua sendo uma armadura comum,
+  Viking, Faraó, Steampunk e Pirata). Cada parte continua sendo uma armadura comum,
   comprada pras seis peças e vestida por peça e por cor; o servidor não lê as coleções.
   - Na Personalização, os cartões das coleções ficam entre a cor e a peça (`data-colecao`, com quantas partes a conta já
     tem). Tocar abre a coleção: a peça mostra o conjunto inteiro por cima do que veste (só a prévia), e embaixo, no

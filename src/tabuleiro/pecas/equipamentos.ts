@@ -15,7 +15,7 @@ import { botasDoMedico, calcaDoMedico, capuzDoMedico, coleteDoMedico, ombrosDoMe
 import { doDoSamurai, hakamaDoSamurai, kabutoDoSamurai, koteDoSamurai, sodeDoSamurai, suneateDoSamurai } from './armaduraDoSamurai'
 import { botasViking, bracadeirasViking, calcaViking, cotaViking, elmoViking, peleViking } from './armaduraViking'
 import { braceletesDoFarao, colarDoFarao, nemesDoFarao, saiaDoFarao, sandaliasDoFarao, tunicaDoFarao } from './armaduraDoFarao'
-import { botasDoAstronauta, calcaDoAstronauta, capaceteDoAstronauta, luvasDoAstronauta, ombreirasDoAstronauta, trajeDoAstronauta } from './armaduraDoAstronauta'
+import { botasSteampunk, bracadeirasSteampunk, calcaSteampunk, couracaSteampunk, elmoSteampunk, ombreirasSteampunk } from './armaduraSteampunk'
 import { botasDoPirata, calcaoDoPirata, casacaDoPirata, dragonasDoPirata, punhosDoPirata, tricornioDoPirata } from './armaduraDoPirata'
 import { botasDoTirano, calcaDoTirano, capaceteDoTirano, manoplasDoTirano, ombreirasDoTirano, peitoralDoTirano, type PedacoDaArmadura } from './armaduraDoTirano'
 
@@ -527,7 +527,7 @@ const CABECA: Record<string, (tipo?: string) => Parte[]> = {
   samurai: (tipo) => daArmadura(kabutoDoSamurai(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
   viking: (tipo) => daArmadura(elmoViking(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
   farao: (tipo) => daArmadura(nemesDoFarao(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
-  astronauta: (tipo) => daArmadura(capaceteDoAstronauta(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
+  steampunk: (tipo) => daArmadura(elmoSteampunk(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
   pirata: (tipo) => daArmadura(tricornioDoPirata(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
 }
 
@@ -551,7 +551,7 @@ const OMBROS: Record<string, () => Parte[]> = {
   samurai: () => daArmadura(sodeDoSamurai()),
   viking: () => daArmadura(peleViking()),
   farao: () => daArmadura(colarDoFarao()),
-  astronauta: () => daArmadura(ombreirasDoAstronauta()),
+  steampunk: () => daArmadura(ombreirasSteampunk()),
   pirata: () => daArmadura(dragonasDoPirata()),
 }
 
@@ -578,11 +578,11 @@ const MAOS: Record<string, () => Parte[]> = {
   samurai: () => daArmadura(koteDoSamurai()),
   viking: () => daArmadura(bracadeirasViking()),
   farao: () => daArmadura(braceletesDoFarao()),
-  astronauta: () => daArmadura(luvasDoAstronauta()),
+  steampunk: () => daArmadura(bracadeirasSteampunk()),
   pirata: () => daArmadura(punhosDoPirata()),
 }
 /** As que deixam a mão de sempre por baixo, com os dedos à vista. */
-const DEIXAM_A_MAO = new Set(['tirano', 'samurai', 'viking', 'farao', 'astronauta', 'pirata'])
+const DEIXAM_A_MAO = new Set(['tirano', 'samurai', 'viking', 'farao', 'steampunk', 'pirata'])
 
 /** As mãos de sempre (pedido do usuário, 5/12: o modelo não tinha mão, o braço acabava no punho): a palma e os cinco
  * dedos em blocos como o resto da peça, na cor do corpo. Sem `parte`: não são equipamento (a promoção não as esconde, a
@@ -632,11 +632,11 @@ const PEITO: Record<string, (tipo?: string) => Parte[]> = {
   samurai: (tipo) => daArmadura(doDoSamurai(tipo)),
   viking: (tipo) => daArmadura(cotaViking(tipo)),
   farao: (tipo) => daArmadura(tunicaDoFarao(tipo)),
-  astronauta: () => daArmadura(trajeDoAstronauta()),
+  steampunk: (tipo) => daArmadura(couracaSteampunk(tipo)),
   pirata: (tipo) => daArmadura(casacaDoPirata(tipo)),
 }
 /** Os peitos de placa: a tira das costas, a bandoleira e a capa passam por fora deles. */
-const COURACAS = new Set(['brasao', 'tirano', 'peste', 'samurai', 'viking', 'farao', 'astronauta', 'pirata'])
+const COURACAS = new Set(['brasao', 'tirano', 'peste', 'samurai', 'viking', 'farao', 'steampunk', 'pirata'])
 
 // --- calça ----------------------------------------------------------------------------------------
 const CALCA: Record<string, () => Parte[]> = {
@@ -651,7 +651,7 @@ const CALCA: Record<string, () => Parte[]> = {
   samurai: () => daArmadura(hakamaDoSamurai()),
   viking: () => daArmadura(calcaViking()),
   farao: () => daArmadura(saiaDoFarao()),
-  astronauta: () => daArmadura(calcaDoAstronauta()),
+  steampunk: () => daArmadura(calcaSteampunk()),
   pirata: () => daArmadura(calcaoDoPirata()),
 }
 
@@ -671,7 +671,7 @@ const BOTAS: Record<string, () => Parte[]> = {
   samurai: () => daArmadura(suneateDoSamurai()),
   viking: () => daArmadura(botasViking()),
   farao: () => daArmadura(sandaliasDoFarao()),
-  astronauta: () => daArmadura(botasDoAstronauta()),
+  steampunk: () => daArmadura(botasSteampunk()),
   pirata: () => daArmadura(botasDoPirata()),
 }
 
@@ -1268,7 +1268,7 @@ const ESCONDER: Record<string, Esconder> = {
   rosto: (v) => v.material === 'Brilho' && v.osso === 'Head' && v.z > 0.05,
 }
 /** Os da cabeça que cobrem o rosto. */
-const COBREM_O_ROSTO = new Set(['serpente', 'lunar', 'peste', 'astronauta'])
+const COBREM_O_ROSTO = new Set(['serpente', 'lunar', 'peste', 'steampunk'])
 
 // --- montagem ------------------------------------------------------------------------------------
 const nomeDoOsso = (osso: THREE.Bone) => osso.name.replace(/^mixamorig:?/, '')

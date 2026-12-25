@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { fio, LADOS, lerp, naSuperficie, noLugar, placa, raioDoTronco, TRONCO, v3, VOLTA, type Papel, type PedacoDaArmadura } from './armaduraDoTirano'
+import { chifre, fio, LADOS, lerp, naSuperficie, noLugar, placa, raioDoTronco, TRONCO, v3, VOLTA, type Papel, type PedacoDaArmadura } from './armaduraDoTirano'
 import {
   aoLongoDeU,
   aoLongoDeV,
@@ -18,6 +18,7 @@ import {
   pontoDaCupula,
   pontoDoPainel,
   punho,
+  rebite,
   uDeCimaDoBraco,
   volta,
 } from './formasDeArmadura'
@@ -41,7 +42,12 @@ export function elmoViking(boca?: [number, number]): PedacoDaArmadura[] {
   const pedacos: PedacoDaArmadura[] = [naCabeca(placa(48, 12, ponto, 0.005, true), 'armadura'), naCabeca(fio(volta(ponto, 0, 48, 0.002), 0.0042, true), 'coroa')]
   if (boca) pedacos.push(naCabeca(fio(volta(ponto, 1, 24, 0.001), 0.003, true), 'coroa'))
   else pedacos.push(naCabeca(conta(0.009, v3(0, c.yDoAlto + 0.003, 0)), 'coroa'))
-  for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) pedacos.push(naCabeca(fio(aoLongoDeV(ponto, 0.5 + a / VOLTA, 10, 0.0018, 0, boca ? 1 : 0.96), 0.0034), 'coroa'))
+  for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    pedacos.push(naCabeca(fio(aoLongoDeV(ponto, 0.5 + a / VOLTA, 10, 0.0018, 0, boca ? 1 : 0.96), 0.0034), 'coroa'))
+    for (const v of [0.18, 0.42, 0.66]) pedacos.push(naCabeca(rebite(ponto(0.5 + a / VOLTA, v, 0.0052), 0.0024), 'armadura'))
+  }
+  // os rebites no aro
+  for (let i = 0; i < 16; i++) if (Math.abs(((i + 0.5) / 16 - 0.5) * VOLTA) > 0.35) pedacos.push(naCabeca(rebite(ponto((i + 0.5) / 16, 0, 0.0055), 0.0022), 'armadura'))
   // a guarda dos olhos: os dois aros em volta dos olhos e o nasal, presos no aro do elmo
   for (const [s] of LADOS) {
     const x = s * 0.028
@@ -56,10 +62,15 @@ export function elmoViking(boca?: [number, number]): PedacoDaArmadura[] {
     const a = lerp(1.0, VOLTA - 1.0, u)
     const topo = baixo(a) + 0.004
     const y = lerp(0.625, topo, v)
-    const r = lerp(0.099, c.raioEm(topo) - 0.002, v) + 0.0011 * Math.sin(y * 900) + mais
+    const fileira = Math.floor(y / 0.0055)
+    const anel = 0.0013 * Math.abs(Math.sin(y * 571)) * (0.6 + 0.4 * Math.abs(Math.sin(a * 34 + fileira * 1.57)))
+    const r = lerp(0.099, c.raioEm(topo) - 0.002, v) + anel + mais
     return v3(Math.sin(a) * r, y, Math.cos(a) * r)
   }
-  pedacos.push({ geo: placa(40, 10, malha, 0.003), papel: 'vidro', osso: PESCOCO })
+  pedacos.push(
+    { geo: placa(60, 16, malha, 0.003), papel: 'armadura', osso: PESCOCO },
+    { geo: fio(aoLongoDeU(malha, 0, 40, 0.0014), 0.0028), papel: 'coroa', osso: PESCOCO },
+  )
   return pedacos
 }
 
@@ -158,6 +169,49 @@ export function cotaViking(tipo?: string): PedacoDaArmadura[] {
     { geo: orientado(new THREE.BoxGeometry(0.034, 0.04, 0.016), bolsa, v3(Math.cos(a), 0, -Math.sin(a)), v3(Math.sin(a), 0, Math.cos(a))), papel: 'palha', osso: 'Hips' },
     { geo: conta(0.004, bolsa.clone().add(v3(Math.sin(a) * 0.009, 0.01, Math.cos(a) * 0.009))), papel: 'coroa', osso: 'Hips' },
   )
+  // o chifre de beber, pendurado do cinto no quadril esquerdo: a boca de latão, as duas cintas e a ponta
+  const noQuadril = (a: number, y: number, fora: number) => v3(Math.sin(a) * (raioDoTronco(y) + fora), y, Math.cos(a) * (raioDoTronco(y) + fora))
+  const chifreDeBeber = [noQuadril(1.52, 0.386, 0.042), noQuadril(1.32, 0.36, 0.044), noQuadril(1.1, 0.35, 0.045), noQuadril(0.92, 0.357, 0.043), noQuadril(0.8, 0.373, 0.04)]
+  pedacos.push({ geo: chifre(chifreDeBeber, 0.0115, 10), papel: 'palha', osso: 'Hips' })
+  const boca = chifreDeBeber[0]
+  const rumo = chifreDeBeber[1].clone().sub(boca).normalize()
+  pedacos.push({ geo: orientado(new THREE.TorusGeometry(0.0108, 0.0022, 6, 18), boca.clone().addScaledVector(rumo, 0.002), v3(0, 1, 0), rumo), papel: 'coroa', osso: 'Hips' })
+  for (const [i, raio] of [
+    [1, 0.0088],
+    [2, 0.0062],
+  ] as const) {
+    const meio = chifreDeBeber[i]
+    const ao = chifreDeBeber[i + 1].clone().sub(chifreDeBeber[i - 1]).normalize()
+    pedacos.push({ geo: orientado(new THREE.TorusGeometry(raio, 0.0018, 5, 14), meio, v3(0, 1, 0), ao), papel: 'coroa', osso: 'Hips' })
+  }
+  pedacos.push(
+    { geo: conta(0.0028, chifreDeBeber[4]), papel: 'coroa', osso: 'Hips' },
+    { geo: fio([noQuadril(1.45, 0.408, 0.03), boca.clone().add(v3(0, 0.008, 0)), chifreDeBeber[2].clone().add(v3(0, 0.006, 0)), noQuadril(1.0, 0.408, 0.03)], 0.0016), papel: 'detalhe', osso: 'Hips' },
+  )
+
+  // o escudo redondo nas costas (sai com a capa: o pano passaria por ele): a madeira pintada em quatro gomos, o aro de
+  // ferro, os rebites, a flange e o umbo dourado
+  const yDoEscudo = 0.505
+  const fora = v3(0, -0.0968, -1).normalize()
+  const centro = v3(0, yDoEscudo, -(raioDoTronco(yDoEscudo) + COTA.folga + 0.0115))
+  const noEscudo = (geo: THREE.BufferGeometry, h: number) => orientado(geo, centro.clone().addScaledVector(fora, h), v3(-1, 0, 0), fora)
+  const nasCostas = (geo: THREE.BufferGeometry, papel: Papel): PedacoDaArmadura => ({ geo, papel, osso: TRONCO, soSemCapa: true })
+  const RAIO = 0.084
+  for (let k = 0; k < 4; k++) pedacos.push(nasCostas(noEscudo(new THREE.CylinderGeometry(RAIO, RAIO, 0.006, 10, 1, false, (k * Math.PI) / 2 + Math.PI / 4, Math.PI / 2).rotateX(Math.PI / 2), 0), k % 2 ? 'palha' : 'detalhe'))
+  pedacos.push(
+    nasCostas(noEscudo(new THREE.TorusGeometry(RAIO, 0.0042, 6, 40), 0.0005), 'armadura'),
+    nasCostas(noEscudo(new THREE.CylinderGeometry(0.023, 0.023, 0.003, 20).rotateX(Math.PI / 2), 0.0042), 'armadura'),
+    nasCostas(noEscudo(new THREE.SphereGeometry(0.018, 14, 8, 0, VOLTA, 0, Math.PI / 2).rotateX(Math.PI / 2), 0.005), 'coroa'),
+  )
+  for (let i = 0; i < 12; i++) {
+    const ang = ((i + 0.5) / 12) * VOLTA
+    pedacos.push(nasCostas(noEscudo(new THREE.SphereGeometry(0.0028, 6, 4).translate(Math.cos(ang) * 0.072, Math.sin(ang) * 0.072, 0), 0.0035), 'coroa'))
+  }
+  for (let i = 0; i < 4; i++) {
+    const ang = (i / 4) * VOLTA + Math.PI / 4
+    pedacos.push(nasCostas(noEscudo(new THREE.SphereGeometry(0.0026, 6, 4).translate(Math.cos(ang) * 0.0205, Math.sin(ang) * 0.0205, 0), 0.0058), 'coroa'))
+  }
+
   // o medalhão: o cordão em V do pescoço até o peito, o disco dourado e a pedra
   const noPeitoDaCota = (a: number, y: number) => pontoDaCota(0.5 + a / VOLTA, (y - COTA.baixo) / (COTA.alto - COTA.baixo), 0.0025)
   const cordao = [...Array.from({ length: 6 }, (_, i) => noPeitoDaCota(lerp(0.62, 0, i / 5), lerp(0.605, 0.556, i / 5))), ...Array.from({ length: 5 }, (_, i) => noPeitoDaCota(lerp(0, -0.62, (i + 1) / 5), lerp(0.556, 0.605, (i + 1) / 5)))]

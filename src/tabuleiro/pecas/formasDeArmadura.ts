@@ -46,6 +46,66 @@ export function bastao(raio: number, a: THREE.Vector3, b: THREE.Vector3, lados =
   return geo
 }
 
+/** Uma engrenagem deitada no plano XY (o eixo em Z), com os dentes em trapézio, o furo do meio e os furos de alívio.
+ * Leve-a ao lugar com `orientado`. */
+export function engrenagem(raio: number, dentes: number, grossura: number, { furo = 0.25, alivios = 0, dente = 0.18 } = {}): THREE.BufferGeometry {
+  const fundo = raio * (1 - dente)
+  const passo = VOLTA / dentes
+  const forma = new THREE.Shape()
+  for (let i = 0; i < dentes; i++) {
+    const a = i * passo
+    const pontos: [number, number][] = [
+      [a, fundo],
+      [a + passo * 0.2, raio],
+      [a + passo * 0.5, raio],
+      [a + passo * 0.7, fundo],
+    ]
+    pontos.forEach(([ang, r], k) => {
+      const x = Math.cos(ang) * r
+      const y = Math.sin(ang) * r
+      if (i === 0 && k === 0) forma.moveTo(x, y)
+      else forma.lineTo(x, y)
+    })
+  }
+  forma.closePath()
+  const buraco = (cx: number, cy: number, r: number) => {
+    const b = new THREE.Path()
+    b.absarc(cx, cy, r, 0, VOLTA, true)
+    forma.holes.push(b)
+  }
+  if (furo > 0) buraco(0, 0, raio * furo)
+  for (let i = 0; i < alivios; i++) {
+    const a = (i / alivios) * VOLTA + passo / 4
+    const meio = (raio * furo + fundo) / 2
+    buraco(Math.cos(a) * meio, Math.sin(a) * meio, (fundo - raio * furo) * 0.28)
+  }
+  const geo = new THREE.ExtrudeGeometry(forma, { depth: grossura, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -grossura / 2)
+  geo.deleteAttribute('uv')
+  return geo
+}
+
+/** Um rebite: a cabecinha redonda. */
+export const rebite = (pos: THREE.Vector3, raio = 0.0028) => noLugar(new THREE.SphereGeometry(raio, 6, 4), pos)
+
+/** Um mostrador (o manômetro) deitado na superfície: o aro na coroa, o fundo claro de couro, as marcas da escala, o
+ * ponteiro aceso e o pino do meio. Devolve as geometrias com o papel de cada uma. */
+export function mostrador(raio: number, centro: THREE.Vector3, normal: THREE.Vector3, x = v3(1, 0, 0), giroDoPonteiro = 0.7): [THREE.BufferGeometry, 'coroa' | 'palha' | 'vidro' | 'brilho'][] {
+  const n = normal.clone().normalize()
+  const em = (geo: THREE.BufferGeometry, fora: number) => orientado(geo, centro.clone().addScaledVector(n, fora), x, n)
+  const ponteiro = new THREE.BoxGeometry(raio * 0.16, raio * 0.82, raio * 0.08).translate(0, raio * 0.33, 0).rotateZ(-giroDoPonteiro)
+  const marcas = Array.from({ length: 7 }, (_, i) => {
+    const a = lerp(-2.2, 2.2, i / 6)
+    return [em(new THREE.BoxGeometry(raio * 0.07, raio * 0.2, raio * 0.06).translate(0, raio * 0.62, 0).rotateZ(a), raio * 0.56), 'vidro'] as [THREE.BufferGeometry, 'vidro']
+  })
+  return [
+    [em(new THREE.CylinderGeometry(raio, raio, raio * 0.5, 18).rotateX(Math.PI / 2), raio * 0.25), 'coroa'],
+    [em(new THREE.CylinderGeometry(raio * 0.82, raio * 0.82, raio * 0.2, 18).rotateX(Math.PI / 2), raio * 0.45), 'palha'],
+    ...marcas,
+    [em(ponteiro, raio * 0.6), 'brilho'],
+    [em(new THREE.SphereGeometry(raio * 0.15, 6, 4), raio * 0.6), 'coroa'],
+  ]
+}
+
 type Ponto = (u: number, v: number, mais?: number) => THREE.Vector3
 
 /** Os pontos de uma volta fechada da placa (pra um fio fechado): ao longo de u, com v fixo, sem repetir o primeiro. */

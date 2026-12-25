@@ -77,6 +77,17 @@ export function nemesDoFarao(boca?: [number, number]): PedacoDaArmadura[] {
     }
     pedacos.push(...listrado(emFaixas(6, 'v', pontaDaFrente, { nu: 3, nv: 12, espessura: 0.004 }), ['coroa', 'detalhe'], PESCOCO))
   }
+  // a trança atrás, da nuca até as costas, por fora do colar: o pano enrolado, os anéis de ouro e a ponta (sai com a
+  // capa: o pano passaria por ela)
+  const tranca = [v3(0, 0.655, -0.08), v3(0, 0.632, -0.1), v3(0, 0.602, -0.1135), v3(0, 0.572, -0.117), v3(0, 0.545, -0.118)]
+  const atras = (geo: THREE.BufferGeometry, papel: Papel): PedacoDaArmadura => ({ geo, papel, osso: PESCOCO, soSemCapa: true })
+  pedacos.push(atras(fio(tranca, 0.0078), 'detalhe'))
+  const curva = new THREE.CatmullRomCurve3(tranca)
+  for (let i = 1; i <= 6; i++) {
+    const t = i / 7
+    pedacos.push(atras(orientado(new THREE.TorusGeometry(0.0082, 0.0019, 5, 14), curva.getPoint(t), v3(1, 0, 0), curva.getTangent(t)), 'coroa'))
+  }
+  pedacos.push(atras(conta(1, tranca[4].clone().add(v3(0, -0.006, -0.0005)), [0.009, 0.011, 0.009]), 'coroa'))
   return pedacos
 }
 
@@ -151,11 +162,26 @@ export function tunicaDoFarao(tipo?: string): PedacoDaArmadura[] {
   const pedacos: PedacoDaArmadura[] = [noPeito(placa(72, 8, pontoDaTunica, 0.004, true), 'armadura'), noPeito(fio(volta(pontoDaTunica, 0, 48, 0.002), 0.003, true), 'coroa')]
   // o peitoral: a moldura dourada, o escaravelho que brilha e as asas abertas
   // assentado na túnica lisa: as pregas inclinariam a normal
-  const { p, n } = naSuperficie((u, v) => pontoDaTunica(u, v, 0, false), 0.5, (0.502 - TUNICA.baixo) / (TUNICA.alto - TUNICA.baixo))
-  const aqui = (geo: THREE.BufferGeometry, fora: number) => noPeito(orientado(geo, p.clone().addScaledVector(n, fora), v3(1, 0, 0), n), 'coroa')
-  pedacos.push(aqui(new THREE.BoxGeometry(0.03, 0.034, 0.004), 0.004))
-  pedacos.push({ ...aqui(new THREE.SphereGeometry(1, 10, 8).scale(0.0095, 0.013, 0.006), 0.007), papel: 'brilho' })
-  for (const s of [1, -1]) pedacos.push(aqui(new THREE.BoxGeometry(0.034, 0.009, 0.003).rotateZ(s * 0.32).translate(s * 0.029, 0.006, 0), 0.004))
+  // assentado na túnica lisa: as pregas inclinariam a normal. O escaravelho segura o disco do sol, e as asas abrem em três
+  // fileiras de penas, ouro e pano alternados
+  const { p, n } = naSuperficie((u, v) => pontoDaTunica(u, v, 0, false), 0.5, (0.494 - TUNICA.baixo) / (TUNICA.alto - TUNICA.baixo))
+  const aqui = (geo: THREE.BufferGeometry, fora: number, papel: Papel = 'coroa') => noPeito(orientado(geo, p.clone().addScaledVector(n, fora), v3(1, 0, 0), n), papel)
+  pedacos.push(
+    aqui(new THREE.BoxGeometry(0.026, 0.03, 0.004), 0.003),
+    aqui(new THREE.SphereGeometry(1, 12, 8).scale(0.0105, 0.0135, 0.0062), 0.0065, 'brilho'),
+    aqui(new THREE.BoxGeometry(0.0012, 0.022, 0.002).translate(0, -0.001, 0), 0.0125),
+    aqui(new THREE.SphereGeometry(1, 10, 6).scale(0.0058, 0.0042, 0.004).translate(0, 0.0145, 0), 0.006),
+    aqui(new THREE.TorusGeometry(0.0072, 0.0018, 6, 18).translate(0, 0.0255, 0), 0.0045),
+    aqui(new THREE.CylinderGeometry(0.0058, 0.0058, 0.003, 16).rotateX(Math.PI / 2).translate(0, 0.0255, 0), 0.0045, 'brilho'),
+  )
+  for (const s of [1, -1]) {
+    for (let k = 0; k < 3; k++) {
+      const comprimento = 0.046 - k * 0.008
+      pedacos.push(aqui(new THREE.BoxGeometry(comprimento, 0.0062, 0.0032).translate((s * comprimento) / 2, 0, 0).rotateZ(s * (0.3 - k * 0.12)).translate(s * 0.011, 0.007 - k * 0.0066, 0), 0.0042 + k * 0.0004, k === 1 ? 'detalhe' : 'coroa'))
+    }
+    // as pernas da frente segurando o disco
+    pedacos.push(aqui(new THREE.BoxGeometry(0.0016, 0.012, 0.0018).rotateZ(s * 0.5).translate(s * 0.006, 0.019, 0), 0.0065))
+  }
   // o cinto com as pedras
   pedacos.push(noPeito(cintaNoTronco(0.408, 0.436, 0.017, { nu: 40 }), 'coroa'))
   for (const a of [-0.55, 0, 0.55]) {

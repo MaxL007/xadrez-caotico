@@ -19,7 +19,7 @@
       "samurai",
       "viking",
       "farao",
-      "astronauta",
+      "steampunk",
       "pirata"
     ],
     "ombros": [
@@ -31,7 +31,7 @@
       "samurai",
       "viking",
       "farao",
-      "astronauta",
+      "steampunk",
       "pirata"
     ],
     "maos": [
@@ -42,7 +42,7 @@
       "samurai",
       "viking",
       "farao",
-      "astronauta",
+      "steampunk",
       "pirata"
     ],
     "peito": [
@@ -53,7 +53,7 @@
       "samurai",
       "viking",
       "farao",
-      "astronauta",
+      "steampunk",
       "pirata"
     ],
     "capa": [
@@ -70,7 +70,7 @@
       "samurai",
       "viking",
       "farao",
-      "astronauta",
+      "steampunk",
       "pirata"
     ],
     "botas": [
@@ -81,7 +81,7 @@
       "samurai",
       "viking",
       "farao",
-      "astronauta",
+      "steampunk",
       "pirata"
     ]
   },
@@ -186,7 +186,7 @@
     "cabeca:samurai": 35,
     "cabeca:viking": 30,
     "cabeca:farao": 45,
-    "cabeca:astronauta": 50,
+    "cabeca:steampunk": 50,
     "cabeca:pirata": 35,
     "ombros:placas": 80,
     "ombros:espinhos": 110,
@@ -195,7 +195,7 @@
     "ombros:samurai": 25,
     "ombros:viking": 25,
     "ombros:farao": 30,
-    "ombros:astronauta": 25,
+    "ombros:steampunk": 25,
     "ombros:pirata": 20,
     "maos:manoplas": 50,
     "maos:garras": 100,
@@ -203,7 +203,7 @@
     "maos:samurai": 15,
     "maos:viking": 15,
     "maos:farao": 20,
-    "maos:astronauta": 20,
+    "maos:steampunk": 20,
     "maos:pirata": 15,
     "peito:brasao": 170,
     "peito:tirano": 40,
@@ -211,7 +211,7 @@
     "peito:samurai": 50,
     "peito:viking": 45,
     "peito:farao": 55,
-    "peito:astronauta": 60,
+    "peito:steampunk": 60,
     "peito:pirata": 45,
     "capa:manto": 70,
     "capa:rasgada": 90,
@@ -222,7 +222,7 @@
     "calca:samurai": 30,
     "calca:viking": 25,
     "calca:farao": 30,
-    "calca:astronauta": 30,
+    "calca:steampunk": 30,
     "calca:pirata": 25,
     "botas:ferro": 110,
     "botas:tirano": 20,
@@ -230,7 +230,7 @@
     "botas:samurai": 20,
     "botas:viking": 20,
     "botas:farao": 20,
-    "botas:astronauta": 30,
+    "botas:steampunk": 30,
     "botas:pirata": 25
   },
   "colecoes": {
@@ -281,13 +281,13 @@
       "calca": "farao",
       "botas": "farao"
     },
-    "astronauta": {
-      "cabeca": "astronauta",
-      "ombros": "astronauta",
-      "maos": "astronauta",
-      "peito": "astronauta",
-      "calca": "astronauta",
-      "botas": "astronauta"
+    "steampunk": {
+      "cabeca": "steampunk",
+      "ombros": "steampunk",
+      "maos": "steampunk",
+      "peito": "steampunk",
+      "calca": "steampunk",
+      "botas": "steampunk"
     },
     "pirata": {
       "cabeca": "pirata",

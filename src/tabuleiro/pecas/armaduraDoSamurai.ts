@@ -3,6 +3,7 @@ import { chifre, fio, LADOS, lerp, naSuperficie, noLugar, placa, raioDoTronco, T
 import {
   aoLongoDeU,
   aoLongoDeV,
+  bastao,
   caixa,
   cano,
   cintaNoTronco,
@@ -89,6 +90,14 @@ export function kabutoDoSamurai(boca?: [number, number]): PedacoDaArmadura[] {
     return v3(Math.sin(a) * r, y, Math.cos(a) * r)
   }
   pedacos.push(naCabeca(placa(20, 6, mascara, 0.004), 'vidro'), naCabeca(fio(aoLongoDeU(mascara, 1, 20, 0.001), 0.0022), 'coroa'))
+  // o bigode, de baixo do nariz, curvando pros lados e pra baixo
+  for (const [s] of LADOS) {
+    const naMascara = (a: number, y: number, fora: number) => {
+      const r = Math.sqrt(Math.max(0, 0.07 ** 2 - (y - 0.7) ** 2)) + 0.009 + fora
+      return v3(Math.sin(s * a) * r, y, Math.cos(s * a) * r)
+    }
+    pedacos.push(naCabeca(chifre([naMascara(0.02, 0.6755, 0.0035), naMascara(0.13, 0.6745, 0.004), naMascara(0.28, 0.669, 0.0035), naMascara(0.42, 0.659, 0.0025), naMascara(0.5, 0.648, 0.002)], 0.0042, 6), 'coroa'))
+  }
   const garganta = (u: number, v: number) => {
     const a = (u - 0.5) * 2
     const y = lerp(0.603, 0.648, v)
@@ -119,6 +128,13 @@ export function sodeDoSamurai(): PedacoDaArmadura[] {
     const ponto = (u: number, v: number, mais = 0) => pontoDoSode(s, u, v, mais)
     const pedacos = [daqui(placa(10, 20, ponto, 0.005), 'armadura'), daqui(fio(aoLongoDeU(ponto, 1, 10, 0.002), 0.0042), 'coroa')]
     for (const u of [0.28, 0.72]) pedacos.push(daqui(fio(aoLongoDeV(ponto, u, 20, 0.0016), 0.0022), 'detalhe'))
+    // os cordões de través embaixo de cada lâmina, a borda de baixo e os nós em X na última
+    for (let k = 1; k < 5; k++) pedacos.push(daqui(fio(aoLongoDeU(ponto, 1 - (k * 0.0254 - 0.0012) / 0.127, 10, 0.0014), 0.0017), 'detalhe'))
+    pedacos.push(daqui(fio(aoLongoDeU(ponto, 0, 10, 0.0016), 0.0028), 'coroa'))
+    for (const u of [0.15, 0.5, 0.85]) {
+      const meio = ponto(u, 0.1, 0.0022)
+      for (const d of [-1, 1]) pedacos.push(daqui(bastao(0.0013, meio.clone().add(v3(0, -0.006, -0.006 * d)), meio.clone().add(v3(0, 0.006, 0.006 * d)), 4), 'detalhe'))
+    }
     const tira = (u: number, v: number) => v3(s * lerp(0.07, 0.17, u), 0.621 + 0.004 * Math.sin(Math.PI * v) + 0.006 * u, lerp(0.035 * s, -0.035 * s, v))
     pedacos.push(daqui(placa(6, 2, tira, 0.003), 'detalhe'))
     return pedacos
@@ -181,10 +197,42 @@ export function doDoSamurai(tipo?: string): PedacoDaArmadura[] {
   }
   pedacos.push(noPeito(placa(48, 2, peito, 0.005, true), 'armadura'), noPeito(fio(volta(peito, 1, 48, 0.0015), 0.0035, true), 'coroa'))
   const brasao = naSuperficie(peito, 0.5, 0.5)
+  const e1 = v3(1, 0, 0)
+  const e2 = new THREE.Vector3().crossVectors(brasao.n, e1).normalize()
+  const noBrasao = (raio: number, ang: number, h: number) => brasao.p.clone().addScaledVector(e1, Math.cos(ang) * raio).addScaledVector(e2, Math.sin(ang) * raio).addScaledVector(brasao.n, h)
   pedacos.push(
-    noPeito(orientado(new THREE.CylinderGeometry(0.011, 0.011, 0.003, 16).rotateX(Math.PI / 2), brasao.p.clone().addScaledVector(brasao.n, 0.001), v3(1, 0, 0), brasao.n), 'coroa'),
-    noPeito(orientado(new THREE.SphereGeometry(0.005, 8, 6), brasao.p.clone().addScaledVector(brasao.n, 0.003), v3(1, 0, 0), brasao.n), 'brilho'),
+    noPeito(orientado(new THREE.CylinderGeometry(0.0135, 0.0135, 0.003, 20).rotateX(Math.PI / 2), brasao.p.clone().addScaledVector(brasao.n, 0.001), e1, brasao.n), 'coroa'),
+    noPeito(orientado(new THREE.TorusGeometry(0.0118, 0.0012, 4, 24), brasao.p.clone().addScaledVector(brasao.n, 0.0027), e1, brasao.n), 'vidro'),
   )
+  // as três vírgulas, girando em volta do meio
+  for (let k = 0; k < 3; k++) {
+    const ang = (k / 3) * VOLTA + 0.4
+    pedacos.push(
+      noPeito(conta(0.0031, noBrasao(0.0042, ang, 0.0028), [1, 1, 0.5]), 'vidro'),
+      noPeito(chifre(Array.from({ length: 5 }, (_, i) => noBrasao(lerp(0.0042, 0.0088, i / 4), ang - (i / 4) * 1.9, 0.0028)), 0.0028, 5), 'vidro'),
+    )
+  }
+  // o laço grande nas costas: o nó, as quatro alças e as duas pontas com as borlas (sai com a capa: o pano passaria
+  // por ele)
+  const zDoLaco = -(raioDoTronco(0.535) + DO.folga + 0.0085)
+  const laco = v3(0, 0.535, zDoLaco)
+  const atras = v3(0, 0, -1)
+  pedacos.push({ geo: conta(0.0068, laco, [1, 1, 0.7]), papel: 'coroa', osso: TRONCO, soSemCapa: true })
+  for (const ang of [0.6, Math.PI - 0.6, -0.75, Math.PI + 0.75]) {
+    const rumo = v3(Math.cos(ang), Math.sin(ang), 0)
+    const alca = orientado(new THREE.TorusGeometry(0.0125, 0.0028, 6, 16).scale(1, 0.5, 1), laco.clone().addScaledVector(rumo, 0.0135), rumo, atras)
+    pedacos.push({ geo: alca, papel: 'coroa', osso: TRONCO, soSemCapa: true })
+  }
+  for (const s of [1, -1]) {
+    const ponta = Array.from({ length: 5 }, (_, i) => {
+      const t = i / 4
+      const y = lerp(0.53, 0.452, t)
+      const x = s * lerp(0.004, 0.022, t)
+      return v3(x, y, -(raioDoTronco(y) + DO.folga + 0.0085 + 0.003 * t))
+    })
+    pedacos.push({ geo: fio(ponta, 0.0024), papel: 'coroa', osso: TRONCO, soSemCapa: true })
+    pedacos.push({ geo: noLugar(new THREE.ConeGeometry(0.0055, 0.016, 8), ponta[4].clone().add(v3(0, -0.006, 0))), papel: 'coroa', osso: TRONCO, soSemCapa: true })
+  }
   // a faixa da cintura, com o nó e as pontas do lado esquerdo da frente
   pedacos.push(noPeito(cintaNoTronco(0.41, 0.44, 0.02, { nu: 40 }), 'vidro'))
   const no = v3(Math.sin(0.5) * (raioDoTronco(0.425) + 0.026), 0.425, Math.cos(0.5) * (raioDoTronco(0.425) + 0.026))

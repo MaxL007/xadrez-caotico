@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { chifre, fio, LADOS, lerp, naSuperficie, placa, raioDoTronco, TRONCO, v3, VOLTA, type Papel, type PedacoDaArmadura } from './armaduraDoTirano'
+import { chifre, fio, LADOS, lerp, naSuperficie, noLugar, placa, raioDoTronco, TRONCO, v3, VOLTA, type Papel, type PedacoDaArmadura } from './armaduraDoTirano'
 import {
   aoLongoDeU,
   aoLongoDeV,
@@ -59,6 +59,24 @@ export function tricornioDoPirata(boca?: [number, number]): PedacoDaArmadura[] {
   )
   const p = (x: number, y: number, z: number) => laco.p.clone().addScaledVector(fora, 0.006).add(v3(x, y, z))
   pedacos.push(naCabeca(chifre([p(0, 0, 0), p(0.008, 0.026, -0.02), p(0.02, 0.05, -0.058), p(0.026, 0.056, -0.098), p(0.022, 0.042, -0.128)], 0.011, 8), 'palha'))
+  // a caveira com os ossos cruzados na parede da direita, do outro lado do laço (na copa não cabe: a da torre é baixa)
+  const naParede = naSuperficie(aba, 0.5 + Math.PI / 3 / VOLTA, 0.6)
+  const paraFora = naParede.n.clone().negate()
+  const x = new THREE.Vector3().crossVectors(v3(0, 1, 0), paraFora).normalize()
+  const naCaveira = (geo: THREE.BufferGeometry, h: number, papel: Papel = 'armadura') => naCabeca(orientado(geo.scale(1.35, 1.35, 1.35), naParede.p.clone().addScaledVector(paraFora, h * 1.35), x, paraFora), papel)
+  pedacos.push(
+    naCaveira(new THREE.SphereGeometry(0.0082, 12, 8).scale(1, 0.92, 0.42).translate(0, 0.003, 0), 0.0025),
+    naCaveira(new THREE.BoxGeometry(0.0085, 0.0052, 0.0034).translate(0, -0.0052, 0), 0.0025),
+    naCaveira(new THREE.SphereGeometry(0.0021, 6, 4).translate(-0.0031, 0.0022, 0), 0.0055, 'vidro'),
+    naCaveira(new THREE.SphereGeometry(0.0021, 6, 4).translate(0.0031, 0.0022, 0), 0.0055, 'vidro'),
+    naCaveira(new THREE.SphereGeometry(0.0011, 5, 4).translate(0, -0.0012, 0), 0.0055, 'vidro'),
+  )
+  for (const d of [1, -1]) {
+    const a = v3(-0.0135 * d, -0.0115, 0)
+    const b = v3(0.0135 * d, 0.006, 0)
+    pedacos.push(naCaveira(bastao(0.0015, a, b, 5), 0.001))
+    for (const ponta of [a, b]) for (const lado of [-1, 1]) pedacos.push(naCaveira(new THREE.SphereGeometry(0.0021, 6, 4).translate(ponta.x + lado * 0.0016 * d, ponta.y - lado * 0.0012, 0), 0.001))
+  }
   return pedacos
 }
 
@@ -158,6 +176,24 @@ export function casacaDoPirata(tipo?: string): PedacoDaArmadura[] {
   pedacos.push(noPeito(placa(48, 1, boldrie, 0.004, true), 'vidro'))
   const naFivela = naSuperficie(boldrie, 0.5 - 0.35 / VOLTA, 0.5)
   pedacos.push(noPeito(orientado(fivela(0.0085, 0.0022), naFivela.p.clone().addScaledVector(naFivela.n, 0.003), v3(1, 0.35, 0), naFivela.n), 'coroa'))
+  // a pistola enfiada no cinto, do lado direito: o cano por cima do cinto, a coronha de madeira curvando pra fora com o
+  // pomo de latão, a fecharia e o guarda-mato
+  const naFrente = (a: number, y: number, fora: number) => {
+    const r = raioDoTronco(y) + fora
+    return v3(-Math.sin(a) * r, y, Math.cos(a) * r)
+  }
+  const boca = naFrente(0.3, 0.386, 0.031)
+  const culatra = naFrente(0.43, 0.452, 0.032)
+  const coronha = [culatra, naFrente(0.52, 0.468, 0.034), naFrente(0.62, 0.474, 0.037)]
+  pedacos.push(
+    noPeito(bastao(0.0036, boca, culatra, 8), 'vidro'),
+    noPeito(noLugar(new THREE.TorusGeometry(0.0036, 0.0011, 4, 10), boca), 'coroa'),
+    noPeito(bastao(0.0042, boca.clone().lerp(culatra, 0.35), culatra, 6), 'palha'),
+    noPeito(chifre([...coronha].reverse(), 0.0068, 8), 'palha'),
+    noPeito(conta(0.0052, coronha[2], [1, 0.85, 0.85]), 'coroa'),
+    noPeito(caixa(0.012, 0.007, 0.004, 0.0015, culatra.clone().add(v3(0.002, -0.004, 0.004)), [0, 0, 0.9]), 'coroa'),
+    noPeito(noLugar(new THREE.TorusGeometry(0.0042, 0.0011, 4, 10, Math.PI), culatra.clone().add(v3(-0.004, -0.006, 0.003)), [0, 0, 2.2]), 'coroa'),
+  )
   // as abas da casaca
   const cavalo = tipo === 'n'
   const r0 = raioDoTronco(0.425) + CASACA.folga + 0.004
@@ -165,6 +201,18 @@ export function casacaDoPirata(tipo?: string): PedacoDaArmadura[] {
     const ponto = pontoDoPainel(a0, 0.62, 0.425, cavalo ? 0.33 : 0.24, r0, 0.25)
     const osso = ossoDoPainel(a0)
     pedacos.push({ geo: placa(10, 6, ponto, 0.004), papel: 'detalhe', osso }, { geo: fio(aoLongoDeU(ponto, 0, 10, 0.0015), 0.003), papel: 'coroa', osso })
+    // o bolso das abas da frente: a tampa recortada com o debrum e os três botões
+    if (Math.abs(a0) < 1.5) {
+      const alturaDaAba = 0.425 - (cavalo ? 0.33 : 0.24)
+      const vDe = (y: number) => 1 - (0.425 - y) / alturaDaAba
+      const tampa = (u: number, v: number, mais = 0) => {
+        const uu = lerp(0.24, 0.76, u)
+        const corte = 0.006 * Math.cos(Math.PI * (2 * u - 1) * 1.5) ** 2
+        return ponto(uu, lerp(vDe(0.372 - corte), vDe(0.392), v), 0.0035 + mais)
+      }
+      pedacos.push({ geo: placa(12, 2, tampa, 0.003), papel: 'detalhe', osso }, { geo: fio(aoLongoDeU(tampa, 0, 12, 0.0012), 0.0022), papel: 'coroa', osso })
+      for (const u of [0.2, 0.5, 0.8]) pedacos.push({ geo: conta(0.0034, tampa(u, 0.45, 0.002)), papel: 'coroa', osso })
+    }
   }
   return pedacos
 }
