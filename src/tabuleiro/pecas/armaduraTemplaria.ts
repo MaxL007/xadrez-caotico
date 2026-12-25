@@ -257,7 +257,7 @@ export function manoplasTemplarias(): PedacoDaArmadura[] {
     )
     const naAsa = emVoltaDoBraco(s, 0.236, 0.052, cima)
     const foraDaAsa = naAsa.clone().sub(v3(s * 0.236, Y_DA_MAO, 0)).setX(0).normalize()
-    pedacos.push(daqui(orientado(new THREE.CylinderGeometry(0.017, 0.017, 0.003, 16, 1, false, 0, Math.PI).rotateX(Math.PI / 2), naAsa, v3(s, 0, 0), foraDaAsa), 'armadura'), daqui(orientado(new THREE.TorusGeometry(0.017, 0.0014, 4, 14, Math.PI), naAsa.clone().addScaledVector(foraDaAsa, 0.0015), v3(s, 0, 0), foraDaAsa), 'coroa'))
+    pedacos.push(daqui(orientado(new THREE.CylinderGeometry(0.017, 0.017, 0.003, 16, 1, false, 0, Math.PI).rotateX(Math.PI / 2), naAsa, v3(s, 0, 0), foraDaAsa), 'armadura'), daqui(orientado(new THREE.TorusGeometry(0.017, 0.0014, 4, 14, Math.PI).rotateZ(-Math.PI / 2), naAsa.clone().addScaledVector(foraDaAsa, 0.0015), v3(s, 0, 0), foraDaAsa), 'coroa'))
     // a manopla: o punho largo sobre o pulso, com a beira dourada
     pedacos.push(
       daqui(punho(s, 0.352, 0.318, 0.056, 0.046, { espessura: 0.0035, nu: 20, nv: 2 }), 'armadura'),
@@ -433,7 +433,7 @@ export function calcaTemplaria(): PedacoDaArmadura[] {
     const foraDaAsa = v3(s, 0, 0.3).normalize()
     pedacos.push(
       naPerna(orientado(new THREE.CylinderGeometry(0.019, 0.019, 0.003, 16, 1, false, 0, Math.PI).rotateX(Math.PI / 2), naAsa, v3(0, 0, s), foraDaAsa), 'armadura'),
-      naPerna(orientado(new THREE.TorusGeometry(0.019, 0.0015, 4, 14, Math.PI), naAsa.clone().addScaledVector(foraDaAsa, 0.0016), v3(0, 0, s), foraDaAsa), 'coroa'),
+      naPerna(orientado(new THREE.TorusGeometry(0.019, 0.0015, 4, 14, Math.PI).rotateZ(-Math.PI / 2), naAsa.clone().addScaledVector(foraDaAsa, 0.0016), v3(0, 0, s), foraDaAsa), 'coroa'),
     )
     // a liga de couro embaixo do joelho, com a fivela do lado de fora
     pedacos.push(naPerna(cano(s, 0.152, 0.162, () => 0.0605, { espessura: 0.0025, nu: 24, nv: 1 }), 'palha'))

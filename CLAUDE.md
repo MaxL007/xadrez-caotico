@@ -38,7 +38,7 @@ As pastas de `src` são por função:
     (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `armaduraDoTirano.ts` (as partes da armadura do
     Tirano e as formas que as outras armaduras usam), `armaduraDoMedico.ts` (as do Médico da Peste), `formasDeArmadura.ts` (as formas que as armaduras novas dividem: a cúpula que abre na
     boca do chapéu, as cintas, os painéis, os punhos, os canos), `armaduraDoSamurai.ts`, `armaduraViking.ts`,
-    `armaduraDoFarao.ts`, `armaduraSteampunk.ts`, `armaduraDoPirata.ts`, `armaduraTemplaria.ts` e `armaduraDoAssassino.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
+    `armaduraDoFarao.ts`, `armaduraSteampunk.ts`, `armaduraDoPirata.ts`, `armaduraTemplaria.ts`, `armaduraDoAssassino.ts` e `armaduraDoPaladino.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
     IK de dois ossos), `expositor.ts`, `vitrine.ts`, `emblemas.ts` (os símbolos das habilidades) e `medalhao.ts` (o
     disco claro em que eles aparecem nos cartões).
   - `tabuleiro/animacoes/`: `movimento.ts` (andar, correr, virar, o salto do cavalo), `gestos.ts` (gestos, gesto
@@ -484,7 +484,7 @@ momentos com a análise.
   `loja`, com o item `todas:parte:opção` (`itemDaCompra` no aparelho, `precoNaLoja('todas', …)` no servidor). O preço é
   a metade da soma dos seis preços que cada peça tinha, arredondada de 5 em 5, e no empate pra baixo (escolha do usuário): elmo 110, palha 90,
   serpente 90, lunar 150, placas 80, espinhos 110, manoplas 50, garras 100, brasão 170, grevas 130 e botas de ferro 110.
-  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Steampunk 50, 25, 20, 60, 30 e 30 (os do Astronauta, que ela substituiu); Pirata 35, 20, 15, 45, 25 e 25. O Templário e o Assassino (25/12) também, com a capa de cada um, na ordem cabeça, ombros, mãos, peito, capa, calça e botas: Templário 45, 30, 20, 60, 80, 30 e 25; Assassino 45, 25, 25, 55, 90, 25 e 20. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
+  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Steampunk 50, 25, 20, 60, 30 e 30 (os do Astronauta, que ela substituiu); Pirata 35, 20, 15, 45, 25 e 25. O Templário e o Assassino (25/12) também, com a capa de cada um, na ordem cabeça, ombros, mãos, peito, capa, calça e botas: Templário 45, 30, 20, 60, 80, 30 e 25; Assassino 45, 25, 25, 55, 90, 25 e 20; e o Paladino (25/12), 50, 35, 25, 65, 90, 30 e 30. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
   (pedido do usuário): a migração 0025 deu o item `todas:` com o que a pessoa pagou somado, sem devolver óticoins. As
   compras antigas (`p:cabeca:elmo`) ficam no banco e continuam valendo na peça delas (`antes` em `acessoDaOpcao`; o
   servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
@@ -605,10 +605,30 @@ momentos com a análise.
     `emblema`.
   - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando (a capa ondulando e as pernas a
     empurrando), no Comemorar, no cavalo com as duas capas e no expositor (as sete partes). Na tela, ainda não.
+- O Paladino (`paladino`, `armaduraDoPaladino.ts`; pedido do usuário, 25/12: "uma armadura de paladino"; o desenho é
+  nosso, o cavaleiro sagrado de armadura inteira), as sete partes com a capa e a coleção dela, no mesmo padrão (deixa a
+  mão, couraça, cobre o rosto). O sol dourado (`solDourado`: o disco, o anel, os raios e a pedra acesa) se repete no
+  peito, nas costas, nas ombreiras, nos braçais, nas joelheiras, nas grevas, no tabardo e no manto.
+  - O elmo fechado (a cúpula, `cupula`, que abre na boca do chapéu) com a viseira em quilha, as frestas acesas, os
+    respiros, os pinos com a roseta, a testeira dourada com a pedra e as flores-de-lis, a crista e as asas nas têmporas
+    (cinco penas douradas e três de prata por cima); o gorjal de duas lâminas, mais alto dos lados (a bola do ombro).
+  - As ombreiras de três lâminas com o sol virado pra frente e a gola alta do lado do pescoço; a placa do braço.
+  - Os braçais com a aresta, o sol e as dobradiças; a cotoveleira com o leque (`leque`: o meio disco aberto pra dobra
+    do braço, com as nervuras); a manopla de punho em ponta com a pedra e as lâminas da mão.
+  - A couraça com a quilha e o bojo, a placa de baixo em ogiva, as três faldas, o cinto com as tachas, o livro de
+    orações na corrente (no osso misturado da coxa esquerda), os coxotes de duas lâminas e o tabardo aberto no meio:
+    cada metade presa entre o quadril e a coxa dela (preso só no quadril, as coxas o atravessavam no Comemorar). O de
+    trás sai com a capa (`soSemCapa`).
+  - Os coxotes da coxa, a joelheira com o sol e o leque, as grevas, a roseta do tornozelo e os sapatos de lâminas com o
+    bico.
+  - O Manto do Paladino (`capa.ts`, `paladino`): largo, o forro claro (a armadura), a barra e o cordão dourados, as
+    pedras acesas nos broches e o sol bordado nas costas (`emblema` com `forma: 'sol'`).
+  - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando, no Comemorar, no cavalo e no
+    expositor. Na tela, ainda não.
 - As coleções de armadura (pedido do usuário, 19/12; `conta/colecoes.ts`): as partes que formam um conjunto, vistas
   juntas. Ficam em `colecoes` no catálogo (o nome e a opção de cada parte do corpo): o Tirano e o Cavaleiro (Elmo,
   Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário), o Médico da Peste e as cinco de 25/12 (Samurai,
-  Viking, Faraó, Steampunk e Pirata) e o Templário e o Assassino, que levam a capa junto. Cada parte continua sendo uma armadura comum,
+  Viking, Faraó, Steampunk e Pirata) o Templário, o Assassino e o Paladino, que levam a capa junto. Cada parte continua sendo uma armadura comum,
   comprada pras seis peças e vestida por peça e por cor; o servidor não lê as coleções.
   - Na Personalização, os cartões das coleções ficam entre a cor e a peça (`data-colecao`, com quantas partes a conta já
     tem). Tocar abre a coleção: a peça mostra o conjunto inteiro por cima do que veste (só a prévia), e embaixo, no
@@ -629,7 +649,7 @@ momentos com a análise.
 - A capa é uma parte equipável e se mexe com a peça (pedido do usuário, 19/12; `pecas/capa.ts`). A parte `capa` do
   `corpo` tem o padrão (a capa do modelo: a rainha, o rei e o cavaleiro; o peão, a torre e o bispo ficam sem), o Manto
   (`manto`, com os broches na coroa), a Capa de guerra (`rasgada`, comprida, de barra rasgada) e o Manto real (`real`,
-  larga, com o debrum na coroa, a gola de pele na palha e a pedra no broche); de 25/12, o Manto do Templário (`templario`) e a Capa do Assassino (`assassino`), ver acima. Nas cores da peça, pelos papéis.
+  larga, com o debrum na coroa, a gola de pele na palha e a pedra no broche); de 25/12, o Manto do Templário (`templario`), a Capa do Assassino (`assassino`) e o Manto do Paladino (`paladino`), ver acima. Nas cores da peça, pelos papéis.
   - É pano de verdade: uma grade de 5 × 5 ossos filhos do `Spine2`, no esqueleto da peça (como os dedos), e a malha
     pesada em quatro deles (`prepararCapa`). A capa de pano tira a do modelo do `Detalhe` (`ehACapaDoModelo`). A
     primeira linha fica presa nas costas, e a dobra de cima passa por cima dos ombros até o pescoço (`DOBRA`).

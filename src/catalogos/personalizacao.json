@@ -22,7 +22,8 @@
       "steampunk",
       "pirata",
       "templario",
-      "assassino"
+      "assassino",
+      "paladino"
     ],
     "ombros": [
       "padrao",
@@ -36,7 +37,8 @@
       "steampunk",
       "pirata",
       "templario",
-      "assassino"
+      "assassino",
+      "paladino"
     ],
     "maos": [
       "padrao",
@@ -49,7 +51,8 @@
       "steampunk",
       "pirata",
       "templario",
-      "assassino"
+      "assassino",
+      "paladino"
     ],
     "peito": [
       "padrao",
@@ -62,7 +65,8 @@
       "steampunk",
       "pirata",
       "templario",
-      "assassino"
+      "assassino",
+      "paladino"
     ],
     "capa": [
       "padrao",
@@ -70,7 +74,8 @@
       "rasgada",
       "real",
       "templario",
-      "assassino"
+      "assassino",
+      "paladino"
     ],
     "calca": [
       "padrao",
@@ -83,7 +88,8 @@
       "steampunk",
       "pirata",
       "templario",
-      "assassino"
+      "assassino",
+      "paladino"
     ],
     "botas": [
       "padrao",
@@ -96,7 +102,8 @@
       "steampunk",
       "pirata",
       "templario",
-      "assassino"
+      "assassino",
+      "paladino"
     ]
   },
   "armas": {
@@ -204,6 +211,7 @@
     "cabeca:pirata": 35,
     "cabeca:templario": 45,
     "cabeca:assassino": 45,
+    "cabeca:paladino": 50,
     "ombros:placas": 80,
     "ombros:espinhos": 110,
     "ombros:tirano": 20,
@@ -215,6 +223,7 @@
     "ombros:pirata": 20,
     "ombros:templario": 30,
     "ombros:assassino": 25,
+    "ombros:paladino": 35,
     "maos:manoplas": 50,
     "maos:garras": 100,
     "maos:tirano": 15,
@@ -225,6 +234,7 @@
     "maos:pirata": 15,
     "maos:templario": 20,
     "maos:assassino": 25,
+    "maos:paladino": 25,
     "peito:brasao": 170,
     "peito:tirano": 40,
     "peito:peste": 60,
@@ -235,11 +245,13 @@
     "peito:pirata": 45,
     "peito:templario": 60,
     "peito:assassino": 55,
+    "peito:paladino": 65,
     "capa:manto": 70,
     "capa:rasgada": 90,
     "capa:real": 150,
     "capa:templario": 80,
     "capa:assassino": 90,
+    "capa:paladino": 90,
     "calca:grevas": 130,
     "calca:tirano": 30,
     "calca:peste": 30,
@@ -250,6 +262,7 @@
     "calca:pirata": 25,
     "calca:templario": 30,
     "calca:assassino": 25,
+    "calca:paladino": 30,
     "botas:ferro": 110,
     "botas:tirano": 20,
     "botas:peste": 20,
@@ -259,7 +272,8 @@
     "botas:steampunk": 30,
     "botas:pirata": 25,
     "botas:templario": 25,
-    "botas:assassino": 20
+    "botas:assassino": 20,
+    "botas:paladino": 30
   },
   "colecoes": {
     "tirano": {
@@ -342,6 +356,15 @@
       "capa": "assassino",
       "calca": "assassino",
       "botas": "assassino"
+    },
+    "paladino": {
+      "cabeca": "paladino",
+      "ombros": "paladino",
+      "maos": "paladino",
+      "peito": "paladino",
+      "capa": "paladino",
+      "calca": "paladino",
+      "botas": "paladino"
     }
   },
   "habilidadesDeTodas": {

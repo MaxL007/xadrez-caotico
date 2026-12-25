@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Capa as PerfilNasCostas, Talabarte } from './suporteNasCostas'
 
 const lerp = THREE.MathUtils.lerp
+const v2 = (x: number, y: number) => new THREE.Vector2(x, y)
 
 // A capa (pedido do usuário, 19/12: "Faça com que a capa seja uma parte equipável, e que ela se mova de acordo com a
 // peça"). A da rainha e a do rei vinham no modelo como uma placa dura nas costas (a malha do detalhe, presa ao quadril
@@ -46,9 +47,9 @@ export interface ModeloDaCapa {
   pregas?: number
   /** O cordão entre os broches, na frente do pescoço (fica duro, no peito). */
   cordao?: PapelDaCapa
-  /** O emblema bordado nas costas, que dobra com o pano: a cruz larga (pátea), com o meio a `v` e o braço de
-   * `tamanho`. */
-  emblema?: { papel: PapelDaCapa; v: number; tamanho: number }
+  /** O emblema bordado nas costas, que dobra com o pano: a cruz larga (pátea) ou o sol (o disco com a pedra acesa no
+   * meio e os raios), com o meio a `v` e o braço (ou o raio comprido) de `tamanho`. */
+  emblema?: { papel: PapelDaCapa; v: number; tamanho: number; forma?: 'cruz' | 'sol' }
 }
 
 /** As capas da Loja. Os nomes são nossos. */
@@ -61,6 +62,9 @@ const CAPAS: Record<string, ModeloDaCapa> = {
   // a capa do Assassino (25/12, pedido do usuário: "uma capa com capuz que vai praticamente até os pés"): quase no chão,
   // a barra em ponta com a faixa escura, o forro preto, as pregas fundas e o cordão de couro
   assassino: { largura: [0.094, 0.136], barra: 0.022, abre: 0.02, forro: 'vidro', debrum: 'vidro', ponta: 0.09, pregas: 0.0065, broches: 'armadura', cordao: 'palha' },
+  // o manto do Paladino (25/12): largo e comprido, o forro claro, a barra dourada, as pedras acesas nos broches, o cordão
+  // dourado e o sol bordado nas costas
+  paladino: { largura: [0.102, 0.15], barra: 0.042, abre: 0.028, forro: 'armadura', debrum: 'coroa', pregas: 0.005, broches: 'brilho', cordao: 'coroa', emblema: { papel: 'coroa', v: 0.26, tamanho: 0.06, forma: 'sol' } },
 }
 /** A capa que vem no modelo (o padrão), do tamanho da placa de antes: a da rainha, a do rei e a do cavaleiro. */
 const DE_SEMPRE: Record<string, ModeloDaCapa> = {
@@ -256,7 +260,7 @@ function montarCapa(m: ModeloDaCapa, couraca: boolean, osso?: (linha: number, co
     daBorda.triangulo(b1, b2, a2, quinas[0].fora)
   }
 
-  if (m.emblema) bordarACruz(m, fundo, montagem(m.emblema.papel))
+  if (m.emblema) bordarOEmblema(m, fundo, montagem(m.emblema.papel), montagem('brilho'))
 
   // o que fica duro, preso ao peito
   const duras: { geo: THREE.BufferGeometry; papel: PapelDaCapa }[] = []
@@ -305,11 +309,12 @@ function geometriaDoCordao(m: ModeloDaCapa, fundo: number, couraca: boolean): TH
 }
 
 
-/** A cruz larga bordada nas costas: o quadrado do meio e os quatro braços que abrem até a ponta, cada um uma grade que
- * deita no pano (com as pregas) e leva a mesma pele dele, um fio acima da face de fora. As medidas são no pano: x de
- * lado e s descendo pelo comprimento. */
-function bordarACruz(m: ModeloDaCapa, fundo: number, montada: Montagem) {
-  const { v: vDoMeio, tamanho } = m.emblema!
+/** O emblema bordado nas costas. A cruz larga: o quadrado do meio e os quatro braços que abrem até a ponta. O sol: o
+ * disco, a pedra acesa no meio (`acesa`) e os dezesseis raios, um comprido e um curto. Cada pedaço é uma grade que deita
+ * no pano (com as pregas) e leva a mesma pele dele, um fio acima da face de fora. As medidas são no pano: x de lado e s
+ * descendo pelo comprimento. */
+function bordarOEmblema(m: ModeloDaCapa, fundo: number, montada: Montagem, acesa: Montagem) {
+  const { v: vDoMeio, tamanho, forma = 'cruz' } = m.emblema!
   const comprimento = ALTO - m.barra
   const sDoMeio = vDoMeio * comprimento
   const miolo = tamanho * 0.13
@@ -322,7 +327,7 @@ function bordarACruz(m: ModeloDaCapa, fundo: number, montada: Montagem) {
     const n = normalComPregas(m, fundo, u, v)
     return { p: pontoComPregas(m, fundo, u, v).addScaledVector(n, ACIMA), n, u, v }
   }
-  const grade = (ponto: (a: number, b: number) => [number, number], na: number, nb: number) => {
+  const grade = (ponto: (a: number, b: number) => [number, number], na: number, nb: number, em = montada, acima = 0) => {
     const ids: number[][] = []
     const ns: THREE.Vector3[][] = []
     for (let i = 0; i <= na; i++) {
@@ -331,16 +336,42 @@ function bordarACruz(m: ModeloDaCapa, fundo: number, montada: Montagem) {
       for (let j = 0; j <= nb; j++) {
         const [x, s] = ponto(i / na, j / nb)
         const q = noPano(x, s)
-        ids[i].push(montada.vertice(q.p, q.n, q.u, q.v))
+        ids[i].push(em.vertice(q.p.addScaledVector(q.n, acima), q.n, q.u, q.v))
         ns[i].push(q.n)
       }
     }
     for (let i = 0; i < na; i++) {
       for (let j = 0; j < nb; j++) {
-        montada.triangulo(ids[i][j], ids[i + 1][j], ids[i + 1][j + 1], ns[i][j])
-        montada.triangulo(ids[i][j], ids[i + 1][j + 1], ids[i][j + 1], ns[i][j])
+        em.triangulo(ids[i][j], ids[i + 1][j], ids[i + 1][j + 1], ns[i][j])
+        em.triangulo(ids[i][j], ids[i + 1][j + 1], ids[i][j + 1], ns[i][j])
       }
     }
+  }
+  if (forma === 'sol') {
+    const disco = tamanho * 0.34
+    const noDisco = (r: number, angulo: number): [number, number] => [r * Math.cos(angulo), sDoMeio + r * Math.sin(angulo)]
+    grade((a, b) => noDisco(lerp(0.0004, disco, b), a * Math.PI * 2), 32, 3)
+    grade((a, b) => noDisco(lerp(0.0004, disco * 0.48, b), a * Math.PI * 2), 24, 2, acesa, 0.0006)
+    // os raios, que começam um pouco fora do disco e afinam até a ponta
+    const RAIOS = 16
+    for (let k = 0; k < RAIOS; k++) {
+      const angulo = (k / RAIOS) * Math.PI * 2 + Math.PI / 2
+      const comprido = k % 2 === 0
+      const ate = comprido ? tamanho : tamanho * 0.7
+      const meiaBase = disco * (comprido ? 0.17 : 0.13)
+      const ao = v2(Math.cos(angulo), Math.sin(angulo))
+      const de = v2(-Math.sin(angulo), Math.cos(angulo))
+      grade(
+        (t, w) => {
+          const r = lerp(disco * 1.12, ate, t)
+          const meia = lerp(meiaBase, 0.0005, t) * (2 * w - 1)
+          return [ao.x * r + de.x * meia, sDoMeio + ao.y * r + de.y * meia]
+        },
+        6,
+        1,
+      )
+    }
+    return
   }
   // o miolo
   grade((a, b) => [lerp(-miolo, miolo, a), sDoMeio + lerp(-miolo, miolo, b)], 2, 2)
