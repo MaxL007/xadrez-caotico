@@ -1905,7 +1905,8 @@ momentos com a análise.
   Sem conta, sem nada liberado, a lista trancada fica à vista. A habilidade tem os três blocos, cada um assim. Em
   Coleções, os cartões (`ListaDeColecoes`) ou a coleção aberta, com "← Coleções" (`data-fechar-colecao`). Tocar num
   quadrado vai pra Partes, e trocar pra Partes fecha a coleção. Fotos no celular em pé:
-  `node testes/fotos-tela-personalizacao.mjs` (com o simulador e o site no ar; `FOTOS_NO_LOG=1` põe no log). Conferida
+  `node testes/fotos-tela-personalizacao.mjs` (com o simulador e o site no ar; `FOTOS_NO_LOG=1` põe no log), e no CI
+  com "[fotos-personalizacao]" na mensagem do commit (o `testar-passeio-e-configuracoes` o chama). Conferida
   fora do navegador também (o painel de verdade no happy-dom): as abas, a lista recolhida, os blocos e as coleções.
 - Os quadrados da vitrine ficam metade em cada coluna, a esquerda com o que sobrar (`linhasDaVitrine`): o corpo de cima
   à esquerda e o de baixo, a arma e a habilidade à direita (4 e 4); no cavalo, o cavaleiro inteiro à esquerda e a

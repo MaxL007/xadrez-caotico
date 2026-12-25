@@ -293,6 +293,19 @@ if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || evento?.head_commit
     console.log('as fotos da tela inicial falharam:', e.message.split('\n')[0])
   }
 }
+// as fotos da Personalização no celular, no log (ver fotos-tela-personalizacao.mjs): com "[fotos-personalizacao]" na
+// mensagem do commit. Também não contam como falha
+if (evento?.head_commit?.message?.includes('[fotos-personalizacao]')) {
+  try {
+    execFileSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'fotos-tela-personalizacao.mjs')], {
+      stdio: 'inherit',
+      env: { ...process.env, FOTOS_NO_LOG: '1' },
+      timeout: 15 * 60000,
+    })
+  } catch (e) {
+    console.log('as fotos da Personalização falharam:', e.message.split('\n')[0])
+  }
+}
 
 console.log(falhas ? `\n${falhas} conferência(s) falharam` : '\ntudo certo')
 process.exit(falhas ? 1 : 0)
