@@ -38,7 +38,7 @@ As pastas de `src` são por função:
     (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `armaduraDoTirano.ts` (as partes da armadura do
     Tirano e as formas que as outras armaduras usam), `armaduraDoMedico.ts` (as do Médico da Peste), `formasDeArmadura.ts` (as formas que as armaduras novas dividem: a cúpula que abre na
     boca do chapéu, as cintas, os painéis, os punhos, os canos), `armaduraDoSamurai.ts`, `armaduraViking.ts`,
-    `armaduraDoFarao.ts`, `armaduraSteampunk.ts`, `armaduraDoPirata.ts`, `armaduraTemplaria.ts`, `armaduraDoAssassino.ts` e `armaduraDoPaladino.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
+    `armaduraDoFarao.ts`, `armaduraSteampunk.ts`, `armaduraDoPirata.ts`, `armaduraTemplaria.ts`, `armaduraDoAssassino.ts`, `armaduraDoPaladino.ts` e `armaduraDoGatuno.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
     IK de dois ossos), `expositor.ts`, `vitrine.ts`, `emblemas.ts` (os símbolos das habilidades) e `medalhao.ts` (o
     disco claro em que eles aparecem nos cartões).
   - `tabuleiro/animacoes/`: `movimento.ts` (andar, correr, virar, o salto do cavalo), `gestos.ts` (gestos, gesto
@@ -484,7 +484,7 @@ momentos com a análise.
   `loja`, com o item `todas:parte:opção` (`itemDaCompra` no aparelho, `precoNaLoja('todas', …)` no servidor). O preço é
   a metade da soma dos seis preços que cada peça tinha, arredondada de 5 em 5, e no empate pra baixo (escolha do usuário): elmo 110, palha 90,
   serpente 90, lunar 150, placas 80, espinhos 110, manoplas 50, garras 100, brasão 170, grevas 130 e botas de ferro 110.
-  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Steampunk 50, 25, 20, 60, 30 e 30 (os do Astronauta, que ela substituiu); Pirata 35, 20, 15, 45, 25 e 25. O Templário e o Assassino (25/12) também, com a capa de cada um, na ordem cabeça, ombros, mãos, peito, capa, calça e botas: Templário 45, 30, 20, 60, 80, 30 e 25; Assassino 45, 25, 25, 55, 90, 25 e 20; e o Paladino (25/12), 50, 35, 25, 65, 90, 30 e 30. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
+  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Steampunk 50, 25, 20, 60, 30 e 30 (os do Astronauta, que ela substituiu); Pirata 35, 20, 15, 45, 25 e 25. O Templário e o Assassino (25/12) também, com a capa de cada um, na ordem cabeça, ombros, mãos, peito, capa, calça e botas: Templário 45, 30, 20, 60, 80, 30 e 25; Assassino 45, 25, 25, 55, 90, 25 e 20; o Paladino (25/12), 50, 35, 25, 65, 90, 30 e 30; e o Gatuno (25/12), 40, 25, 25, 60, 70, 25 e 20. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
   (pedido do usuário): a migração 0025 deu o item `todas:` com o que a pessoa pagou somado, sem devolver óticoins. As
   compras antigas (`p:cabeca:elmo`) ficam no banco e continuam valendo na peça delas (`antes` em `acessoDaOpcao`; o
   servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
@@ -625,10 +625,40 @@ momentos com a análise.
     pedras acesas nos broches e o sol bordado nas costas (`emblema` com `forma: 'sol'`).
   - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando, no Comemorar, no cavalo e no
     expositor. Na tela, ainda não.
+- O Gatuno (`gatuno`, `armaduraDoGatuno.ts`; pedido do usuário, 25/12: "uma armadura de gatuno"; o desenho é nosso, o
+  ladrão de telhado), as sete partes com a capa e a coleção dela, no mesmo padrão (deixa a mão, couraça, cobre o rosto).
+  Os remendos costurados (`remendo`: o pedaço e os pontos atravessando a beira) se repetem na touca, no ombro, no colete,
+  na calça, no saco e na capa.
+  - A touca de lã (a `cupula`, com as nervuras, a dobra e o remendo; abre na boca do chapéu), a máscara de olhos de gato
+    (a faixa preta com as pontas viradas pra cima nas têmporas, os olhos acesos com a pupila em risco) e o lenço sobre o
+    nariz, estampado, caindo do queixo em ponta, com o nó e as pontas soltas na nuca (no osso do pescoço: em cima segue
+    a cabeça, embaixo o peito).
+  - As ombreiras de couro de duas camadas, costuradas, com as tachas e a correia; os ombros são diferentes
+    (`LADOS_DIFERENTES`): o remendo no esquerdo, a tira com a bolsinha no braço direito.
+  - As luvas sem dedos, as faixas de pano no pulso e as braçadeiras amarradas por baixo; na esquerda, o estojo das quatro
+    gazuas (`gazua`: o gancho, o serrilhado, o losango e a chave de tensão), na direita, a bolsinha (também
+    `LADOS_DIFERENTES`).
+  - O colete de couro amarrado na frente (os ilhoses, o cordão cruzado e o laço) sobre a camisa, as lapelas, a gola, os
+    remendos; o cinto largo com as bolsas, a bolsa de moedas com as moedas de ouro, o molho de chaves, a corda enrolada a
+    tiracolo (três voltas de dois fios torcidos, `caminhoDaCorda`) com o gancho de três pontas pendurado no quadril
+    direito e as fraldas da camisa; nas costas, o saco do roubo com o cálice e o colar aparecendo (sai com a capa).
+  - A calça larga remendada, as joelheiras de couro e a bolsa na coxa direita; as botas macias de bico redondo,
+    enfaixadas em X, com o nó e a faquinha no cano esquerdo.
+  - A Capa do Gatuno (`capa.ts`, `gatuno`): curta (até o meio da coxa), esfarrapada, o forro escuro e os remendos de
+    couro costurados (`emblema` com `forma: 'remendos'`).
+  - O lado do tronco do modelo sai debaixo do colete (`ESCONDEM_O_TRONCO`, em equipamentos.ts; visto em 25/12). O tronco
+    do modelo é um cone preso só em dois anéis (0,31 no quadril e 0,61 no `Spine2`): cada face vira uma corda reta quando
+    o peito se curva, e a corda passa pela frente de um peito preso com o peso misturado (o `TRONCO`), que segue a curva.
+    Medido (`w(1-w)` vezes a diferença dos dois ossos na aresta): na frente, uns 3 cm no andar, 4 na corrida, 5 no mortal
+    e 7 a 8 na reverência e no sacrifício. Vale pra todo peito: nas armaduras de antes, a frente do peito some atrás do
+    corpo andando (visto no Assassino). Só sai o lado do cone (as tampas ficam), e só debaixo de um peito que cobre o
+    tronco inteiro, de 0,31 a 0,61, sem fresta.
+  - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando, no Comemorar, no cavalo e no
+    expositor. Na tela, ainda não.
 - As coleções de armadura (pedido do usuário, 19/12; `conta/colecoes.ts`): as partes que formam um conjunto, vistas
   juntas. Ficam em `colecoes` no catálogo (o nome e a opção de cada parte do corpo): o Tirano e o Cavaleiro (Elmo,
   Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário), o Médico da Peste e as cinco de 25/12 (Samurai,
-  Viking, Faraó, Steampunk e Pirata) o Templário, o Assassino e o Paladino, que levam a capa junto. Cada parte continua sendo uma armadura comum,
+  Viking, Faraó, Steampunk e Pirata) o Templário, o Assassino, o Paladino e o Gatuno, que levam a capa junto. Cada parte continua sendo uma armadura comum,
   comprada pras seis peças e vestida por peça e por cor; o servidor não lê as coleções.
   - Na Personalização, os cartões das coleções ficam entre a cor e a peça (`data-colecao`, com quantas partes a conta já
     tem). Tocar abre a coleção: a peça mostra o conjunto inteiro por cima do que veste (só a prévia), e embaixo, no
@@ -649,7 +679,7 @@ momentos com a análise.
 - A capa é uma parte equipável e se mexe com a peça (pedido do usuário, 19/12; `pecas/capa.ts`). A parte `capa` do
   `corpo` tem o padrão (a capa do modelo: a rainha, o rei e o cavaleiro; o peão, a torre e o bispo ficam sem), o Manto
   (`manto`, com os broches na coroa), a Capa de guerra (`rasgada`, comprida, de barra rasgada) e o Manto real (`real`,
-  larga, com o debrum na coroa, a gola de pele na palha e a pedra no broche); de 25/12, o Manto do Templário (`templario`), a Capa do Assassino (`assassino`) e o Manto do Paladino (`paladino`), ver acima. Nas cores da peça, pelos papéis.
+  larga, com o debrum na coroa, a gola de pele na palha e a pedra no broche); de 25/12, o Manto do Templário (`templario`), a Capa do Assassino (`assassino`), o Manto do Paladino (`paladino`) e a Capa do Gatuno (`gatuno`), ver acima. Nas cores da peça, pelos papéis.
   - É pano de verdade: uma grade de 5 × 5 ossos filhos do `Spine2`, no esqueleto da peça (como os dedos), e a malha
     pesada em quatro deles (`prepararCapa`). A capa de pano tira a do modelo do `Detalhe` (`ehACapaDoModelo`). A
     primeira linha fica presa nas costas, e a dobra de cima passa por cima dos ombros até o pescoço (`DOBRA`).

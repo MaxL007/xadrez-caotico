@@ -47,9 +47,10 @@ export interface ModeloDaCapa {
   pregas?: number
   /** O cordão entre os broches, na frente do pescoço (fica duro, no peito). */
   cordao?: PapelDaCapa
-  /** O emblema bordado nas costas, que dobra com o pano: a cruz larga (pátea) ou o sol (o disco com a pedra acesa no
-   * meio e os raios), com o meio a `v` e o braço (ou o raio comprido) de `tamanho`. */
-  emblema?: { papel: PapelDaCapa; v: number; tamanho: number; forma?: 'cruz' | 'sol' }
+  /** O emblema bordado nas costas, que dobra com o pano: a cruz larga (pátea), o sol (o disco com a pedra acesa no
+   * meio e os raios), com o meio a `v` e o braço (ou o raio comprido) de `tamanho`, ou os remendos costurados (três,
+   * em volta de `v`, do lado de `tamanho`). */
+  emblema?: { papel: PapelDaCapa; v: number; tamanho: number; forma?: 'cruz' | 'sol' | 'remendos' }
 }
 
 /** As capas da Loja. Os nomes são nossos. */
@@ -65,6 +66,9 @@ const CAPAS: Record<string, ModeloDaCapa> = {
   // o manto do Paladino (25/12): largo e comprido, o forro claro, a barra dourada, as pedras acesas nos broches, o cordão
   // dourado e o sol bordado nas costas
   paladino: { largura: [0.102, 0.15], barra: 0.042, abre: 0.028, forro: 'armadura', debrum: 'coroa', pregas: 0.005, broches: 'brilho', cordao: 'coroa', emblema: { papel: 'coroa', v: 0.26, tamanho: 0.06, forma: 'sol' } },
+  // a capa do Gatuno (25/12): curta, até o meio da coxa, esfarrapada, com o forro escuro, os remendos de couro
+  // costurados e o cordão de couro
+  gatuno: { largura: [0.086, 0.116], barra: 0.29, abre: 0.018, rasgada: true, forro: 'vidro', pregas: 0.004, broches: 'coroa', cordao: 'palha', emblema: { papel: 'palha', v: 0.42, tamanho: 0.032, forma: 'remendos' } },
 }
 /** A capa que vem no modelo (o padrão), do tamanho da placa de antes: a da rainha, a do rei e a do cavaleiro. */
 const DE_SEMPRE: Record<string, ModeloDaCapa> = {
@@ -260,7 +264,7 @@ function montarCapa(m: ModeloDaCapa, couraca: boolean, osso?: (linha: number, co
     daBorda.triangulo(b1, b2, a2, quinas[0].fora)
   }
 
-  if (m.emblema) bordarOEmblema(m, fundo, montagem(m.emblema.papel), montagem('brilho'))
+  if (m.emblema) bordarOEmblema(m, fundo, montagem(m.emblema.papel), montagem('brilho'), montagem('vidro'))
 
   // o que fica duro, preso ao peito
   const duras: { geo: THREE.BufferGeometry; papel: PapelDaCapa }[] = []
@@ -310,10 +314,11 @@ function geometriaDoCordao(m: ModeloDaCapa, fundo: number, couraca: boolean): TH
 
 
 /** O emblema bordado nas costas. A cruz larga: o quadrado do meio e os quatro braços que abrem até a ponta. O sol: o
- * disco, a pedra acesa no meio (`acesa`) e os dezesseis raios, um comprido e um curto. Cada pedaço é uma grade que deita
- * no pano (com as pregas) e leva a mesma pele dele, um fio acima da face de fora. As medidas são no pano: x de lado e s
- * descendo pelo comprimento. */
-function bordarOEmblema(m: ModeloDaCapa, fundo: number, montada: Montagem, acesa: Montagem) {
+ * disco, a pedra acesa no meio (`acesa`) e os dezesseis raios, um comprido e um curto. Os remendos: três pedaços tortos
+ * com os pontos da costura (`linha`) atravessando a beira. Cada pedaço é uma grade que deita no pano (com as pregas) e
+ * leva a mesma pele dele, um fio acima da face de fora. As medidas são no pano: x de lado e s descendo pelo
+ * comprimento. */
+function bordarOEmblema(m: ModeloDaCapa, fundo: number, montada: Montagem, acesa: Montagem, linha: Montagem) {
   const { v: vDoMeio, tamanho, forma = 'cruz' } = m.emblema!
   const comprimento = ALTO - m.barra
   const sDoMeio = vDoMeio * comprimento
@@ -346,6 +351,40 @@ function bordarOEmblema(m: ModeloDaCapa, fundo: number, montada: Montagem, acesa
         em.triangulo(ids[i][j], ids[i + 1][j + 1], ids[i][j + 1], ns[i][j])
       }
     }
+  }
+  if (forma === 'remendos') {
+    for (const [x0, dv, largura, altura, giro] of [
+      [-0.036, -0.2, 1.1, 0.95, 0.12],
+      [0.042, 0, 0.9, 1.05, -0.16],
+      [-0.012, 0.21, 1, 0.85, 0.06],
+    ]) {
+      const s0 = (vDoMeio + dv) * comprimento
+      const [c, sn] = [Math.cos(giro), Math.sin(giro)]
+      // (a, b) de 0 a 1 no remendo; fora disso, a beira de fora
+      const noRemendo = (a: number, b: number): [number, number] => {
+        const dx = (a - 0.5) * largura * tamanho
+        const ds = (b - 0.5) * altura * tamanho
+        return [x0 + dx * c - ds * sn, s0 + dx * sn + ds * c]
+      }
+      grade(noRemendo, 3, 3)
+      const PONTOS = 4
+      for (let k = 0; k < PONTOS; k++) {
+        const t = (k + 0.5) / PONTOS
+        for (const [[a0, b0], [a1, b1]] of [
+          [[t, 0.14], [t + 0.05, -0.12]],
+          [[t, 0.86], [t - 0.05, 1.12]],
+          [[0.14, t], [-0.12, t - 0.05]],
+          [[0.86, t], [1.12, t + 0.05]],
+        ]) {
+          const de = v2(...noRemendo(a0, b0))
+          const ate = v2(...noRemendo(a1, b1))
+          const ao = ate.clone().sub(de)
+          const meia = v2(-ao.y, ao.x).normalize().multiplyScalar(0.0006)
+          grade((t2, w) => [de.x + ao.x * t2 + meia.x * (2 * w - 1), de.y + ao.y * t2 + meia.y * (2 * w - 1)], 2, 1, linha, 0.0005)
+        }
+      }
+    }
+    return
   }
   if (forma === 'sol') {
     const disco = tamanho * 0.34

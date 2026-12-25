@@ -300,7 +300,7 @@ const pontoDoGibao = (u: number, v: number, mais = 0) => noTronco((u - 0.5) * VO
 /** A beira do trespasse: do ombro esquerdo (a +X) ao quadril direito, o ângulo em cada altura. */
 const beiraDoTrespasse = (y: number) => lerp(-0.62, 0.72, (y - GIBAO.baixo) / (GIBAO.alto - GIBAO.baixo))
 /** O lado de fora do tronco num ponto (pras tiras): a partir do meio do peito, então em cima dos ombros é pra cima. */
-const foraDoTronco = (p: THREE.Vector3) => v3(p.x, (p.y - 0.5) * 0.9, p.z).normalize()
+export const foraDoTronco = (p: THREE.Vector3) => v3(p.x, (p.y - 0.5) * 0.9, p.z).normalize()
 
 /** Uma tira chata ao longo de um caminho, deitada na superfície cujo lado de fora `fora` dá. */
 function tira(caminho: THREE.Vector3[], largura: number, espessura: number, fora: (p: THREE.Vector3) => THREE.Vector3, passos = 28): Geo {
