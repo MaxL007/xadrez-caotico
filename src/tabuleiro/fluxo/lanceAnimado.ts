@@ -14,6 +14,7 @@ import { animarAscensao, virarSuave } from '../animacoes/cerimonias'
 import { estocarComLanca, paradaDaLanca } from '../combate/lancaDoCavalo'
 import { podeFazerIaido, posturaDoIaido } from '../combate/iaido'
 import { quadraParaACamera } from '../combate/asDoVolei'
+import { areaDaPalma } from '../combate/palmaBudista'
 import { cavaloChegaEMontam, daMontaria, desfazerEquipamentos, doCavaleiro, encaixarEquipamentos, esconderPartes, partesVestidas, peaoCavaleiro } from '../animacoes/promocao'
 import { animarComemoracao, pararParaACaptura, voltarAoDescanso } from '../animacoes/gestos'
 import { animarPosicao, animarPosicaoRPG, deslocarRPG, pararRPG, pecaSaltaRPG, rumoEntre, virarRPG } from '../animacoes/movimento'
@@ -516,7 +517,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // a Foice dos Caminhos (combate/foice.ts): o bispo corta de onde está e os cortes de vento voam até a peça
       const comFoice = tipoAtacante === 'b' && ehRPG && armaNoGolpe === 'foice' && !habilidade
       const comEfeitoProprio =
-        ['marreta', 'machado', 'maca', 'martelos', 'cetro', 'lua'].includes(armaNoGolpe) || (armaNoGolpe === 'ceifadora' && !habilidade) || comFoice || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || habilidade === 'coliseu' || habilidade === 'as' || comLanca
+        ['marreta', 'machado', 'maca', 'martelos', 'cetro', 'lua'].includes(armaNoGolpe) || (armaNoGolpe === 'ceifadora' && !habilidade) || comFoice || habilidade === 'retalhamento' || habilidade === 'puxao' || habilidade === 'espiral' || habilidade === 'caixao' || habilidade === 'trovao' || habilidade === 'presenca' || habilidade === 'coliseu' || habilidade === 'as' || habilidade === 'palma' || comLanca
       // os socos e o chute (sem arma, ou escolhidos na captura): o cavalo luta com as patas
       const lutaDeMaos = ehRPG && tipoAtacante !== 'n' && !habilidade && armaNoGolpe === 'nenhuma'
       // a arena da habilidade (cena/arenaDaHabilidade.ts): a que pede um campo maior que o tabuleiro (`arena: true` no
@@ -526,7 +527,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       // a luta, do jeito de sempre: na hora, ou com a arena já aberta (as peças ficam onde estão, só o resto some)
       const lutar = () => {
         sensacao.comecarLuta(
-          areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao' || (armaNoGolpe === 'ceifadora' && !habilidade) || comFoice, recuo: recuoDaCeifadora, giro: armaNoGolpe === 'ceifadora' && !habilidade ? 0.85 : undefined, martelos: comMartelos, parada: paradaDoCavalo ?? (comMartelos ? paradaDosMartelos(atacante, vitima) : undefined) ?? (comNunchaku ? alcanceDoNunchaku(atacante, vitima) : undefined) ?? (comTonfas ? alcanceDasTonfas(atacante, vitima) : undefined) ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', coliseu: habilidade === 'coliseu', quadra: habilidade === 'as' ? quadraParaACamera() : undefined, salto: lutaDeMaos }),
+          areaDaLuta(atacante, vitima, deLonge, !comEfeitoProprio, { alto: habilidade === 'puxao' || (armaNoGolpe === 'ceifadora' && !habilidade) || comFoice, recuo: recuoDaCeifadora, giro: armaNoGolpe === 'ceifadora' && !habilidade ? 0.85 : undefined, martelos: comMartelos, parada: paradaDoCavalo ?? (comMartelos ? paradaDosMartelos(atacante, vitima) : undefined) ?? (comNunchaku ? alcanceDoNunchaku(atacante, vitima) : undefined) ?? (comTonfas ? alcanceDasTonfas(atacante, vitima) : undefined) ?? (habilidade && HABILIDADES[habilidade].maosLivres ? distanciaDaLuta('socos', atacante, vitima) : undefined), praFora: habilidade === 'empurrao', espiral: habilidade === 'espiral', caixao: habilidade === 'caixao', trovao: habilidade === 'trovao', coliseu: habilidade === 'coliseu', quadra: habilidade === 'as' ? quadraParaACamera() : habilidade === 'palma' ? areaDaPalma(atacante, vitima) : undefined, salto: lutaDeMaos }),
           peso,
           tomDaTroca(andamento.capturasSeguidas),
         )

@@ -135,6 +135,16 @@ try {
   conferir('no ás, a peça capturada vai pra quadra e voa longe', asDoPeao.caminho.andou > 2, JSON.stringify(asDoPeao.caminho))
   const asDaTorre = await capturar('ás da torre', { ...COM_TORRE, vestir: { r: { golpe: 'as' } } })
   conferir('o ás vale em qualquer peça (a torre)', naOrdem(asDaTorre.tocados, AS) && asDaTorre.problemas.length === 0, `${asDaTorre.tocados.join(' ')} | ${asDaTorre.problemas.join('; ')}`)
+  // a Palma Budista (25/12), de qualquer peça: as outras peças afundam, as nuvens se juntam, quem captura salta pro céu,
+  // a luz abre as nuvens, a palma gigante se forma e desce, e a marca da mão fica no tabuleiro com a peça achatada no
+  // fundo; a marca fecha e as outras voltam
+  const PALMA = ['anime:brilho', 'palma:saudacao', 'palma:afundam', 'palma:nuvens', 'palma:salta', 'palma:ceu', 'palma:forma', 'palma:desce', 'palma:esmaga', 'palma:desfaz', 'palma:fecha']
+  const palmaDoPeao = await capturar('palma do peão', { pgn: '1. e4 d5', de: 'e4', para: 'd5', vestir: { p: { golpe: 'palma' } }, vigiar: true })
+  conferir('palma: as nuvens, o salto, a palma gigante descendo, a marca fechando e o tabuleiro em ordem', naOrdem(palmaDoPeao.tocados, PALMA) && palmaDoPeao.problemas.length === 0, `${palmaDoPeao.tocados.join(' ')} | ${palmaDoPeao.problemas.join('; ')}`)
+  conferir('na palma, a peça é achatada no fundo da marca, na casa dela', palmaDoPeao.caminho.andou < 0.3 && palmaDoPeao.caminho.baixo < -0.3, JSON.stringify(palmaDoPeao.caminho))
+  // com a lança na mão direita, o cavaleiro usa a esquerda (a palma espelhada)
+  const palmaDoCavalo = await capturar('palma do cavalo', { pgn: '1. Nc3 d5', de: 'c3', para: 'd5', vestir: { n: { arma: 'lanca', golpe: 'palma' } } })
+  conferir('a palma vale em qualquer peça (o cavalo com a lança, a mão esquerda)', naOrdem(palmaDoCavalo.tocados, PALMA) && palmaDoCavalo.problemas.length === 0, `${palmaDoCavalo.tocados.join(' ')} | ${palmaDoCavalo.problemas.join('; ')}`)
   await h('forcarGolpeSemArma', null)
 
   // =================== peão ===================

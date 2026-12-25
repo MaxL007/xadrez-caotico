@@ -25,6 +25,7 @@ import { atualizarDempseys, desfazerPosesDasDempseys } from './combate/dempseyRo
 import { atualizarEspirais, desfazerPosesDosEspirais } from './combate/espiralAbsoluto'
 import { atualizarCaixoes, desfazerPosesDosCaixoes } from './combate/caixaoDeAreia'
 import { atualizarTrovoes, desfazerPosesDosTrovoes } from './combate/trovaoDivino'
+import { atualizarPalmas, desfazerPosesDasPalmas } from './combate/palmaBudista'
 import { atualizarPresencas, desfazerPosesDasPresencas } from './combate/presencaDoRei'
 import { atualizarColiseus, desfazerPosesDosColiseus } from './combate/coliseu'
 import { atualizarAses, desfazerPosesDosAses } from './combate/asDoVolei'
@@ -1954,6 +1955,7 @@ export function ChessBoard3D() {
       desfazerPosesDosIaidos()
       desfazerPosesDosNocautes()
       desfazerPosesDosColiseus()
+      desfazerPosesDasPalmas()
       desfazerPosesDosAses()
       desfazerPosesDasPresencas()
       desfazerPosesDosTrovoes()
@@ -1983,6 +1985,7 @@ export function ChessBoard3D() {
       // a câmera diz que parte da muralha do Coliseu esmaece (a que fica na frente da luta)
       atualizarColiseus(agoraDoCorpo, camera)
       atualizarAses(agoraDoCorpo)
+      atualizarPalmas(agoraDoCorpo)
       atualizarNocautes(agoraDoCorpo)
       atualizarIaidos(agoraDoCorpo)
       atualizarCeifadoras(agoraDoCorpo)

@@ -103,7 +103,8 @@ export function areaDaLuta(
   // os Martelos do Juízo: a peça é jogada pra trás e cai de costas, longe da torre, e o martelo arremessado desce em cima
   // dela (o alto do arco pode sair da tela; a descida aparece)
   if (jeito.martelos) pontos.push(v.clone().addScaledVector(rumo, 1.3 * alturaV).setY(0.05), v.clone().addScaledVector(rumo, 0.5 * alturaV).setY(alturaA * 1.9))
-  // o Ás: a quadra inteira, vista do fundo de um dos times (a rede atravessando a tela)
+  // o Ás: a quadra inteira, vista do fundo de um dos times (a rede atravessando a tela); a Palma Budista: a marca da mão
+  // inteira, o pouso e a palma parada no alto (as nuvens e a subida saem da tela)
   if (jeito.quadra) pontos.push(...jeito.quadra.pontos)
   if (jeito.coliseu) pontos.push(v.clone().addScaledVector(rumo, -1).setY(alturaA + 0.6), v.clone().addScaledVector(rumo, -1.6).setY(0.02))
   // o Empurrão: a barreira em volta de quem ataca (a bolha cobre o corpo inteiro e abre pros lados) e o começo do voo,

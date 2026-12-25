@@ -181,33 +181,39 @@
       "retalhamento",
       "dempsey",
       "espiral",
-      "as"
+      "as",
+      "palma"
     ],
     "r": [
       "nenhuma",
       "coliseu",
-      "as"
+      "as",
+      "palma"
     ],
     "q": [
       "nenhuma",
       "puxao",
       "empurrao",
-      "as"
+      "as",
+      "palma"
     ],
     "b": [
       "nenhuma",
       "caixao",
-      "as"
+      "as",
+      "palma"
     ],
     "n": [
       "nenhuma",
       "trovao",
-      "as"
+      "as",
+      "palma"
     ],
     "k": [
       "nenhuma",
       "presenca",
-      "as"
+      "as",
+      "palma"
     ]
   },
   "itens": {},
@@ -414,7 +420,8 @@
     }
   },
   "habilidadesDeTodas": {
-    "as": 1000
+    "as": 1000,
+    "palma": 1000
   },
   "loja": {
     "p": {

@@ -226,6 +226,25 @@ try {
       ['as:desce', 300, 'as-volta.png'],
     ],
   })
+  // a Palma Budista (25/12): a saudação, as outras afundando e as nuvens, o salto, a palma formada no céu, a descida, o
+  // golpe, a marca da mão com a peça achatada e a marca fechando
+  await fotografar('palma', {
+    pgn: '1. e4 d5',
+    de: 'e4',
+    para: 'd5',
+    camera: null,
+    vestir: { p: { golpe: 'palma' } },
+    momentos: [
+      ['palma:saudacao', 150, 'palma-saudacao.png'],
+      ['palma:nuvens', 700, 'palma-nuvens.png'],
+      ['palma:salta', 120, 'palma-salto.png'],
+      ['palma:forma', 450, 'palma-no-ceu.png'],
+      ['palma:desce', 280, 'palma-descendo.png'],
+      ['palma:esmaga', 0, 'palma-golpe.png'],
+      ['palma:esmaga', 1700, 'palma-marca.png'],
+      ['palma:fecha', 300, 'palma-fechando.png'],
+    ],
+  })
   // os golpes simples, fortes de verdade, e a vítima jogada pela força (nocaute.ts): o jab que sacode, o direto que
   // arremessa, o voo e a peça estirada; o chute na barriga; e peão contra peão, que joga bem mais perto
   await fotografar('golpe', { pgn: '1. e4 e5 2. Qh5 a6', de: 'h5', para: 'e5', alvo: 'd5', golpe: 'socos', camera: [4, -30, 72], vestir: {}, momentos: [['chute:ar', 120, 'golpe-pulo.png'], ['soco', 0, 'golpe-direto.png'], ['soco', 220, 'golpe-voando.png'], ['soco', 650, 'golpe-no-chao.png']] })

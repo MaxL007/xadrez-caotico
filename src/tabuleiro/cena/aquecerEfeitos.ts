@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { efeitosPreparados } from '../../app/carregamento'
 import { objetosDoColiseuParaAquecer } from '../combate/coliseu'
 import { objetosDoAsParaAquecer } from '../combate/asDoVolei'
+import { objetosDaPalmaParaAquecer } from '../combate/palmaBudista'
 import { materialDaBolha } from '../combate/empurraoUniversal'
 import { prepararMuralhaAosPoucos } from '../combate/muralhaDoColiseu'
 import { objetosDaArenaParaAquecer } from './arenaDaHabilidade'
@@ -147,6 +148,8 @@ export async function aquecerEfeitos(renderer: THREE.WebGLRenderer, cena: THREE.
     guardados.add(...objetosDoColiseuParaAquecer())
     // o Ás: o piso, as linhas e a rede da quadra, e a bola
     guardados.add(...objetosDoAsParaAquecer())
+    // a Palma Budista: a palma gigante e a borda acesa dela, a luz, a roda, as nuvens e a marca no chão
+    guardados.add(...objetosDaPalmaParaAquecer())
     guardados.updateMatrixWorld(true)
   }
   // o cristal da rainha e a cerimônia da promoção acendem uma luz: o número de luzes faz parte do programa de todo

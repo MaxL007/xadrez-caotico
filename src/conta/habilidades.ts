@@ -55,6 +55,11 @@ export const HABILIDADES: Record<string, DadosDaHabilidade> = {
   // time de quem captura recebe e levanta, e quem captura corta pela paralela, contra o bloqueio duplo, em cima dela;
   // a corrida e o pulo são da habilidade (ela só vira pra peça), com ou sem arma (combate/asDoVolei.ts)
   as: { peca: 'todas', alcance: 'aDistancia' },
+  // qualquer peça (pedido do usuário, 25/12: a técnica da palma de um filme de kung fu como referência, num desenho
+  // nosso): a peça salta pro céu, as nuvens se abrem e uma palma gigante de luz desce e esmaga a peça, deixando a marca
+  // funda da mão em boa parte do tabuleiro (as outras peças afundam nas casas e voltam no fim); de longe, com ou sem arma
+  // (combate/palmaBudista.ts)
+  palma: { peca: 'todas', alcance: 'aDistancia' },
 }
 
 /** A habilidade é dessa peça (ou de qualquer peça). */

@@ -26,6 +26,7 @@ import { animarImpacto } from './golpes'
 import { ondaDaMarretada, poeiraDaPancada } from './marreta'
 import { puxaoUniversal } from './puxaoUniversal'
 import { asDoVolei, descartarCorpoDoAs } from './asDoVolei'
+import { palmaBudista } from './palmaBudista'
 import { pecaSemEquipamento } from '../pecas/montarPeca'
 import type { ArenaAberta } from '../cena/arenaDaHabilidade'
 
@@ -889,7 +890,116 @@ function as(c: CapturaComHabilidade) {
 }
 
 /** A captura de cada habilidade, pelo nome dela no catálogo. */
-export const CAPTURAS: Record<string, (c: CapturaComHabilidade) => void> = { retalhamento: retalhar, puxao: puxar, dempsey, empurrao: empurrar, espiral, caixao, trovao, presenca, coliseu, as }
+/** A Palma Budista (qualquer peça; pedido do usuário, 25/12, com a técnica da palma de um filme de kung fu como
+ * referência, num desenho nosso): a saudação de uma palma, as outras peças afundando nas casas, o salto pro céu, as nuvens
+ * se abrindo na coluna de luz, a palma gigante se formando e descendo com quem ataca, e a marca funda da mão no
+ * tabuleiro, com a peça achatada no fundo (ver palmaBudista.ts). */
+function palma(c: CapturaComHabilidade) {
+  novaSequenciaRPG(c.vitima)
+  mostrarEspadaRPG(c.vitima, false)
+  const cor = corDoBrilho(c)
+  const OURO = 0xffc44d
+  const POEIRA = 0xcdbf9f
+  const tamanho = c.vitima.scale.x
+  const daPeca = c.atacante.scale.x
+  const tipoAtacante = String(c.atacante.userData.tipo ?? 'p')
+  const tipoVitima = String(c.vitima.userData.tipo ?? 'p')
+  const massa = massaDaPeca(tipoVitima)
+  let afundando = false
+  let voltando = false
+  palmaBudista(c.atacante, c.vitima, c.cena, cor, c.vigente, {
+    // a saudação: a palma em pé na frente do peito acende
+    aoBrilhar: (mao) => {
+      brilhoDeAnime(c, mao, 0.34)
+      tocarSom('palma:saudacao')
+    },
+    // as outras peças saem do tabuleiro afundando nas casas, e voltam do chão no fim
+    aoTirarUmaPeca: (onde) => {
+      if (!afundando) tocarSom('palma:afundam')
+      afundando = true
+      poeirinha(c.cena, onde, POEIRA)
+    },
+    aoVoltarUmaPeca: (onde) => {
+      if (!voltando) tocarSom('palma:afundam', 0, 1.15)
+      voltando = true
+      poeirinha(c.cena, onde, POEIRA)
+    },
+    aoNuvens: () => tocarSom('palma:nuvens'),
+    // o salto pro céu: o impulso de anime
+    aoSaltar: (pes) => {
+      tocarSom('palma:salta')
+      tocarSom(`voz:${tipoAtacante}`, 0.02)
+      impulsoDeAnime(c, pes.clone().setY(0.4 * daPeca))
+      poeiraDaPancada(c.cena, pes.x, pes.z)
+      anelDeImpacto(c.cena, pes.clone().setY(0.05), new THREE.Vector3(0, 1, 0), OURO, 0.5 * daPeca, 300)
+    },
+    aoRastro: (ponto, velocidade) => {
+      rastroDeBrilho(c.cena, ponto, OURO, 0.3 * daPeca, 260)
+      linhasDeVelocidade(c.cena, ponto, velocidade, 0.32 * daPeca, 0xfff1c9, 2)
+    },
+    // as nuvens se abrem: a luz desce, e a peça capturada geme de medo
+    aoAbrirOCeu: () => {
+      tocarSom('palma:ceu')
+      tocarSom(`dor:${tipoVitima}`, 0.7)
+    },
+    aoFormarAPalma: (centro) => {
+      tocarSom('palma:forma')
+      faisca(c.cena, centro, OURO, 1.6, 420)
+    },
+    // quem atacou reaparece no ar, atrás do pulso da palma
+    aoReaparecer: (onde) => {
+      tocarSom('anime:brilho')
+      faisca(c.cena, onde, OURO, 0.5 * daPeca, 280)
+    },
+    aoDescer: (centro) => {
+      tocarSom('palma:desce')
+      tocarSom(`voz:${tipoAtacante}`, 0.04, 0.9)
+      impulsoDeAnime(c, centro, 0.85)
+    },
+    // o ar empurrado pela palma caindo
+    aoVento: (centro, raio, giro, forca) => redemoinhoDeAr(c.cena, centro, raio, giro, 1, forca, OURO, 360),
+    // a palma no tabuleiro: o golpe que decide
+    aoEsmagar: (peito, centro, pontos) => {
+      tocarSom('palma:esmaga')
+      tocarSom(`dor:${tipoVitima}`, 0.02)
+      impactoDeAnime(c, peito)
+      estouroDeRiscos(c.cena, peito, 22, 0.5 * tamanho, OURO, 320)
+      anelDeImpacto(c.cena, centro.clone().setY(0.06), new THREE.Vector3(0, 1, 0), OURO, 2.8, 520)
+      anelDeImpacto(c.cena, centro.clone().setY(0.08), new THREE.Vector3(0, 1, 0), cor, 1.6, 420)
+      ondaDaMarretada(c.cena, centro.x, centro.z, cor)
+      for (const [i, ponto] of pontos.entries()) {
+        poeiraDaPancada(c.cena, ponto.x, ponto.z)
+        if (i % 3 === 0) animarImpacto(c.cena, ponto.x, ponto.z)
+      }
+      // as rachaduras rentes ao tampo: dentro da marca, a tampa as esconde
+      rachadurasNoTabuleiro(c.cena, centro.x, centro.z, 5.6, 3600, 0.001)
+      tremerTabuleiro(c.cena, 0.24 + 0.01 * massa, 760)
+      c.sentirImpacto(1.6, false)
+    },
+    aoPousar: (onde) => {
+      tocarSom('coliseu:pousa')
+      poeiraDaPancada(c.cena, onde.x, onde.z)
+    },
+    // a palma se desfaz em luz, subindo
+    aoDesfazer: (pontos) => {
+      tocarSom('palma:desfaz')
+      for (const ponto of pontos) faisca(c.cena, ponto, OURO, 0.4, 420 + Math.random() * 200)
+    },
+    aoFechar: (centro) => {
+      tocarSom('palma:fecha')
+      poeiraDaPancada(c.cena, centro.x, centro.z)
+      tremerTabuleiro(c.cena, 0.03, 600)
+    },
+    // as aliadas comemoram de volta no tabuleiro (no esmagamento elas ainda estão embaixo dele)
+    aoTerminar: () => {
+      if (!c.vigente()) return
+      c.comemorarAliadas()
+      c.fim()
+    },
+  })
+}
+
+export const CAPTURAS: Record<string, (c: CapturaComHabilidade) => void> = { retalhamento: retalhar, puxao: puxar, dempsey, empurrao: empurrar, espiral, caixao, trovao, presenca, coliseu, as, palma }
 
 /** O que falta em cada habilidade do catálogo: o cadastro, a peça certa, a animação, o símbolo, o preço na Loja e os
  * textos nos três idiomas. Vazio quando está tudo certo (o teste das armas confere). */

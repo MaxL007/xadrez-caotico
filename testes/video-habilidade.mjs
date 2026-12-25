@@ -31,6 +31,8 @@ const CENAS = {
   as: { pgn: '1. e4 d5', de: 'e4', para: 'd5', vestir: { p: { golpe: 'as' } } },
   coliseu: { pgn: '1. a4 h5 2. a5 h4 3. a6 bxa6', de: 'a1', para: 'a6', vestir: { r: { arma: 'marreta', golpe: 'coliseu' } } },
   presenca: { pgn: '1. e4 e5 2. Ke2 d5 3. Ke3 dxe4', de: 'e3', para: 'e4', vestir: { k: { golpe: 'presenca' } } },
+  // o peão branco no meio do tabuleiro: a palma gigante cobrindo boa parte dele
+  palma: { pgn: '1. e4 d5', de: 'e4', para: 'd5', vestir: { p: { golpe: 'palma' } } },
 }
 const HABILIDADE = process.env.HABILIDADE ?? 'as'
 const CENA = process.env.CENA ? JSON.parse(process.env.CENA) : CENAS[HABILIDADE]

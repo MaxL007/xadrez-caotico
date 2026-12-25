@@ -1305,6 +1305,71 @@ export const SONS: Record<string, (s: Saida) => number> = {
     tom(s, { freq: 52, ate: 36, ataque: 0.2, dur: 0.9, vol: 0.07 })
     return 1.1
   },
+  // a Palma Budista: a saudação (o sino do templo e o zumbido grave), as peças afundando, as nuvens se juntando (o vento
+  // crescendo), o salto, o céu se abrindo (o coro de luz), a palma se formando (o brilho subindo), a descida (o ar
+  // rasgando), o esmagamento (o baque mais grave, com o sino), a palma se desfazendo em luz e a marca fechando
+  'palma:saudacao': (s) => {
+    sino(s, 196, 2.6, 0.16)
+    sino(s, 392, 1.4, 0.06, 0.01)
+    tom(s, { freq: 98, ataque: 0.3, dur: 1.6, vol: 0.06 })
+    return 2.7
+  },
+  'palma:afundam': (s) => {
+    sopro(s, { ataque: 0.2, dur: 0.9, vol: 0.2, filtro: 'lowpass', freq: 300, ate: 120, q: 0.8, sustenta: 0.6 })
+    tom(s, { freq: 52, ate: 36, ataque: 0.2, dur: 0.9, vol: 0.06 })
+    return 1.1
+  },
+  'palma:nuvens': (s) => {
+    sopro(s, { ataque: 0.7, dur: 2.2, vol: 0.22, filtro: 'lowpass', freq: 260, ate: 520, q: 0.8, sustenta: 0.8 })
+    sopro(s, { inicio: 0.4, ataque: 0.8, dur: 1.8, vol: 0.06, freq: 1400, ate: 2200, q: 1.2, sustenta: 0.7 })
+    return 2.6
+  },
+  'palma:salta': (s) => {
+    pancada(s, 80, 30, 0.5, 0.5)
+    sopro(s, { dur: 0.08, vol: 0.45, freq: 2400, q: 0.5 })
+    sopro(s, { inicio: 0.03, ataque: 0.04, dur: 0.6, vol: 0.22, freq: 500, ate: 4200, q: 1.3 })
+    return 0.8
+  },
+  'palma:ceu': (s) => {
+    // o coro de luz: um acorde maior em quatro vozes, entrando devagar, com os sinos por cima
+    for (const [i, freq] of [220, 277.2, 329.6, 440].entries()) {
+      tom(s, { tipo: 'sawtooth', freq, ataque: 0.7, dur: 2.2, vol: 0.035, corte: 1200, inicio: i * 0.08 })
+      tom(s, { tipo: 'triangle', freq: freq * 1.004, ataque: 0.8, dur: 2.1, vol: 0.04, inicio: i * 0.08 })
+    }
+    for (let i = 0; i < 6; i++) sino(s, 1320 + i * 220, 0.9, 0.025, 0.5 + i * 0.22)
+    sopro(s, { ataque: 0.6, dur: 2, vol: 0.08, freq: 3000, ate: 5200, q: 0.8, sustenta: 0.7 })
+    return 3
+  },
+  'palma:forma': (s) => {
+    tom(s, { tipo: 'triangle', freq: 330, ate: 990, ataque: 0.5, dur: 0.6, vol: 0.05 })
+    sopro(s, { ataque: 0.5, dur: 0.6, vol: 0.1, freq: 2500, ate: 6500, q: 1.5 })
+    return 1.2
+  },
+  'palma:desce': (s) => {
+    sopro(s, { dur: 0.07, vol: 0.5, freq: 3600, q: 0.6 })
+    sopro(s, { inicio: 0.02, ataque: 0.32, dur: 0.15, vol: 0.4, freq: 300, ate: 2600, q: 1.1 })
+    tom(s, { tipo: 'sawtooth', freq: 60, ate: 90, ataque: 0.35, dur: 0.12, vol: 0.09, corte: 500 })
+    return 0.55
+  },
+  'palma:esmaga': (s) => {
+    sopro(s, { dur: 0.1, vol: 0.65, freq: 1800, q: 0.45 })
+    pancada(s, 50, 18, 1.4, 1)
+    pancada(s, 95, 34, 0.5, 0.5, 0.02)
+    for (let i = 0; i < 14; i++) sopro(s, { inicio: 0.02 + i * 0.035 + Math.random() * 0.03, dur: 0.03, vol: 0.16 - i * 0.01, freq: 700 + Math.random() * 2600, q: 5 })
+    sopro(s, { inicio: 0.05, ataque: 0.25, dur: 2.4, vol: 0.34, filtro: 'lowpass', freq: 230, ate: 60, q: 0.7, sustenta: 0.5 })
+    sino(s, 98, 3.2, 0.14, 0.05)
+    return 3.3
+  },
+  'palma:desfaz': (s) => {
+    for (let i = 0; i < 8; i++) sino(s, 2600 - i * 180, 0.5, 0.025, i * 0.07)
+    sopro(s, { ataque: 0.3, dur: 0.9, vol: 0.08, freq: 4000, ate: 1800, q: 1 })
+    return 1.3
+  },
+  'palma:fecha': (s) => {
+    sopro(s, { ataque: 0.15, dur: 0.7, vol: 0.2, filtro: 'lowpass', freq: 320, ate: 140, q: 0.8, sustenta: 0.6 })
+    pancada(s, 70, 40, 0.35, 0.3, 0.55)
+    return 1
+  },
   // o Ás (vôlei): o apito; a quadra subindo do chão (a rede e a torcida chegando); o toque da bola pro alto; o saque
   // forte e a bola zunindo; a manchete (o antebraço, seco) e o mergulho no chão; o levantamento (as pontas dos dedos);
   // o pulo; o bloqueio; o corte (o estalo da palma, o mais forte); a bola acertando a peça (o golpe que decide, com a

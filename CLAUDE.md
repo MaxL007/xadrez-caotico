@@ -47,7 +47,7 @@ As pastas de `src` são por função:
   - `tabuleiro/combate/`: `golpes.ts` (a espada do peão, o alcance, o impacto), `poderes.ts` (orbe, raio, onda),
     `marreta.ts` (marreta, machado e maça, com a peça presa), `efeitosDasArmas.ts` (os efeitos de cada arma) e
     `lutaSemArma.ts` (socos e chute), `nocaute.ts` (a vítima jogada pela força), `lancaDoCavalo.ts` (a estocada da
-    lança), `martelosDoJuizo.ts` (os Martelos do Juízo da torre) e as habilidades (`habilidades.ts`, com um módulo pra cada uma que tem pose própria).
+    lança), `martelosDoJuizo.ts` (os Martelos do Juízo da torre), `palmaBudista.ts` (a Palma Budista) e as habilidades (`habilidades.ts`, com um módulo pra cada uma que tem pose própria).
 - `telas/`: `MenuXadrez.tsx` (tela inicial, painéis e a pergunta do nível), `PasseioInicial.tsx` (o passeio da primeira vez),
   `PainelPrivacidade.tsx` (texto em `textos/privacidade.ts`), `PainelConta.tsx`, `PainelAmigos.tsx`, `PainelPerfil.tsx`,
   `PainelConquistas.tsx`, `PainelLoja.tsx`, `PainelPersonalizacao.tsx`, `QrCode.tsx` e `ui/`. `ElementosDoJogador.tsx`
@@ -728,7 +728,7 @@ momentos com a análise.
   - Conferido fora do navegador, com os modelos de verdade e quadros desenhados: a pele (índices e pesos), a capa do
     modelo tirada, o descanso preso ao `Spine2`, nada de NaN, a capa caindo, levantando na corrida e abrindo no giro, a
     folga das cápsulas e a tira por cima dela, nas três opções e no padrão de cada peça. Na tela, ainda não.
-- A habilidade de todas as peças (o Ás, pedido do usuário, 18/12) também é uma compra só pras seis: o preço fica em
+- A habilidade de todas as peças (o Ás, pedido do usuário, 18/12, e a Palma Budista, 25/12) também é uma compra só pras seis: o preço fica em
   `habilidadesDeTodas` no catálogo (fora da `loja`), o nome entra em `habilidades.<peça>` de cada uma, e o item é
   `todas:golpe:<nome>` (`itemDaCompra`; `precoPraTodas` no servidor, que aceita também o `peça:golpe:<nome>`). O
   cadastro diz `peca: 'todas'` (`habilidadeDaPeca`). Na Loja, ela abre a aba Habilidades num grupo próprio, "Habilidades
@@ -1187,6 +1187,40 @@ momentos com a análise.
   no mergulho, as cópias tiradas, as peças de volta nas casas, quem capturou de pé na casa da capturada e o lance
   cortado no meio sem deixar nada. `testar-armas` confere os sons na ordem (o peão e a torre). Fotos:
   `SO=as node testes/fotos-armas.mjs`.
+- A Palma Budista (`todas:golpe:palma`, 1000 óticoins, uma compra pras seis peças; pedido do usuário, 25/12: a técnica da
+  palma de um filme de kung fu como referência, num desenho nosso, e uma habilidade de campo, que usa boa parte do
+  tabuleiro). Em inglês, "Buddha Palm". De qualquer peça, de longe (`aDistancia`: o lance só a vira). No próprio
+  tabuleiro, as peças por cima do clipe, no relógio do jogo (`combate/palmaBudista.ts`, desfeito e refeito no laço como o
+  Ás), uns 8,2 s:
+  - A saudação: a palma em pé na frente do peito acende (o "tiin"). As outras peças afundam nas casas, como no Coliseu
+    (`foraDoColiseu`), e voltam do chão no fim; as aliadas comemoram na volta.
+  - As nuvens se juntam bem alto (5,6) em cima da peça capturada, respirando; quem ataca agacha e salta pro céu pelo clipe
+    `Mortal` (os tempos em `CLIPE` e `CLIPE_DO_CAVALO`), com o rastro, até sumir. A peça capturada vira pra quem atacou e
+    olha pro céu, tremendo.
+  - O céu abre: a coluna de luz dourada desce, a roda de luz gira no alto e a palma gigante se forma dentro dela (dourada,
+    com a borda acesa, `materiaisDaPalma`), com uns 4,7 de comprido e 3,9 de largo (em casas), descendo até o "ma" (3,2 de altura). Quem atacou reaparece
+    no ar atrás do pulso, a palma estendida pra baixo e a outra mão em pé no peito; os dois tremendo em dois.
+  - A descida: a palma e quem ataca caem juntos, acelerando, com o vento; a palma esmaga a peça contra o tabuleiro (o
+    golpe que decide: `impactoDeAnime`, os anéis, a onda, a poeira em volta da mão, as rachaduras e o tremor). Quem
+    atacou pousa agachado atrás do pulso, com a palma no chão (o cavaleiro estende a mão pra frente).
+  - A palma se desfaz em luz, subindo, e fica a marca funda da mão no tabuleiro, com a beira em brasa esfriando e a peça
+    achatada no fundo, que a gravidade engole; a marca fecha da beira pro meio e as outras peças voltam.
+  - A mão é uma conta (`distanciaDaMao`: a palma de cantos redondos e os cinco dedos, cápsulas afinando, unidas de leve).
+    Dela saem a marca no chão, com o mesmo contorno (`regiaoDaMao`: a grade cortada pela conta; a tigela, a beira em
+    brasa e a tampa da cratera, como em cratera.ts), e a palma gigante em 3D (`palmaGigante`: a palma extrudada com o
+    bisel, os dedos, as juntas e as unhas). As formas da mão direita são feitas uma vez, no aquecimento
+    (`objetosDaPalmaParaAquecer`, uns 300 ms); as da esquerda são o espelho delas (`espelhada`), pra não travar o lance.
+  - Onde a mão cai (`ondeAPalmaCai`): 24 giros e 12 desvios da peça capturada (que fica sempre debaixo da palma), o que
+    tem menos mão fora do tabuleiro (`BEIRA_DA_MARCA`), com um lugar pra quem ataca pousar dentro dele, perto do rumo do
+    ataque. A mão é a direita; com uma arma na direita (`seguraArma`), a esquerda (`ladoDaPalma`). A câmera enquadra a
+    mão, o pouso e o alto do "ma" (`areaDaPalma`, a `quadra` do lance).
+  - Os sons são `palma:saudacao`, `palma:afundam`, `palma:nuvens`, `palma:salta`, `palma:ceu`, `palma:forma`,
+    `palma:desce`, `palma:esmaga`, `palma:desfaz` e `palma:fecha`. O símbolo é nosso (`emblemas.ts`): a palma dourada em
+    pé, dentro do anel de aço com os raios.
+  - Conferido fora do navegador, com os modelos de verdade e quadros desenhados: o peão no meio, a captura no canto e na
+    beira, o rei e o cavalo de lança (a mão esquerda); a marca dentro do tabuleiro, a peça achatada no fundo, as outras de
+    volta nas casas, nada sobrando na cena. `testar-armas` confere os sons na ordem (o peão e o cavalo). Fotos:
+    `SO=palma node testes/fotos-armas.mjs`. Na tela, ainda não.
 - Nas outras habilidades a vítima também reage: no Puxão, vê a rainha carregando, vira pra ela e se inclina pra trás com
   os braços na frente; puxada, resiste inclinada pra trás e arrastando os pés, se debatendo, até ser arrancada do chão
   (`ARRASTA_ATE`, `ARRANCA_ATE`). No Retalhamento, recua e cambaleia a cada corte, um pra cada lado (`sacudir`).
