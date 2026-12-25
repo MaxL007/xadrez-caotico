@@ -694,7 +694,9 @@ momentos com a análise.
     tem). Tocar abre a coleção: a peça mostra o conjunto inteiro por cima do que veste (só a prévia), e embaixo, no
     lugar das opções da parte, as partes com o que já é da conta (`data-colecao-aberta`, `data-parte-da-colecao`),
     "Vestir o conjunto" (veste as partes que a conta tem e a peça ainda não veste, `data-vestir-colecao`) e "Comprar na
-    Loja" com o preço do que falta (`data-comprar-colecao`). Tocar num quadrado fecha a coleção.
+    Loja" com o preço do que falta (`data-comprar-colecao`). Tocar num quadrado fecha a coleção, e trocar de peça ou de
+    cor também (bug visto pelo usuário, 25/12: a coleção ficava aberta, a outra peça aparecia com o conjunto na prévia e
+    parecia que ele tinha sido vestido em todas; vestir sempre foi só na peça e na cor à vista).
   - "Comprar na Loja" abre a Loja na mesma peça com a coleção aberta (`lojaDaColecao` no MenuXadrez, `colecaoInicial`
     na Loja); o Voltar da Loja volta pra Personalização, na peça e na coleção de onde saiu. Pela barra, a Loja começa
     com as coleções fechadas.

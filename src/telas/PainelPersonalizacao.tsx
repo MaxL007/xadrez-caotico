@@ -620,6 +620,13 @@ export function PainelPersonalizacao({
   const [selecionada, setSelecionada] = useState('cabeca')
   /** A coleção aberta: a peça mostra o conjunto inteiro (só a prévia; nada muda até vestir) e, embaixo, as partes. */
   const [colecao, setColecao] = useState<string | null>(inicial?.colecao ?? null)
+  // a prévia é da peça e da cor em que a coleção foi aberta: trocar de cor fecha (como trocar de peça, no botão dela),
+  // senão a outra aparecia com o conjunto e parecia vestida (bug visto pelo usuário, 25/12)
+  const [corDaColecao, setCorDaColecao] = useState(corDaVitrine)
+  if (corDaColecao !== corDaVitrine) {
+    setCorDaColecao(corDaVitrine)
+    setColecao(null)
+  }
   const [erro, setErro] = useState(false)
   const parte = partesDaPeca(peca).find((p) => p.parte === selecionada) ?? partesDaPeca(peca)[0]
   // a cor escolhida no seletor é o bloco que se edita: brancas e pretas se vestem separadas
@@ -688,7 +695,10 @@ export function PainelPersonalizacao({
             type="button"
             role="tab"
             aria-selected={peca === p}
-            onClick={() => setPeca(p)}
+            onClick={() => {
+              if (p !== peca) setColecao(null)
+              setPeca(p)
+            }}
             className={`truncate rounded-lg border px-1 py-1.5 text-[0.7rem] font-semibold transition ${peca === p ? 'border-[#e6c675] bg-[#c9a24a] text-[#1c120a]' : 'border-[#c9a24a]/40 text-[#f5e6c8] hover:bg-[#3a2614]'}`}
           >
             {t(`personalizacao.peca.${p}` as ChaveTexto)}
