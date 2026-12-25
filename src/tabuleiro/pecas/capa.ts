@@ -668,6 +668,9 @@ interface Colisor {
   noMundoA: THREE.Vector3
   noMundoB: THREE.Vector3
   raioNoMundo: number
+  /** No passo da simulação (o corpo entre o quadro de antes e o de agora). */
+  noPassoA: THREE.Vector3
+  noPassoB: THREE.Vector3
 }
 
 /** A capa viva de uma peça (`userData.capa`). */
@@ -693,6 +696,8 @@ interface CapaViva {
   colisores: Colisor[]
   /** A simulação começou (senão, a próxima começa da capa parada). */
   viva: boolean
+  /** Do espaço do modelo pro mundo no quadro de antes (o corpo anda de lá até o de agora em passos). */
+  mAntes: THREE.Matrix4
   fase: number
 }
 
@@ -794,7 +799,7 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
     const raio = couraca && colisor.osso === 'Spine2' ? RAIO_COM_COURACA : colisor.raio
     const a = new THREE.Vector3(...colisor.a).applyMatrix4(paraOOsso)
     const b = new THREE.Vector3(...colisor.b).applyMatrix4(paraOOsso)
-    colisores.push({ osso: esqueleto.bones[i], a, b, raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0 })
+    colisores.push({ osso: esqueleto.bones[i], a, b, raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3() })
   }
 
   const total = COLUNAS * LINHAS
@@ -814,6 +819,7 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
     varetas: { a: Uint16Array.from(varetas, (v) => v[0]), b: Uint16Array.from(varetas, (v) => v[1]), comprimento, rigidez: Float32Array.from(varetas, (v) => v[2]) },
     colisores,
     viva: false,
+    mAntes: new THREE.Matrix4(),
     fase: Math.random() * Math.PI * 2,
   }
   grupo.userData.capa = viva
@@ -854,6 +860,19 @@ const _b = new THREE.Vector3()
 const _e = new THREE.Vector3()
 const _costas = new THREE.Vector3()
 const _lado = new THREE.Vector3()
+const _pA = new THREE.Vector3()
+const _qA = new THREE.Quaternion()
+const _sA = new THREE.Vector3()
+const _pB = new THREE.Vector3()
+const _qB = new THREE.Quaternion()
+const _sB = new THREE.Vector3()
+const _pPasso = new THREE.Vector3()
+const _qPasso = new THREE.Quaternion()
+const _sPasso = new THREE.Vector3()
+const _mPasso = new THREE.Matrix4()
+const _doFim = new THREE.Matrix4()
+const _inversa = new THREE.Matrix4()
+const _rigido = new THREE.Matrix4()
 
 /** A gravidade das peças, no espaço do modelo (a peça tem uns 0,77 de altura pra 1,75 m). */
 const GRAVIDADE = 4.3
@@ -863,6 +882,12 @@ const ARRASTO = 1.6
 const PASSO = 1 / 60
 const MAXIMO_DE_PASSOS = 6
 const VOLTAS_DAS_VARETAS = 3
+/** O giro do corpo que o pano sente, por segundo (uma volta a cada 1,05 s). Mais rápido que isso (o dedo girando a
+ * peça na Loja, o cartão que volta à vista já girado), o pano acompanha o resto duro, junto com o corpo: senão ele
+ * ficava pra trás e enrolava no corpo, passando pelo peito e pelos braços (visto pelo usuário, 25/12). */
+const GIRO_SENTIDO = 6
+/** O giro do corpo em cada passo da simulação, no máximo: o corpo gira contínuo, não aos saltos de um quadro. */
+const GIRO_POR_PASSO = 0.08
 
 /**
  * A cada quadro, depois de todas as poses: a capa de cada peça segue o corpo. `segundos` 0 (o congelamento do impacto)
@@ -884,19 +909,10 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
   if (!(escala > 1e-6)) return
   const { pos, ant, alvo, alvoAntes, descanso, livre, presos } = capa
   const total = COLUNAS * LINHAS
-  // a tira das costas está lá?
-  const suporte = peca.userData.suporteNasCostas as { malhas: THREE.Object3D[] } | undefined
-  const naTira = capa.tiraSempre || Boolean(suporte?.malhas.some((malha) => malha.visible))
-  for (let i = 0; i < total; i++) {
-    if (i >= COLUNAS && !(naTira && presos[i])) continue
-    _p.fromArray(descanso, i * 3).applyMatrix4(_m).toArray(alvo, i * 3)
-    // o pano que a tira acabou de prender sai de onde ele está
-    if (i >= COLUNAS && !capa.naTiraAntes) for (let e = 0; e < 3; e++) alvoAntes[i * 3 + e] = pos[i * 3 + e]
-  }
-  capa.naTiraAntes = naTira
   // a primeira vez, ou a peça que mudou de lugar de uma vez (o tabuleiro montado de novo): a capa parada
   const meio = Math.floor(COLUNAS / 2) * 3
-  const pulou = Math.hypot(alvo[meio] - alvoAntes[meio], alvo[meio + 1] - alvoAntes[meio + 1], alvo[meio + 2] - alvoAntes[meio + 2]) > 0.7 * escala
+  _p.fromArray(descanso, meio).applyMatrix4(_m)
+  const pulou = Math.hypot(_p.x - alvoAntes[meio], _p.y - alvoAntes[meio + 1], _p.z - alvoAntes[meio + 2]) > 0.7 * escala
   if (!capa.viva || pulou) {
     for (let i = 0; i < total; i++) {
       _p.fromArray(descanso, i * 3).applyMatrix4(_m)
@@ -905,10 +921,41 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
       _p.toArray(alvo, i * 3)
     }
     alvoAntes.set(alvo)
+    capa.mAntes.copy(_m)
     capa.viva = true
   }
+  // o giro do corpo neste quadro: o pano sente até GIRO_SENTIDO por segundo, e o que passa disso ele acompanha duro
+  // (o pano inteiro gira junto com o corpo, com a forma e o embalo que tinha)
+  capa.mAntes.decompose(_pA, _qA, _sA)
+  _m.decompose(_pB, _qB, _sB)
+  const giro = _qA.angleTo(_qB)
+  const sentido = GIRO_SENTIDO * segundos
+  if (giro > sentido) {
+    const resto = 1 - sentido / giro
+    _pA.lerp(_pB, resto)
+    _qA.slerp(_qB, resto)
+    _sA.lerp(_sB, resto)
+    _rigido.compose(_pA, _qA, _sA).multiply(_inversa.copy(capa.mAntes).invert())
+    for (let i = COLUNAS; i < total; i++) {
+      const k = i * 3
+      _p.fromArray(pos, k).applyMatrix4(_rigido).toArray(pos, k)
+      _p.fromArray(ant, k).applyMatrix4(_rigido).toArray(ant, k)
+    }
+  }
+  capa.mAntes.copy(_m)
+  // a tira das costas está lá?
+  const suporte = peca.userData.suporteNasCostas as { malhas: THREE.Object3D[] } | undefined
+  const naTira = capa.tiraSempre || Boolean(suporte?.malhas.some((malha) => malha.visible))
+  /** A tira acabou de chegar: o pano que ela prende sai de onde ele está. */
+  const recemPresos = naTira && !capa.naTiraAntes
+  for (let i = 0; i < total; i++) {
+    if (i >= COLUNAS && !(naTira && presos[i])) continue
+    _p.fromArray(descanso, i * 3).applyMatrix4(_m).toArray(alvo, i * 3)
+    if (i >= COLUNAS && recemPresos) for (let e = 0; e < 3; e++) alvoAntes[i * 3 + e] = pos[i * 3 + e]
+  }
+  capa.naTiraAntes = naTira
 
-  // as cápsulas do corpo, no mundo
+  // as cápsulas do corpo, no mundo (na pose de agora; em cada passo, levadas junto com o peito)
   const margem = (GROSSURA / 2 + FOLGA) * escala
   for (const c of capa.colisores) {
     c.noMundoA.copy(c.a).applyMatrix4(c.osso.matrixWorld)
@@ -924,21 +971,30 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
   const ventoX = (_costas.x * (0.6 + 0.4 * Math.sin(t * 0.9)) + _lado.x * 0.35 * Math.sin(t * 1.3)) * brisa
   const ventoZ = (_costas.z * (0.6 + 0.4 * Math.sin(t * 0.9)) + _lado.z * 0.35 * Math.sin(t * 1.3)) * brisa
 
-  const passos = Math.max(1, Math.ceil(segundos / PASSO - 1e-6))
+  const passos = Math.max(1, Math.ceil(segundos / PASSO - 1e-6), Math.ceil(Math.min(giro, sentido) / GIRO_POR_PASSO))
   const h = segundos / passos
   const freio = 1 - ARRASTO * h
   const queda = GRAVIDADE * escala * h * h
   const { a: va, b: vb, comprimento, rigidez } = capa.varetas
+  _inversa.copy(_m).invert()
   for (let passo = 1; passo <= passos; passo++) {
     const f = passo / passos
+    // o corpo neste passo, entre o de antes (ou de onde o pano passou a sentir o giro) e o de agora
+    _mPasso.compose(_pPasso.copy(_pA).lerp(_pB, f), _qPasso.copy(_qA).slerp(_qB, f), _sPasso.copy(_sA).lerp(_sB, f))
+    _doFim.multiplyMatrices(_mPasso, _inversa)
+    for (const c of capa.colisores) {
+      c.noPassoA.copy(c.noMundoA).applyMatrix4(_doFim)
+      c.noPassoB.copy(c.noMundoB).applyMatrix4(_doFim)
+    }
     for (let i = 0; i < total; i++) {
       const k = i * 3
       if (i < COLUNAS || (naTira && presos[i])) {
-        // presos: andam junto com o corpo, de onde estavam até onde estão agora
-        for (let e = 0; e < 3; e++) {
-          ant[k + e] = pos[k + e]
-          pos[k + e] = alvoAntes[k + e] + (alvo[k + e] - alvoAntes[k + e]) * f
-        }
+        // presos: andam junto com o corpo; o que a tira acabou de prender vai de onde estava até o lugar dele
+        ant[k] = pos[k]
+        ant[k + 1] = pos[k + 1]
+        ant[k + 2] = pos[k + 2]
+        if (i >= COLUNAS && recemPresos) for (let e = 0; e < 3; e++) pos[k + e] = alvoAntes[k + e] + (alvo[k + e] - alvoAntes[k + e]) * f
+        else _p.fromArray(descanso, k).applyMatrix4(_mPasso).toArray(pos, k)
         continue
       }
       const x = pos[k]
@@ -979,10 +1035,10 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
       const k = i * 3
       _p.fromArray(pos, k)
       for (const c of capa.colisores) {
-        _b.subVectors(c.noMundoB, c.noMundoA)
+        _b.subVectors(c.noPassoB, c.noPassoA)
         const comprimento2 = _b.lengthSq()
-        const s = comprimento2 > 1e-12 ? THREE.MathUtils.clamp(_a.subVectors(_p, c.noMundoA).dot(_b) / comprimento2, 0, 1) : 0
-        _a.copy(c.noMundoA).addScaledVector(_b, s)
+        const s = comprimento2 > 1e-12 ? THREE.MathUtils.clamp(_a.subVectors(_p, c.noPassoA).dot(_b) / comprimento2, 0, 1) : 0
+        _a.copy(c.noPassoA).addScaledVector(_b, s)
         _s.subVectors(_p, _a)
         const d = _s.length()
         if (d >= c.raioNoMundo) continue

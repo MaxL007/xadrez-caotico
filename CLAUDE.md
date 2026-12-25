@@ -720,6 +720,14 @@ momentos com a análise.
     estrutura, de través e de dobra) e cápsulas nos ossos (o tronco, a cabeça, as coxas, as canelas, os braços e, no
     cavaleiro, o corpo do cavalo), mais o chão da peça. Na corrida ela levanta atrás; girando, abre. No congelamento
     para. Um salto grande da peça (a casa nova montada, mais de 0,7 do tamanho) a põe de novo em descanso.
+  - O giro rápido (bug visto pelo usuário, 25/12: na Loja, girando a peça com o dedo, a capa atravessava o corpo). O pano
+    ficava pra trás e enrolava em volta do corpo, passando pelo peito e pelos braços; o cartão que voltava à vista já
+    girado dava o mesmo. Agora o corpo anda contínuo dentro do quadro (`mAntes`: o peito vai do quadro de antes ao de
+    agora em passos de até 0,08 rad, com as cápsulas junto), e o pano sente no máximo `GIRO_SENTIDO` (6 rad/s, uma volta
+    por segundo): o que passa disso ele acompanha duro, girando inteiro com o corpo, com a forma e o embalo que tinha.
+    Conferido fora do navegador, com o suporte girando como na Loja (sozinho, o dedo rápido, muito rápido e o pulo de
+    meia volta): o pano entrava até 0,10 no corpo e agora fica no 0,035 da capa parada (a dobra nos ombros); girando, a
+    capa abre pro lado e, parado, cai atrás.
   - O talabarte das armas das costas passa por cima dela e prende o que fica acima da tira (`prenderNaTira`): na torre
     sempre; no bispo, na rainha e no rei, só com a tira à vista. O perfil da capa (`perfilDaCapa`) diz onde a tira
     contorna as costas.
