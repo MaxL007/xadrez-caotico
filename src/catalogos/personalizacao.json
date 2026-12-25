@@ -15,26 +15,46 @@
       "serpente",
       "lunar",
       "tirano",
-      "peste"
+      "peste",
+      "samurai",
+      "viking",
+      "farao",
+      "astronauta",
+      "pirata"
     ],
     "ombros": [
       "padrao",
       "placas",
       "espinhos",
       "tirano",
-      "peste"
+      "peste",
+      "samurai",
+      "viking",
+      "farao",
+      "astronauta",
+      "pirata"
     ],
     "maos": [
       "padrao",
       "manoplas",
       "garras",
-      "tirano"
+      "tirano",
+      "samurai",
+      "viking",
+      "farao",
+      "astronauta",
+      "pirata"
     ],
     "peito": [
       "padrao",
       "brasao",
       "tirano",
-      "peste"
+      "peste",
+      "samurai",
+      "viking",
+      "farao",
+      "astronauta",
+      "pirata"
     ],
     "capa": [
       "padrao",
@@ -46,13 +66,23 @@
       "padrao",
       "grevas",
       "tirano",
-      "peste"
+      "peste",
+      "samurai",
+      "viking",
+      "farao",
+      "astronauta",
+      "pirata"
     ],
     "botas": [
       "padrao",
       "ferro",
       "tirano",
-      "peste"
+      "peste",
+      "samurai",
+      "viking",
+      "farao",
+      "astronauta",
+      "pirata"
     ]
   },
   "armas": {
@@ -153,25 +183,55 @@
     "cabeca:lunar": 150,
     "cabeca:tirano": 20,
     "cabeca:peste": 40,
+    "cabeca:samurai": 35,
+    "cabeca:viking": 30,
+    "cabeca:farao": 45,
+    "cabeca:astronauta": 50,
+    "cabeca:pirata": 35,
     "ombros:placas": 80,
     "ombros:espinhos": 110,
     "ombros:tirano": 20,
     "ombros:peste": 20,
+    "ombros:samurai": 25,
+    "ombros:viking": 25,
+    "ombros:farao": 30,
+    "ombros:astronauta": 25,
+    "ombros:pirata": 20,
     "maos:manoplas": 50,
     "maos:garras": 100,
     "maos:tirano": 15,
+    "maos:samurai": 15,
+    "maos:viking": 15,
+    "maos:farao": 20,
+    "maos:astronauta": 20,
+    "maos:pirata": 15,
     "peito:brasao": 170,
     "peito:tirano": 40,
     "peito:peste": 60,
+    "peito:samurai": 50,
+    "peito:viking": 45,
+    "peito:farao": 55,
+    "peito:astronauta": 60,
+    "peito:pirata": 45,
     "capa:manto": 70,
     "capa:rasgada": 90,
     "capa:real": 150,
     "calca:grevas": 130,
     "calca:tirano": 30,
     "calca:peste": 30,
+    "calca:samurai": 30,
+    "calca:viking": 25,
+    "calca:farao": 30,
+    "calca:astronauta": 30,
+    "calca:pirata": 25,
     "botas:ferro": 110,
     "botas:tirano": 20,
-    "botas:peste": 20
+    "botas:peste": 20,
+    "botas:samurai": 20,
+    "botas:viking": 20,
+    "botas:farao": 20,
+    "botas:astronauta": 30,
+    "botas:pirata": 25
   },
   "colecoes": {
     "tirano": {
@@ -196,6 +256,46 @@
       "peito": "peste",
       "calca": "peste",
       "botas": "peste"
+    },
+    "samurai": {
+      "cabeca": "samurai",
+      "ombros": "samurai",
+      "maos": "samurai",
+      "peito": "samurai",
+      "calca": "samurai",
+      "botas": "samurai"
+    },
+    "viking": {
+      "cabeca": "viking",
+      "ombros": "viking",
+      "maos": "viking",
+      "peito": "viking",
+      "calca": "viking",
+      "botas": "viking"
+    },
+    "farao": {
+      "cabeca": "farao",
+      "ombros": "farao",
+      "maos": "farao",
+      "peito": "farao",
+      "calca": "farao",
+      "botas": "farao"
+    },
+    "astronauta": {
+      "cabeca": "astronauta",
+      "ombros": "astronauta",
+      "maos": "astronauta",
+      "peito": "astronauta",
+      "calca": "astronauta",
+      "botas": "astronauta"
+    },
+    "pirata": {
+      "cabeca": "pirata",
+      "ombros": "pirata",
+      "maos": "pirata",
+      "peito": "pirata",
+      "calca": "pirata",
+      "botas": "pirata"
     }
   },
   "habilidadesDeTodas": {

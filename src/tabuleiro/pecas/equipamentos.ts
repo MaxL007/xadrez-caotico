@@ -12,6 +12,11 @@ import { BASTAO as BASTAO_DO_NUNCHAKU, LADO_A_LADO, nunchakuSozinho, pecasDoNunc
 import { CABO as CABO_DA_TONFA, parDeTonfas, pecasDaTonfa, RAIO as RAIO_DA_TONFA } from './tonfa'
 import { foiceSozinha, pecasDaFoice } from './foiceDosCaminhos'
 import { botasDoMedico, calcaDoMedico, capuzDoMedico, coleteDoMedico, ombrosDoMedico } from './armaduraDoMedico'
+import { doDoSamurai, hakamaDoSamurai, kabutoDoSamurai, koteDoSamurai, sodeDoSamurai, suneateDoSamurai } from './armaduraDoSamurai'
+import { botasViking, bracadeirasViking, calcaViking, cotaViking, elmoViking, peleViking } from './armaduraViking'
+import { braceletesDoFarao, colarDoFarao, nemesDoFarao, saiaDoFarao, sandaliasDoFarao, tunicaDoFarao } from './armaduraDoFarao'
+import { botasDoAstronauta, calcaDoAstronauta, capaceteDoAstronauta, luvasDoAstronauta, ombreirasDoAstronauta, trajeDoAstronauta } from './armaduraDoAstronauta'
+import { botasDoPirata, calcaoDoPirata, casacaDoPirata, dragonasDoPirata, punhosDoPirata, tricornioDoPirata } from './armaduraDoPirata'
 import { botasDoTirano, calcaDoTirano, capaceteDoTirano, manoplasDoTirano, ombreirasDoTirano, peitoralDoTirano, type PedacoDaArmadura } from './armaduraDoTirano'
 
 // Armaduras e armas da personalização. Todas as peças têm o mesmo corpo e o mesmo esqueleto do Mixamo, em
@@ -519,6 +524,11 @@ const CABECA: Record<string, (tipo?: string) => Parte[]> = {
   lunar: capaceteDaLua,
   tirano: (tipo) => daArmadura(capaceteDoTirano(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
   peste: (tipo) => daArmadura(capuzDoMedico(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
+  samurai: (tipo) => daArmadura(kabutoDoSamurai(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
+  viking: (tipo) => daArmadura(elmoViking(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
+  farao: (tipo) => daArmadura(nemesDoFarao(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
+  astronauta: (tipo) => daArmadura(capaceteDoAstronauta(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
+  pirata: (tipo) => daArmadura(tricornioDoPirata(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
 }
 
 // --- ombros: trocam as ombreiras redondas do modelo -----------------------------------------------
@@ -538,6 +548,11 @@ const OMBROS: Record<string, () => Parte[]> = {
     ]),
   tirano: () => daArmadura(ombreirasDoTirano()),
   peste: () => daArmadura(ombrosDoMedico()),
+  samurai: () => daArmadura(sodeDoSamurai()),
+  viking: () => daArmadura(peleViking()),
+  farao: () => daArmadura(colarDoFarao()),
+  astronauta: () => daArmadura(ombreirasDoAstronauta()),
+  pirata: () => daArmadura(dragonasDoPirata()),
 }
 
 // --- mãos: o modelo não tem mão, o antebraço termina no punho ---------------------------------------
@@ -560,9 +575,14 @@ const MAOS: Record<string, () => Parte[]> = {
     ),
   ],
   tirano: () => daArmadura(manoplasDoTirano()),
+  samurai: () => daArmadura(koteDoSamurai()),
+  viking: () => daArmadura(bracadeirasViking()),
+  farao: () => daArmadura(braceletesDoFarao()),
+  astronauta: () => daArmadura(luvasDoAstronauta()),
+  pirata: () => daArmadura(punhosDoPirata()),
 }
 /** As que deixam a mão de sempre por baixo, com os dedos à vista. */
-const DEIXAM_A_MAO = new Set(['tirano'])
+const DEIXAM_A_MAO = new Set(['tirano', 'samurai', 'viking', 'farao', 'astronauta', 'pirata'])
 
 /** As mãos de sempre (pedido do usuário, 5/12: o modelo não tinha mão, o braço acabava no punho): a palma e os cinco
  * dedos em blocos como o resto da peça, na cor do corpo. Sem `parte`: não são equipamento (a promoção não as esconde, a
@@ -609,9 +629,14 @@ const PEITO: Record<string, (tipo?: string) => Parte[]> = {
   ],
   tirano: (tipo) => daArmadura(peitoralDoTirano(tipo)),
   peste: (tipo) => daArmadura(coleteDoMedico(tipo)),
+  samurai: (tipo) => daArmadura(doDoSamurai(tipo)),
+  viking: (tipo) => daArmadura(cotaViking(tipo)),
+  farao: (tipo) => daArmadura(tunicaDoFarao(tipo)),
+  astronauta: () => daArmadura(trajeDoAstronauta()),
+  pirata: (tipo) => daArmadura(casacaDoPirata(tipo)),
 }
 /** Os peitos de placa: a tira das costas, a bandoleira e a capa passam por fora deles. */
-const COURACAS = new Set(['brasao', 'tirano', 'peste'])
+const COURACAS = new Set(['brasao', 'tirano', 'peste', 'samurai', 'viking', 'farao', 'astronauta', 'pirata'])
 
 // --- calça ----------------------------------------------------------------------------------------
 const CALCA: Record<string, () => Parte[]> = {
@@ -623,6 +648,11 @@ const CALCA: Record<string, () => Parte[]> = {
     ]),
   tirano: () => daArmadura(calcaDoTirano()),
   peste: () => daArmadura(calcaDoMedico()),
+  samurai: () => daArmadura(hakamaDoSamurai()),
+  viking: () => daArmadura(calcaViking()),
+  farao: () => daArmadura(saiaDoFarao()),
+  astronauta: () => daArmadura(calcaDoAstronauta()),
+  pirata: () => daArmadura(calcaoDoPirata()),
 }
 
 // --- botas: o pé do modelo é o fim da perna, que segue o osso da perna -------------------------------
@@ -634,7 +664,16 @@ function ferro(): Parte[] {
   ])
 }
 
-const BOTAS: Record<string, () => Parte[]> = { ferro, tirano: () => daArmadura(botasDoTirano()), peste: () => daArmadura(botasDoMedico()) }
+const BOTAS: Record<string, () => Parte[]> = {
+  ferro,
+  tirano: () => daArmadura(botasDoTirano()),
+  peste: () => daArmadura(botasDoMedico()),
+  samurai: () => daArmadura(suneateDoSamurai()),
+  viking: () => daArmadura(botasViking()),
+  farao: () => daArmadura(sandaliasDoFarao()),
+  astronauta: () => daArmadura(botasDoAstronauta()),
+  pirata: () => daArmadura(botasDoPirata()),
+}
 
 // --- cajados do bispo, da rainha e do rei -----------------------------------------------------------
 // Ficam na mão como os do modelo: ao longo do braço aberto, com o enfeite do lado do corpo, que fica em
@@ -1229,7 +1268,7 @@ const ESCONDER: Record<string, Esconder> = {
   rosto: (v) => v.material === 'Brilho' && v.osso === 'Head' && v.z > 0.05,
 }
 /** Os da cabeça que cobrem o rosto. */
-const COBREM_O_ROSTO = new Set(['serpente', 'lunar', 'peste'])
+const COBREM_O_ROSTO = new Set(['serpente', 'lunar', 'peste', 'astronauta'])
 
 // --- montagem ------------------------------------------------------------------------------------
 const nomeDoOsso = (osso: THREE.Bone) => osso.name.replace(/^mixamorig:?/, '')

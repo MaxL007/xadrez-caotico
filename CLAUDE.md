@@ -36,7 +36,9 @@ As pastas de `src` são por função:
   - `tabuleiro/pecas/`: as peças. `modelosRPG.ts` (carregar os .glb, os clipes, a espada do peão), `geometricas.ts` (o
     boneco de madeira, se o modelo não carregar), `materiais.ts`, `montarPeca.ts` (a peça de uma casa), `vestimenta.ts`
     (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `armaduraDoTirano.ts` (as partes da armadura do
-    Tirano e as formas que as outras armaduras usam), `armaduraDoMedico.ts` (as do Médico da Peste), `capa.ts` (a capa de pano), `ossos.ts` (o
+    Tirano e as formas que as outras armaduras usam), `armaduraDoMedico.ts` (as do Médico da Peste), `formasDeArmadura.ts` (as formas que as armaduras novas dividem: a cúpula que abre na
+    boca do chapéu, as cintas, os painéis, os punhos, os canos), `armaduraDoSamurai.ts`, `armaduraViking.ts`,
+    `armaduraDoFarao.ts`, `armaduraDoAstronauta.ts` e `armaduraDoPirata.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
     IK de dois ossos), `expositor.ts`, `vitrine.ts`, `emblemas.ts` (os símbolos das habilidades) e `medalhao.ts` (o
     disco claro em que eles aparecem nos cartões).
   - `tabuleiro/animacoes/`: `movimento.ts` (andar, correr, virar, o salto do cavalo), `gestos.ts` (gestos, gesto
@@ -482,7 +484,7 @@ momentos com a análise.
   `loja`, com o item `todas:parte:opção` (`itemDaCompra` no aparelho, `precoNaLoja('todas', …)` no servidor). O preço é
   a metade da soma dos seis preços que cada peça tinha, arredondada de 5 em 5, e no empate pra baixo (escolha do usuário): elmo 110, palha 90,
   serpente 90, lunar 150, placas 80, espinhos 110, manoplas 50, garras 100, brasão 170, grevas 130 e botas de ferro 110.
-  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
+  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Astronauta 50, 25, 20, 60, 30 e 30; Pirata 35, 20, 15, 45, 25 e 25. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
   (pedido do usuário): a migração 0025 deu o item `todas:` com o que a pessoa pagou somado, sem devolver óticoins. As
   compras antigas (`p:cabeca:elmo`) ficam no banco e continuam valendo na peça delas (`antes` em `acessoDaOpcao`; o
   servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
@@ -527,9 +529,38 @@ momentos com a análise.
     tacha que brilha.
   - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando, no Comemorar e com capa. Na tela,
     ainda não.
+- Cinco armaduras novas (pedido do usuário, 25/12: "mais uns 5 tipos de armaduras aleatórios"; os temas e os nomes são
+  nossos): Samurai (`samurai`), Viking (`viking`), Faraó (`farao`), Astronauta (`astronauta`) e Pirata (`pirata`), as seis
+  partes cada uma, cada uma com a coleção dela. As formas que elas dividem ficam em `formasDeArmadura.ts`, por cima das
+  do Tirano. As cores são os papéis, como nas outras. As cinco deixam a mão de sempre (`DEIXAM_A_MAO`: a luva do
+  Astronauta é a própria mão, na cor do traje), os cinco peitos contam como couraça (`COURACAS`) e o capacete do
+  Astronauta cobre o rosto (`COBREM_O_ROSTO`). No cavalo, os painéis de trás das saias saem e os outros ficam mais
+  curtos (a sela).
+  - Samurai: o elmo de gomos com a gola de três lâminas (a de cima virada pra fora na frente), a aba, o crescente
+    dourado e a meia máscara; as placas largas dos ombros, em pé por fora do braço caído; as mangas com as talas; a
+    couraça de lâminas atadas com a placa do peito e o brasão, a faixa da cintura com o nó e a saia de cinco painéis; a
+    calça larga com o avental de tachas; as caneleiras de três talas e a sandália de palha.
+  - Viking: o elmo com as faixas, a guarda dos olhos, o nasal e a cortina de malha; as peles nos ombros, com os tufos e
+    os broches; as braçadeiras com as tachas e a gola de pele; a cota de malha com a saia, o cinto da fivela redonda, a
+    bolsa e o medalhão; a calça com as faixas cruzadas na canela; as botas com a pele no cano.
+  - Faraó: o toucado listrado (as abas abrem nas têmporas e caem retas; as pontas da frente passam por cima do colar,
+    `raioDoColar`), a faixa e a cobra na testa; o colar largo de anéis lisos e de contas em xadrez, diferente das listras
+    do toucado (com as duas listradas, viravam um cone só); os braceletes; a túnica de pregas com o escaravelho, o cinto
+    de pedras e o avental listrado; a saia em quatro painéis; as sandálias com a tornozeleira.
+  - Astronauta: o capacete redondo até o pescoço, com o visor, as lanternas, a antena e o aro do pescoço; as ombreiras
+    acolchoadas com o emblema; os punhos grossos; o traje acolchoado com a caixa de controle, as mangueiras e a mochila
+    (`soSemCapa`); a calça com a joelheira e o bolso; as botas de sola grossa.
+  - Pirata: o chapéu de três pontas (uma na frente, duas atrás) com o laço e a pluma; as dragonas com a franja; os
+    punhos de couro com o babado; a casaca aberta com as lapelas, os botões, as abas, o babado da camisa, o cinto da
+    fivela grande e o boldrié; o calção listrado; as botas altas de cano largo.
+  - O osso do ombro quase não gira no Parado (quem cai é o braço, a partir de x 0,11): o que pende do ombro fica em pé
+    por fora dele (x 0,165), não aberto. E o que se assenta numa superfície com relevo (pregas, anéis, pelo) usa a
+    normal da superfície lisa: a do relevo inclinava o peitoral do Faraó uns 30°, e uma asa entrava no pano.
+  - Conferido fora do navegador, nas seis peças e nas duas cores, parado, e no expositor. Na tela, ainda não.
 - As coleções de armadura (pedido do usuário, 19/12; `conta/colecoes.ts`): as partes que formam um conjunto, vistas
   juntas. Ficam em `colecoes` no catálogo (o nome e a opção de cada parte do corpo): o Tirano e o Cavaleiro (Elmo,
-  Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário) e o Médico da Peste. Cada parte continua sendo uma armadura comum,
+  Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário), o Médico da Peste e as cinco de 25/12 (Samurai,
+  Viking, Faraó, Astronauta e Pirata). Cada parte continua sendo uma armadura comum,
   comprada pras seis peças e vestida por peça e por cor; o servidor não lê as coleções.
   - Na Personalização, os cartões das coleções ficam entre a cor e a peça (`data-colecao`, com quantas partes a conta já
     tem). Tocar abre a coleção: a peça mostra o conjunto inteiro por cima do que veste (só a prévia), e embaixo, no
