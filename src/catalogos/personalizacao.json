@@ -24,7 +24,8 @@
       "templario",
       "assassino",
       "paladino",
-      "gatuno"
+      "gatuno",
+      "valquiria"
     ],
     "ombros": [
       "padrao",
@@ -40,7 +41,8 @@
       "templario",
       "assassino",
       "paladino",
-      "gatuno"
+      "gatuno",
+      "valquiria"
     ],
     "maos": [
       "padrao",
@@ -55,7 +57,8 @@
       "templario",
       "assassino",
       "paladino",
-      "gatuno"
+      "gatuno",
+      "valquiria"
     ],
     "peito": [
       "padrao",
@@ -70,7 +73,8 @@
       "templario",
       "assassino",
       "paladino",
-      "gatuno"
+      "gatuno",
+      "valquiria"
     ],
     "capa": [
       "padrao",
@@ -80,7 +84,8 @@
       "templario",
       "assassino",
       "paladino",
-      "gatuno"
+      "gatuno",
+      "valquiria"
     ],
     "calca": [
       "padrao",
@@ -95,7 +100,8 @@
       "templario",
       "assassino",
       "paladino",
-      "gatuno"
+      "gatuno",
+      "valquiria"
     ],
     "botas": [
       "padrao",
@@ -110,7 +116,8 @@
       "templario",
       "assassino",
       "paladino",
-      "gatuno"
+      "gatuno",
+      "valquiria"
     ]
   },
   "armas": {
@@ -220,6 +227,7 @@
     "cabeca:assassino": 45,
     "cabeca:paladino": 50,
     "cabeca:gatuno": 40,
+    "cabeca:valquiria": 50,
     "ombros:placas": 80,
     "ombros:espinhos": 110,
     "ombros:tirano": 20,
@@ -233,6 +241,7 @@
     "ombros:assassino": 25,
     "ombros:paladino": 35,
     "ombros:gatuno": 25,
+    "ombros:valquiria": 35,
     "maos:manoplas": 50,
     "maos:garras": 100,
     "maos:tirano": 15,
@@ -245,6 +254,7 @@
     "maos:assassino": 25,
     "maos:paladino": 25,
     "maos:gatuno": 25,
+    "maos:valquiria": 25,
     "peito:brasao": 170,
     "peito:tirano": 40,
     "peito:peste": 60,
@@ -257,6 +267,7 @@
     "peito:assassino": 55,
     "peito:paladino": 65,
     "peito:gatuno": 60,
+    "peito:valquiria": 65,
     "capa:manto": 70,
     "capa:rasgada": 90,
     "capa:real": 150,
@@ -264,6 +275,7 @@
     "capa:assassino": 90,
     "capa:paladino": 90,
     "capa:gatuno": 70,
+    "capa:valquiria": 90,
     "calca:grevas": 130,
     "calca:tirano": 30,
     "calca:peste": 30,
@@ -276,6 +288,7 @@
     "calca:assassino": 25,
     "calca:paladino": 30,
     "calca:gatuno": 25,
+    "calca:valquiria": 30,
     "botas:ferro": 110,
     "botas:tirano": 20,
     "botas:peste": 20,
@@ -287,7 +300,8 @@
     "botas:templario": 25,
     "botas:assassino": 20,
     "botas:paladino": 30,
-    "botas:gatuno": 20
+    "botas:gatuno": 20,
+    "botas:valquiria": 30
   },
   "colecoes": {
     "tirano": {
@@ -388,6 +402,15 @@
       "capa": "gatuno",
       "calca": "gatuno",
       "botas": "gatuno"
+    },
+    "valquiria": {
+      "cabeca": "valquiria",
+      "ombros": "valquiria",
+      "maos": "valquiria",
+      "peito": "valquiria",
+      "capa": "valquiria",
+      "calca": "valquiria",
+      "botas": "valquiria"
     }
   },
   "habilidadesDeTodas": {

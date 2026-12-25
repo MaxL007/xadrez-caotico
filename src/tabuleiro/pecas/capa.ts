@@ -51,6 +51,9 @@ export interface ModeloDaCapa {
    * meio e os raios), com o meio a `v` e o braço (ou o raio comprido) de `tamanho`, ou os remendos costurados (três,
    * em volta de `v`, do lado de `tamanho`). */
   emblema?: { papel: PapelDaCapa; v: number; tamanho: number; forma?: 'cruz' | 'sol' | 'remendos' }
+  /** O manto de penas: as fileiras de penas deitadas por fora do pano (no papel `papel`, a haste no `haste`), cada uma
+   * por cima da de baixo, e a última passando da barra em franja. */
+  penas?: { papel: PapelDaCapa; haste: PapelDaCapa }
 }
 
 /** As capas da Loja. Os nomes são nossos. */
@@ -69,6 +72,9 @@ const CAPAS: Record<string, ModeloDaCapa> = {
   // a capa do Gatuno (25/12): curta, até o meio da coxa, esfarrapada, com o forro escuro, os remendos de couro
   // costurados e o cordão de couro
   gatuno: { largura: [0.086, 0.116], barra: 0.29, abre: 0.018, rasgada: true, forro: 'vidro', pregas: 0.004, broches: 'coroa', cordao: 'palha', emblema: { papel: 'palha', v: 0.42, tamanho: 0.032, forma: 'remendos' } },
+  // o manto de penas da Valquíria (25/12): largo e comprido, coberto de penas de prata com a haste dourada, a barra em
+  // franja de penas, os broches e o cordão dourados
+  valquiria: { largura: [0.1, 0.146], barra: 0.075, abre: 0.026, pregas: 0.0035, broches: 'coroa', cordao: 'coroa', penas: { papel: 'armadura', haste: 'coroa' } },
 }
 /** A capa que vem no modelo (o padrão), do tamanho da placa de antes: a da rainha, a do rei e a do cavaleiro. */
 const DE_SEMPRE: Record<string, ModeloDaCapa> = {
@@ -265,6 +271,7 @@ function montarCapa(m: ModeloDaCapa, couraca: boolean, osso?: (linha: number, co
   }
 
   if (m.emblema) bordarOEmblema(m, fundo, montagem(m.emblema.papel), montagem('brilho'), montagem('vidro'))
+  if (m.penas) emplumar(m, fundo, montagem(m.penas.papel), montagem(m.penas.haste))
 
   // o que fica duro, preso ao peito
   const duras: { geo: THREE.BufferGeometry; papel: PapelDaCapa }[] = []
@@ -432,6 +439,92 @@ function bordarOEmblema(m: ModeloDaCapa, fundo: number, montada: Montagem, acesa
       4,
     )
   }
+}
+
+/** A meia largura da pena ao longo dela (0 na raiz, 1 na ponta): fina na raiz, cheia no meio, redonda na ponta. */
+const perfilDaPena = (t: number) => Math.max(0.08, (Math.sqrt(t) * Math.sqrt(Math.max(0, 1 - t ** 4))) / 0.72)
+
+/** As penas do manto, em fileiras do alto até a barra: cada fileira começa um pouco acima de onde a de cima acaba e
+ * fica por baixo dela (a ponta de cada pena levanta do pano), as colunas desencontradas de uma fileira pra outra e as
+ * penas mais compridas embaixo. A última passa da barra em franja (as pontas viram a beira da capa) e tem o avesso, pra
+ * ser vista por dentro. Cada pena é uma grade deitada no pano, com a pele dele (dobra e balança com ele). */
+function emplumar(m: ModeloDaCapa, fundo: number, penas: Montagem, hastes: Montagem) {
+  const comprimento = ALTO - m.barra
+  const ACIMA = GROSSURA / 2 + 0.0004
+  // o ponto no pano a x de lado e s descendo; passando da barra, segue reto pra baixo, como o pano chega nela
+  const noPano = (x: number, s: number) => {
+    const v = s / comprimento
+    const vv = THREE.MathUtils.clamp(v, 0, 1)
+    const meia = m.largura[0] + (m.largura[1] - m.largura[0]) * vv
+    const u = THREE.MathUtils.clamp(x / meia, -1, 1)
+    const n = normalComPregas(m, fundo, u, vv)
+    const p = pontoComPregas(m, fundo, u, vv)
+    if (v > 1) p.addScaledVector(p.clone().sub(pontoComPregas(m, fundo, u, 0.97)).normalize(), s - comprimento)
+    return { p: p.addScaledVector(n, ACIMA), n, u, v: vv }
+  }
+  const pena = (x0: number, s0: number, L: number, largura: number, acima: number, avesso: boolean) => {
+    const NT = 5
+    const ids: number[][] = []
+    const ns: THREE.Vector3[][] = []
+    for (let i = 0; i <= NT; i++) {
+      const t = i / NT
+      ids.push([])
+      ns.push([])
+      for (const w of [-1, 0, 1]) {
+        const q = noPano(x0 + w * largura * perfilDaPena(t), s0 + L * t)
+        const levanta = acima + 0.0022 * t * t + 0.0004 * (1 - Math.abs(w))
+        ids[i].push(penas.vertice(q.p.addScaledVector(q.n, levanta), q.n, q.u, q.v))
+        ns[i].push(q.n)
+      }
+    }
+    for (const lado of avesso ? [1, -1] : [1]) {
+      for (let i = 0; i < NT; i++) {
+        for (let j = 0; j < 2; j++) {
+          const quer = ns[i][j].clone().multiplyScalar(lado)
+          penas.triangulo(ids[i][j], ids[i + 1][j], ids[i + 1][j + 1], quer)
+          penas.triangulo(ids[i][j], ids[i + 1][j + 1], ids[i][j + 1], quer)
+        }
+      }
+    }
+    // a haste: uma tira fina no meio, um fio acima da pena
+    const haste: number[][] = []
+    for (let i = 0; i <= 3; i++) {
+      const t = lerp(0.04, 0.84, i / 3)
+      haste.push(
+        [-1, 1].map((w) => {
+          const q = noPano(x0 + w * 0.0007, s0 + L * t)
+          return hastes.vertice(q.p.addScaledVector(q.n, acima + 0.0022 * t * t + 0.0008), q.n, q.u, q.v)
+        }),
+      )
+    }
+    const n = noPano(x0, s0 + L * 0.5).n
+    for (let i = 0; i < 3; i++) {
+      hastes.triangulo(haste[i][0], haste[i + 1][0], haste[i + 1][1], n)
+      hastes.triangulo(haste[i][0], haste[i + 1][1], haste[i][1], n)
+    }
+  }
+  // as fileiras: cada uma desce 55% do comprimento da de cima; a última fica com a ponta a 40% da pena abaixo da barra
+  const fileiras: [number, number][] = []
+  for (let s = 0.045; ; ) {
+    const L = 0.038 + 0.034 * Math.min(1, s / comprimento)
+    const ultima = s + L >= comprimento + 0.4 * L
+    fileiras.push([ultima ? comprimento - 0.6 * L : s, L])
+    if (ultima) break
+    s += 0.55 * L
+  }
+  fileiras.forEach(([s0, L], k) => {
+    const largura = L * 0.27
+    const v = THREE.MathUtils.clamp((s0 + L / 2) / comprimento, 0, 1)
+    const ate = m.largura[0] + (m.largura[1] - m.largura[0]) * v - largura * 0.7
+    const passo = largura * 1.45
+    const quantas = Math.ceil((2 * ate) / passo)
+    const ultima = k === fileiras.length - 1
+    for (let c = 0; c <= quantas; c++) {
+      const x = -ate + ((c + (k % 2 ? 0.5 : 0)) * 2 * ate) / quantas
+      if (x > ate + 1e-6) continue
+      pena(x, s0, L, largura, 0.0003 * (c % 2), ultima)
+    }
+  })
 }
 
 /** A gola de pele: um rolo grosso em volta do pescoço, pelas costas e pelos ombros, aberto na frente, mais fino nas

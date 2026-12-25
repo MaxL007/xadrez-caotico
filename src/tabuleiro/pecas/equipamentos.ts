@@ -21,6 +21,7 @@ import { botasDoAssassino, bracadeirasDoAssassino, calcaDoAssassino, capuzDoAssa
 import { botasTemplarias, calcaTemplaria, cotaTemplaria, elmoTemplario, manoplasTemplarias, ombreirasTemplarias } from './armaduraTemplaria'
 import { botasDoPaladino, calcaDoPaladino, couracaDoPaladino, elmoDoPaladino, manoplasDoPaladino, ombreirasDoPaladino } from './armaduraDoPaladino'
 import { botasDoGatuno, calcaDoGatuno, coleteDoGatuno, luvasDoGatuno, ombreirasDoGatuno, toucaDoGatuno } from './armaduraDoGatuno'
+import { botasDaValquiria, bracaisDaValquiria, calcaDaValquiria, couracaDaValquiria, elmoDaValquiria, ombreirasDaValquiria } from './armaduraDaValquiria'
 import { botasDoTirano, calcaDoTirano, capaceteDoTirano, manoplasDoTirano, ombreirasDoTirano, peitoralDoTirano, raioDoTronco, type PedacoDaArmadura } from './armaduraDoTirano'
 
 // Armaduras e armas da personalização. Todas as peças têm o mesmo corpo e o mesmo esqueleto do Mixamo, em
@@ -537,6 +538,7 @@ const CABECA: Record<string, (tipo?: string) => Parte[]> = {
   templario: (tipo) => daArmadura(elmoTemplario(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
   paladino: (tipo) => daArmadura(elmoDoPaladino(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
   gatuno: (tipo) => daArmadura(toucaDoGatuno(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
+  valquiria: (tipo) => daArmadura(elmoDaValquiria(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
 }
 
 // --- ombros: trocam as ombreiras redondas do modelo -----------------------------------------------
@@ -565,6 +567,7 @@ const OMBROS: Record<string, () => Parte[]> = {
   templario: () => daArmadura(ombreirasTemplarias()),
   paladino: () => daArmadura(ombreirasDoPaladino()),
   gatuno: () => daArmadura(ombreirasDoGatuno()),
+  valquiria: () => daArmadura(ombreirasDaValquiria()),
 }
 
 // --- mãos: o modelo não tem mão, o antebraço termina no punho ---------------------------------------
@@ -596,9 +599,10 @@ const MAOS: Record<string, () => Parte[]> = {
   templario: () => daArmadura(manoplasTemplarias()),
   paladino: () => daArmadura(manoplasDoPaladino()),
   gatuno: () => daArmadura(luvasDoGatuno()),
+  valquiria: () => daArmadura(bracaisDaValquiria()),
 }
 /** As que deixam a mão de sempre por baixo, com os dedos à vista. */
-const DEIXAM_A_MAO = new Set(['tirano', 'samurai', 'viking', 'farao', 'steampunk', 'pirata', 'assassino', 'templario', 'paladino', 'gatuno'])
+const DEIXAM_A_MAO = new Set(['tirano', 'samurai', 'viking', 'farao', 'steampunk', 'pirata', 'assassino', 'templario', 'paladino', 'gatuno', 'valquiria'])
 
 /** As mãos de sempre (pedido do usuário, 5/12: o modelo não tinha mão, o braço acabava no punho): a palma e os cinco
  * dedos em blocos como o resto da peça, na cor do corpo. Sem `parte`: não são equipamento (a promoção não as esconde, a
@@ -654,9 +658,10 @@ const PEITO: Record<string, (tipo?: string) => Parte[]> = {
   templario: (tipo) => daArmadura(cotaTemplaria(tipo)),
   paladino: (tipo) => daArmadura(couracaDoPaladino(tipo)),
   gatuno: (tipo) => daArmadura(coleteDoGatuno(tipo)),
+  valquiria: (tipo) => daArmadura(couracaDaValquiria(tipo)),
 }
 /** Os peitos de placa: a tira das costas, a bandoleira e a capa passam por fora deles. */
-const COURACAS = new Set(['brasao', 'tirano', 'peste', 'samurai', 'viking', 'farao', 'steampunk', 'pirata', 'assassino', 'templario', 'paladino', 'gatuno'])
+const COURACAS = new Set(['brasao', 'tirano', 'peste', 'samurai', 'viking', 'farao', 'steampunk', 'pirata', 'assassino', 'templario', 'paladino', 'gatuno', 'valquiria'])
 
 // --- calça ----------------------------------------------------------------------------------------
 const CALCA: Record<string, () => Parte[]> = {
@@ -677,6 +682,7 @@ const CALCA: Record<string, () => Parte[]> = {
   templario: () => daArmadura(calcaTemplaria()),
   paladino: () => daArmadura(calcaDoPaladino()),
   gatuno: () => daArmadura(calcaDoGatuno()),
+  valquiria: () => daArmadura(calcaDaValquiria()),
 }
 
 // --- botas: o pé do modelo é o fim da perna, que segue o osso da perna -------------------------------
@@ -701,6 +707,7 @@ const BOTAS: Record<string, () => Parte[]> = {
   templario: () => daArmadura(botasTemplarias()),
   paladino: () => daArmadura(botasDoPaladino()),
   gatuno: () => daArmadura(botasDoGatuno()),
+  valquiria: () => daArmadura(botasDaValquiria()),
 }
 
 // --- cajados do bispo, da rainha e do rei -----------------------------------------------------------
