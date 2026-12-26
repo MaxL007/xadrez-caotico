@@ -1,15 +1,26 @@
-import { chaveDosAvisos, inscreverAvisos, sairDosAvisos, sessaoAtual } from '../dados/servidor'
+import { chaveDosAvisos, inscreverAvisos, sairDosAvisos, sessaoAtual, testarOsAvisos } from '../dados/servidor'
 import type { Idioma } from '../textos/idiomas'
 
 // Os avisos com o jogo fechado (Web Push): com eles ligados, a vez numa partida online, o fim dela, um convite pra jogar,
-// um pedido de amizade e o adversário encontrado chegam como notificação do aparelho, mesmo com o jogo em segundo plano
-// ou fechado. O aparelho se inscreve no serviço de push do navegador e entrega o endereço e as chaves ao servidor (que
+// um pedido de amizade, o adversário encontrado e o lembrete pra jogar (no máximo um a cada 12 horas, de dia; dá pra
+// desligar só ele) chegam como notificação do aparelho, mesmo com o jogo em segundo plano ou fechado. O aparelho se inscreve no serviço de push do navegador e entrega o endereço e as chaves ao servidor (que
 // cifra cada aviso pra ele: ver worker/src/push.ts). Quem mostra o aviso é o service worker (scripts/aplicativo/sw.js),
 // que só existe no site publicado: no desenvolvimento os avisos ficam desligados.
 
 export type SituacaoDosAvisos = 'sem-suporte' | 'bloqueados' | 'desligados' | 'ligados'
 
 const LIGADOS = 'xadrez:avisos'
+/** O lembrete pra jogar neste aparelho: ligado, a não ser que a pessoa o desligue. */
+const SEM_LEMBRETES = 'xadrez:semLembretes'
+
+/** Se o lembrete pra jogar está ligado neste aparelho. */
+export function lembretesLigados(): boolean {
+  try {
+    return localStorage.getItem(SEM_LEMBRETES) !== '1'
+  } catch {
+    return true
+  }
+}
 /** A pergunta do primeiro login (pedido do usuário, 27/11): por conta, neste aparelho. */
 const PERGUNTADOS = (usuario: string) => `xadrez:avisosPerguntados:${usuario}`
 
@@ -76,9 +87,60 @@ const paraTexto = (chave: ArrayBuffer | null) => {
   return btoa(binario).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-/** Entrega a inscrição ao servidor (de novo, se já estava: o idioma ou a conta podem ter mudado). */
+/** Entrega a inscrição ao servidor (de novo, se já estava: o idioma, o fuso ou a conta podem ter mudado). */
 async function entregar(inscricao: PushSubscription, idioma: Idioma) {
-  await inscreverAvisos({ endpoint: inscricao.endpoint, p256dh: paraTexto(inscricao.getKey('p256dh')), auth: paraTexto(inscricao.getKey('auth')), idioma })
+  await inscreverAvisos({
+    endpoint: inscricao.endpoint,
+    p256dh: paraTexto(inscricao.getKey('p256dh')),
+    auth: paraTexto(inscricao.getKey('auth')),
+    idioma,
+    fuso: new Date().getTimezoneOffset(),
+    lembretes: lembretesLigados(),
+  })
+}
+
+/** A inscrição deste aparelho, se os avisos estão ligados nele. */
+async function inscricaoAtual(): Promise<PushSubscription | null> {
+  if (!avisosSuportados()) return null
+  const registro = await navigator.serviceWorker.getRegistration()
+  return (await registro?.pushManager.getSubscription()) ?? null
+}
+
+/** Liga ou desliga o lembrete pra jogar neste aparelho (os outros avisos continuam). Devolve se ficou ligado. */
+export async function mudarLembretes(ligar: boolean, idioma: Idioma): Promise<boolean> {
+  const antes = lembretesLigados()
+  try {
+    if (ligar) localStorage.removeItem(SEM_LEMBRETES)
+    else localStorage.setItem(SEM_LEMBRETES, '1')
+  } catch {
+    return antes
+  }
+  const inscricao = await inscricaoAtual()
+  if (!inscricao || !sessaoAtual()) return ligar
+  try {
+    await entregar(inscricao, idioma)
+    return ligar
+  } catch {
+    // sem conexão: volta como estava, pra tela não mentir
+    try {
+      if (antes) localStorage.removeItem(SEM_LEMBRETES)
+      else localStorage.setItem(SEM_LEMBRETES, '1')
+    } catch {
+      // sem armazenamento
+    }
+    return antes
+  }
+}
+
+/** Manda o aviso de teste pra este aparelho (aparece mesmo com o jogo aberto). Devolve se o servidor conseguiu mandar. */
+export async function testarAviso(): Promise<boolean> {
+  const inscricao = await inscricaoAtual()
+  if (!inscricao || !sessaoAtual()) return false
+  try {
+    return (await testarOsAvisos(inscricao.endpoint)).ok
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -130,11 +192,17 @@ export async function manterAvisos(idioma: Idioma) {
   }
 }
 
-/** Tocar num aviso com o jogo aberto: o service worker manda o endereço dele, e a tela vai pra lá. */
-export function ouvirAvisosTocados(abrir: (url: URL) => void) {
-  if (!avisosSuportados()) return
-  navigator.serviceWorker.addEventListener('message', (evento) => {
+/** Tocar num aviso com o jogo aberto: o service worker manda o endereço dele, e a tela vai pra lá. Devolve o que para de
+ * ouvir. */
+export function ouvirAvisosTocados(abrir: (url: URL) => void): () => void {
+  if (!avisosSuportados()) return () => undefined
+  const ouvir = (evento: MessageEvent) => {
     const dados = evento.data as { tipo?: string; url?: string } | undefined
     if (dados?.tipo === 'abrir-aviso' && typeof dados.url === 'string') abrir(new URL(dados.url))
-  })
+  }
+  navigator.serviceWorker.addEventListener('message', ouvir)
+  return () => navigator.serviceWorker.removeEventListener('message', ouvir)
 }
+
+/** O aviso tocado com o menu aberto: o menu vai pros Amigos (o ChessBoard3D avisa por este evento). */
+export const ABRIR_AMIGOS = 'xadrez:abrir-amigos'

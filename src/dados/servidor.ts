@@ -120,8 +120,12 @@ export async function recuperarConta(nome: string, codigo: string, senhaNova: st
 
 // os avisos com o jogo fechado (ver src/app/notificacoes.ts e worker/src/push.ts)
 export const chaveDosAvisos = () => pedir<{ chave: string | null }>('GET', '/push/chave')
-export const inscreverAvisos = (inscricao: { endpoint: string; p256dh: string; auth: string; idioma: string }) => pedir('POST', '/push', inscricao)
+/** `fuso` são os minutos do getTimezoneOffset (o lembrete pra jogar sai de dia) e `lembretes`, se a pessoa quer o lembrete
+ * neste aparelho. */
+export const inscreverAvisos = (inscricao: { endpoint: string; p256dh: string; auth: string; idioma: string; fuso: number; lembretes: boolean }) => pedir('POST', '/push', inscricao)
 export const sairDosAvisos = (endpoint: string) => pedir('POST', '/push/sair', { endpoint })
+/** O aviso de teste das Configurações, pra este aparelho. */
+export const testarOsAvisos = (endpoint: string) => pedir<{ ok: boolean; resultado: string }>('POST', '/push/teste', { endpoint })
 
 export async function sairDaConta() {
   // a bolinha verde apaga antes de a sessão acabar

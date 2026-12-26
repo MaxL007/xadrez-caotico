@@ -94,7 +94,11 @@ self.addEventListener('fetch', (evento) => {
 // --- os avisos com o jogo fechado (Web Push; ver worker/src/push.ts) ----------------------------------------------------
 // O servidor manda o aviso cifrado pro serviço de push do navegador, que acorda este service worker mesmo com o jogo
 // fechado: ele mostra a notificação. Tocar nela abre o jogo (ou traz pra frente a janela que já estava aberta) no
-// endereço do aviso: a partida (?sala=) ou os Amigos (?amigos=1).
+// endereço do aviso: a partida (?sala=), os Amigos (?amigos=1) ou o novo jogo (?jogar=1, o lembrete pra jogar). Os
+// botões do aviso (`acoes`, até dois) têm cada um o seu endereço.
+
+/** A vibração de cada tom: a vez e o convite chamam mais; o lembrete pra jogar, de leve. */
+const VIBRACAO = { urgente: [120, 60, 120, 60, 220], calmo: [70], normal: [100, 50, 100] }
 self.addEventListener('push', (evento) => {
   let aviso = {}
   try {
@@ -105,17 +109,23 @@ self.addEventListener('push', (evento) => {
   evento.waitUntil(
     (async () => {
       // com o jogo aberto e à vista, quem cuida é a própria tela (a partida já mostra o lance): sem aviso repetido
+      // (o aviso de teste das Configurações aparece mesmo assim: é pra ver como ele fica)
       const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      if (janelas.some((janela) => janela.visibilityState === 'visible' && janela.focused)) return
+      if (!aviso.mostrarSempre && janelas.some((janela) => janela.visibilityState === 'visible' && janela.focused)) return
+      const acoes = Array.isArray(aviso.acoes) ? aviso.acoes.filter((a) => a && a.acao && a.titulo).slice(0, 2) : []
       await self.registration.showNotification(aviso.titulo || 'Xadrez Caótico', {
         body: aviso.texto || '',
         tag: aviso.etiqueta || 'xadrez',
         renotify: true,
-        icon: enderecoDe('icones/icone-192.png'),
+        // a figura grande: o retrato de uma peça (public/avatares) que combina com o aviso, ou a óticoin
+        icon: enderecoDe(aviso.icone || 'icones/icone-192.png'),
         // o ícone pequeno da barra do Android: só a transparência vale, então é a óticoin em silhueta branca (o ícone
         // opaco virava um quadrado branco). Sai de scripts/gerar-insignia.mjs
         badge: enderecoDe('icones/insignia-96.png'),
-        data: { url: enderecoDe(aviso.url || '') },
+        vibrate: VIBRACAO[aviso.tom] || VIBRACAO.normal,
+        timestamp: Date.now(),
+        actions: acoes.map((a) => ({ action: a.acao, title: a.titulo })),
+        data: { url: enderecoDe(aviso.url || ''), acoes: Object.fromEntries(acoes.map((a) => [a.acao, enderecoDe(a.url || '')])) },
       })
     })(),
   )
@@ -123,7 +133,9 @@ self.addEventListener('push', (evento) => {
 
 self.addEventListener('notificationclick', (evento) => {
   evento.notification.close()
-  const destino = evento.notification.data && evento.notification.data.url ? evento.notification.data.url : ESCOPO
+  const dados = evento.notification.data || {}
+  // um botão do aviso tem o endereço dele; o toque no aviso, o do aviso
+  const destino = (evento.action && dados.acoes && dados.acoes[evento.action]) || dados.url || ESCOPO
   evento.waitUntil(
     (async () => {
       const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
