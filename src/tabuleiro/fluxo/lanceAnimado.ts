@@ -44,6 +44,7 @@ import { materiaisDaPeca, materiaisPorFaccao, materialCoroa } from '../pecas/mat
 import { type EspadaRPG, guardarEspadaRPG, modelosRPG, mostrarEspadaRPG, novaSequenciaRPG, sacarEspadaRPG, sequenciaRPGValida, tocarClipeRPGUmaVez, tocarGolpeRPG } from '../pecas/modelosRPG'
 import { armaDoPeaoNoTabuleiro, escolhasDaCor } from '../pecas/vestimenta'
 import type { Andamento } from './andamento'
+import { marcarEtapa } from './etapaDoLance'
 import type { CenaDoTabuleiro } from '../cena/montarCena'
 
 export interface DependenciasDoLance {
@@ -230,11 +231,13 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
     const minhaGeracao = andamento.geracao
     const vigente = () => minhaGeracao === andamento.geracao
     andamento.lancesEmAndamento++
+    marcarEtapa(`lance ${resultado.san}`)
     // uma vez só: um fim chamado duas vezes descontaria o lance de outro, e o relógio correria com aquele no meio
     let terminado = false
     const terminar = () => {
       if (!vigente() || terminado) return
       terminado = true
+      marcarEtapa('fim do lance')
       andamento.lancesEmAndamento = Math.max(0, andamento.lancesEmAndamento - 1)
       aoTerminar()
     }
@@ -276,6 +279,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
      * tabuleiro se ajusta reaproveitando as peças. */
     function seguirParaDestino() {
       if (!vigente()) return
+      marcarEtapa(arenaAberta ? 'fechando a arena' : 'indo pra casa')
       if (arenaAberta) {
         const arena = arenaAberta
         arenaAberta = null
@@ -713,6 +717,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
 
         /** Vira pra vítima e vai até ficar a `alcance` dela; `depois` roda ao chegar. */
         const chegarPerto = (alcance: number, depois: () => void) => {
+          marcarEtapa('chegando perto')
           const de = { x: atacante.position.x, z: atacante.position.z }
           const distancia = Math.hypot(posVitima.x - de.x, posVitima.z - de.z)
           virarRPG(atacante, rumoEntre(atacante.position, posVitima), () => {
@@ -762,6 +767,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         const comHabilidade = (): CapturaComHabilidade => {
           // a foice e os cajados ganham o contorno de luz enquanto a peça usa a habilidade com eles na mão (pedido do
           // usuário, 15/12; as de mãos livres penduram a arma nas costas)
+          marcarEtapa(`habilidade ${habilidade}`)
           const apagarAArma = habilidade && !HABILIDADES[habilidade].maosLivres ? destacarArmaNaMao(atacante, materiaisPorFaccao[corAtacante].brilho.color) : null
           return {
           cena: scene,
@@ -772,6 +778,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           senha,
           vigente,
           fim: () => {
+            marcarEtapa('fim da habilidade')
             apagarAArma?.()
             removerVitima()
             seguirParaDestino()

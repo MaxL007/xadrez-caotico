@@ -6,6 +6,7 @@ import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { acaso, emDois, QUADRO_EM_DOIS } from './efeitosDeAnime'
 import { naDensidade } from '../sensacao/densidade'
 import { pedirMao } from '../pecas/dedos'
+import { marcarEtapa } from '../fluxo/etapaDoLance'
 
 // A Expansão Divina, habilidade da rainha (bilhete e símbolo do usuário): ela vai até a casa da outra peça e, as duas
 // no mesmo lugar, carrega a habilidade como uma bolha de vento e repele a peça pra fora do tabuleiro. A bolha é uma
@@ -393,6 +394,7 @@ export function atualizarExpansoes(agora: number) {
   for (const e of [...empurroes]) {
     const t = agora - e.inicio
     if (!e.continua() || !e.rainha.parent || t >= VOLTA_ATE) {
+      marcarEtapa(`Expansão: ${t >= VOLTA_ATE ? 'terminou' : !e.continua() ? 'outro tabuleiro' : `a rainha saiu da cena${e.marcos.has('estouro') ? '' : ' antes do estouro'}`}`)
       encerrar(e)
       continue
     }
@@ -405,6 +407,7 @@ export function atualizarExpansoes(agora: number) {
     animarBolha(e, t, agora, palmas)
     if (!e.vitimaSolta && e.vitima.parent) posarVitima(e, t, agora)
     if (primeiraVez(e, 'estouro', t, ESTOURA_EM)) {
+      marcarEtapa('Expansão: estouro')
       e.vitimaSolta = true
       delete e.vitima.userData.poseDeHabilidade
       // onde a parede bate: no peito da vítima, do lado da rainha

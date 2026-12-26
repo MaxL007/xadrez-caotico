@@ -15,6 +15,7 @@ import { squareToPos, squareToPosPeca } from './casas'
 import { marretadas } from './combate/marreta'
 import { modelosRPGResolvidos, mostrarEspadaRPG } from './pecas/modelosRPG'
 import type { Andamento, PecaPromocao } from './fluxo/andamento'
+import { ultimasEtapas } from './fluxo/etapaDoLance'
 import type { CenaDoTabuleiro } from './cena/montarCena'
 import type { VistaDaCamera } from './cena/vistaDaCamera'
 import { habilidadesIncompletas } from './combate/habilidades'
@@ -44,12 +45,13 @@ export interface DependenciasDosTestes {
   resolverHabilidadeRef: Ref<((id: string | null) => void) | null>
   carregarPgn: (pgn: string, cor: 'w' | 'b') => void
   sincronizarPecas: () => void
+  sincronizarForaDoLance: () => void
   tentarSelecionar: (casa: Square) => void
   tentarMover: (casa: Square, opcoes?: { semPerguntarGolpe?: boolean }) => void
 }
 
 export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
-  const { vista, pieceMeshBySquare, andamento, chessRef, livroRef, partidaAtualRef, corHumanoRef, relogioRef, vezDaMaquinaRef, salaRef, resolverPromocaoRef, resolverHabilidadeRef, carregarPgn, sincronizarPecas, tentarSelecionar, tentarMover } = dependencias
+  const { vista, pieceMeshBySquare, andamento, chessRef, livroRef, partidaAtualRef, corHumanoRef, relogioRef, vezDaMaquinaRef, salaRef, resolverPromocaoRef, resolverHabilidadeRef, carregarPgn, sincronizarPecas, sincronizarForaDoLance, tentarSelecionar, tentarMover } = dependencias
   const { camera, controls, renderer, piecesGroup, xequeMesh, labelsGroup, dirLight } = dependencias.cena
   ;(window as unknown as { __xadrez?: object }).__xadrez = {
     casaEmXeque: () => (xequeMesh.visible ? (xequeMesh.userData.casa as string) : null),
@@ -95,6 +97,10 @@ export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
     ocupado: () => vezDaMaquinaRef.current || andamento.lancesEmAndamento > 0,
     /** Só o lance animando, sem contar a vez da máquina (o vídeo da habilidade para quando a captura acaba). */
     lanceAndando: () => andamento.lancesEmAndamento > 0,
+    /** O que a personalização mudada e os modelos que chegam fazem: no meio de um lance, espera ele terminar. */
+    sincronizarDeFora: () => sincronizarForaDoLance(),
+    /** As últimas etapas dos lances (etapaDoLance.ts): o lance que não termina diz onde parou. */
+    etapasDoLance: () => ultimasEtapas(),
     /** Começa a anotar os sons pro vídeo da habilidade (`window.__somDoVideo`, como no da propaganda). */
     anotarSonsDoVideo: () => import('../app/propaganda/somDoVideo').then((m) => m.anotarSonsDoVideo()),
     /** Lado da câmera (z positivo = brancas perto da tela) e se ela ainda está girando. */

@@ -8,6 +8,7 @@ import { corpoLargado, ehCavalo, OSSOS_DO_CORPO_LARGADO, realismo, type PoseLarg
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { linhasDeVelocidade } from './efeitosDeAnime'
 import { pedirMao } from '../pecas/dedos'
+import { marcarEtapa } from '../fluxo/etapaDoLance'
 
 // O nocaute (pedido do usuário: golpes intensos, de um jeito que a queda faça sentido). A vítima dos golpes simples (os
 // socos, o chute, a espada, os poderes de longe) não cai mais no lugar: a força do golpe joga o corpo, como um corpo de
@@ -181,6 +182,7 @@ export function nocautear(cena: THREE.Object3D, vitima: THREE.Object3D, golpe: F
   const deFrente = -frente.dot(rumo)
   const inicio = agoraDoJogo()
   const vooMs = (0.24 + 0.2 * distancia) * 1000 + (foraDoTabuleiro ? 180 : 0)
+  marcarEtapa('voo da vítima')
   nocautes.add({
     vitima,
     cena,
@@ -257,6 +259,7 @@ function atualizarNocaute(n: Nocaute, agora: number): boolean {
   const noChao = t - n.vooMs
   if (!n.pousou) {
     n.pousou = true
+    marcarEtapa('a vítima pousou')
     n.avisos.aoPousar(n.ate.clone().setY(0), n.massa)
   }
   // o baque: um quique pequeno, o corpo balança e assenta, e ainda desliza um pouco com o tranco
@@ -277,6 +280,7 @@ function atualizarNocaute(n: Nocaute, agora: number): boolean {
     n.vitima.position.y -= 0.12 * Math.min(1, sumindo)
     if (sumindo >= 1) {
       n.vitima.visible = false
+      marcarEtapa('a vítima sumiu')
       n.avisos.aoTerminar()
       return false
     }
@@ -331,6 +335,12 @@ export function atualizarNocautes(agora: number) {
   for (const n of [...nocautes]) {
     if (!n.continua() || !n.vitima.parent) {
       nocautes.delete(n)
+      // a vítima tirada da cena no meio do voo (não devia: a sincronização de fora espera o lance terminar) não segura o
+      // lance: ele seguia esperando o fim do voo pra sempre
+      if (n.continua()) {
+        marcarEtapa('voo cortado: a vítima saiu da cena')
+        n.avisos.aoTerminar()
+      }
       continue
     }
     n.ossos = salvarOssos(n.vitima, OSSOS_DO_CORPO_LARGADO)

@@ -53,7 +53,7 @@ const esperarParar = async (page, onde = '', limite = 120000) => {
     const lido = page.evaluate(async () => {
       const antes = window.__xadrez.quadros()
       await new Promise((pronto) => setTimeout(pronto, 1000))
-      return { lance: window.__xadrez.lanceAndando(), aquecimento: window.__xadrez.aquecimento(), quadros: [antes, window.__xadrez.quadros()] }
+      return { lance: window.__xadrez.lanceAndando(), etapas: window.__xadrez.etapasDoLance(), aquecimento: window.__xadrez.aquecimento(), quadros: [antes, window.__xadrez.quadros()] }
     })
     const estado = await Promise.race([lido, new Promise((pronto) => setTimeout(() => pronto('a página não respondeu em 10 s'), 10000))]).catch((e) => e.message.split('\n')[0])
     throw new Error(`o lance não parou em ${limite / 1000} s${onde ? ` (${onde})` : ''}: ${JSON.stringify(estado)}`)
@@ -228,7 +228,14 @@ try {
   await h(assistindo, 'carregarTeste', '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6', 'w', 'facil')
   await esperarParar(assistindo)
   await h(assistindo, 'jogar', 'h5', 'f7')
-  await esperarParar(assistindo)
+  // no meio do lance, o que vem de fora (a personalização que muda, os modelos que chegam no celular lento) sincroniza as
+  // peças: antes, a rainha que lutava e a vítima saíam da cena e o lance ficava andando pra sempre (o mate com a Expansão
+  // preso no CI, 26/12). Agora espera o lance terminar
+  await assistindo.waitForTimeout(1500)
+  const andavaNaSincronizacao = await h(assistindo, 'lanceAndando')
+  await h(assistindo, 'sincronizarDeFora')
+  await esperarParar(assistindo, 'a Expansão com a sincronização de fora no meio')
+  conferir('a sincronização de fora no meio do lance não o prende', andavaNaSincronizacao, 'o lance já tinha acabado quando ela veio')
   const doMate = await h(assistindo, 'partidaAtual')
   conferir(
     'a partida guarda o golpe e o que as peças de quem joga vestiam',

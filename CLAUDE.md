@@ -280,6 +280,16 @@ As pastas de `src` são por função:
   lanceAnimado, compara cada casa do motor com a peça do mapa casa → peça: tipo e cor errados, ou peça a mais, refaz as
   peças (`sincronizarPecas`); a de pé longe da casa (mais de 0,45) volta pra ela. O que não batia vai pro registro de
   erros ("tabuleiro diferente do motor"), pra achar a causa.
+- O lance que não terminava (visto no CI, 26/12: o mate com a Expansão desenhado no processador às vezes ficava andando
+  pra sempre, sem erro; no mesmo commit, passava num ramo em 36 s). Um caminho que dava nisso: a sincronização vinda de
+  fora do lance (`revestir`, a personalização mudada, e os modelos das peças chegando, o que no celular lento pode cair
+  na primeira captura) no meio dele. O motor já tem a peça na casa nova, então a sincronização criava outra ali e tirava
+  da cena a que lutava e a vítima; a habilidade e o voo paravam sem avisar o lance. Agora `sincronizarForaDoLance` espera
+  o lance terminar (o laço confere a marca), e o voo da vítima tirada da cena segue o lance (`aoTerminar`). Cada etapa
+  anota em `fluxo/etapaDoLance.ts` (`marcarEtapa`: o lance, chegando perto, a habilidade, o voo, o fim): o "lance preso"
+  da vigia leva as últimas pro registro de erros, e o teste que espera o lance as mostra (`etapasDoLance`). O
+  `testar-golpe-que-pesa` sincroniza de fora no meio da Expansão (`sincronizarDeFora`). Se voltar a prender, as etapas
+  dizem onde.
 
 ## Primeira vez: o nível, as aulas e as ajudas
 

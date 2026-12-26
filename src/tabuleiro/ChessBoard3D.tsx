@@ -44,6 +44,7 @@ import { desesmaecer, esmaecer } from './cena/esmaecer'
 import { definirMenosMovimento, menosMovimento, type SensacaoDaPartida } from './sensacao/golpeQuePesa'
 import { passarQuadro } from './sensacao/relogioDoJogo'
 import { criarVigiaDaTela, type Parada } from './fluxo/vigiaDaTela'
+import { ultimasEtapas } from './fluxo/etapaDoLance'
 import { aplicarInercia, desfazerInercia } from './sensacao/inercia'
 import { Vinheta } from './Vinheta'
 import { abafarAmbiente, ambienteDoTabuleiro, configurarSom, definirTomDosGolpes, destravarSom, tocarSom } from '../som/sons'
@@ -857,6 +858,20 @@ export function ChessBoard3D() {
       // as capturadas na mesa: sobem, afundam e deslizam com o lance; o tabuleiro montado de novo as põe na hora. Fora
       // da prévia da Loja e da propaganda, e o +N fora das aulas (a posição delas não tem rei nem o material de sempre)
       pecasCapturadas.sincronizar(chessRef.current, { mostrar: !escolhasDaPrevia, animar: !recriar, comMaterial: !aulaRef.current })
+    }
+
+    /** A sincronização que vem de fora do lance (a personalização mudou, os modelos das peças chegaram) espera o lance
+     * terminar: o fim dele sincroniza, e o laço confere a marca. No meio do lance o motor já tem a peça na casa nova: a
+     * sincronização criava outra ali e tirava da cena a que lutava e a vítima, e a habilidade, sem elas, parava sem
+     * avisar o lance, que ficava andando pra sempre (o celular lento, com os modelos chegando no meio da primeira
+     * captura; ver etapaDoLance.ts). */
+    let sincronizarNoFimDoLance = false
+    function sincronizarForaDoLance() {
+      if (andamento.lancesEmAndamento > 0 || andamento.animandoDaSala) {
+        sincronizarNoFimDoLance = true
+        return
+      }
+      sincronizarPecas()
     }
 
     /** Peças aliadas (mesma cor) a até `raio` casas de distância de `square`, sem incluir ela mesma. */
@@ -1804,7 +1819,7 @@ export function ChessBoard3D() {
       atualizarTextos: atualizarStatusTexto,
       aplicarQualidade,
       aplicarTelaMovel: vista.liberarCamera,
-      revestir: () => sincronizarPecas(),
+      revestir: () => sincronizarForaDoLance(),
       // a blitz entre pessoas mostra o relógio do servidor; contra a máquina, o deste aparelho
       andarRelogio: () => online.mostradorDaSala() ?? maquina.andarRelogioDaPartida(),
     }
@@ -1823,7 +1838,7 @@ export function ChessBoard3D() {
     carregandoAsPecas()
     garantirModelosRPG(() => {
       if (!montado) return
-      sincronizarPecas()
+      sincronizarForaDoLance()
       marcarAquecimento(renderer, scene, camera, 600)
       pecasCarregadas()
     })
@@ -1980,6 +1995,11 @@ export function ChessBoard3D() {
       // o relógio do corpo das peças para no congelamento do impacto ("o golpe que pesa"): os clipes não andam, e a
       // luta, a marreta e o puxão ficam no quadro do acerto
       const { agora: agoraDoCorpo, congelado } = passarQuadro(agora)
+      // o que mudou de fora durante o lance (sincronizarForaDoLance), com ele já terminado
+      if (sincronizarNoFimDoLance && andamento.lancesEmAndamento === 0 && !andamento.animandoDaSala) {
+        sincronizarNoFimDoLance = false
+        sincronizarPecas()
+      }
       // as poses saem na ordem contrária à que entraram (a última posta é a primeira tirada)
       desfazerInercia()
       desfazerPosturas()
@@ -2087,6 +2107,7 @@ export function ChessBoard3D() {
         `${andamento.lancesEmAndamento} andando`,
         vezDaMaquinaRef.current ? 'vez da máquina' : `vez ${chess.turn()}`,
         `qualidade ${configRef.current.qualidade}`,
+        `etapas: ${ultimasEtapas() || '-'}`,
       ].join(', ')
     }
     // o navegador automático dos testes não tem a vigia (a não ser com `window.__comVigiaDaTela`): sem placa de vídeo,
@@ -2117,6 +2138,7 @@ export function ChessBoard3D() {
         resolverHabilidadeRef,
         carregarPgn: (pgn, cor) => acoesRef.current?.carregarPgn(pgn, cor),
         sincronizarPecas: () => sincronizarPecas(),
+        sincronizarForaDoLance: () => sincronizarForaDoLance(),
         tentarSelecionar,
         tentarMover,
       })
