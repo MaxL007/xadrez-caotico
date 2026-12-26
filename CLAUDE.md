@@ -38,7 +38,7 @@ As pastas de `src` são por função:
     (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `armaduraDoTirano.ts` (as partes da armadura do
     Tirano e as formas que as outras armaduras usam), `armaduraDoMedico.ts` (as do Médico da Peste), `formasDeArmadura.ts` (as formas que as armaduras novas dividem: a cúpula que abre na
     boca do chapéu, as cintas, os painéis, os punhos, os canos), `armaduraDoSamurai.ts`, `armaduraViking.ts`,
-    `armaduraDoFarao.ts`, `armaduraSteampunk.ts`, `armaduraDoPirata.ts`, `armaduraTemplaria.ts`, `armaduraDoAssassino.ts`, `armaduraDoPaladino.ts`, `armaduraDoGatuno.ts` e `armaduraDaValquiria.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
+    `armaduraDoFarao.ts`, `armaduraSteampunk.ts`, `armaduraDoPirata.ts`, `armaduraTemplaria.ts`, `armaduraDoAssassino.ts`, `armaduraDoPaladino.ts`, `armaduraDoGatuno.ts`, `armaduraDaValquiria.ts` e `armaduraDoCoringa.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
     IK de dois ossos), `expositor.ts`, `vitrine.ts`, `emblemas.ts` (os símbolos das habilidades) e `medalhao.ts` (o
     disco claro em que eles aparecem nos cartões).
   - `tabuleiro/animacoes/`: `movimento.ts` (andar, correr, virar, o salto do cavalo), `gestos.ts` (gestos, gesto
@@ -503,7 +503,7 @@ momentos com a análise.
   `loja`, com o item `todas:parte:opção` (`itemDaCompra` no aparelho, `precoNaLoja('todas', …)` no servidor). O preço é
   a metade da soma dos seis preços que cada peça tinha, arredondada de 5 em 5, e no empate pra baixo (escolha do usuário): elmo 110, palha 90,
   serpente 90, lunar 150, placas 80, espinhos 110, manoplas 50, garras 100, brasão 170, grevas 130 e botas de ferro 110.
-  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Steampunk 50, 25, 20, 60, 30 e 30 (os do Astronauta, que ela substituiu); Pirata 35, 20, 15, 45, 25 e 25. O Templário e o Assassino (25/12) também, com a capa de cada um, na ordem cabeça, ombros, mãos, peito, capa, calça e botas: Templário 45, 30, 20, 60, 80, 30 e 25; Assassino 45, 25, 25, 55, 90, 25 e 20; o Paladino (25/12), 50, 35, 25, 65, 90, 30 e 30; o Gatuno (25/12), 40, 25, 25, 60, 70, 25 e 20; e a Valquíria (25/12), 50, 35, 25, 65, 90, 30 e 30. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
+  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Steampunk 50, 25, 20, 60, 30 e 30 (os do Astronauta, que ela substituiu); Pirata 35, 20, 15, 45, 25 e 25. O Templário e o Assassino (25/12) também, com a capa de cada um, na ordem cabeça, ombros, mãos, peito, capa, calça e botas: Templário 45, 30, 20, 60, 80, 30 e 25; Assassino 45, 25, 25, 55, 90, 25 e 20; o Paladino (25/12), 50, 35, 25, 65, 90, 30 e 30; o Gatuno (25/12), 40, 25, 25, 60, 70, 25 e 20; a Valquíria (25/12), 50, 35, 25, 65, 90, 30 e 30; e o Coringa (26/12), os mesmos da Valquíria. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
   (pedido do usuário): a migração 0025 deu o item `todas:` com o que a pessoa pagou somado, sem devolver óticoins. As
   compras antigas (`p:cabeca:elmo`) ficam no banco e continuam valendo na peça delas (`antes` em `acessoDaOpcao`; o
   servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
@@ -693,6 +693,42 @@ momentos com a análise.
     na pele do pano; a última passa da barra em franja e tem o avesso (os materiais só desenham a frente).
   - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando (com o corpo em magenta), no Comemorar,
     no cavalo e no expositor. O peito tem uns 9,5 mil triângulos. Na tela, ainda não.
+- O Coringa (`coringa`, `armaduraDoCoringa.ts`; pedido do usuário, 26/12: "uma armadura de palhaço, mas um palhaço com uma
+  skin bonita, mais agressiva, nada parecido com palhaços que fazem show, quero algo próprio para nosso jogo"; o desenho é
+  nosso, o bobo da corte de guerra, que cabe na corte do xadrez; o nome é do usuário, no mesmo dia, no lugar de Bufão,
+  que ainda não tinha subido: o coringa do baralho, a carta do bobo; em inglês "Joker", em espanhol "Comodín"),
+  as sete partes com a capa e a coleção dela. Nada de nariz, peruca, gola de babado nem marca no rosto de personagem
+  conhecido. Deixa a mão, é couraça e cobre o rosto. O que o marca:
+  - O traje partido ao meio (`metade`): o lado esquerdo no detalhe (o azul ou o vermelho da peça), o direito no vidro (o
+    preto); o enfeite de uma metade vai na cor da outra (`outra`). Ombros, mãos, calça e botas têm os lados diferentes
+    (`LADOS_DIFERENTES`).
+  - Os losangos de arlequim (`losangos`: um no meio de cada casa e outro em cada canto, nas duas cores, deitados na
+    superfície; `cantosDosLosangos` dá as tachas douradas da treliça) na calota das ombreiras, nos braçais, na couraça, na
+    coxa, na greva e no manto. O guizo de espinhos (`guizo`: a bola dourada, a fenda preta e oito espinhos de aço nas
+    diagonais) nas pontas do capuz, na varinha e no bico das botas; o guizinho liso na gola e na saia.
+  - A cabeça: o capuz partido com as costuras douradas (abre na boca do chapéu) e as três pontas duras como chifres, de
+    cor trocada, com os anéis e o guizo; a máscara de porcelana (a armadura) do queixo em ponta à testa, sobre a esfera da
+    cabeça (raio 0,07 no centro 0,7, medida), com os olhos acesos puxados pra cima, a marca em losango atravessando cada
+    olho, as sobrancelhas bravas, a rachadura e o sorriso de ponta a ponta com os dentes de aço; a gola de pontas na
+    frente e atrás (dos lados ficam as ombreiras), no osso do pescoço.
+  - As ombreiras: a calota de losangos com o espinho grande curvando pra fora e duas lâminas de beira em pontas,
+    desencontradas (`dentes`). As mãos: o braçal de losangos, a concha do cotovelo com o espinho, o punho da manopla em
+    pontas e os quatro espinhos nos nós.
+  - O peito: a couraça de losangos com a faixa dourada, a máscara sorridente no peito liso (`mascaraSorridente`: o
+    losango preto com o aro, o rosto dourado, os olhos acesos, o sorriso e as três pontas), o cinto com a fivela em
+    losango e a pedra, a túnica preta por baixo e a saia de pontas de duas cores com um guizinho em cada ponta (no
+    cavalo, sem as de trás e mais curta); nas costas, a varinha de bobo atravessada (o cabo, os anéis, as presilhas, a
+    bola de espinhos e a cabecinha mascarada), que sai com a capa (`soSemCapa`).
+  - A calça partida com os três losangos da outra cor na coxa e a joelheira de espinho; as botas: a greva com dois
+    losangos, a tira com a fivela e o bico de metal que sobe e enrola pra trás (uma seção achatada varrida na curva) com o
+    guizo na ponta.
+  - O Manto do Coringa (`capa.ts`, `coringa`): até a canela, o forro preto, coberto de losangos pretos com o friso dourado
+    (`emblema` com `forma: 'losangos'`, quatro na largura, de `tamanho` de altura, até a raiz dos dentes) e a barra em
+    dentes iguais (`dentes`: as colunas pares até o fim, as ímpares mais curtas) com um guizo na ponta de cada dente
+    (`guizos`, montados com a pele do pano na ponta: balançam com ele).
+  - Uns 108 mil triângulos vestido inteiro (a Valquíria, uns 105 mil). Conferido fora do navegador, nas seis peças e nas
+    duas cores, de perto, no rosto, sem o manto (a varinha), andando, correndo, no Comemorar, no cavalo e no expositor.
+    Na tela, ainda não.
 - O tronco do modelo debaixo das couraças (visto no Gatuno, 25/12, e corrigido em todas): o tronco é um cone preso só em
   dois anéis (0,31 no quadril e 0,61 no `Spine2`), e cada face virava uma corda reta quando o peito se curvava. A corda
   passava pela frente do peito da armadura, preso com o peso misturado (o `TRONCO`), que segue a curva. Medido
@@ -707,7 +743,7 @@ momentos com a análise.
 - As coleções de armadura (pedido do usuário, 19/12; `conta/colecoes.ts`): as partes que formam um conjunto, vistas
   juntas. Ficam em `colecoes` no catálogo (o nome e a opção de cada parte do corpo): o Tirano e o Cavaleiro (Elmo,
   Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário), o Médico da Peste e as cinco de 25/12 (Samurai,
-  Viking, Faraó, Steampunk e Pirata) o Templário, o Assassino, o Paladino, o Gatuno e a Valquíria, que levam a capa junto. Cada parte continua sendo uma armadura comum,
+  Viking, Faraó, Steampunk e Pirata) o Templário, o Assassino, o Paladino, o Gatuno, a Valquíria e o Coringa, que levam a capa junto. Cada parte continua sendo uma armadura comum,
   comprada pras seis peças e vestida por peça e por cor; o servidor não lê as coleções.
   - Na Personalização, as coleções ficam na aba Coleções, embaixo da peça (`data-colecao`, com a barra de quantas partes
     a conta já tem e "Vestindo" na que a peça veste inteira). Tocar abre a coleção: a peça mostra o conjunto inteiro por cima do que veste (só a prévia), e embaixo, no
@@ -730,7 +766,7 @@ momentos com a análise.
 - A capa é uma parte equipável e se mexe com a peça (pedido do usuário, 19/12; `pecas/capa.ts`). A parte `capa` do
   `corpo` tem o padrão (a capa do modelo: a rainha, o rei e o cavaleiro; o peão, a torre e o bispo ficam sem), o Manto
   (`manto`, com os broches na coroa), a Capa de guerra (`rasgada`, comprida, de barra rasgada) e o Manto real (`real`,
-  larga, com o debrum na coroa, a gola de pele na palha e a pedra no broche); de 25/12, o Manto do Templário (`templario`), a Capa do Assassino (`assassino`), o Manto do Paladino (`paladino`), a Capa do Gatuno (`gatuno`) e o Manto de Penas da Valquíria (`valquiria`), ver acima. Nas cores da peça, pelos papéis.
+  larga, com o debrum na coroa, a gola de pele na palha e a pedra no broche); de 25/12, o Manto do Templário (`templario`), a Capa do Assassino (`assassino`), o Manto do Paladino (`paladino`), a Capa do Gatuno (`gatuno`) o Manto de Penas da Valquíria (`valquiria`) e o Manto do Coringa (`coringa`, 26/12), ver acima. Nas cores da peça, pelos papéis.
   - É pano de verdade: uma grade de 5 × 5 ossos filhos do `Spine2`, no esqueleto da peça (como os dedos), e a malha
     pesada em quatro deles (`prepararCapa`). A capa de pano tira a do modelo do `Detalhe` (`ehACapaDoModelo`). A
     primeira linha fica presa nas costas, e a dobra de cima passa por cima dos ombros até o pescoço (`DOBRA`).

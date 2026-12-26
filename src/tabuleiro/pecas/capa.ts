@@ -43,14 +43,21 @@ export interface ModeloDaCapa {
   forro?: PapelDaCapa
   /** A barra em ponta: o meio desce até o fim, e os lados ficam o tanto dado mais curtos (em v). */
   ponta?: number
+  /** A barra em dentes iguais (a capa do Coringa): as colunas pares descem até o fim, e as ímpares ficam o tanto dado mais
+   * curtas (em v). */
+  dentes?: number
+  /** Os guizos na ponta de cada dente, presos ao pano: balançam com ele. */
+  guizos?: PapelDaCapa
   /** As pregas do pano pendurado: o fundo delas na barra (somem no alto, onde o pano fica preso). */
   pregas?: number
   /** O cordão entre os broches, na frente do pescoço (fica duro, no peito). */
   cordao?: PapelDaCapa
   /** O emblema bordado nas costas, que dobra com o pano: a cruz larga (pátea), o sol (o disco com a pedra acesa no
    * meio e os raios), com o meio a `v` e o braço (ou o raio comprido) de `tamanho`, ou os remendos costurados (três,
-   * em volta de `v`, do lado de `tamanho`). */
-  emblema?: { papel: PapelDaCapa; v: number; tamanho: number; forma?: 'cruz' | 'sol' | 'remendos' }
+   * em volta de `v`, do lado de `tamanho`). Os losangos de arlequim cobrem o pano inteiro até a raiz dos dentes: o
+   * losango do meio de cada casa (quatro na largura, de `tamanho` de altura) no papel do emblema, com o friso dourado,
+   * e os dos cantos ficam com o pano (`v` não conta). */
+  emblema?: { papel: PapelDaCapa; v: number; tamanho: number; forma?: 'cruz' | 'sol' | 'remendos' | 'losangos' }
   /** O manto de penas: as fileiras de penas deitadas por fora do pano (no papel `papel`, a haste no `haste`), cada uma
    * por cima da de baixo, e a última passando da barra em franja. */
   penas?: { papel: PapelDaCapa; haste: PapelDaCapa }
@@ -75,6 +82,9 @@ const CAPAS: Record<string, ModeloDaCapa> = {
   // o manto de penas da Valquíria (25/12): largo e comprido, coberto de penas de prata com a haste dourada, a barra em
   // franja de penas, os broches e o cordão dourados
   valquiria: { largura: [0.1, 0.146], barra: 0.075, abre: 0.026, pregas: 0.0035, broches: 'coroa', cordao: 'coroa', penas: { papel: 'armadura', haste: 'coroa' } },
+  // o manto do Coringa (26/12): até a canela, coberto de losangos pretos com o friso dourado, o forro preto, a barra em
+  // dentes com um guizo em cada ponta, os broches e o cordão dourados
+  coringa: { largura: [0.094, 0.13], barra: 0.11, abre: 0.022, forro: 'vidro', dentes: 0.075, guizos: 'coroa', pregas: 0.003, broches: 'coroa', cordao: 'coroa', emblema: { papel: 'vidro', v: 0.5, tamanho: 0.07, forma: 'losangos' } },
 }
 /** A capa que vem no modelo (o padrão), do tamanho da placa de antes: a da rainha, a do rei e a do cavaleiro. */
 const DE_SEMPRE: Record<string, ModeloDaCapa> = {
@@ -160,6 +170,7 @@ function normalComPregas(m: ModeloDaCapa, fundo: number, u: number, v: number): 
 /** Até onde vai a coluna da malha: na capa de guerra, a barra em pontas, uma comprida e outra curta. */
 function fimDaColuna(m: ModeloDaCapa, j: number): number {
   if (m.ponta) return 1 - m.ponta * Math.abs(-1 + (2 * j) / (COLUNAS_DA_MALHA - 1)) ** 1.6
+  if (m.dentes) return j % 2 === 0 ? 1 : 1 - m.dentes
   if (!m.rasgada) return 1
   if (j % 2 === 0) return 1 - 0.04 * Math.abs(Math.sin(j * 2.3))
   return 0.8 + 0.07 * Math.sin(j * 1.7)
@@ -270,7 +281,8 @@ function montarCapa(m: ModeloDaCapa, couraca: boolean, osso?: (linha: number, co
     daBorda.triangulo(b1, b2, a2, quinas[0].fora)
   }
 
-  if (m.emblema) bordarOEmblema(m, fundo, montagem(m.emblema.papel), montagem('brilho'), montagem('vidro'))
+  if (m.emblema) bordarOEmblema(m, fundo, montagem(m.emblema.papel), montagem('brilho'), montagem('vidro'), montagem('coroa'))
+  if (m.guizos) pendurarGuizos(m, fundo, montagem(m.guizos), montagem('vidro'))
   if (m.penas) emplumar(m, fundo, montagem(m.penas.papel), montagem(m.penas.haste))
 
   // o que fica duro, preso ao peito
@@ -325,7 +337,7 @@ function geometriaDoCordao(m: ModeloDaCapa, fundo: number, couraca: boolean): TH
  * com os pontos da costura (`linha`) atravessando a beira. Cada pedaço é uma grade que deita no pano (com as pregas) e
  * leva a mesma pele dele, um fio acima da face de fora. As medidas são no pano: x de lado e s descendo pelo
  * comprimento. */
-function bordarOEmblema(m: ModeloDaCapa, fundo: number, montada: Montagem, acesa: Montagem, linha: Montagem) {
+function bordarOEmblema(m: ModeloDaCapa, fundo: number, montada: Montagem, acesa: Montagem, linha: Montagem, ouro: Montagem) {
   const { v: vDoMeio, tamanho, forma = 'cruz' } = m.emblema!
   const comprimento = ALTO - m.barra
   const sDoMeio = vDoMeio * comprimento
@@ -358,6 +370,52 @@ function bordarOEmblema(m: ModeloDaCapa, fundo: number, montada: Montagem, acesa
         em.triangulo(ids[i][j], ids[i + 1][j + 1], ids[i][j + 1], ns[i][j])
       }
     }
+  }
+  if (forma === 'losangos') {
+    // até a raiz dos dentes, em casas de quatro na largura; cada losango vai de meia casa a meia casa (em u, que abre
+    // com a capa), e o friso dourado corre pelos quatro lados dele, um fio acima
+    const ate = comprimento * (1 - (m.dentes ?? 0)) - 0.004
+    const COLUNAS_DOS_LOSANGOS = 4
+    const fileiras = Math.max(2, Math.round(ate / tamanho))
+    const hu = 1 / COLUNAS_DOS_LOSANGOS
+    const hs = ate / fileiras / 2
+    const noCampo = (u: number, s: number): [number, number] => {
+      const v = THREE.MathUtils.clamp(s / comprimento, 0, 1)
+      return [u * (m.largura[0] + (m.largura[1] - m.largura[0]) * v), s]
+    }
+    for (let i = 0; i < COLUNAS_DOS_LOSANGOS; i++) {
+      for (let j = 0; j < fileiras; j++) {
+        const uc = -1 + (2 * i + 1) * hu
+        const sc = (2 * j + 1) * hs
+        // (a, b) de 0 a 1: (0, 0) é a ponta de cima, (1, 1) a de baixo
+        const losango = (a: number, b: number) => noCampo(uc + (a - b) * hu, sc + (a + b - 1) * hs)
+        grade(losango, 3, 3)
+        const cantos: [number, number][] = [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ]
+        for (let k = 0; k < 4; k++) {
+          const [a0, b0] = cantos[k]
+          const [a1, b1] = cantos[(k + 1) % 4]
+          const de = v2(...losango(a0, b0))
+          const ao = v2(...losango(a1, b1)).sub(de)
+          const meia = v2(-ao.y, ao.x).normalize().multiplyScalar(0.0011)
+          grade(
+            (t, w) => {
+              const [x, sAqui] = losango(lerp(a0, a1, t), lerp(b0, b1, t))
+              return [x + meia.x * (2 * w - 1), sAqui + meia.y * (2 * w - 1)]
+            },
+            4,
+            1,
+            ouro,
+            0.0005,
+          )
+        }
+      }
+    }
+    return
   }
   if (forma === 'remendos') {
     for (const [x0, dv, largura, altura, giro] of [
@@ -438,6 +496,32 @@ function bordarOEmblema(m: ModeloDaCapa, fundo: number, montada: Montagem, acesa
       8,
       4,
     )
+  }
+}
+
+/** Os guizos na ponta de cada dente da barra: a bola e a fenda em volta, cada vértice com a pele do pano na ponta do
+ * dente (balançam e giram com ele). */
+function pendurarGuizos(m: ModeloDaCapa, fundo: number, bola: Montagem, fenda: Montagem) {
+  const RAIO = 0.0068
+  const juntar = (geo: THREE.BufferGeometry, centro: THREE.Vector3, u: number, montada: Montagem) => {
+    const pos = geo.getAttribute('position')
+    const ids: number[] = []
+    for (let i = 0; i < pos.count; i++) {
+      const d = new THREE.Vector3().fromBufferAttribute(pos, i)
+      ids.push(montada.vertice(centro.clone().add(d), d.clone().normalize(), u, 1))
+    }
+    const indice = geo.index!.array
+    for (let t = 0; t < indice.length; t += 3) {
+      const [a, b, c] = [indice[t], indice[t + 1], indice[t + 2]]
+      const meio = new THREE.Vector3().fromBufferAttribute(pos, a).add(new THREE.Vector3().fromBufferAttribute(pos, b)).add(new THREE.Vector3().fromBufferAttribute(pos, c))
+      montada.triangulo(ids[a], ids[b], ids[c], meio)
+    }
+  }
+  for (let j = 0; j < COLUNAS_DA_MALHA; j += 2) {
+    const u = -1 + (2 * j) / (COLUNAS_DA_MALHA - 1)
+    const centro = pontoComPregas(m, fundo, u, fimDaColuna(m, j)).add(new THREE.Vector3(0, -RAIO * 1.1, 0))
+    juntar(new THREE.SphereGeometry(RAIO, 10, 6), centro, u, bola)
+    juntar(new THREE.TorusGeometry(RAIO * 0.97, RAIO * 0.16, 4, 14).rotateX(Math.PI / 2), centro, u, fenda)
   }
 }
 
