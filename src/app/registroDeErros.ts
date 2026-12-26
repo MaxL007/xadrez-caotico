@@ -2,6 +2,8 @@
 // e o tipo de navegador. Nada de nome, ID ou endereço da página com códigos (só o caminho). O servidor junta os
 // repetidos e apaga em 30 dias. Ver com:
 //   npx wrangler d1 execute xadrez-caotico --remote --command "SELECT vezes, mensagem, onde, versao, navegador FROM erros ORDER BY visto_em DESC LIMIT 20"
+// Pelo celular, sem o wrangler: disparar o .github/workflows/erros.yml (Actions → "Ver os erros do jogo"), que imprime
+// os mais recentes no log.
 
 const API = (import.meta.env.VITE_API_URL as string | undefined) ?? ''
 /** No máximo 5 relatórios por página aberta, e cada erro uma vez só: um erro em laço não vira enxurrada. */
