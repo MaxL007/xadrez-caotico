@@ -2735,6 +2735,29 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
     média por 3 janelas seguidas (depois dos primeiros 12 s) passa sozinho pra leve (`passarParaLeveAutomaticamente`);
     o aparelho lembra (`xadrez:leveAutomatico`), e as Configurações dizem que o jogo escolheu. Escolher à mão vale mais
     e a troca automática não conta como escolha.
+- O celular de 4 GB na média (pedido do usuário, 26/12: "a jogabilidade em um jogo de qualidade média num celular
+  Samsung A32 trava muito"; o A32 tem a placa de vídeo Mali-G52 de 2 núcleos). A média desenhava 1,6 vez a tela (quase
+  um milhão de pixels no A32), a 60 por segundo, com a sombra VSM de 1024 refeita a cada quadro (apertado, o jogo a
+  refazia sempre) e as peças vestidas inteiras: com 16 peças de armadura pesada, mais de 6 milhões de vértices por
+  quadro contando a sombra. No aparelho fraco (`aparelhoFraco`, `FRACO` em montarCena.ts), a média agora tem:
+  - a resolução da baixa (até 1,35 vez a tela, com o teto de pixels) com o ajuste dinâmico, 30 quadros por segundo
+    (estável, esquenta menos) e os efeitos de partículas pela metade (`densidade` em `QUALIDADES`);
+  - a sombra num mapa de 512, com o borrão proporcional e 8 amostras (`borraoDaSombra`): a mesma mancha na mesa;
+  - as armaduras leves no tabuleiro (abaixo). Ficam as sombras e o antisserrilhado.
+
+  Em todo aparelho, a sombra é refeita a cada quatro quadros com as peças paradas (ela não depende da câmera:
+  `pecasSeMexendo`, pela conta do ritmo) e, no aparelho fraco, a cada dois mesmo apertado.
+- As armaduras leves no tabuleiro (`pecas/detalhe.ts`): na baixa e na média do aparelho fraco (`detalheDoTabuleiro`,
+  em configXadrez.ts), as peças do tabuleiro vestem com metade dos pedaços em cada direção (`DETALHE_LEVE`). Perguntam
+  o detalhe (`quantosPedacos`) a `placa` e o `tubo` (armaduraDoTirano.ts), as esferas, os cilindros, os cones e as
+  caixas arredondadas de equipamentos.ts, a `conta`, o `rebite` e a `caixa` de formasDeArmadura.ts; o `vestirPeca`
+  monta no detalhe pedido (`detalhe`) as partes das armaduras, a montaria, as mãos de sempre e a capa. As armas ficam
+  inteiras (as guardadas prontas servem à Loja), e a Loja, a Personalização e a peça da promoção também. O detalhe
+  entra nas chaves das partes e das formas guardadas e na assinatura da vestimenta (mudou a qualidade, a peça é
+  vestida de novo). Medido no peão: sem nada, de 28 mil pra 11 mil vértices (os dedos das mãos de sempre eram 17 mil);
+  de Jester, de 245 mil pra 100 mil; de Paladino, de 227 mil pra 84 mil; de Tirano, de 89 mil pra 35 mil. Conferido
+  fora do navegador: de perto, quase igual (as facetas um pouco maiores, os losangos no lugar), e na escala do
+  tabuleiro, igual. Forma nova de armadura feita direto com o three.js entra no detalhe pelo `quantosPedacos`.
 - `node testes/simular-celular-fraco.mjs` (com o site no ar) emula o celular de 4 GB (tela 360×800 a 2x, processador
   4 vezes mais lento, `LENTIDAO=` muda): a qualidade de partida, capturas com habilidades, a memória ao longo das
   partidas, a placa de vídeo perdida e devolvida, a aba congelada no meio do Puxão e a Loja por cima.
