@@ -25,7 +25,10 @@ const erros = []
 
 /** `desenhar`: com o desenho 3D ligado (a placa de vídeo de mentira do navegador), pra conferir os programas dela. */
 async function abrir(config = {}, { desenhar = false } = {}) {
-  const page = await (await browser.newContext({ viewport: { width: 1100, height: 800 } })).newPage()
+  // desenhando, a janela pequena: a placa de vídeo de mentira desenha pixel a pixel no processador, e em 1100 × 800 dava
+  // 1 quadro por segundo, pouco pra luta acabar em 120 s (visto no CI, 26/12). O que se confere ali são os programas
+  // da placa, que não dependem do tamanho
+  const page = await (await browser.newContext({ viewport: desenhar ? { width: 480, height: 360 } : { width: 1100, height: 800 } })).newPage()
   page.setDefaultTimeout(120000)
   page.on('pageerror', (e) => erros.push(e.message.slice(0, 300)))
   await page.addInitScript(({ extra, desenhar }) => {
