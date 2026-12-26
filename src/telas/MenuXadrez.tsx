@@ -149,12 +149,15 @@ function ImportarPartidas({ t, onImportou }: { t: Traduzir; onImportou: () => vo
 
 const botaoPequeno = 'rounded-lg border border-[#c9a24a]/50 px-3 py-1 text-xs font-semibold hover:bg-[#3a2614]'
 
-/** Os avisos com o jogo fechado (a vez numa partida online, convites, o fim da partida): ligar pede a permissão do
- * aparelho e precisa da conta. Só aparece onde o navegador sabe mostrá-los (o site publicado, com service worker). */
+/** Os avisos com o jogo fechado (a vez numa partida online, convites, o fim da partida, o lembrete pra jogar): ligar pede a
+ * permissão do aparelho e precisa da conta. Só aparece onde o navegador sabe mostrá-los (o site publicado, com service
+ * worker). Ligados, aparecem embaixo o lembrete pra jogar (dá pra desligar só ele) e o aviso de teste. */
 function AvisosComOJogoFechado({ t, idioma }: { t: Traduzir; idioma: Idioma }) {
   const sessao = useSessao()
   const [situacao, setSituacao] = useState<SituacaoDosAvisos | null>(null)
   const [mudando, setMudando] = useState(false)
+  const [lembretes, setLembretes] = useState(lembretesLigados)
+  const [teste, setTeste] = useState<'mandando' | 'enviado' | 'falhou' | null>(null)
   useEffect(() => {
     let vivo = true
     void situacaoDosAvisos().then((s) => vivo && setSituacao(s))
@@ -164,22 +167,120 @@ function AvisosComOJogoFechado({ t, idioma }: { t: Traduzir; idioma: Idioma }) {
   }, [sessao?.usuario.id])
   if (!avisosSuportados() || !situacao || situacao === 'sem-suporte') return null
   const dica = !sessao ? t('config.avisosSemConta') : situacao === 'bloqueados' ? t('config.avisosBloqueados') : t('config.avisosDica')
+  const ligados = situacao === 'ligados' && !!sessao
   return (
-    <Linha titulo={t('config.avisos')} dica={dica}>
-      <Alternador
-        rotulo={t('config.avisos')}
-        ligado={situacao === 'ligados'}
-        onMudar={(ligar) => {
-          if (mudando || !sessao || situacao === 'bloqueados') return
-          marcarAvisosPerguntados(sessao.usuario.id)
-          setMudando(true)
-          void (ligar ? ligarAvisos(idioma) : desligarAvisos())
-            .then(setSituacao)
-            .catch(() => situacaoDosAvisos().then(setSituacao))
-            .finally(() => setMudando(false))
-        }}
-      />
-    </Linha>
+    <>
+      <Linha titulo={t('config.avisos')} dica={dica}>
+        <Alternador
+          rotulo={t('config.avisos')}
+          ligado={situacao === 'ligados'}
+          onMudar={(ligar) => {
+            if (mudando || !sessao || situacao === 'bloqueados') return
+            marcarAvisosPerguntados(sessao.usuario.id)
+            setMudando(true)
+            setTeste(null)
+            void (ligar ? ligarAvisos(idioma) : desligarAvisos())
+              .then(setSituacao)
+              .catch(() => situacaoDosAvisos().then(setSituacao))
+              .finally(() => setMudando(false))
+          }}
+        />
+      </Linha>
+      {ligados && (
+        <div className="mb-1 ml-1 border-l-2 border-[#c9a24a]/40 pl-3" data-avisos-ligados>
+          <Linha titulo={t('config.lembretes')} dica={t('config.lembretesDica')}>
+            <Alternador
+              rotulo={t('config.lembretes')}
+              ligado={lembretes}
+              onMudar={(ligar) => {
+                if (mudando) return
+                setMudando(true)
+                setLembretes(ligar)
+                void mudarLembretes(ligar, idioma)
+                  .then(setLembretes)
+                  .finally(() => setMudando(false))
+              }}
+            />
+          </Linha>
+          <Linha
+            titulo={t('config.testarAvisoTitulo')}
+            dica={teste === 'enviado' ? t('config.testeEnviado') : teste === 'falhou' ? t('config.testeFalhou') : t('config.testarAvisoDica')}
+          >
+            <button
+              type="button"
+              className={`${botaoPequeno} disabled:opacity-60`}
+              disabled={teste === 'mandando'}
+              data-testar-aviso={teste ?? ''}
+              onClick={() => {
+                setTeste('mandando')
+                void testarAviso().then((ok) => setTeste(ok ? 'enviado' : 'falhou'))
+              }}
+            >
+              {t('config.testarAviso')}
+            </button>
+          </Linha>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** O sino dourado da pergunta dos avisos, balançando uma vez ao aparecer (parado com "Menos movimento"). */
+function SinoDosAvisos() {
+  return (
+    <span className="sino-dos-avisos flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#e6c675]/70 bg-[#3a2614] text-[#e6c675]" aria-hidden>
+      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+        <path d="M10 20.5a2.2 2.2 0 0 0 4 0" />
+      </svg>
+    </span>
+  )
+}
+
+/** Como o aviso chega: um aviso de mentira, no feitio do Android (o retrato da peça, o título, o texto e o botão). */
+function PreviaDoAviso({ t }: { t: Traduzir }) {
+  const base = import.meta.env.BASE_URL
+  return (
+    <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-[#c9a24a]/35 bg-[#2a1b0e] p-2.5 shadow-inner" aria-hidden data-previa-do-aviso>
+      <img src={`${base}icones/insignia-96.png`} alt="" className="mt-0.5 h-4 w-4 opacity-80" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[0.65rem] text-[#c9b48a]">{t('avisos.exemploDe')}</p>
+        <p className="text-sm font-semibold leading-tight">{t('avisos.exemploTitulo')}</p>
+        <p className="text-xs text-[#e8d7b4]">{t('avisos.exemploTexto')}</p>
+        <span className="mt-1.5 inline-block rounded-md border border-[#c9a24a]/50 px-2 py-0.5 text-[0.65rem] font-semibold text-[#e6c675]">{t('avisos.exemploBotao')}</span>
+      </div>
+      <img src={`${base}avatares/cavalo-brancas.webp`} alt="" className="h-11 w-11 shrink-0 rounded-lg border border-[#c9a24a]/30 object-cover" />
+    </div>
+  )
+}
+
+/** Uma linha do que chega, com o ícone em dourado. */
+function ItemDosAvisos({ icone, children }: { icone: 'peca' | 'amigos' | 'relogio'; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-2">
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#c9a24a]/15 text-[#e6c675]" aria-hidden>
+        {icone === 'peca' ? (
+          <span className="text-[0.8rem] leading-none">♞</span>
+        ) : (
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            {icone === 'amigos' ? (
+              <>
+                <circle cx="9" cy="8" r="3.2" />
+                <path d="M3 19a6 6 0 0 1 12 0" />
+                <circle cx="17" cy="9" r="2.5" />
+                <path d="M16 14.2A5 5 0 0 1 21 19" />
+              </>
+            ) : (
+              <>
+                <circle cx="12" cy="12" r="8" />
+                <path d="M12 7.5V12l3 2" />
+              </>
+            )}
+          </svg>
+        )}
+      </span>
+      <span>{children}</span>
+    </li>
   )
 }
 
@@ -223,11 +324,16 @@ function PerguntaDosAvisos({ t, idioma }: { t: Traduzir; idioma: Idioma }) {
   return (
     <div role="dialog" aria-label={t('avisos.pergunta')} className="absolute left-1/2 top-[5.5rem] z-20 w-[min(22rem,calc(100%-2rem))] -translate-x-1/2 rounded-xl border border-[#c9a24a]/60 bg-[#1c120a]/95 p-4 text-[#f5e6c8] shadow-xl" data-pergunta-avisos>
       <p className="flex items-center gap-2 font-display text-base font-semibold">
-        <img src={`${import.meta.env.BASE_URL}icones/icone-192.png`} alt="" aria-hidden className="h-6 w-6" />
+        <SinoDosAvisos />
         {t('avisos.pergunta')}
       </p>
-      <p className="mt-1.5 text-xs leading-snug text-[#c9b48a]">{t('config.avisosDica')}</p>
-      <p className="mt-1 text-[0.7rem] text-[#c9b48a]/80">{t('avisos.depois')}</p>
+      <PreviaDoAviso t={t} />
+      <ul className="mt-3 space-y-1.5 text-xs text-[#e8d7b4]">
+        <ItemDosAvisos icone="peca">{t('avisos.itemPartidas')}</ItemDosAvisos>
+        <ItemDosAvisos icone="amigos">{t('avisos.itemAmigos')}</ItemDosAvisos>
+        <ItemDosAvisos icone="relogio">{t('avisos.itemLembrete')}</ItemDosAvisos>
+      </ul>
+      <p className="mt-2.5 text-[0.7rem] text-[#c9b48a]/80">{t('avisos.depois')}</p>
       <div className="mt-3 flex justify-end gap-2">
         <button type="button" className={botaoPequeno} disabled={ativando} onClick={() => responder(false)}>
           {t('avisos.agoraNao')}

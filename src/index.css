@@ -151,6 +151,35 @@
   }
 }
 
+/* o sino da pergunta dos avisos (MenuXadrez, PerguntaDosAvisos): balança uma vez ao aparecer, só no transform */
+.sino-dos-avisos svg {
+  transform-origin: 50% 12%;
+  animation: sinoDosAvisos 1.1s ease-in-out 0.3s 1 both;
+}
+@keyframes sinoDosAvisos {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  15% {
+    transform: rotate(16deg);
+  }
+  35% {
+    transform: rotate(-13deg);
+  }
+  55% {
+    transform: rotate(8deg);
+  }
+  75% {
+    transform: rotate(-4deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sino-dos-avisos svg {
+    animation: none;
+  }
+}
+
 /* a borda da tela pulsando com o rei em xeque (Vinheta.tsx, "o golpe que pesa") */
 @keyframes pulsoDaVinheta {
   0%,
