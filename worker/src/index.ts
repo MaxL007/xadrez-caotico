@@ -33,7 +33,7 @@ import { gravarPersonalizacao, lerPersonalizacao, type Cor, type PersonalizacaoP
 
 export { Sala } from './sala'
 import { avisar, avisoDe, deBase64Url, enderecoDePushValido, enviarAviso, idiomaValido, type Acontecimento } from './push'
-import { chamarPraJogar } from './chamados'
+import { chamadoGeral, chamarPraJogar } from './chamados'
 
 export interface Ambiente {
   DB: D1Database
@@ -1683,6 +1683,16 @@ async function testarOPush(pedido: Request, env: Ambiente) {
   return responder({ ok: resultado === 'ok', resultado })
 }
 
+/**
+ * Manda o chamado geral pendente pra quem é dia agora (o deploy chama logo depois do site novo entrar no ar, até devolver
+ * 0). Sem sessão: só manda o que uma migração deixou pendente, uma vez por pessoa, então chamar de novo não faz nada além
+ * disso; mesmo assim, uns por minuto.
+ */
+async function mandarChamadoGeral(env: Ambiente) {
+  if ((await somarTentativa(env, 'chamado-geral', 10 * 60 * 1000)) > 60) throw new Falha(429, 'muitas-tentativas')
+  return responder({ chamados: await chamadoGeral(env) })
+}
+
 /** Desliga os avisos neste aparelho (também ao sair da conta). */
 async function sairDoPush(pedido: Request, env: Ambiente) {
   const usuario = await exigirUsuario(pedido, env)
@@ -1743,6 +1753,7 @@ async function rotear(pedido: Request, env: Ambiente, url: URL): Promise<Respons
   if (metodo === 'POST' && caminho === '/push') return inscreverNoPush(pedido, env)
   if (metodo === 'POST' && caminho === '/push/sair') return sairDoPush(pedido, env)
   if (metodo === 'POST' && caminho === '/push/teste') return testarOPush(pedido, env)
+  if (metodo === 'POST' && caminho === '/chamados/geral') return mandarChamadoGeral(env)
   if (metodo === 'POST' && caminho === '/fila') return entrarNaFila(pedido, env)
   if (metodo === 'GET' && caminho === '/fila') return verFila(pedido, env)
   if (metodo === 'POST' && caminho === '/fila/sair') return sairDaFila(pedido, env)
@@ -1787,6 +1798,7 @@ export default {
   // os dois crons de wrangler.toml: a limpeza uma vez por dia e o chamado pra jogar de hora em hora
   async scheduled(evento: ScheduledController, env: Ambiente) {
     if (evento.cron === CRON_DA_LIMPEZA) await limpezaDiaria(env)
-    else await chamarPraJogar(env)
+    // o chamado geral pendente primeiro; saindo algum, a rodada comum fica pra próxima hora (o limite de pedidos pra fora)
+    else if ((await chamadoGeral(env)) === 0) await chamarPraJogar(env)
   },
 } satisfies ExportedHandler<Ambiente>

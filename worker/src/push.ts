@@ -185,8 +185,9 @@ export type Acontecimento =
   | { tipo: 'pedido-amizade'; amigo: string }
   | { tipo: 'amizade-aceita'; amigo: string }
   | { tipo: 'adversario-achado'; codigo: string; adversario: string }
-  /** O lembrete pra jogar (chamados.ts): `vez` escolhe o texto (eles vão variando); com um amigo online, fala dele. */
-  | { tipo: 'chamar-pra-jogar'; vez: number; amigoOnline?: { nome: string; avatar: string | null } }
+  /** O lembrete pra jogar (chamados.ts): `vez` escolhe o texto (eles vão variando); com um amigo online, fala dele. No
+   * chamado geral, `geral` é o id dele, com o texto próprio em CHAMADOS_GERAIS. */
+  | { tipo: 'chamar-pra-jogar'; vez: number; amigoOnline?: { nome: string; avatar: string | null }; geral?: string }
   /** O aviso de teste das Configurações. */
   | { tipo: 'teste' }
 
@@ -233,6 +234,17 @@ const CHAMADOS: { 'pt-BR': [string, string]; en: [string, string]; es: [string, 
   },
 ]
 export const QUANTOS_CHAMADOS = CHAMADOS.length
+
+/** Os textos dos chamados gerais (chamados.ts), pelo id da linha de `chamados_gerais`. */
+const CHAMADOS_GERAIS: Record<string, (typeof CHAMADOS)[number]> = {
+  // o primeiro, logo depois de os lembretes entrarem no jogo (26/12)
+  estreia: {
+    'pt-BR': ['Bora jogar uma partida?', 'O tabuleiro está montado e as peças esperam por você. Toque pra começar'],
+    en: ['Up for a game?', 'The board is set and your pieces are waiting. Tap to start'],
+    es: ['¿Jugamos una partida?', 'El tablero está listo y tus piezas te esperan. Toca para empezar'],
+    peca: 'rei-brancas',
+  },
+}
 
 /** Os botões dos avisos, nos três idiomas. */
 const BOTOES = {
@@ -345,7 +357,7 @@ export function avisoDe(acontecimento: Acontecimento, idioma: Idioma): AvisoPush
           tom: 'calmo',
         }
       }
-      const chamado = CHAMADOS[((acontecimento.vez % CHAMADOS.length) + CHAMADOS.length) % CHAMADOS.length]
+      const chamado = (acontecimento.geral && CHAMADOS_GERAIS[acontecimento.geral]) || CHAMADOS[((acontecimento.vez % CHAMADOS.length) + CHAMADOS.length) % CHAMADOS.length]
       const [titulo, texto] = chamado[idioma]
       return { titulo: comMaiusculas(titulo), texto: comMaiusculas(texto), url: '?jogar=1', etiqueta, acoes: [botao('jogar', idioma, '?jogar=1')], icone: retrato(chamado.peca), tom: 'calmo' }
     }

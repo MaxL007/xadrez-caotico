@@ -3,6 +3,12 @@
 // avisos ligados e os lembretes ligados no aparelho, não abre o jogo há umas horas e não foi chamado nas últimas 12, e
 // manda o aviso só nos aparelhos em que é dia (das 9h às 22h, no fuso de cada um). Com um amigo online na hora, o aviso
 // fala dele; senão, um dos textos de CHAMADOS (push.ts), um de cada vez.
+//
+// O chamado geral (pedido do usuário, 26/12: "mande uma primeira notificação assim que subir ao GitHub chamando os
+// jogadores"): uma linha de `chamados_gerais`, posta por uma migração, chama uma vez todo mundo com os lembretes ligados,
+// sem a regra das horas sem jogar nem a das 12 horas, mas só de dia no aparelho. O deploy o aciona logo depois do site
+// novo entrar no ar (`POST /chamados/geral`, que só manda o que estiver pendente); quem estava de noite recebe nas
+// rodadas da manhã, até `vale_ate`. Quem já foi chamado depois de ele ser criado (`chamado_em`) está feito.
 
 import { avisoDe, enviarAviso, idiomaValido, QUANTOS_CHAMADOS, type AmbienteDoPush, type InscricaoPush } from './push'
 
@@ -55,12 +61,13 @@ export function podeChamar(agora: number, abertoEm: number | null, chamadoEm: nu
   return !chamadoEm || agora - chamadoEm >= intervalo - FOLGA
 }
 
-/** Quem chamar nesta rodada, com os aparelhos em que é dia: os nunca chamados primeiro, depois os chamados há mais tempo. */
-export function escolherQuemChamar(candidatos: Candidato[], agora: number): Map<string, Candidato[]> {
+/** Quem chamar nesta rodada, com os aparelhos em que é dia: os nunca chamados primeiro, depois os chamados há mais tempo.
+ * `regra` diz quem pode (no chamado geral, todos). */
+export function escolherQuemChamar(candidatos: Candidato[], agora: number, regra: (c: Candidato) => boolean = (c) => podeChamar(agora, c.aberto_em, c.chamado_em)): Map<string, Candidato[]> {
   const escolhidos = new Map<string, Candidato[]>()
   let envios = 0
   for (const candidato of candidatos) {
-    if (!podeChamar(agora, candidato.aberto_em, candidato.chamado_em)) continue
+    if (!regra(candidato)) continue
     const hora = horaNoAparelho(agora, candidato.fuso)
     if (hora < ACORDADO_DE || hora >= ACORDADO_ATE) continue
     const aparelhos = escolhidos.get(candidato.usuario_id)
@@ -91,7 +98,27 @@ export async function chamarPraJogar(env: AmbienteDoPush, agora = Date.now()): P
   )
     .bind(agora - DESISTE_DEPOIS, agora - SEM_ABRIR_HA, agora - INTERVALO_DOS_CHAMADOS + FOLGA)
     .all<Candidato>()
-  const escolhidos = escolherQuemChamar(results, agora)
+  return mandarChamados(env, escolherQuemChamar(results, agora), agora)
+}
+
+/** O chamado geral pendente (o mais antigo ainda valendo), pra quem é dia agora. Devolve quantas pessoas foram chamadas. */
+export async function chamadoGeral(env: AmbienteDoPush, agora = Date.now()): Promise<number> {
+  if (!env.VAPID_PUBLICA || !env.VAPID_PRIVADA) return 0
+  const geral = await env.DB.prepare('SELECT id, criado_em FROM chamados_gerais WHERE vale_ate > ?1 ORDER BY criado_em LIMIT 1').bind(agora).first<{ id: string; criado_em: number }>()
+  if (!geral) return 0
+  const { results } = await env.DB.prepare(
+    `SELECT i.usuario_id, i.endpoint, i.p256dh, i.auth, i.idioma, i.fuso, u.aberto_em, u.chamado_em
+     FROM inscricoes_push i JOIN usuarios u ON u.id = i.usuario_id
+     WHERE i.lembretes = 1 AND (u.chamado_em IS NULL OR u.chamado_em < ?1)
+     ORDER BY u.id LIMIT 500`,
+  )
+    .bind(geral.criado_em)
+    .all<Candidato>()
+  return mandarChamados(env, escolherQuemChamar(results, agora, () => true), agora, geral.id)
+}
+
+/** Marca e manda o chamado pra cada escolhido, em cada aparelho dele em que é dia. */
+async function mandarChamados(env: AmbienteDoPush, escolhidos: Map<string, Candidato[]>, agora: number, geral?: string): Promise<number> {
   if (escolhidos.size === 0) return 0
   const ids = JSON.stringify([...escolhidos.keys()])
   // marca antes de mandar: uma rodada que cair no meio não chama ninguém duas vezes
@@ -110,7 +137,7 @@ export async function chamarPraJogar(env: AmbienteDoPush, agora = Date.now()): P
   await Promise.all(
     [...escolhidos].flatMap(([usuarioId, aparelhos]) =>
       aparelhos.map(async (aparelho) => {
-        const aviso = avisoDe({ tipo: 'chamar-pra-jogar', vez: textoDaVez(usuarioId, agora), amigoOnline: amigoOnline.get(usuarioId) }, idiomaValido(aparelho.idioma))
+        const aviso = avisoDe({ tipo: 'chamar-pra-jogar', vez: textoDaVez(usuarioId, agora), amigoOnline: amigoOnline.get(usuarioId), geral }, idiomaValido(aparelho.idioma))
         // umas horas no serviço de push, sem pressa: chegar de noite ou no dia seguinte não faz sentido
         const resultado = await enviarAviso(aparelho, aviso, env, { ttl: 3 * 60 * 60, urgencia: 'normal' })
         if (resultado === 'expirou') await env.DB.prepare('DELETE FROM inscricoes_push WHERE endpoint = ?1').bind(aparelho.endpoint).run()
