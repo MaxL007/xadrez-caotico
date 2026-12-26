@@ -450,6 +450,14 @@ momentos com a análise.
   (`node:sqlite`) com a migração de verdade, um D1 de mentira e o `fetch` anotado: quem jogou há pouco, o chamado de
   11h50 e o de 11h57, o sumido, o de 40 dias, a madrugada em outro fuso, os lembretes desligados, os dois aparelhos em
   fusos diferentes e a rodada repetida.
+- O chamado geral (pedido do usuário, 26/12: "mande uma primeira notificação assim que subir ao GitHub chamando os
+  jogadores para jogar uma partida"): uma linha em `chamados_gerais` (migração 0027, a `estreia`) chama uma vez todo
+  mundo com os lembretes ligados, sem as regras das 3 e das 12 horas, só nos aparelhos em que é dia, com o texto dele em
+  `CHAMADOS_GERAIS` (push.ts) pelo id. O passo "Chamado geral" do `deploy.yml`, depois do site no ar, chama
+  `POST /chamados/geral` até devolver 0 (sem sessão: só manda o que está pendente, uma vez por pessoa); quem estava de
+  noite recebe nas rodadas da manhã, até `vale_ate` (2 dias). Quem foi chamado depois de ele ser criado (`chamado_em`)
+  está feito; saindo algum chamado geral, a rodada comum daquela hora não roda. Outro chamado geral: uma migração nova
+  com a linha e o texto em `CHAMADOS_GERAIS`.
 - Nas Configurações, com os avisos ligados, aparecem embaixo deles "Lembretes pra jogar" (desliga só o chamado, neste
   aparelho: `xadrez:semLembretes` no aparelho e o `lembretes` da inscrição, `mudarLembretes`) e "Aviso de teste"
   (`data-testar-aviso`: `POST /push/teste` manda o aviso de teste só pro aparelho que pediu e da própria conta, 3 por

@@ -117,3 +117,15 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      # o chamado geral pendente (worker/src/chamados.ts), com o site novo já no ar: chama quem tem os lembretes ligados e
+      # está de dia, até a rota devolver 0 (cada chamada manda no máximo 20 pessoas). Sem chamado pendente, não faz nada;
+      # quem está de noite recebe nas rodadas da manhã. Uma falha aqui não derruba a publicação
+      - name: Chamado geral
+        continue-on-error: true
+        run: |
+          for vez in $(seq 1 25); do
+            resposta=$(curl -fsS -X POST https://xadrez-caotico.xadrez-caotico-servidor.workers.dev/chamados/geral) || break
+            echo "$resposta"
+            case "$resposta" in *'"chamados":0'*) break ;; esac
+            sleep 3
+          done

@@ -804,6 +804,8 @@ try {
   conferir('o aviso de teste só vai pro aparelho da própria conta', testeDeOutro.status === 404, String(testeDeOutro.status))
   const testeSemChaves = await api('POST', '/push/teste', { token: ana.token, corpo: { endpoint: inscricaoValida.endpoint } })
   conferir('sem as chaves do VAPID, o aviso de teste não sai', testeSemChaves.status === 200 && testeSemChaves.json?.ok === false && testeSemChaves.json?.resultado === 'sem-chaves', JSON.stringify(testeSemChaves.json))
+  const geral = await api('POST', '/chamados/geral')
+  conferir('sem as chaves do VAPID, o chamado geral não manda nada', geral.status === 200 && geral.json?.chamados === 0, JSON.stringify(geral.json))
   await api('POST', '/presenca', { token: ana.token })
   await api('POST', '/presenca/sair', { corpo: { token: ana.token } })
   const ultimaAbertura = consultarBanco(`SELECT visto_em, aberto_em FROM usuarios WHERE nome = 'Ana ${sufixo}'`)[0]
