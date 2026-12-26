@@ -135,7 +135,7 @@ try {
   conferir('no ás, a peça capturada vai pra quadra e voa longe', asDoPeao.caminho.andou > 2, JSON.stringify(asDoPeao.caminho))
   const asDaTorre = await capturar('ás da torre', { ...COM_TORRE, vestir: { r: { golpe: 'as' } } })
   conferir('o ás vale em qualquer peça (a torre)', naOrdem(asDaTorre.tocados, AS) && asDaTorre.problemas.length === 0, `${asDaTorre.tocados.join(' ')} | ${asDaTorre.problemas.join('; ')}`)
-  // a Palma Budista (25/12), de qualquer peça: as outras peças afundam, as nuvens se juntam, quem captura salta pro céu,
+  // a Palma Celestial (25/12), de qualquer peça: as outras peças afundam, as nuvens se juntam, quem captura salta pro céu,
   // a luz abre as nuvens, a palma gigante se forma e desce, e a marca da mão fica no tabuleiro com a peça achatada no
   // fundo; a marca fecha e as outras voltam
   const PALMA = ['anime:brilho', 'palma:saudacao', 'palma:afundam', 'palma:nuvens', 'palma:salta', 'palma:ceu', 'palma:forma', 'palma:desce', 'palma:esmaga', 'palma:desfaz', 'palma:fecha']
@@ -214,7 +214,7 @@ try {
   conferir('com as kunais, vai até a peça e retalha com elas (sem arremessar)', retalhou(retalhoDeKunai) && !retalhoDeKunai.tocados.includes('kunai:arremessa'), retalhoDeKunai.tocados.join(' '))
 
   // =================== os blocos de habilidade e a katana ===================
-  // duas habilidades equipadas: a captura pergunta qual usar; escolhida a Dempsey Roll, a katana fica na bainha
+  // duas habilidades equipadas: a captura pergunta qual usar; escolhido o Oito Encadeado, a katana fica na bainha
   await h('vestirParaTeste', { p: { arma: 'katana', golpe: 'retalhamento', golpe2: 'dempsey' } })
   await h('carregarTeste', COM_PEAO.pgn, 'w')
   await esperarParar()
@@ -226,7 +226,7 @@ try {
   await h('escolherHabilidade', 'dempsey')
   await esperarParar()
   const escolhida = await sons()
-  conferir('escolhida a Dempsey Roll, ela sai (e não o retalhamento)', escolhida.includes('dempsey:final') && !escolhida.includes('retalho:corte') && !escolhida.includes('katana:saca'), escolhida.join(' '))
+  conferir('escolhido o Oito Encadeado, ele sai (e não o retalhamento)', escolhida.includes('dempsey:final') && !escolhida.includes('retalho:corte') && !escolhida.includes('katana:saca'), escolhida.join(' '))
   // a katana que ficou fora da bainha (um gesto com ela cortado pela captura) volta pra ela antes dos ganchos
   await h('vestirParaTeste', { p: { arma: 'katana', golpe: 'dempsey' } })
   await h('carregarTeste', COM_PEAO.pgn, 'w')
@@ -239,7 +239,7 @@ try {
   await page.waitForFunction(() => window.__sonsTocados.includes('dempsey:gancho'), null, { timeout: 30000, polling: 50 })
   const naHoraDosGanchos = await h('katanasNaMao')
   await esperarParar()
-  conferir('a katana que estava na mão volta pra bainha antes da Dempsey Roll', antesDaCaptura === 1 && naHoraDosGanchos === 0, `${antesDaCaptura} → ${naHoraDosGanchos}`)
+  conferir('a katana que estava na mão volta pra bainha antes do Oito Encadeado', antesDaCaptura === 1 && naHoraDosGanchos === 0, `${antesDaCaptura} → ${naHoraDosGanchos}`)
   // e no passo de sempre
   await h('vestirParaTeste', { p: { arma: 'katana' } })
   await h('carregarTeste', '1. e4 a6', 'w')
@@ -318,7 +318,7 @@ try {
   )
   const cajado = await capturar('cajado', { ...COM_BISPO, vestir: { b: { arma: 'cajado' } } })
   conferir('cajado: o raio', cajado.tocados.includes('raio:q') && cajado.problemas.length === 0, cajado.tocados.join(' '))
-  // o Caixão de Areia (bispo, ideia do usuário, 29/11): a areia forma um cristal em volta da peça, ele sobe um pouco e o
+  // a Prisão de Areia (bispo, ideia do usuário, 29/11): a areia forma um cristal em volta da peça, ele sobe um pouco e o
   // bispo compacta, esmagando; de longe, sem sair do lugar, com ou sem a arma
   const CAIXAO = ['anime:brilho', 'caixao:junta', 'caixao:sobe', 'caixao:aperta', 'caixao:esmaga', 'caixao:desfaz']
   const ateOAperto = (tocados) => tocados.slice(0, tocados.indexOf('caixao:esmaga'))
@@ -347,7 +347,7 @@ try {
   const reiSemArma = await capturar('rei sem arma', { ...COM_REI, vestir: {} })
   conferir('rei sem arma: chute, sem a onda', chutou(reiSemArma) && !reiSemArma.tocados.includes('onda:k') && reiSemArma.problemas.length === 0, `${reiSemArma.tocados.join(' ')} | ${reiSemArma.problemas.join('; ')}`)
   await h('forcarGolpeSemArma', null)
-  // o Puxão Universal: a rainha puxa a peça pela gravidade, segura pela cabeça e esmaga no chão; com ou sem arma
+  // o Puxão Divino: a rainha puxa a peça pela gravidade, segura pela cabeça e esmaga no chão; com ou sem arma
   const PUXAO = ['puxao:chama', 'puxao:arrasta', 'puxao:agarra', 'puxao:esmaga']
   // só o que tocou até a pancada do puxão: depois vem a resposta da máquina (o rei tomando a rainha, por exemplo)
   const ateAPancada = (tocados) => tocados.slice(0, tocados.indexOf('puxao:esmaga'))
@@ -371,7 +371,7 @@ try {
     naOrdem(puxaoComLua.tocados, PUXAO) && !ateAPancada(puxaoComLua.tocados).includes('tornado') && puxaoComLua.problemas.length === 0,
     `${puxaoComLua.tocados.join(' ')} | ${puxaoComLua.problemas.join('; ')}`,
   )
-  // o Empurrão Universal: a rainha vai até a peça, carrega a bolha de vento entre as palmas, empurra e a bolha estoura no
+  // a Expansão Divina: a rainha vai até a peça, carrega a bolha de vento entre as palmas, empurra e a bolha estoura no
   // peito dela, que voa por cima de tudo pra fora do tabuleiro e cai na mesa
   const EMPURRAO = ['anime:brilho', 'empurrao:carrega', 'empurrao:solta', 'empurrao:estouro']
   const ateOEstouro = (tocados) => tocados.slice(0, tocados.indexOf('empurrao:estouro'))

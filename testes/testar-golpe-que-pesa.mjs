@@ -178,7 +178,7 @@ try {
   await page.locator('[data-previa]').waitFor({ state: 'detached', timeout: 45000 })
   const sonsDaPrevia = await page.evaluate(() => [...window.__sonsTocados])
   await page.locator('[data-item-aberto="p:golpe:dempsey"]').waitFor({ timeout: 10000 })
-  conferir('a prévia esconde o menu e roda a Dempsey Roll no tabuleiro', menuEscondido && sonsDaPrevia.includes('dempsey:gancho') && sonsDaPrevia.includes('dempsey:final'), sonsDaPrevia.join(' '))
+  conferir('a prévia esconde o menu e roda o Oito Encadeado no tabuleiro', menuEscondido && sonsDaPrevia.includes('dempsey:gancho') && sonsDaPrevia.includes('dempsey:final'), sonsDaPrevia.join(' '))
   conferir(
     'depois da prévia a Loja volta no item, com o que ele faz e o convite pra comprar',
     (await page.locator('[data-gostou]').count()) === 1 && (await page.locator('[data-como-conseguir]').innerText()).includes('oito'),
@@ -219,8 +219,8 @@ try {
   await page.context().close()
 
   // =================== o replay (12/12) ===================
-  // o mate do pastor com o Empurrão da rainha; depois, sem a habilidade vestida, o Assistir do Perfil passa a partida de
-  // novo: a captura sai com o Empurrão (o golpe e a vestimenta guardados na partida), sem partida aberta nem a taça
+  // o mate do pastor com a Expansão da rainha; depois, sem a habilidade vestida, o Assistir do Perfil passa a partida de
+  // novo: a captura sai com a Expansão (o golpe e a vestimenta guardados na partida), sem partida aberta nem a taça
   const assistindo = await abrir()
   const lanceDoReplay = async () => Number(await assistindo.locator('[data-replay]').getAttribute('data-replay-lance'))
   const esperarLance = (n) => assistindo.waitForFunction((n) => document.querySelector('[data-replay]')?.getAttribute('data-replay-lance') === String(n) && !document.querySelector('[data-replay-animando]'), n, { timeout: 60000, polling: 100 })
@@ -257,7 +257,7 @@ try {
   await assistindo.locator('[data-replay-proximo]').click()
   await assistindo.locator('[data-replay-animando="luta"]').waitFor({ timeout: 10000 })
   const comEmpurrao = await assistindo.waitForFunction(() => window.__sonsTocados.includes('empurrao:carrega'), null, { timeout: 30000, polling: 100 }).then(() => true, () => false)
-  conferir('a captura do replay sai com o golpe guardado (o Empurrão), mesmo sem ele vestido agora', comEmpurrao, (await assistindo.evaluate(() => window.__sonsTocados.join(' '))).slice(0, 300))
+  conferir('a captura do replay sai com o golpe guardado (a Expansão), mesmo sem ela vestida agora', comEmpurrao, (await assistindo.evaluate(() => window.__sonsTocados.join(' '))).slice(0, 300))
   await assistindo.locator('[data-replay-pular-luta]').click()
   await esperarLance(7)
   await assistindo.waitForTimeout(800)
@@ -293,7 +293,7 @@ try {
 
   // =================== os efeitos prontos antes da primeira luta (4/12) ===================
   // com o desenho ligado: depois da preparação (cena/aquecerEfeitos.ts), a primeira luta com habilidade não monta programa
-  // novo na placa de vídeo (no celular fraco, montar travava a tela na primeira vez de cada efeito). O Empurrão da rainha
+  // novo na placa de vídeo (no celular fraco, montar travava a tela na primeira vez de cada efeito). A Expansão da rainha
   // no mate do pastor: a partida acaba ali, sem a resposta da máquina no meio
   const desenhando = await abrir({}, { desenhar: true })
   const comecouAPreparar = Date.now()
@@ -311,7 +311,7 @@ try {
   await h(desenhando, 'jogar', 'h5', 'f7')
   // desenhando no processador, a luta anda a uns 3 quadros por segundo e às vezes passava dos 120 s (no CI, 26/12: o
   // mesmo commit passou num ramo e não no outro); o job tem 40 min e leva uns 17
-  await esperarParar(desenhando, 'desenhando, o mate com o Empurrão', 300000)
+  await esperarParar(desenhando, 'desenhando, o mate com a Expansão', 300000)
   await desenhando.waitForTimeout(1500)
   const depoisDaLuta = (await h(desenhando, 'programasDaPlaca')).programas
   const novos = depoisDaLuta.filter((p) => !antesDaLuta.includes(p))

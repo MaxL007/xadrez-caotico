@@ -189,7 +189,7 @@ export function criarLeque(cena: THREE.Object3D, cor: THREE.ColorRepresentation,
   }
 }
 
-/** Um ponto do rastro de luz (o oito da Dempsey Roll, a imagem que fica atrás do que passa rápido): acende e some. */
+/** Um ponto do rastro de luz (o ∞ do Oito Encadeado, a imagem que fica atrás do que passa rápido): acende e some. */
 export function rastroDeBrilho(cena: THREE.Object3D, ponto: THREE.Vector3, cor: THREE.ColorRepresentation, tamanho: number, ms = 220) {
   const sprite = spriteDeBrilho(cor, tamanho, 0.8)
   sprite.position.copy(ponto)

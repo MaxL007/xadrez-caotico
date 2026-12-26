@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { DESENHO_NA_MEMORIA } from '../casas'
 import { desenharRachaduras } from './efeitosDasArmas'
 
-// A cratera da pancada (pedido do usuário para o Puxão Universal: "o chão também deve sofrer rachaduras e afundar
+// A cratera da pancada (pedido do usuário para o Puxão Divino: "o chão também deve sofrer rachaduras e afundar
 // proporcionalmente, seguindo uma lógica de gravidade"). O chão cede debaixo de quem cai, num buraco com o feitio do
 // corpo, mais fundo e mais largo quanto mais pesada a peça (a massa de sempre do xadrez, em realismo.ts).
 //

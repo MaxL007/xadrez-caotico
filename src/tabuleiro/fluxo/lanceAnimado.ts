@@ -14,7 +14,7 @@ import { animarAscensao, virarSuave } from '../animacoes/cerimonias'
 import { estocarComLanca, paradaDaLanca } from '../combate/lancaDoCavalo'
 import { podeFazerIaido, posturaDoIaido } from '../combate/iaido'
 import { quadraParaACamera } from '../combate/asDoVolei'
-import { areaDaPalma } from '../combate/palmaBudista'
+import { areaDaPalma } from '../combate/palmaCelestial'
 import { cavaloChegaEMontam, daMontaria, desfazerEquipamentos, doCavaleiro, encaixarEquipamentos, esconderPartes, partesVestidas, peaoCavaleiro } from '../animacoes/promocao'
 import { animarComemoracao, pararParaACaptura, voltarAoDescanso } from '../animacoes/gestos'
 import { animarPosicao, animarPosicaoRPG, deslocarRPG, pararRPG, pecaSaltaRPG, rumoEntre, virarRPG } from '../animacoes/movimento'
@@ -489,7 +489,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
       }
       const peso = pesoDoGolpe(tipoVitima, habilidade ?? armaNoGolpe)
       // de longe: a habilidade que não sai do lugar e os poderes (rei, dama e bispo com arma); o resto vai até a vítima.
-      // Jogam a vítima pela força os golpes simples e a Dempsey Roll; as armas com efeito próprio, não
+      // Jogam a vítima pela força os golpes simples e o Oito Encadeado; as armas com efeito próprio, não
       const habilidadeDeLonge = habilidade ? HABILIDADES[habilidade].alcance === 'aDistancia' : false
       // a kunai do peão também é de longe: arremessada (pedido do usuário, 29/11); a Ceifadora também (12/12): ele gira no
       // lugar e a foice vai até a peça na ponta da corrente
@@ -796,7 +796,7 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
           return
         }
 
-        // a habilidade de mãos livres (a Dempsey Roll, o Espiral Absoluto): vai até a vítima sem sacar a arma, no alcance dos socos
+        // a habilidade de mãos livres (o Oito Encadeado, o Espiral Absoluto): vai até a vítima sem sacar a arma, no alcance dos socos
         if (habilidade && HABILIDADES[habilidade].maosLivres) {
           voltarAoDescanso(atacante)
           armaPrasCostas()

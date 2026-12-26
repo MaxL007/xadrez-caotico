@@ -38,7 +38,7 @@ As pastas de `src` são por função:
     (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `armaduraDoTirano.ts` (as partes da armadura do
     Tirano e as formas que as outras armaduras usam), `armaduraDoMedico.ts` (as do Médico da Peste), `formasDeArmadura.ts` (as formas que as armaduras novas dividem: a cúpula que abre na
     boca do chapéu, as cintas, os painéis, os punhos, os canos), `armaduraDoSamurai.ts`, `armaduraViking.ts`,
-    `armaduraDoFarao.ts`, `armaduraSteampunk.ts`, `armaduraDoPirata.ts`, `armaduraTemplaria.ts`, `armaduraDoAssassino.ts`, `armaduraDoPaladino.ts`, `armaduraDoGatuno.ts`, `armaduraDaValquiria.ts` e `armaduraDoCoringa.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
+    `armaduraDoFarao.ts`, `armaduraSteampunk.ts`, `armaduraDoPirata.ts`, `armaduraTemplaria.ts`, `armaduraDoAssassino.ts`, `armaduraDoPaladino.ts`, `armaduraDoGatuno.ts`, `armaduraDaValquiria.ts` e `armaduraDoJester.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
     IK de dois ossos), `expositor.ts`, `vitrine.ts`, `emblemas.ts` (os símbolos das habilidades) e `medalhao.ts` (o
     disco claro em que eles aparecem nos cartões).
   - `tabuleiro/animacoes/`: `movimento.ts` (andar, correr, virar, o salto do cavalo), `gestos.ts` (gestos, gesto
@@ -47,7 +47,7 @@ As pastas de `src` são por função:
   - `tabuleiro/combate/`: `golpes.ts` (a espada do peão, o alcance, o impacto), `poderes.ts` (orbe, raio, onda),
     `marreta.ts` (marreta, machado e maça, com a peça presa), `efeitosDasArmas.ts` (os efeitos de cada arma) e
     `lutaSemArma.ts` (socos e chute), `nocaute.ts` (a vítima jogada pela força), `lancaDoCavalo.ts` (a estocada da
-    lança), `martelosDoJuizo.ts` (os Martelos do Juízo da torre), `palmaBudista.ts` (a Palma Budista) e as habilidades (`habilidades.ts`, com um módulo pra cada uma que tem pose própria).
+    lança), `martelosDoJuizo.ts` (os Martelos do Juízo da torre), `palmaCelestial.ts` (a Palma Celestial) e as habilidades (`habilidades.ts`, com um módulo pra cada uma que tem pose própria).
 - `telas/`: `MenuXadrez.tsx` (tela inicial, painéis e a pergunta do nível), `PasseioInicial.tsx` (o passeio da primeira vez),
   `PainelPrivacidade.tsx` (texto em `textos/privacidade.ts`), `PainelConta.tsx`, `PainelAmigos.tsx`, `PainelPerfil.tsx`,
   `PainelConquistas.tsx`, `PainelLoja.tsx`, `PainelPersonalizacao.tsx`, `QrCode.tsx` e `ui/`. `ElementosDoJogador.tsx`
@@ -383,7 +383,7 @@ momentos com a análise.
   - Sair do replay ou trocar de partida cancela a análise. Sem o motor, aparece o aviso
     (`data-analise="falhou"`).
 - Testes: `testar-golpe-que-pesa` confere o golpe guardado, o Assistir pelo Perfil, a captura com o golpe guardado
-  (o Empurrão, sem ele vestido), voltar, ir ao fim, pular a luta, tocar num lance, reproduzir, a análise (o Nf6 do mate
+  (a Expansão, sem ela vestida), voltar, ir ao fim, pular a luta, tocar num lance, reproduzir, a análise (o Nf6 do mate
   do pastor como erro grave) e o Voltar. `testar-servidor` confere a rota, a guarda dos golpes e das vestimentas. A
   lógica do replay e a conta da análise também foram conferidas fora do navegador, com uma cena e um motor falsos.
 
@@ -547,7 +547,7 @@ momentos com a análise.
   `loja`, com o item `todas:parte:opção` (`itemDaCompra` no aparelho, `precoNaLoja('todas', …)` no servidor). O preço é
   a metade da soma dos seis preços que cada peça tinha, arredondada de 5 em 5, e no empate pra baixo (escolha do usuário): elmo 110, palha 90,
   serpente 90, lunar 150, placas 80, espinhos 110, manoplas 50, garras 100, brasão 170, grevas 130 e botas de ferro 110.
-  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Steampunk 50, 25, 20, 60, 30 e 30 (os do Astronauta, que ela substituiu); Pirata 35, 20, 15, 45, 25 e 25. O Templário e o Assassino (25/12) também, com a capa de cada um, na ordem cabeça, ombros, mãos, peito, capa, calça e botas: Templário 45, 30, 20, 60, 80, 30 e 25; Assassino 45, 25, 25, 55, 90, 25 e 20; o Paladino (25/12), 50, 35, 25, 65, 90, 30 e 30; o Gatuno (25/12), 40, 25, 25, 60, 70, 25 e 20; a Valquíria (25/12), 50, 35, 25, 65, 90, 30 e 30; e o Coringa (26/12), os mesmos da Valquíria. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
+  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Steampunk 50, 25, 20, 60, 30 e 30 (os do Astronauta, que ela substituiu); Pirata 35, 20, 15, 45, 25 e 25. O Templário e o Assassino (25/12) também, com a capa de cada um, na ordem cabeça, ombros, mãos, peito, capa, calça e botas: Templário 45, 30, 20, 60, 80, 30 e 25; Assassino 45, 25, 25, 55, 90, 25 e 20; o Paladino (25/12), 50, 35, 25, 65, 90, 30 e 30; o Gatuno (25/12), 40, 25, 25, 60, 70, 25 e 20; a Valquíria (25/12), 50, 35, 25, 65, 90, 30 e 30; e o Jester (26/12), os mesmos da Valquíria. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
   (pedido do usuário): a migração 0025 deu o item `todas:` com o que a pessoa pagou somado, sem devolver óticoins. As
   compras antigas (`p:cabeca:elmo`) ficam no banco e continuam valendo na peça delas (`antes` em `acessoDaOpcao`; o
   servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
@@ -737,10 +737,10 @@ momentos com a análise.
     na pele do pano; a última passa da barra em franja e tem o avesso (os materiais só desenham a frente).
   - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando (com o corpo em magenta), no Comemorar,
     no cavalo e no expositor. O peito tem uns 9,5 mil triângulos. Na tela, ainda não.
-- O Coringa (`coringa`, `armaduraDoCoringa.ts`; pedido do usuário, 26/12: "uma armadura de palhaço, mas um palhaço com uma
+- O Jester (`coringa`, `armaduraDoJester.ts`; pedido do usuário, 26/12: "uma armadura de palhaço, mas um palhaço com uma
   skin bonita, mais agressiva, nada parecido com palhaços que fazem show, quero algo próprio para nosso jogo"; o desenho é
-  nosso, o bobo da corte de guerra, que cabe na corte do xadrez; o nome é do usuário, no mesmo dia, no lugar de Bufão,
-  que ainda não tinha subido: o coringa do baralho, a carta do bobo; em inglês "Joker", em espanhol "Comodín"),
+  nosso, o bobo da corte de guerra, que cabe na corte do xadrez; o nome é do usuário: Coringa no mesmo dia, no lugar de Bufão,
+  e Jester (26/12, em todos os idiomas) no lugar de Coringa; o id continua `coringa`),
   as sete partes com a capa e a coleção dela. Nada de nariz, peruca, gola de babado nem marca no rosto de personagem
   conhecido. Deixa a mão, é couraça e cobre o rosto. O que o marca:
   - O traje partido ao meio (`metade`): o lado esquerdo no detalhe (o azul ou o vermelho da peça), o direito no vidro (o
@@ -766,7 +766,7 @@ momentos com a análise.
   - A calça partida com os três losangos da outra cor na coxa e a joelheira de espinho; as botas: a greva com dois
     losangos, a tira com a fivela e o bico de metal que sobe e enrola pra trás (uma seção achatada varrida na curva) com o
     guizo na ponta.
-  - O Manto do Coringa (`capa.ts`, `coringa`): até a canela, o forro preto, coberto de losangos pretos com o friso dourado
+  - O Manto do Jester (`capa.ts`, `coringa`): até a canela, o forro preto, coberto de losangos pretos com o friso dourado
     (`emblema` com `forma: 'losangos'`, quatro na largura, de `tamanho` de altura, até a raiz dos dentes) e a barra em
     dentes iguais (`dentes`: as colunas pares até o fim, as ímpares mais curtas) com um guizo na ponta de cada dente
     (`guizos`, montados com a pele do pano na ponta: balançam com ele).
@@ -778,11 +778,11 @@ momentos com a análise.
   - A armadura juntada perdia o índice (`toNonIndexed`): três vértices por triângulo, cada um passando pela pele dos
     ossos no desenho e de novo na sombra. O peão de Paladino tinha 433 mil vértices (o peão sem nada, 28 mil), e o
     tabuleiro vestido passava de 5 milhões por quadro. Agora o tubo, a esfera e o cone guardam o índice (`comIndice`, em
-    equipamentos.ts): o Paladino caiu pra 227 mil, o Coringa de 355 pra 245 mil, sem mudar o desenho. O que sobra é a
+    equipamentos.ts): o Paladino caiu pra 227 mil, o Jester de 355 pra 245 mil, sem mudar o desenho. O que sobra é a
     `placa`, facetada de propósito (a normal de cada triângulo): dividir os vértices dela mudaria o visual.
   - Juntar pelo `mergeGeometries` do three.js montava o índice numa lista comum, número por número. `juntarGeometrias`
     (juntarMalhas.ts) junta em arrays tipados de uma vez, no vestir e no `juntarMalhasPorMaterial`: vestir o peão de
-    Coringa caiu de uns 200 pra uns 110 ms.
+    Jester caiu de uns 200 pra uns 110 ms.
   - O tabuleiro tirava as peças sem soltar nada: a geometria juntada de cada peça vestida ficava na placa de vídeo a cada
     tabuleiro novo (a partida nova, o replay, a prévia da Loja, a tela inicial). `soltarPeca` (juntarMalhas.ts) solta o
     que é só da peça (`juntas:`, `vestimenta:` e o corpo recortado, marcado com `daPeca`), o mixer e a textura dos ossos;
@@ -804,7 +804,7 @@ momentos com a análise.
 - As coleções de armadura (pedido do usuário, 19/12; `conta/colecoes.ts`): as partes que formam um conjunto, vistas
   juntas. Ficam em `colecoes` no catálogo (o nome e a opção de cada parte do corpo): o Tirano e o Cavaleiro (Elmo,
   Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário), o Médico da Peste e as cinco de 25/12 (Samurai,
-  Viking, Faraó, Steampunk e Pirata) o Templário, o Assassino, o Paladino, o Gatuno, a Valquíria e o Coringa, que levam a capa junto. Cada parte continua sendo uma armadura comum,
+  Viking, Faraó, Steampunk e Pirata) o Templário, o Assassino, o Paladino, o Gatuno, a Valquíria e o Jester, que levam a capa junto. Cada parte continua sendo uma armadura comum,
   comprada pras seis peças e vestida por peça e por cor; o servidor não lê as coleções.
   - Na Personalização, as coleções ficam na aba Coleções, embaixo da peça (`data-colecao`, com a barra de quantas partes
     a conta já tem e "Vestindo" na que a peça veste inteira). Tocar abre a coleção: a peça mostra o conjunto inteiro por cima do que veste (só a prévia), e embaixo, no
@@ -827,7 +827,7 @@ momentos com a análise.
 - A capa é uma parte equipável e se mexe com a peça (pedido do usuário, 19/12; `pecas/capa.ts`). A parte `capa` do
   `corpo` tem o padrão (a capa do modelo: a rainha, o rei e o cavaleiro; o peão, a torre e o bispo ficam sem), o Manto
   (`manto`, com os broches na coroa), a Capa de guerra (`rasgada`, comprida, de barra rasgada) e o Manto real (`real`,
-  larga, com o debrum na coroa, a gola de pele na palha e a pedra no broche); de 25/12, o Manto do Templário (`templario`), a Capa do Assassino (`assassino`), o Manto do Paladino (`paladino`), a Capa do Gatuno (`gatuno`) o Manto de Penas da Valquíria (`valquiria`) e o Manto do Coringa (`coringa`, 26/12), ver acima. Nas cores da peça, pelos papéis.
+  larga, com o debrum na coroa, a gola de pele na palha e a pedra no broche); de 25/12, o Manto do Templário (`templario`), a Capa do Assassino (`assassino`), o Manto do Paladino (`paladino`), a Capa do Gatuno (`gatuno`) o Manto de Penas da Valquíria (`valquiria`) e o Manto do Jester (`coringa`, 26/12), ver acima. Nas cores da peça, pelos papéis.
   - É pano de verdade: uma grade de 5 × 5 ossos filhos do `Spine2`, no esqueleto da peça (como os dedos), e a malha
     pesada em quatro deles (`prepararCapa`). A capa de pano tira a do modelo do `Detalhe` (`ehACapaDoModelo`). A
     primeira linha fica presa nas costas, e a dobra de cima passa por cima dos ombros até o pescoço (`DOBRA`).
@@ -852,7 +852,7 @@ momentos com a análise.
   - Conferido fora do navegador, com os modelos de verdade e quadros desenhados: a pele (índices e pesos), a capa do
     modelo tirada, o descanso preso ao `Spine2`, nada de NaN, a capa caindo, levantando na corrida e abrindo no giro, a
     folga das cápsulas e a tira por cima dela, nas três opções e no padrão de cada peça. Na tela, ainda não.
-- A habilidade de todas as peças (o Ás, pedido do usuário, 18/12, e a Palma Budista, 25/12) também é uma compra só pras seis: o preço fica em
+- A habilidade de todas as peças (o Ás, pedido do usuário, 18/12, e a Palma Celestial, 25/12) também é uma compra só pras seis: o preço fica em
   `habilidadesDeTodas` no catálogo (fora da `loja`), o nome entra em `habilidades.<peça>` de cada uma, e o item é
   `todas:golpe:<nome>` (`itemDaCompra`; `precoPraTodas` no servidor, que aceita também o `peça:golpe:<nome>`). O
   cadastro diz `peca: 'todas'` (`habilidadeDaPeca`). Na Loja, ela abre a aba Habilidades num grupo próprio, "Habilidades
@@ -904,7 +904,7 @@ momentos com a análise.
   brancas e nas pretas: a katana segue a saya sem erro, a mão alcança o cabo (0,17 do braço de 0,195), o fluxo vai até o
   `fim` e o lance cortado no meio não deixa nada pra trás. `testar-armas` confere os sons e a katana guardada no fim.
   Fotos: `SO=iaido node testes/fotos-armas.mjs`.
-- A rainha tem o Puxão Universal (`q:golpe:puxao`, 500 óticoins), da descrição e do desenho do usuário, e ele vale com
+- A rainha tem o Puxão Divino (`q:golpe:puxao`, 500 óticoins), da descrição e do desenho do usuário, e ele vale com
   ou sem arma. Na captura ela não anda até a vítima, e a execução segue a mecânica de movimento do anime (pedido do
   usuário): o corpo inteiro das duas peças, de pose em pose, as poses paradas tremendo "em dois" (12 desenhos por
   segundo), o movimento rápido entre elas e um golpe fora do comum no meio:
@@ -928,7 +928,7 @@ momentos com a análise.
     gravidade a puxa pra dentro do chão até sumir; o chão volta (o buraco fecha da borda pro meio) e só então a rainha
     anda até a casa.
 
-  Fica em `combate/puxaoUniversal.ts` (as duas peças) e `combate/cratera.ts` (o buraco e o afundar): a pose por cima
+  Fica em `combate/puxaoDivino.ts` (as duas peças) e `combate/cratera.ts` (o buraco e o afundar): a pose por cima
   do clipe, como a luta sem arma, desfeita e refeita a cada quadro no laço do ChessBoard3D. A rainha anda por poses-chave
   (`posesDaRainha`: as duas mãos, o tronco, o quanto agacha, os pés na base de luta), cada uma com a curva de chegada
   (`saida` é o estalo do anime, `entrada` a pancada) e, nas paradas, o tremor em dois; os pés ficam presos no chão
@@ -940,10 +940,10 @@ momentos com a análise.
   O símbolo (`emblemas.ts`) é a quarta versão do desenho do usuário (12/12, no lugar da de 21/11): dois elos sextavados
   abertos no meio, um de frente pro outro, com o estouro de riscos entre eles e as estrelas de quatro pontas no eixo; os
   anéis em elipse em cima e embaixo e os arcos dos lados. Traçado da imagem pixel a pixel, com os vãos brancos de dentro
-  (`pecas/desenhos/puxao.json`, 93 partes, com `tracado`, bisel fino como o da Dempsey).
+  (`pecas/desenhos/puxao.json`, 93 partes, com `tracado`, bisel fino como o do Oito Encadeado).
 
-  A base do som é o segundo áudio que o usuário mandou (22/11, "Puxão Universal"; o primeiro, o "Banshō Ten'in" do
-  Pain dublado, virou uma entoação de quatro sílabas, trocada por este). O arquivo não entra no jogo, que é público e
+  A base do som é o segundo áudio que o usuário mandou (22/11; o primeiro, um trecho dublado,
+  virou uma entoação de quatro sílabas, trocada por este). O arquivo não entra no jogo, que é público e
   só tem som sintetizado: `puxao:chama` faz a mesma coisa, medida no áudio:
   - um zumbido grave numa nota só, 46,6 Hz, com a boca de um "ô" (o 2º harmônico é o mais forte; picos em 2-3, 6-7 e
     14-15, quase nada acima de 900 Hz). A onda é periódica (`ondaDoPuxao`), com o volume de cada harmônico medido
@@ -966,8 +966,8 @@ momentos com a análise.
 
   As fotos de cada pose-chave saem de `SO=puxao,puxao-de-lado,puxao-de-cima,puxao-rainha node testes/fotos-armas.mjs`
   (a última compara a cratera da rainha com a do peão).
-- O peão tem a Dempsey Roll (`p:golpe:dempsey`, 300 óticoins), o golpe do
-  boxe de Jack Dempsey que é o golpe final do Ippo em Hajime no Ippo. Luta com os punhos (`maosLivres` no cadastro): vai
+- O peão tem o Oito Encadeado (`p:golpe:dempsey`, 300 óticoins; o nome é do usuário, 26/12, no lugar do antigo), um
+  golpe de boxe em desenho nosso. Luta com os punhos (`maosLivres` no cadastro): vai
   até a vítima sem sacar a arma, no alcance dos socos, e vale com qualquer arma.
   - Agachado na guarda alta, os olhos brilham ("tiin").
   - O aquecimento (pedido do usuário): duas voltas do oito sem bater, 2 s, o balanço crescendo, com o rastro de luz
@@ -975,7 +975,7 @@ momentos com a análise.
   - Os ganchos: o tronco descreve o oito deitado (sen φ de lado, sen 2φ de cima pra baixo) avançando; a cada ponta do
     balanço sai um gancho, esquerdo e direito alternados, começando no ritmo do aquecimento e acelerando (três voltas,
     seis ganchos, 2,4 s: mais lento que a primeira versão, pedido do usuário). Começa com o estalo de anime.
-  - No meio do oito, a parada brusca (a do Ippo depois do Sawamura), e a roda volta mais rápida.
+  - No meio do oito, a parada brusca, e a roda volta mais rápida.
   - A carga parada, tremendo em dois, o brilho no punho direito, e o gancho final com o corpo todo: o quadro de impacto,
     e a vítima sai voando pelo nocaute (força 2,2).
   - A vítima reage (`posarVitima`, pedido do usuário): no aquecimento levanta a guarda cobrindo o rosto, treme, recua uns
@@ -994,7 +994,7 @@ momentos com a análise.
   simplificado), em `pecas/desenhos/dempsey.json`, com `tracado` e um bisel fino (`extrudarFino`) pra não fechar os vãos
   estreitos do punho.
 
-  Fica em `combate/dempseyRoll.ts` (as duas peças, por cima do clipe, desfeito e refeito no laço como o puxão). As fotos
+  Fica em `combate/oitoEncadeado.ts` (as duas peças, por cima do clipe, desfeito e refeito no laço como o puxão). As fotos
   saem de `SO=dempsey,dempsey-de-lado node testes/fotos-armas.mjs`.
 - O peão tem o Espiral Absoluto (`p:golpe:espiral`, 250 óticoins; a ideia, a descrição e um vídeo de referência são do
   usuário, 25/11). Luta com o corpo (`maosLivres`): vai até a vítima sem sacar a arma e vale com ou sem ela. Segue a
@@ -1020,10 +1020,10 @@ momentos com a análise.
   Os sons são `espiral:chute`, `espiral:salta`, `espiral:agarra`, `espiral:enrola`, `espiral:gira`, `espiral:colide` e
   `espiral:pouso`. O símbolo é o desenho do usuário (25/11): o redemoinho de nove braços afinando em ponta, formas
   cheias sem buracos, traçadas da imagem pixel a pixel e simplificadas (`pecas/desenhos/espiral.json`, bisel fino como o
-  da Dempsey). Fica em `combate/espiralAbsoluto.ts`; as fotos saem
+  do Oito Encadeado). Fica em `combate/espiralAbsoluto.ts`; as fotos saem
   de `SO=espiral,espiral-de-lado node testes/fotos-armas.mjs`.
-- O bispo tem o Caixão de Areia (`b:golpe:caixao`, 200 óticoins; a ideia e a descrição são do usuário, 29/11, com o
-  Gaara de Naruto como referência, num desenho próprio). De longe (`aDistancia`), com ou sem a arma: o bispo não sai do
+- O bispo tem a Prisão de Areia (`b:golpe:caixao`, 200 óticoins; a ideia e a descrição são do usuário, 29/11, num
+  desenho próprio; o nome é do usuário, 26/12). De longe (`aDistancia`), com ou sem a arma: o bispo não sai do
   lugar e usa a mão esquerda (a direita fica com a arma).
   - A mão erguida pra peça, a palma acende ("tiin").
   - A areia se junta: 150 grãos saem do chão em volta, numa espiral, e vão formando, de baixo pra cima, um cristal de
@@ -1049,11 +1049,11 @@ momentos com a análise.
     os grãos estouram pra fora e caem no tabuleiro.
   - O cristal se desfaz (desce e some) com a areia caindo, e o bispo segue pra casa.
 
-  Fica em `combate/caixaoDeAreia.ts` (as duas peças por cima do clipe, desfeito e refeito no laço, como o Puxão). Os
+  Fica em `combate/prisaoDeAreia.ts` (as duas peças por cima do clipe, desfeito e refeito no laço, como o Puxão). Os
   sons são `caixao:junta`, `caixao:sobe`, `caixao:aperta`, `caixao:esmaga` e `caixao:desfaz`. O símbolo é o
   desenho do usuário (29/11): o cristal grande em pé, quebrado em facetas, com os cristais menores e os grãos voando em
   volta, traçado da imagem pixel a pixel com os vãos brancos de dentro (`pecas/desenhos/caixao.json`, bisel fino como o
-  da Dempsey). A câmera inclui o alto do cristal (`caixao` em `areaDaLuta`). Fotos:
+  do Oito Encadeado). A câmera inclui o alto do cristal (`caixao` em `areaDaLuta`). Fotos:
   `SO=caixao node testes/fotos-armas.mjs`.
 - O cavalo tem o Trovão Divino (`n:golpe:trovao`, 300 óticoins; a ideia, a descrição e o preço são do usuário, 30/11). De longe (`aDistancia`: ele não galopa nem salta até a vítima), com ou sem a lança.
   Quem sobe e desce é o cavalo inteiro, com o cavaleiro.
@@ -1084,7 +1084,7 @@ momentos com a análise.
   clarão é o brilho da própria nuvem (`emissive`). Fica em `combate/trovaoDivino.ts`. Os sons são `trovao:invoca`,
   `trovao:sobe` (com o relincho), `trovao:nuvem`, `trovao:desce`, `trovao:esmaga` e `trovao:estala`. O símbolo é o
   desenho do usuário (30/11): o relâmpago em zigue-zague, com o vão branco correndo por dentro do tronco e os galhos finos
-  pros lados, traçado da imagem pixel a pixel (`pecas/desenhos/trovao.json`, bisel fino como o da Dempsey). A câmera inclui a nuvem
+  pros lados, traçado da imagem pixel a pixel (`pecas/desenhos/trovao.json`, bisel fino como o do Oito Encadeado). A câmera inclui a nuvem
   (`trovao` em `areaDaLuta`); a subida sai da tela, como no anime. Fotos: `SO=trovao node testes/fotos-armas.mjs`.
 - O rei tem a Presença do Rei (`k:golpe:presenca`, 200 óticoins; a ideia, a descrição e o preço são do usuário, 1/12).
   De longe (`aDistancia`), com ou sem o cetro: o rei não sai do lugar.
@@ -1129,7 +1129,7 @@ momentos com a análise.
 
   Fica em `combate/presencaDoRei.ts`. Os sons são `presenca:pesa`, `presenca:range` e `presenca:esmaga`. O símbolo é o
   desenho do usuário (1/12): a coroa com a cruz e o losango, sobre os anéis da gravidade, com os riscos caindo, traçado
-  da imagem pixel a pixel (`pecas/desenhos/presenca.json`, bisel fino como o da Dempsey). Fotos: `SO=presenca node testes/fotos-armas.mjs`.
+  da imagem pixel a pixel (`pecas/desenhos/presenca.json`, bisel fino como o do Oito Encadeado). Fotos: `SO=presenca node testes/fotos-armas.mjs`.
 - A torre tem o Coliseu (`r:golpe:coliseu`, 1000 óticoins; a ideia, a descrição, o desenho e o preço são do usuário,
   9/12). No próprio tabuleiro (pedido do usuário, 10/12: sem a arena, as estruturas sobem do chão enquanto a torre corre).
   De longe (`aDistancia`: o lance só a vira pra peça; a corrida é da habilidade), com a arma da torre ou, sem nenhuma,
@@ -1311,10 +1311,10 @@ momentos com a análise.
   no mergulho, as cópias tiradas, as peças de volta nas casas, quem capturou de pé na casa da capturada e o lance
   cortado no meio sem deixar nada. `testar-armas` confere os sons na ordem (o peão e a torre). Fotos:
   `SO=as node testes/fotos-armas.mjs`.
-- A Palma Budista (`todas:golpe:palma`, 1000 óticoins, uma compra pras seis peças; pedido do usuário, 25/12: a técnica da
-  palma de um filme de kung fu como referência, num desenho nosso, e uma habilidade de campo, que usa boa parte do
-  tabuleiro). Em inglês, "Buddha Palm". De qualquer peça, de longe (`aDistancia`: o lance só a vira). No próprio
-  tabuleiro, as peças por cima do clipe, no relógio do jogo (`combate/palmaBudista.ts`, desfeito e refeito no laço como o
+- A Palma Celestial (`todas:golpe:palma`, 1000 óticoins, uma compra pras seis peças; pedido do usuário, 25/12: a palma gigante
+  que desce do céu, num desenho nosso, e uma habilidade de campo, que usa boa parte do
+  tabuleiro). Em inglês, "Celestial Palm". De qualquer peça, de longe (`aDistancia`: o lance só a vira). No próprio
+  tabuleiro, as peças por cima do clipe, no relógio do jogo (`combate/palmaCelestial.ts`, desfeito e refeito no laço como o
   Ás), uns 8,2 s:
   - A saudação: a palma em pé na frente do peito acende (o "tiin"). As outras peças afundam nas casas, como no Coliseu
     (`foraDoColiseu`), e voltam do chão no fim; as aliadas comemoram na volta.
@@ -1353,8 +1353,8 @@ momentos com a análise.
 - Nas outras habilidades a vítima também reage: no Puxão, vê a rainha carregando, vira pra ela e se inclina pra trás com
   os braços na frente; puxada, resiste inclinada pra trás e arrastando os pés, se debatendo, até ser arrancada do chão
   (`ARRASTA_ATE`, `ARRANCA_ATE`). No Retalhamento, recua e cambaleia a cada corte, um pra cada lado (`sacudir`).
-- Toda habilidade vira a vítima de frente pra quem ataca antes da pose dela (a Dempsey, o Espiral, o Puxão, o Trovão e a
-  Presença já viravam; o Empurrão e o Caixão passaram a virar, 4/12). As poses da vítima (inclinada contra o vento,
+- Toda habilidade vira a vítima de frente pra quem ataca antes da pose dela (o Oito Encadeado, o Espiral, o Puxão, o Trovão e a
+  Presença já viravam; a Expansão e a Prisão passaram a virar, 4/12). As poses da vítima (inclinada contra o vento,
   encolhida de medo, os braços pra trás) são no corpo dela: de lado ou de costas pra quem ataca, saíam tortas, e a
   habilidade "se distorcia vindo de certos ângulos" (visto pelo usuário). Conferido fora do navegador: cada habilidade
   rodada vindo de frente e na diagonal de trás (0° e 135°) dá as mesmas posições dos ossos no rumo do ataque (até o
@@ -1378,16 +1378,16 @@ momentos com a análise.
   - o corpo largado (`corpoLargado`, realismo.ts) deixa o cavaleiro de pernas na sela (soltas, atravessavam o cavalo) e
     joga as patas do cavalo pra trás e abertas, as canelas dobrando, o pescoço arqueado e o rabo arrastado
     (`cavaloLargado`); os ossos do cavalo entram em `OSSOS_DO_CORPO_LARGADO`, então todas as habilidades que largam o
-    corpo (Puxão, Empurrão, Espiral, Dempsey, Caixão, lança, nocaute) já salvam e desfazem eles;
+    corpo (Puxão, Expansão, Espiral, Oito Encadeado, Prisão, lança, nocaute) já salvam e desfazem eles;
   - de frente, o golpe pega na cabeça do cavalo (`cabecaDoCavalo`, um ponto medido no espaço do osso do pescoço: segue o
     pescoço quando ele mexe), não na do cavaleiro, que fica lá atrás. Quem bate de perto para diante dela
     (`bordaDaVitima`, em lutaSemArma.ts: o cavalo visto de cima, 0,45 na frente, 0,32 atrás e 0,2 de lado; antes, 0,2 de
     qualquer lado, e o peão socava de dentro da cabeça do cavalo), e a câmera espera quem bate nessa parada;
-  - na Dempsey, os ganchos acertam a cabeça do cavalo: o pescoço dele estala pra trás, sacode e roda tonto, o cavaleiro
+  - no Oito Encadeado, os ganchos acertam a cabeça do cavalo: o pescoço dele estala pra trás, sacode e roda tonto, o cavaleiro
     só balança, e o corpo não cede (os cascos afundariam); no cambaleio (`sacudir`), o pescoço do cavalo vai pra trás
-    junto; no Empurrão, a parede da bolha encosta na borda do corpo do lado da rainha (na cabeça do cavalo de frente; antes
+    junto; na Expansão, a parede da bolha encosta na borda do corpo do lado da rainha (na cabeça do cavalo de frente; antes
     a bolha a atravessava);
-  - o Espiral, o Puxão, o Caixão, o Retalhamento e a Presença já pegavam o cavalo inteiro (conferido em quadros
+  - o Espiral, o Puxão, a Prisão, o Retalhamento e a Presença já pegavam o cavalo inteiro (conferido em quadros
     desenhados fora do navegador). No Trovão de cavalo contra cavalo, o casco mira o peito do cavaleiro, e o cavalo que
     desce passa rente à cabeça do de baixo.
 - Toda habilidade segue o padrão de anime (`brilhoDeAnime`, `impulsoDeAnime` e `impactoDeAnime`, em
@@ -1400,10 +1400,10 @@ momentos com a análise.
   - Espiral: a cada meia volta da broca (que gira 4 vezes por volta da espiral, 12 na queda, acelerando; eram 2), em três
     alturas do corpo, pro lado em que ela gira (`aoVento`); no giro rápido, também o risco do vento passando;
   - Puxão: a cada quarto de volta da hélice, no meio do corpo, no plano dela (mais forte no meio do giro);
-  - Dempsey Roll: a cada meia volta do oito, deitada no peito do peão, pro lado do balanço (`aoBalancar`), e a cada
+  - Oito Encadeado: a cada meia volta do oito, deitada no peito do peão, pro lado do balanço (`aoBalancar`), e a cada
     gancho, no queixo da vítima;
   - Retalhamento: a cada corte, no plano da lâmina, um pra cada lado;
-  - Empurrão: três meias-luas abrindo em volta da rainha quando a barreira explode.
+  - Expansão: três meias-luas abrindo em volta da rainha quando a barreira explode.
 - Os efeitos de anime ficam em `src/tabuleiro/combate/efeitosDeAnime.ts` (cada um já sai no tamanho do começo: sem
   isso, o primeiro quadro mostrava a faísca e o anel no tamanho 1, um clarão enorme) (`emDois`, `acaso` pro tremor desenho a
   desenho, `linhasDeVelocidade`, `faisca`, `criarLeque`, o borrão atrás do que gira) e, os de tela, na
@@ -1413,9 +1413,9 @@ momentos com a análise.
 - O realismo das ações (`src/tabuleiro/sensacao/realismo.ts`): `REALISMO` é a porcentagem de física de verdade (hoje
   70%; 100% seria um boneco de pano solto, 0% a peça dura de desenho animado), e menos movimento a reduz. `corpoLargado`
   põe a pose do corpo arrancado por cima do clipe (costas arqueadas, membros pra trás ou pra frente, abertos, tremulando)
-  e `massaDaPeca` dá o peso de cada peça. Seguem o Puxão, a Dempsey Roll e o nocaute dos golpes simples. A peça com
+  e `massaDaPeca` dá o peso de cada peça. Seguem o Puxão, o Oito Encadeado e o nocaute dos golpes simples. A peça com
   `userData.poseDeHabilidade` (as duas de uma habilidade, a vítima no ar) fica fora da inércia de quem anda e dos gestos.
-- A rainha tem também o Empurrão Universal (`q:golpe:empurrao`, 500 óticoins; a ideia, o bilhete e o símbolo são do
+- A rainha tem também a Expansão Divina (`q:golpe:empurrao`, 500 óticoins; a ideia, o bilhete e o símbolo são do
   usuário, 21/11). Luta com as mãos (`maosLivres`): vai até a vítima sem sacar a arma, e vale com qualquer arma. Do
   bilhete: a peça vai até a casa da outra e, as duas no mesmo lugar, carrega a habilidade como uma bolha de vento e
   repele a peça capturada pra fora do tabuleiro. De pose em pose, como o Puxão:
@@ -1433,11 +1433,11 @@ momentos com a análise.
     `foraDoTabuleiro`);
   - a rainha fica um instante com as palmas pra frente e volta.
 
-  Fica em `combate/empurraoUniversal.ts`; os sons são `empurrao:carrega`, `empurrao:solta` e `empurrao:estouro`. O
+  Fica em `combate/expansaoDivina.ts`; os sons são `empurrao:carrega`, `empurrao:solta` e `empurrao:estouro`. O
   símbolo (`EMBLEMAS.empurrao`) é a segunda imagem do usuário (12/12, no lugar da redesenhada da imagem de mangá de
   21/11): a bolha de vento, uma meia cúpula no chão com o núcleo de luz e os raios, as cinco setas pra fora com os
   riscos de velocidade, as nuvens, as estrelas de quatro pontas e a linha do chão. Traçado da imagem pixel a pixel
-  (`pecas/desenhos/empurrao.json`, com `tracado`, bisel fino como o da Dempsey). Fotos:
+  (`pecas/desenhos/empurrao.json`, com `tracado`, bisel fino como o do Oito Encadeado). Fotos:
   `SO=empurrao,empurrao-de-lado node testes/fotos-armas.mjs`.
 - Os blocos de habilidade (pedido do usuário): até três habilidades na mesma peça, e na captura quem joga escolhe qual
   usar.
@@ -1490,7 +1490,7 @@ momentos com a análise.
   bugs na execução das habilidades. Sem ela, o braço pendurado pode voltar a cruzar a bainha.
 - A katana fica na bainha quando a peça não vai usá-la (bug visto pelo usuário). Um gesto com a katana cortado no meio
   por um lance perdia a guarda: a nova sequência invalidava o "guardar" do fim do gesto, e a katana ficava na mão. Com
-  ela na mão saíam a Dempsey Roll e os socos. Agora `embainharAntes` (lanceAnimado)
+  ela na mão saíam o Oito Encadeado e os socos. Agora `embainharAntes` (lanceAnimado)
   guarda a katana antes:
   - das habilidades de longe e das de mãos livres;
   - dos socos e do chute;
@@ -1553,7 +1553,7 @@ momentos com a análise.
    `impulsoDeAnime` quando o golpe sai, `impactoDeAnime` no golpe que decide; `redemoinhoDeAr` em todo giro ou arco
    rápido, com a força da rapidez); no acerto, `c.sentirImpacto()` e, depois do
    congelamento, `c.fim()` quando a vítima já saiu (ou `nocautear`, que chama `fim`). Uma pose do corpo própria segue o
-   puxão e a Dempsey Roll:
+   puxão e o Oito Encadeado:
    - um módulo em `combate/`;
    - o começo marcado em `agoraDoJogo()`;
    - desfazer e atualizar no laço do ChessBoard3D.
@@ -1857,7 +1857,7 @@ momentos com a análise.
   mãos; quem chama pode pedir outra depois). Os ossos dos dedos não estão nos clipes: a pose fica até a próxima mudança.
 - O punho fechado (pedido do usuário, 9/12: quem luta com os punhos fecha a mão): `fecharPunhos` (`pecas/punhos.ts`)
   marca `userData.punhosFechados`, e a pose de sempre das duas mãos vira o punho (os dedos dobram cada junta; antes, uma
-  segunda mão já fechada aparecia no lugar da aberta). Fecham nos socos, no chute e na Dempsey Roll, e abrem no fim.
+  segunda mão já fechada aparecia no lugar da aberta). Fecham nos socos, no chute e no Oito Encadeado, e abrem no fim.
 - A arma nas costas (pedido do usuário, 5/12): nos socos e no chute escolhidos com uma arma na mão, a do bispo, da
   rainha e do rei (cajado, cristal, lua, cetro; não têm bainha) vai pras costas, atravessada, com o enfeite pra cima, e
   volta pra mão quando a peça chega na casa (`chegou` em lanceAnimado). Fica em `pecas/armaNasCostas.ts`: as malhas da
@@ -1865,7 +1865,7 @@ momentos com a análise.
   vai pro osso do peito, na conta da pele (inverso da ligação do osso × volta pras costas × matriz de ligação). O cajado
   de sempre do bispo, que vem no modelo, é recortado pra uma malha própria (`separarDoModelo`); ela divide os vértices
   com o corpo, então a arma é medida pelos triângulos dela, não pela caixa da geometria. As do peão vão pra bainha e
-  pras bolsas (`embainharAntes`), e a da torre já mora nas costas (ver "A torre carrega a arma nas costas"). A Empurrão da rainha, que luta com as palmas,
+  pras bolsas (`embainharAntes`), e a da torre já mora nas costas (ver "A torre carrega a arma nas costas"). A Expansão Divina da rainha, que luta com as palmas,
   também pendura a arma. `testar-armas` confere a cópia nas costas e a volta (`armasNasCostas`).
 - O suporte das armas das costas (pedido do usuário, 8/12): um talabarte, a tira atravessada no tronco de um ombro ao
   quadril do outro lado, com a fivela no peito, e presilhas douradas (anel em volta da haste e o pé até a tira). Fica em
@@ -2494,7 +2494,7 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
   desfeita: as poses saem na ordem contrária à que entraram. Toda mola anda em passos curtos (`andarMola`, em
   `sensacao/mola.ts`, de 1/120 s): num passo só por quadro ela ficava instável com o quadro longo, e no celular fraco
   com a qualidade alta (7 quadros por segundo ou menos) a peça que andou ficava se inclinando pra frente e pra trás sem
-  parar, cada vez mais (bug visto pelo usuário, 9/12). A cabeça da vítima na Dempsey Roll usa a mesma conta (ali
+  parar, cada vez mais (bug visto pelo usuário, 9/12). A cabeça da vítima no Oito Encadeado usa a mesma conta (ali
   desandava já abaixo de 11 quadros por segundo). Mola nova: `andarMola`, nunca a conta de um passo por quadro.
 - **Menos movimento** (Configurações, ou o sistema com movimento reduzido): sem câmera, sem tremor forte, sem borda
   pulsando, sem antecipação e sem inércia. O congelamento e as vozes ficam.
@@ -2548,7 +2548,7 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
 - A câmera chega junto com quem ataca (pedido do usuário). Quem vai até a vítima sai de longe: a câmera escolhe o ponto
   de vista contando o lugar de onde a peça sai, começa mostrando o caminho todo e vai fechando no golpe conforme ela
   chega perto (`comeco` em `areaDaLuta`, com o quanto do caminho já andou; `acompanhar` na aproximação). Parada a
-  peça, o enquadramento é o do golpe. O cavalo de lança para mais longe (`parada`), e no Empurrão a área inclui a
+  peça, o enquadramento é o do golpe. O cavalo de lança para mais longe (`parada`), e na Expansão a área inclui a
   barreira em volta da rainha e o começo do voo pra fora do tabuleiro (`praFora`).
 - Sem zoom antes do acompanhamento (bug visto pelo usuário, 25/11): o ponto de vista do caminho inteiro era calculado a
   partir da distância mínima da luta, então a câmera dava um zoom de uma vez e só depois acompanhava, e ficava parada no
@@ -2559,7 +2559,7 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
   agora; a altura também muda só com o andar.
 - O voo da vítima (pedido do usuário): a câmera abre conforme a peça arremessada se afasta, a mesma mecânica da chegada,
   ao contrário (`vista.acompanharVoo`). `nocautear` devolve o voo (onde cai, se sai do tabuleiro, o quanto já foi) e
-  todo golpe que derruba passa por `sensacao.acompanharVoo`. Saindo do tabuleiro (o Empurrão), a câmera chega à vista
+  todo golpe que derruba passa por `sensacao.acompanharVoo`. Saindo do tabuleiro (a Expansão), a câmera chega à vista
   de antes da luta quando a vítima passa da beira; caindo no tabuleiro, abre pelo menos até a metade da volta à distância de antes (27/11: só abria se a queda não
   coubesse, e quase sempre cabia, então a câmera ficava parada no golpe).
 - A tela inicial e a partida nova olham sempre pro meio do tabuleiro (`CENTRO` em `vistaDaCamera.ts`): o giro da câmera
@@ -2675,7 +2675,7 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
     sombra de verdade, ela é refeita a cada dois quadros quando o jogo está folgado (abaixo de ~40 por segundo, a cada
     quadro, senão ficaria atrás da peça que anda).
   - Efeitos mais leves (`sensacao/densidade.ts`): na leve, os de muitas partículas soltas (os pedaços do corte, a poeira
-    e as lascas da marretada, as faíscas, o tornado, o vento do Empurrão, os grãos e os fragmentos do Caixão, os riscos
+    e as lascas da marretada, as faíscas, o tornado, o vento da Expansão, os grãos e os fragmentos da Prisão, os riscos
     da Presença) saem com cerca de metade delas (`naDensidade`, com um mínimo por efeito).
   - Qualidade automática (`configXadrez.ts`): quem nunca escolheu a qualidade e não segura ~24 quadros por segundo na
     média por 3 janelas seguidas (depois dos primeiros 12 s) passa sozinho pra leve (`passarParaLeveAutomaticamente`);

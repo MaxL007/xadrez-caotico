@@ -24,7 +24,7 @@ const voltaNoMenuLigada = () => !menosMovimento() && (!navigator.webdriver || !!
 const DISTANCIA_MINIMA_DA_LUTA = 5.2
 const FOLGA_DA_LUTA = { lados: 0.66, cima: 0.55, baixo: 0.6 }
 /** As alturas (graus acima do tabuleiro) em que a câmera olha uma luta, e a preferida. Olhando muito de cima, as
- * habilidades que sobem (o Trovão, o Espiral, o Caixão, a Presença) ficavam achatadas e deformadas (bug visto pelo
+ * habilidades que sobem (o Trovão, o Espiral, a Prisão, a Presença) ficavam achatadas e deformadas (bug visto pelo
  * usuário, 1/12); rente demais, as peças da frente tampam tudo. */
 const ALTURAS_DA_LUTA = [20, 28, 36, 46]
 const ALTURA_PREFERIDA = 30

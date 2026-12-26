@@ -7,7 +7,7 @@ import { menosMovimento } from './golpeQuePesa'
 // solto, com os membros sacudidos por cada tranco; 0% é a peça dura de desenho animado. O jogo fica no meio: a física dá
 // o rumo (o corpo arrancado com o peito na frente e os braços e as pernas jogados pra trás, o embalo que continua quando
 // a cabeça para, o chão que afunda conforme o peso de quem cai) e o desenho animado dá o exagero e o tempo.
-// Por enquanto segue o realismo o Puxão Universal; uma ação nova usa `realismo()` e `corpoLargado()` do mesmo jeito.
+// Por enquanto segue o realismo o Puxão Divino; uma ação nova usa `realismo()` e `corpoLargado()` do mesmo jeito.
 
 /** A porcentagem de realismo (0 a 1) das ações que a seguem. */
 export const REALISMO = 0.7

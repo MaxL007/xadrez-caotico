@@ -7,7 +7,7 @@ import { acaso, emDois, QUADRO_EM_DOIS } from './efeitosDeAnime'
 import { naDensidade } from '../sensacao/densidade'
 import { pedirMao } from '../pecas/dedos'
 
-// O Empurrão Universal, habilidade da rainha (bilhete e símbolo do usuário): ela vai até a casa da outra peça e, as duas
+// A Expansão Divina, habilidade da rainha (bilhete e símbolo do usuário): ela vai até a casa da outra peça e, as duas
 // no mesmo lugar, carrega a habilidade como uma bolha de vento e repele a peça pra fora do tabuleiro. A bolha é uma
 // barreira (pedido do usuário): grande o bastante pra cobrir a rainha inteira, do chão ao alto da cabeça, e nada a
 // atravessa, de nenhum lado. Na mecânica do anime, de pose em pose:
@@ -162,7 +162,7 @@ function alturaDe(peca: THREE.Object3D): number {
 }
 
 /** Começa o empurrão, com a rainha já parada junto da vítima e virada pra ela. */
-export function empurraoUniversal(rainha: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDoEmpurrao) {
+export function expansaoDivina(rainha: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDoEmpurrao) {
   rainha.updateWorldMatrix(true, true)
   const frente = new THREE.Vector3(vitima.position.x - rainha.position.x, 0, vitima.position.z - rainha.position.z).normalize()
   // a vítima vira de frente pra rainha enquanto ela carrega: a inclinação contra o vento e os braços pra trás são no
@@ -381,7 +381,7 @@ function encerrar(e: Empurrao) {
 }
 
 /** Antes dos clipes, a cada quadro: tira as poses. */
-export function desfazerPosesDosEmpurroes() {
+export function desfazerPosesDasExpansoes() {
   for (const e of empurroes) {
     restaurarOssos(e.ossosDaVitima)
     restaurarOssos(e.ossos)
@@ -389,7 +389,7 @@ export function desfazerPosesDosEmpurroes() {
 }
 
 /** Depois dos clipes, a cada quadro (no relógio do jogo). */
-export function atualizarEmpurroes(agora: number) {
+export function atualizarExpansoes(agora: number) {
   for (const e of [...empurroes]) {
     const t = agora - e.inicio
     if (!e.continua() || !e.rainha.parent || t >= VOLTA_ATE) {

@@ -43,7 +43,7 @@ export interface ForcaDoGolpe {
   massaDaVitima: number
   /** Onde o golpe pega, de 0 (os pés) a 1 (o alto da cabeça): no queixo 0,6, na barriga 0,42. */
   altura: number
-  /** O golpe que joga pra fora do tabuleiro (o Empurrão Universal): voa alto, por cima das outras peças, passa da beira
+  /** O golpe que joga pra fora do tabuleiro (a Expansão Divina): voa alto, por cima das outras peças, passa da beira
    * e cai na mesa. */
   foraDoTabuleiro?: boolean
   /** Até onde a peça voa, no lugar da conta pela força e pelas massas (o golpe final do Nunchaku: uma casa). */

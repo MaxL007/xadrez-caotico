@@ -1,6 +1,6 @@
 // Traça um desenho em preto e branco (PNG) e grava os contornos em JSON, no formato dos desenhos de
 // src/tabuleiro/pecas/desenhos/ (centro, tamanho e as formas com os buracos). Serve para transformar um símbolo
-// enviado como imagem num emblema 3D (foi como saiu o do Caixão de Areia).
+// enviado como imagem num emblema 3D (foi como saiu o da Prisão de Areia).
 //
 //   node scripts/ferramentas/tracar-desenho.mjs entrada.png saida.json [limiar]
 //

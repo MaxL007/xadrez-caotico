@@ -46,7 +46,7 @@ export interface AreaDaLuta {
  * Os pontos de uma captura que têm de aparecer: as duas peças inteiras (do chão ao alto), o lugar onde quem bate de perto
  * para e, quando o golpe joga a vítima, onde ela cai. `deLonge`: o golpe não sai do lugar (poderes, Puxão). No `jeito`:
  * `alto`, o golpe sobe acima de quem ataca (a hélice do Puxão); `parada`, a que distância da vítima quem vai até ela
- * para (o cavalo de lança para no alcance dela); `praFora`, a vítima voa alto pra fora do tabuleiro (o Empurrão);
+ * para (o cavalo de lança para no alcance dela); `praFora`, a vítima voa alto pra fora do tabuleiro (a Expansão);
  * `recuo`, quem ataca recua até ali antes do golpe e golpeia de lá (a Ceifadora); `giro`, o raio do que gira em volta de
  * quem ataca (a foice na corrente); `martelos`, a peça cai de costas e o martelo arremessado desce nela.
  */
@@ -93,7 +93,7 @@ export function areaDaLuta(
     const alto = alturaV * 5.4
     pontos.push(v.clone().setY(alto), v.clone().addScaledVector(rumo, -0.4 * alturaV).setY(alto * 0.85), v.clone().addScaledVector(rumo, -0.9 * alturaV).setY(0.3))
   }
-  // o Caixão de Areia: o cristal em volta da vítima, que sobe um pouco do chão com ela dentro, e a areia em volta
+  // a Prisão de Areia: o cristal em volta da vítima, que sobe um pouco do chão com ela dentro, e a areia em volta
   if (jeito.caixao) pontos.push(v.clone().setY(alturaV * 1.85), v.clone().addScaledVector(rumo, 0.6 * alturaV).setY(0.05), v.clone().addScaledVector(rumo, -0.6 * alturaV).setY(0.05))
   // o Trovão Divino: a nuvem escura em cima da vítima (o cavalo sobe pra fora da tela, como no anime, e desce dela) e
   // a cratera em volta
@@ -103,11 +103,11 @@ export function areaDaLuta(
   // os Martelos do Juízo: a peça é jogada pra trás e cai de costas, longe da torre, e o martelo arremessado desce em cima
   // dela (o alto do arco pode sair da tela; a descida aparece)
   if (jeito.martelos) pontos.push(v.clone().addScaledVector(rumo, 1.3 * alturaV).setY(0.05), v.clone().addScaledVector(rumo, 0.5 * alturaV).setY(alturaA * 1.9))
-  // o Ás: a quadra inteira, vista do fundo de um dos times (a rede atravessando a tela); a Palma Budista: a marca da mão
+  // o Ás: a quadra inteira, vista do fundo de um dos times (a rede atravessando a tela); a Palma Celestial: a marca da mão
   // inteira, o pouso e a palma parada no alto (as nuvens e a subida saem da tela)
   if (jeito.quadra) pontos.push(...jeito.quadra.pontos)
   if (jeito.coliseu) pontos.push(v.clone().addScaledVector(rumo, -1).setY(alturaA + 0.6), v.clone().addScaledVector(rumo, -1.6).setY(0.02))
-  // o Empurrão: a barreira em volta de quem ataca (a bolha cobre o corpo inteiro e abre pros lados) e o começo do voo,
+  // a Expansão: a barreira em volta de quem ataca (a bolha cobre o corpo inteiro e abre pros lados) e o começo do voo,
   // alto, pra fora do tabuleiro (o resto do voo sai da tela, como no anime)
   if (jeito.praFora) {
     const parada = v.clone().addScaledVector(rumo, -distanciaDaParada)

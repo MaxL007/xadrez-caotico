@@ -23,7 +23,7 @@ import {
   Y_DA_MAO,
 } from './formasDeArmadura'
 
-// A armadura do Coringa (pedido do usuário, 26/12: "uma armadura de palhaço, mas um palhaço com uma skin bonita, mais
+// A armadura do Jester (pedido do usuário, 26/12: "uma armadura de palhaço, mas um palhaço com uma skin bonita, mais
 // agressiva, nada parecido com palhaços que fazem show, quero algo próprio para nosso jogo"). O desenho é nosso, e o
 // nome, do usuário (o coringa do baralho, a carta do bobo): o bobo da corte de guerra, que cabe no xadrez (a corte do rei
 // e da rainha). Nada de nariz vermelho, peruca ou gola de babado:
@@ -143,7 +143,7 @@ const rosto = (y: number) => Math.sqrt(Math.max(0, 0.0049 - (y - 0.7) ** 2))
  * olhos acesos, as marcas em losango, as sobrancelhas bravas, a rachadura e o sorriso de dentes de aço; e a gola de
  * pontas no pescoço. Recebe a boca do chapéu da peça ([y, raio]): o capuz abre nela, pra o que diz qual peça é sair por
  * ali; sem ela (o expositor), fecha. Cobre o rosto. */
-export function capuzDoCoringa(boca?: [number, number]): PedacoDaArmadura[] {
+export function capuzDoJester(boca?: [number, number]): PedacoDaArmadura[] {
   const c = cupula(boca, { centro: CAPUZ.centro, raio: CAPUZ.raio, fechada: 0.098, abreEmbaixo: 0.07 })
   // a borda de baixo: na testa, logo acima da máscara; desce nas faces e na nuca
   const baixo = (a: number) => lerp(0.743, 0.634, suave(Math.abs(a), 0.7, 1.55)) - 0.008 * suave(Math.abs(a), 2.2, 3.1)
@@ -325,7 +325,7 @@ const dentes = (u: number, n: number) => 1 - Math.abs((((u * n) % 1) + 1) % 1 * 
 /** As ombreiras: a calota coberta de losangos com as tachas douradas na treliça e o espinho grande virado pra fora; duas
  * lâminas por baixo com a beira em pontas (as de uma entre as da outra) e o friso dourado; a manga do traje partido e a
  * placa do braço em duas lâminas (no osso do braço). */
-export function ombreirasDoCoringa(): PedacoDaArmadura[] {
+export function ombreirasDoJester(): PedacoDaArmadura[] {
   return LADOS.flatMap(([s, lado]): PedacoDaArmadura[] => {
     const noOmbro = (geo: Geo, papel: Papel): PedacoDaArmadura => ({ geo, papel, osso: `${lado}Shoulder`, lado: s })
     const pedacos: PedacoDaArmadura[] = []
@@ -375,7 +375,7 @@ export function ombreirasDoCoringa(): PedacoDaArmadura[] {
 /** Os braçais cobertos de losangos com os anéis dourados, a manga do traje por dentro e a concha do cotovelo com o
  * espinho; o punho largo da manopla com a beira em pontas; as lâminas no dorso da mão e os quatro espinhos nos nós. A mão
  * de sempre continua por baixo. */
-export function luvasDoCoringa(): PedacoDaArmadura[] {
+export function luvasDoJester(): PedacoDaArmadura[] {
   return LADOS.flatMap(([s, lado]): PedacoDaArmadura[] => {
     const daqui = (geo: Geo, papel: Papel, osso = `${lado}ForeArm`): PedacoDaArmadura => ({ geo, papel, osso, lado: s })
     const raioEm = (x: number) => lerp(0.041, 0.045, (0.335 - x) / (0.335 - 0.245))
@@ -439,7 +439,7 @@ const naCouraca = (a: number, y: number, mais = 0) => noTronco(a, y, folgaDaCour
 /** O osso de um painel da saia: a coxa do lado dele misturada com o quadril, pra acompanhar o passo. */
 const ossoDaSaia = (a0: number): Osso => ({ baixo: `${Math.sin(a0) >= 0 ? 'Left' : 'Right'}UpLeg`, alto: 'Hips', y0: 0.24, y1: 0.37 })
 
-/** A máscara sorridente do Coringa (o emblema do peito e a cabeça da varinha): o losango escuro com o aro dourado, o rosto
+/** A máscara sorridente do Jester (o emblema do peito e a cabeça da varinha): o losango escuro com o aro dourado, o rosto
  * dourado, os olhos acesos puxados pra cima, o sorriso e as três pontas. No plano de `x` e `cima`, virada pra `n`. */
 function mascaraSorridente(centro: THREE.Vector3, n: THREE.Vector3, tamanho: number, cor: Papel = 'coroa', comLosango = true): [Geo, Papel][] {
   const z = n.clone().normalize()
@@ -480,7 +480,7 @@ function mascaraSorridente(centro: THREE.Vector3, n: THREE.Vector3, tamanho: num
  * liso em cima com a máscara sorridente; nas costas, a varinha de bobo atravessada (sai com a capa: ela passaria por
  * ela); o cinto de couro com as tachas e a fivela em losango; por baixo, a túnica preta, e por cima, a saia de pontas do
  * traje com o guizinho em cada ponta. No cavalo, sem os painéis de trás e com o resto mais curto. */
-export function couracaDoCoringa(tipo?: string): PedacoDaArmadura[] {
+export function couracaDoJester(tipo?: string): PedacoDaArmadura[] {
   const noPeito = (geo: Geo, papel: Papel): PedacoDaArmadura => ({ geo, papel, osso: TRONCO })
   const noQuadril = (geo: Geo, papel: Papel): PedacoDaArmadura => ({ geo, papel, osso: 'Hips' })
   const couraca: Ponto = (u, v, mais = 0) => naCouraca((u - 0.5) * VOLTA, lerp(COURACA.baixo, COURACA.alto, v), mais)
@@ -562,7 +562,7 @@ export function couracaDoCoringa(tipo?: string): PedacoDaArmadura[] {
 // --- a calça -----------------------------------------------------------------------------------------
 /** A calça do traje partido (a perna esquerda no pano, a direita no preto), com os três losangos da outra cor descendo
  * na frente da coxa, a cinta de couro com as tachas e a joelheira com o espinho. */
-export function calcaDoCoringa(): PedacoDaArmadura[] {
+export function calcaDoJester(): PedacoDaArmadura[] {
   return LADOS.flatMap(([s, lado]): PedacoDaArmadura[] => {
     const naCoxaDe = (geo: Geo, papel: Papel): PedacoDaArmadura => ({ geo, papel, osso: `${lado}UpLeg`, lado: s })
     const naPerna = (geo: Geo, papel: Papel): PedacoDaArmadura => ({ geo, papel, osso: `${lado}Leg`, lado: s })
@@ -606,7 +606,7 @@ export function calcaDoCoringa(): PedacoDaArmadura[] {
 // --- as botas ----------------------------------------------------------------------------------------
 /** A greva com as beiras douradas e os dois losangos na frente; a tira do tornozelo com a fivela; o sapato de couro com a
  * sola e o bico de metal que sobe e enrola pra trás, com o anel dourado e o guizo de espinhos na ponta. */
-export function botasDoCoringa(): PedacoDaArmadura[] {
+export function botasDoJester(): PedacoDaArmadura[] {
   return LADOS.flatMap(([s, lado]): PedacoDaArmadura[] => {
     const daqui = (geo: Geo, papel: Papel): PedacoDaArmadura => ({ geo, papel, osso: `${lado}Leg`, lado: s })
     const x = s * 0.1

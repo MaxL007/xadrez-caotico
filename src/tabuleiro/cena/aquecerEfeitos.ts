@@ -3,8 +3,8 @@ import { efeitosPreparados } from '../../app/carregamento'
 import { registrarErro } from '../../app/registroDeErros'
 import { objetosDoColiseuParaAquecer } from '../combate/coliseu'
 import { objetosDoAsParaAquecer } from '../combate/asDoVolei'
-import { objetosDaPalmaParaAquecer } from '../combate/palmaBudista'
-import { materialDaBolha } from '../combate/empurraoUniversal'
+import { objetosDaPalmaParaAquecer } from '../combate/palmaCelestial'
+import { materialDaBolha } from '../combate/expansaoDivina'
 import { prepararMuralhaAosPoucos } from '../combate/muralhaDoColiseu'
 import { objetosDaArenaParaAquecer } from './arenaDaHabilidade'
 
@@ -223,7 +223,7 @@ function objetosParaAquecer() {
   guardados.add(...objetosDoColiseuParaAquecer())
   // o Ás: o piso, as linhas e a rede da quadra, e a bola
   guardados.add(...objetosDoAsParaAquecer())
-  // a Palma Budista: a palma gigante e a borda acesa dela, a luz, a roda, as nuvens e a marca no chão
+  // a Palma Celestial: a palma gigante e a borda acesa dela, a luz, a roda, as nuvens e a marca no chão
   guardados.add(...objetosDaPalmaParaAquecer())
   guardados.updateMatrixWorld(true)
   return guardados

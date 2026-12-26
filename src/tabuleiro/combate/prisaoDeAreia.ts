@@ -9,7 +9,7 @@ import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
 import { naDensidade } from '../sensacao/densidade'
 import { pedirMao } from '../pecas/dedos'
 
-// O Caixão de Areia, habilidade do bispo (ideia e descrição do usuário, 29/11, com a do Gaara de Naruto como referência).
+// A Prisão de Areia, habilidade do bispo (ideia e descrição do usuário, 29/11, num desenho nosso).
 // Vale com ou sem a arma: o bispo não sai do lugar e usa a mão esquerda (a direita fica com a arma).
 //
 //  1. O bispo ergue a mão pra peça e a palma acende (o "tiin").
@@ -331,7 +331,7 @@ function geometriaDoFragmento(tamanho: number): THREE.BufferGeometry {
   return geo
 }
 
-export function caixaoDeAreia(bispo: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDoCaixao) {
+export function prisaoDeAreia(bispo: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDoCaixao) {
   voltarAoDescanso(vitima)
   novaSequenciaRPG(vitima)
   const base = vitima.position.clone()
@@ -631,14 +631,14 @@ function encerrar(c: Caixao) {
   c.graos.dispose()
 }
 
-/** A peça no meio de um Caixão de Areia: nessa hora não começa um gesto. */
+/** A peça no meio de uma Prisão de Areia: nessa hora não começa um gesto. */
 export function estaNoCaixao(peca: THREE.Object3D): boolean {
   for (const c of caixoes) if (c.bispo === peca || c.vitima === peca) return true
   return false
 }
 
 /** Antes dos clipes, a cada quadro: desfaz a pose do quadro anterior. */
-export function desfazerPosesDosCaixoes() {
+export function desfazerPosesDasPrisoes() {
   for (const c of caixoes) {
     restaurarOssos(c.ossosDaVitima)
     restaurarOssos(c.ossos)
@@ -646,7 +646,7 @@ export function desfazerPosesDosCaixoes() {
 }
 
 /** Depois dos clipes, a cada quadro: a pose do caixão é a última a mexer nos ossos. */
-export function atualizarCaixoes(agora: number) {
+export function atualizarPrisoes(agora: number) {
   for (const c of [...caixoes]) {
     if (!c.continua() || !c.bispo.parent) {
       encerrar(c)

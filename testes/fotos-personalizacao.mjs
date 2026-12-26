@@ -28,7 +28,7 @@ execFileSync(process.execPath, [path.join(pastaDoServidor, 'node_modules', 'wran
 const CORPO_1 = [['cabeca', 'Elmo'], ['ombros', 'Placas'], ['maos', 'Manoplas'], ['peito', 'Brasão'], ['calca', 'Grevas'], ['botas', 'De ferro']]
 const CORPO_2 = [['cabeca', 'Padrão'], ['ombros', 'Espinhos'], ['maos', 'Garras'], ['peito', 'Padrão'], ['calca', 'Padrão'], ['botas', 'Padrão']]
 // os da cabeça de 6/12, um por foto: o chapéu da peça tem de sair pela boca do chapéu de palha e por cima dos outros dois
-const CABECAS = ['Chapéu de Palha', 'Máscara da Serpente', 'Capacete da Lua'].map((nome) => [['cabeca', nome]])
+const CABECAS = ['Chapéu de Lavrador', 'Máscara da Serpente', 'Capacete da Lua'].map((nome) => [['cabeca', nome]])
 const PECAS = [
   ['Peão', [[...CORPO_1, ['arma', 'Espada']], [...CORPO_2, ['arma', 'Katana'], ['golpe', 'Retalhamento']], ...CABECAS]],
   ['Torre', [[...CORPO_1, ['arma', 'Machado']], [...CORPO_2, ['arma', 'Maça']], ...CABECAS]],

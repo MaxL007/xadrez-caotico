@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import desenhoDaDempsey from './desenhos/dempsey.json'
+import desenhoDoOito from './desenhos/dempsey.json'
 import desenhoDoEspiral from './desenhos/espiral.json'
 import desenhoDoCaixao from './desenhos/caixao.json'
 import desenhoDoTrovao from './desenhos/trovao.json'
@@ -11,8 +11,8 @@ import desenhoDoAs from './desenhos/as.json'
 import desenhoDaPalma from './desenhos/palma.json'
 
 // O símbolo de cada habilidade especial, pro expositor da Personalização e da Loja (no lugar da arma, que não é o que
-// se compra). Todos vêm de desenhos do usuário: o do Puxão Universal (dois elos cercados de anéis e arcos), o do
-// Empurrão Universal (a cúpula de vento com as setas), o do Espiral Absoluto (o redemoinho), o da Dempsey Roll (duas
+// se compra). Todos vêm de desenhos do usuário: o do Puxão Divino (dois elos cercados de anéis e arcos), o do
+// Expansão Divina (a cúpula de vento com as setas), o do Espiral Absoluto (o redemoinho), o do Oito Encadeado (duas
 // luvas com o ∞) e os outros, mais embaixo, saem dos traços da imagem dele. O do retalhamento: um átomo de três órbitas cruzadas com dois cortes em
 // crescente por cima, como garras. Cada órbita é uma faixa achatada, inclinada: de frente ela aparece grossa nas pontas e
 // fina no meio, como o traço de pincel do desenho.
@@ -101,21 +101,21 @@ interface Quadro {
 }
 const doDesenho = (quadro: Quadro) => ([x, y]: [number, number]) => new THREE.Vector2((x - quadro.centro.x) * quadro.escala, -(y - quadro.centro.y) * quadro.escala)
 
-// --- o Puxão Universal, do desenho do usuário (a quarta versão, de 12/12): no meio, dois elos abertos de frente um pro
+// --- o Puxão Divino, do desenho do usuário (a quarta versão, de 12/12): no meio, dois elos abertos de frente um pro
 // outro, com o estouro de riscos entre eles e o eixo vertical com as estrelas de quatro pontas; em cima e embaixo, os
 // anéis em elipse girando, e dos lados, os arcos. Cada parte preta sai da imagem como ela é: o contorno, seguido pixel a
 // pixel e simplificado, e os vãos de dentro. Os pontos (1254 px de lado) ficam em desenhos/puxao.json, com o bisel fino
-// da Dempsey (os riscos são finos).
+// do Oito Encadeado (os riscos são finos).
 const QUADRO_DO_PUXAO: Quadro = { centro: new THREE.Vector2(desenhoDoPuxao.centro[0], desenhoDoPuxao.centro[1]), escala: 1 / 820 }
 const puxao = () => tracado(desenhoDoPuxao, QUADRO_DO_PUXAO)
 
-// --- a Dempsey Roll, do desenho do usuário (a terceira versão, de 12/12): duas luvas de boxe se encontrando no meio,
+// --- o Oito Encadeado, do desenho do usuário (a terceira versão, de 12/12): duas luvas de boxe se encontrando no meio,
 // cada uma com o ∞ do oito da roda no dorso, as faíscas do choque entre elas e os anéis de vento em volta. É desenho
 // de contorno (linhas pretas com o miolo branco), então cada parte preta sai da imagem como ela é: o contorno, seguido
 // pixel a pixel e simplificado, e os buracos brancos de dentro (o miolo da luva, os laços do ∞, os vãos do punho). Os
 // pontos (a imagem tem 1536 por 1024 px) ficam em desenhos/dempsey.json.
-const QUADRO_DA_LUVA: Quadro = { centro: new THREE.Vector2(desenhoDaDempsey.centro[0], desenhoDaDempsey.centro[1]), escala: 1 / 900 }
-const dempsey = () => tracado(desenhoDaDempsey, QUADRO_DA_LUVA)
+const QUADRO_DA_LUVA: Quadro = { centro: new THREE.Vector2(desenhoDoOito.centro[0], desenhoDoOito.centro[1]), escala: 1 / 900 }
+const dempsey = () => tracado(desenhoDoOito, QUADRO_DA_LUVA)
 
 /** As linhas do desenho são finas: o bisel de sempre engrossaria cada uma e fecharia os vãos estreitos do punho. */
 function extrudarFino(forma: THREE.Shape | THREE.Shape[]): THREE.BufferGeometry {
@@ -124,18 +124,18 @@ function extrudarFino(forma: THREE.Shape | THREE.Shape[]): THREE.BufferGeometry 
   return geo
 }
 
-// --- o Empurrão Universal, do desenho do usuário (a segunda versão, de 12/12): a bolha de vento, uma meia cúpula no chão
+// --- a Expansão Divina, do desenho do usuário (a segunda versão, de 12/12): a bolha de vento, uma meia cúpula no chão
 // com o núcleo de luz e os raios, e as cinco setas empurrando pra fora, com os riscos de velocidade, as nuvens e as
 // estrelas de quatro pontas nos lados e a linha do chão. Cada parte preta sai da imagem como ela é: o contorno, seguido
 // pixel a pixel e simplificado, e os vãos de dentro. Os pontos (a imagem tem 1536 por 1024 px) ficam em
-// desenhos/empurrao.json, com o bisel fino da Dempsey.
+// desenhos/empurrao.json, com o bisel fino do Oito Encadeado.
 const QUADRO_DO_EMPURRAO: Quadro = { centro: new THREE.Vector2(desenhoDoEmpurrao.centro[0], desenhoDoEmpurrao.centro[1]), escala: 1 / 900 }
 const empurrao = () => tracado(desenhoDoEmpurrao, QUADRO_DO_EMPURRAO)
 
 // --- o Espiral Absoluto, do desenho do usuário (25/11): o redemoinho de nove braços pretos, cada um afinando em ponta,
 // girando em volta do miolo enrolado. São formas cheias, sem buracos: cada braço sai da imagem como ela é, o contorno
 // seguido pixel a pixel e simplificado. Os pontos (a imagem tem 1254 px de lado) ficam em desenhos/espiral.json. As
-// pontas são finas, então vai o bisel fino da Dempsey.
+// pontas são finas, então vai o bisel fino do Oito Encadeado.
 
 const QUADRO_DO_REDEMOINHO: Quadro = { centro: new THREE.Vector2(desenhoDoEspiral.centro[0], desenhoDoEspiral.centro[1]), escala: 1 / 740 }
 
@@ -150,16 +150,16 @@ function espiral(): THREE.Group {
   return emblema
 }
 
-// --- o Caixão de Areia, do desenho do usuário (29/11): o cristal grande em pé, quebrado em facetas, com os cristais
+// --- a Prisão de Areia, do desenho do usuário (29/11): o cristal grande em pé, quebrado em facetas, com os cristais
 // menores e os grãos de areia voando em volta. Cada parte preta sai da imagem como ela é: o contorno, seguido pixel a
 // pixel e simplificado, e os vãos brancos de dentro (as facetas). Os pontos (1254 px de lado) ficam em
-// desenhos/caixao.json, com o bisel fino da Dempsey (as linhas entre as facetas são finas).
+// desenhos/caixao.json, com o bisel fino do Oito Encadeado (as linhas entre as facetas são finas).
 const QUADRO_DO_CAIXAO: Quadro = { centro: new THREE.Vector2(desenhoDoCaixao.centro[0], desenhoDoCaixao.centro[1]), escala: 1 / 790 }
 
 type DesenhoTracado = { formas: unknown[] }
 
 /** O emblema de um desenho traçado (scripts/ferramentas/tracar-desenho.mjs): cada parte preta com os vãos de dentro, no
- * bisel fino da Dempsey. Todas as partes numa malha só (o Puxão tem 93): um desenho por símbolo na Loja. */
+ * bisel fino do Oito Encadeado. Todas as partes numa malha só (o Puxão tem 93): um desenho por símbolo na Loja. */
 function tracado(desenho: DesenhoTracado, quadro: Quadro): THREE.Group {
   const emblema = new THREE.Group()
   const ponto = doDesenho(quadro)
@@ -179,20 +179,20 @@ const caixao = () => tracado(desenhoDoCaixao, QUADRO_DO_CAIXAO)
 // --- o Trovão Divino (cavalo), do desenho do usuário (30/11): o relâmpago descendo em zigue-zague, com o vão branco
 // correndo por dentro do tronco (que o divide em faixas) e os galhos finos se abrindo pros lados, de ponta fina. Cada
 // parte preta sai da imagem como ela é: o contorno, seguido pixel a pixel e simplificado, e os vãos de dentro. Os pontos
-// (1254 px de lado) ficam em desenhos/trovao.json, com o bisel fino da Dempsey (os galhos são finos).
+// (1254 px de lado) ficam em desenhos/trovao.json, com o bisel fino do Oito Encadeado (os galhos são finos).
 const QUADRO_DO_TROVAO: Quadro = { centro: new THREE.Vector2(desenhoDoTrovao.centro[0], desenhoDoTrovao.centro[1]), escala: 1 / 820 }
 const trovao = () => tracado(desenhoDoTrovao, QUADRO_DO_TROVAO)
 
 // --- a Presença do Rei (rei), do desenho do usuário (1/12): a coroa de cinco pontas com a cruz no meio e o losango na
 // faixa, pousada sobre os anéis da gravidade, com os riscos caindo acima e abaixo. Cada parte preta sai da imagem como
 // ela é: o contorno, seguido pixel a pixel e simplificado, e os vãos de dentro. Os pontos (1254 px de lado) ficam em
-// desenhos/presenca.json, com o bisel fino da Dempsey (os anéis e os riscos são finos).
+// desenhos/presenca.json, com o bisel fino do Oito Encadeado (os anéis e os riscos são finos).
 const QUADRO_DA_PRESENCA: Quadro = { centro: new THREE.Vector2(desenhoDaPresenca.centro[0], desenhoDaPresenca.centro[1]), escala: 1 / 820 }
 const presenca = () => tracado(desenhoDaPresenca, QUADRO_DA_PRESENCA)
 
 // --- o Coliseu (torre), do desenho do usuário (9/12): as duas colunas antigas, caneladas e rachadas, com as correntes
 // cruzadas em X (do alto de uma ao pé da outra), as estrelas de quatro pontas e os arcos em volta. Os pontos (1254 px de
-// lado) ficam em desenhos/coliseu.json, com o bisel fino da Dempsey (os elos e as caneluras são finos).
+// lado) ficam em desenhos/coliseu.json, com o bisel fino do Oito Encadeado (os elos e as caneluras são finos).
 const QUADRO_DO_COLISEU: Quadro = { centro: new THREE.Vector2(desenhoDoColiseu.centro[0], desenhoDoColiseu.centro[1]), escala: 1 / 820 }
 const coliseu = () => tracado(desenhoDoColiseu, QUADRO_DO_COLISEU)
 
@@ -200,17 +200,17 @@ const coliseu = () => tracado(desenhoDoColiseu, QUADRO_DO_COLISEU)
 // redemoinhos de vento atrás, estourando no meio das seis peças do xadrez (o rei, a dama, a torre, o bispo, o cavalo e
 // o peão), que voam pra todo lado com os raios do impacto. Cada parte preta sai da imagem como ela é: o contorno,
 // seguido pixel a pixel e simplificado, e os vãos de dentro (os gomos da bola, os detalhes das peças). Os pontos (a
-// imagem tem 1536 × 1024 px; o desenho, 833 × 471, mais largo que alto) ficam em desenhos/as.json, com o bisel fino da
-// Dempsey (os riscos são finos).
+// imagem tem 1536 × 1024 px; o desenho, 833 × 471, mais largo que alto) ficam em desenhos/as.json, com o bisel fino do
+// Oito Encadeado (os riscos são finos).
 const QUADRO_DO_AS: Quadro = { centro: new THREE.Vector2(desenhoDoAs.centro[0], desenhoDoAs.centro[1]), escala: 1 / 600 }
 const asDoVolei = () => tracado(desenhoDoAs, QUADRO_DO_AS)
 
-// --- a Palma Budista, do desenho do usuário (26/12, no lugar do nosso): a palma aberta de lado, o polegar pra cima e os
+// --- a Palma Celestial, do desenho do usuário (26/12, no lugar do nosso): a palma aberta de lado, o polegar pra cima e os
 // quatro dedos esticados pra frente, saindo da manga de pano, dentro do círculo de riscos de vento. Cada parte preta sai
 // da imagem como ela é: o contorno, seguido pixel a pixel e simplificado, e os vãos de dentro (a palma, os dedos, as
 // dobras da manga). A imagem tem a sombra da palma em cinza (de 96 a 144), que com o limiar de sempre virava mancha
 // preta: foi traçada com o limiar 72, só as linhas. Os pontos (o desenho tem 691 × 610 px) ficam em desenhos/palma.json,
-// com o bisel fino da Dempsey (as linhas da palma são finas). Na Loja, a mão fica em pé (pedido do usuário, 26/12: deitada
+// com o bisel fino do Oito Encadeado (as linhas da palma são finas). Na Loja, a mão fica em pé (pedido do usuário, 26/12: deitada
 // não): o desenho gira um quarto de volta, os dedos pra cima, o polegar pro lado e a manga embaixo; o círculo de vento
 // gira junto.
 const QUADRO_DA_PALMA: Quadro = { centro: new THREE.Vector2(desenhoDaPalma.centro[0], desenhoDaPalma.centro[1]), escala: 1 / 470 }

@@ -226,7 +226,7 @@ try {
       ['as:desce', 300, 'as-volta.png'],
     ],
   })
-  // a Palma Budista (25/12): a saudação, as outras afundando e as nuvens, o salto, a palma formada no céu, a descida, o
+  // a Palma Celestial (25/12): a saudação, as outras afundando e as nuvens, o salto, a palma formada no céu, a descida, o
   // golpe, a marca da mão com a peça achatada e a marca fechando
   await fotografar('palma', {
     pgn: '1. e4 d5',
@@ -276,7 +276,7 @@ try {
     vestir: {},
     momentos: [['salto:n', 450, 'cavalo-no-ar.png'], ['golpe:n', 0, 'cavalo-patas-no-peito.png'], ['golpe:n', 220, 'cavalo-vitima-voando.png'], ['queda:p', 120, 'cavalo-vitima-no-chao.png']],
   })
-  // o Empurrão Universal: as palmas recolhidas com o brilho, a bolha crescendo (o ar sugado, a vítima contra o vento),
+  // a Expansão Divina: as palmas recolhidas com o brilho, a bolha crescendo (o ar sugado, a vítima contra o vento),
   // as palmas saindo, o estouro no peito e a peça voando pra fora do tabuleiro
   const EMPURRAO = { pgn: '1. e4 e5 2. Qh5 Nc6', de: 'h5', para: 'f7', vestir: { q: { golpe: 'empurrao' } } }
   await fotografar('empurrao', {
@@ -309,8 +309,8 @@ try {
     vestir: { q: { cabeca: 'elmo', ombros: 'espinhos', maos: 'garras', arma: 'lua' } },
     momentos: [['equipamento:surge', 350, 'promocao-rainha-surgem.png'], ['encaixe', 0, 'promocao-rainha-encaixe.png'], ['encaixe', 900, 'promocao-rainha-vestida.png']],
   })
-  // a Dempsey Roll (peão com os punhos): a guarda com o brilho, os ganchos, o oito, a parada, a carga e o golpe final
-  // a Dempsey Roll com o enquadramento automático: a guarda, o aquecimento no ∞ (a vítima com medo), o começo dos
+  // o Oito Encadeado (peão com os punhos): a guarda com o brilho, os ganchos, o oito, a parada, a carga e o golpe final
+  // o Oito Encadeado com o enquadramento automático: a guarda, o aquecimento no ∞ (a vítima com medo), o começo dos
   // ganchos, a vítima tonta, o golpe final e ela voando
   const DEMPSEY = ['anime:brilho', 30, 'dempsey-guarda.png']
   await fotografar('dempsey', {
@@ -352,7 +352,7 @@ try {
   await fotografar('enquadra-puxao', { pgn: '1. e4 e5 2. Qh5 Nc6', de: 'h5', para: 'f7', camera: null, vestir: { q: { golpe: 'puxao' } }, momentos: [['puxao:arrasta', 120, 'enquadra-puxao-resiste.png'], ['puxao:gira', 200, 'enquadra-puxao-helice.png'], ['puxao:esmaga', 300, 'enquadra-puxao-cratera.png']] })
   await fotografar('enquadra-retalho', { ...PEAO, camera: null, vestir: { p: { arma: 'katana', golpe: 'retalhamento' } }, momentos: [['retalho:corte', 60, 'enquadra-retalho-corte.png'], ['retalho:pedacos', 200, 'enquadra-retalho-pedacos.png']] })
   await fotografar('enquadra-torre', { ...TORRE, camera: null, golpe: 'socos', vestir: {}, momentos: [['soco', 0, 'enquadra-torre-soco.png'], ['soco', 300, 'enquadra-torre-voando.png']] })
-  // o Caixão de Areia: a mão erguida, a areia juntando em espiral, o cristal formado no alto, o aperto e a areia caindo
+  // a Prisão de Areia: a mão erguida, a areia juntando em espiral, o cristal formado no alto, o aperto e a areia caindo
   await fotografar('caixao', {
     ...BISPO,
     camera: null,

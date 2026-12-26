@@ -6,7 +6,7 @@ import { acaso, criarLeque, emDois, linhasDeVelocidade, QUADRO_EM_DOIS, type Leq
 import { spriteDeBrilho } from './poderes'
 import { pedirMao, seguraArma } from '../pecas/dedos'
 
-// O Puxão Universal, habilidade especial da rainha (desenho e descrição do usuário): ela estende a mão aberta e a peça a
+// O Puxão Divino, habilidade especial da rainha (desenho e descrição do usuário): ela estende a mão aberta e a peça a
 // ser capturada vem até a mão como puxada por uma gravidade forte, e a rainha a esmaga no chão. A execução segue a
 // mecânica de movimento do anime (pedido do usuário): o corpo inteiro das duas peças, de pose em pose, com as poses
 // paradas tremendo "em dois", os movimentos rápidos entre elas e um golpe fora do comum no meio.
@@ -258,7 +258,7 @@ const sobe = (t: number, de: number, ate: number) => suave(Math.min(1, Math.max(
 const fracao = (t: number, de: number, ate: number) => Math.min(1, Math.max(0, (t - de) / (ate - de)))
 
 /** Começa o puxão, com a rainha já virada pra vítima. `continua` falso (outro lance entrou no meio) larga tudo. */
-export function puxaoUniversal(rainha: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDoPuxao) {
+export function puxaoDivino(rainha: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDoPuxao) {
   rainha.updateWorldMatrix(true, true)
   vitima.updateWorldMatrix(true, true)
   // a cabeça da vítima (no modelo RPG, o osso; na peça simples, perto do alto dela)

@@ -8,7 +8,7 @@ import { acaso, emDois, linhasDeVelocidade, QUADRO_EM_DOIS } from './efeitosDeAn
 import { pedirMao } from '../pecas/dedos'
 
 // O Espiral Absoluto, habilidade do peão (a ideia, a descrição e um vídeo de referência são do usuário, 25/11). Vale com
-// ou sem arma: luta com o corpo, como a Dempsey Roll. Segue a mecânica do vídeo (o chute que joga pro alto, a pegada
+// ou sem arma: luta com o corpo, como o Oito Encadeado. Segue a mecânica do vídeo (o chute que joga pro alto, a pegada
 // por trás no ar, os dois de cabeça pra baixo caindo como uma broca), com mudanças pedidas pelo usuário pra não ficar
 // igual: fitas de luz na cor da facção no lugar das faixas, o rastro de luz do peão subindo, a broca descendo reta
 // em cima da casa (28/11; antes descia num caminho em espiral), a vítima que fica fincada e tomba de costas na cratera, e o mortal pra trás antes da queda.
@@ -22,7 +22,7 @@ import { pedirMao } from '../pecas/dedos'
 //     outra no ar. A vítima bate de cabeça no chão, fica fincada um instante, tomba de costas e o chão cede (a cratera,
 //     como no Puxão).
 //
-// Os ossos das duas peças vão por cima do clipe, como na Dempsey Roll: desfeitos antes dos clipes e refeitos depois. Os
+// Os ossos das duas peças vão por cima do clipe, como no Oito Encadeado: desfeitos antes dos clipes e refeitos depois. Os
 // instantes andam no relógio do jogo: no congelamento do impacto, tudo fica parado.
 
 /** Os instantes, em ms desde o começo. */

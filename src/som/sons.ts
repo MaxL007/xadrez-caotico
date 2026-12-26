@@ -945,7 +945,7 @@ export const SONS: Record<string, (s: Saida) => number> = {
   },
   // as vozes das peças: o grunhido de quem golpeia e o gemido de quem apanha
   ...sonsDasVozes(),
-  // Puxão Universal (habilidade da rainha). A base é o áudio que o usuário mandou (22/11, "Puxão Universal"): um zumbido
+  // Puxão Divino (habilidade da rainha). A base é o áudio que o usuário mandou (22/11): um zumbido
   // grave e contínuo, numa nota só (46,6 Hz), com a boca de um "ô" (quase nada acima de 900 Hz), que entra instável e
   // firma em 0,45 s e depois cresce devagar, sem parar. O arquivo não entra no jogo (todo som aqui é sintetizado): o
   // zumbido é a mesma nota, com o timbre medido harmônico a harmônico (HARMONICOS_DO_PUXAO) e o mesmo crescendo.
@@ -953,7 +953,7 @@ export const SONS: Record<string, (s: Saida) => number> = {
   // sugado, o tranco da pegada, o vento da hélice e a pancada).
   'puxao:chama': (s) => {
     const t = s.t
-    // a pancada (PANCADA_ATE em puxaoUniversal.ts): o zumbido cresce até ela e apaga com ela
+    // a pancada (PANCADA_ATE em puxaoDivino.ts): o zumbido cresce até ela e apaga com ela
     const PANCADA = 1.85
     const osc = s.ctx.createOscillator()
     osc.setPeriodicWave(ondaDoPuxao(s.ctx))
@@ -1007,7 +1007,7 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sopro(s, { inicio: 0.03, dur: 0.03, vol: 0.12, freq: 2600, q: 3 })
     return 0.3
   },
-  // a Dempsey Roll: o vento do corpo a cada meia volta do oito, o gancho (seco, mais agudo a cada um) e o gancho final
+  // o Oito Encadeado: o vento do corpo a cada meia volta do oito, o gancho (seco, mais agudo a cada um) e o gancho final
   'dempsey:balanco': (s) => {
     sopro(s, { ataque: 0.03, dur: 0.11, vol: 0.12, freq: 420, ate: 1100, q: 1.8 })
     return 0.2
@@ -1064,7 +1064,7 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sopro(s, { dur: 0.12, vol: 0.1, freq: 600, q: 1.2 })
     return 0.25
   },
-  // o Caixão de Areia (bispo): a areia correndo pelo chão e se juntando (um chiado que cresce), o cristal subindo (um
+  // a Prisão de Areia (bispo): a areia correndo pelo chão e se juntando (um chiado que cresce), o cristal subindo (um
   // ronco grave), a mão fechando (o tranco), o esmagamento (a areia compactando de uma vez, rangendo) e a areia caindo
   'caixao:junta': (s) => {
     sopro(s, { ataque: 0.5, dur: 1.4, vol: 0.2, freq: 3200, ate: 5200, q: 0.8, sustenta: 0.7 })
@@ -1184,7 +1184,7 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sopro(s, { inicio: 1.3, ataque: 0.05, dur: 0.6, vol: 0.2, freq: 2200, ate: 380, q: 1.5 })
     return 2.2
   },
-  // o Empurrão Universal: o ar sendo sugado pra bolha entre as palmas, girando e subindo por quase um segundo, com um
+  // a Expansão Divina: o ar sendo sugado pra bolha entre as palmas, girando e subindo por quase um segundo, com um
   // grave que cresce por baixo
   'empurrao:carrega': (s) => {
     sopro(s, { ataque: 0.7, dur: 0.22, vol: 0.2, freq: 260, ate: 1500, q: 1.6, sustenta: 0.8 })
@@ -1305,7 +1305,7 @@ export const SONS: Record<string, (s: Saida) => number> = {
     tom(s, { freq: 52, ate: 36, ataque: 0.2, dur: 0.9, vol: 0.07 })
     return 1.1
   },
-  // a Palma Budista: a saudação (o sino do templo e o zumbido grave), as peças afundando, as nuvens se juntando (o vento
+  // a Palma Celestial: a saudação (o sino do templo e o zumbido grave), as peças afundando, as nuvens se juntando (o vento
   // crescendo), o salto, o céu se abrindo (o coro de luz), a palma se formando (o brilho subindo), a descida (o ar
   // rasgando), o esmagamento (o baque mais grave, com o sino), a palma se desfazendo em luz e a marca fechando
   'palma:saudacao': (s) => {

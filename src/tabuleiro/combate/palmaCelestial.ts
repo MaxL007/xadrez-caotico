@@ -9,8 +9,8 @@ import { agoraDoJogo } from '../sensacao/relogioDoJogo'
 import { desenharRachaduras } from './efeitosDasArmas'
 import { acaso, QUADRO_EM_DOIS } from './efeitosDeAnime'
 
-// A Palma Budista, habilidade de qualquer peça (pedido do usuário, 25/12: a técnica da palma de um filme de kung fu como
-// referência, num desenho nosso; uma habilidade de campo, que usa boa parte do tabuleiro). De longe: o lance só vira a
+// A Palma Celestial, habilidade de qualquer peça (pedido do usuário, 25/12: a palma gigante que desce do céu, num
+// desenho nosso; uma habilidade de campo, que usa boa parte do tabuleiro). De longe: o lance só vira a
 // peça pra vítima, e o resto é daqui.
 //
 //  1. A saudação de uma palma: a mão em pé na frente do peito, e ela acende (o "tiin"). As outras peças afundam nas
@@ -790,7 +790,7 @@ interface Palma {
 
 const palmas = new Set<Palma>()
 
-export function palmaBudista(atacante: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDaPalma) {
+export function palmaCelestial(atacante: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDaPalma) {
   voltarAoDescanso(vitima)
   novaSequenciaRPG(vitima)
   novaSequenciaRPG(atacante)

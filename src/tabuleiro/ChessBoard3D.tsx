@@ -19,17 +19,17 @@ import { type MostradorDoRelogio, RelogioDaPartida } from './RelogioDaPartida'
 import { RelogioDeXadrez, type Ritmo } from '../jogo/relogio'
 import { PainelDeLances } from './PainelDeLances'
 import { atualizarLutas, desfazerPosesDasLutas } from './combate/lutaSemArma'
-import { atualizarPuxoes, desfazerPosesDosPuxoes } from './combate/puxaoUniversal'
+import { atualizarPuxoes, desfazerPosesDosPuxoes } from './combate/puxaoDivino'
 import { atualizarNocautes, desfazerPosesDosNocautes } from './combate/nocaute'
-import { atualizarDempseys, desfazerPosesDasDempseys } from './combate/dempseyRoll'
+import { atualizarOitos, desfazerPosesDosOitos } from './combate/oitoEncadeado'
 import { atualizarEspirais, desfazerPosesDosEspirais } from './combate/espiralAbsoluto'
-import { atualizarCaixoes, desfazerPosesDosCaixoes } from './combate/caixaoDeAreia'
+import { atualizarPrisoes, desfazerPosesDasPrisoes } from './combate/prisaoDeAreia'
 import { atualizarTrovoes, desfazerPosesDosTrovoes } from './combate/trovaoDivino'
-import { atualizarPalmas, desfazerPosesDasPalmas } from './combate/palmaBudista'
+import { atualizarPalmas, desfazerPosesDasPalmas } from './combate/palmaCelestial'
 import { atualizarPresencas, desfazerPosesDasPresencas } from './combate/presencaDoRei'
 import { atualizarColiseus, desfazerPosesDosColiseus } from './combate/coliseu'
 import { atualizarAses, desfazerPosesDosAses } from './combate/asDoVolei'
-import { atualizarEmpurroes, desfazerPosesDosEmpurroes } from './combate/empurraoUniversal'
+import { atualizarExpansoes, desfazerPosesDasExpansoes } from './combate/expansaoDivina'
 import { atualizarLancas, desfazerPosesDasLancas } from './combate/lancaDoCavalo'
 import { atualizarIaidos, desfazerPosesDosIaidos } from './combate/iaido'
 import { atualizarCeifadoras, desfazerPosesDasCeifadoras } from './combate/ceifadora'
@@ -1987,12 +1987,12 @@ export function ChessBoard3D() {
       desfazerPosesDosAses()
       desfazerPosesDasPresencas()
       desfazerPosesDosTrovoes()
-      desfazerPosesDosCaixoes()
+      desfazerPosesDasPrisoes()
       desfazerPosesDosEspirais()
-      desfazerPosesDosEmpurroes()
+      desfazerPosesDasExpansoes()
       desfazerPosesDasLancas()
       desfazerPosesDosPuxoes()
-      desfazerPosesDasDempseys()
+      desfazerPosesDosOitos()
       desfazerPosesDasLutas()
       for (const peca of piecesGroup.children) {
         // a peça derrotada não respira nem gesticula: só a pose da habilidade (ou do voo) mexe nela (imobilizar)
@@ -2002,12 +2002,12 @@ export function ChessBoard3D() {
       }
       atualizarMarretadas(agoraDoCorpo)
       atualizarLutas(agoraDoCorpo)
-      atualizarDempseys(agoraDoCorpo)
+      atualizarOitos(agoraDoCorpo)
       atualizarPuxoes(agoraDoCorpo)
       atualizarLancas(agoraDoCorpo)
-      atualizarEmpurroes(agoraDoCorpo)
+      atualizarExpansoes(agoraDoCorpo)
       atualizarEspirais(agoraDoCorpo)
-      atualizarCaixoes(agoraDoCorpo)
+      atualizarPrisoes(agoraDoCorpo)
       atualizarTrovoes(agoraDoCorpo)
       atualizarPresencas(agoraDoCorpo)
       // a câmera diz que parte da muralha do Coliseu esmaece (a que fica na frente da luta)

@@ -1,6 +1,6 @@
 // A mola amortecida, andando o tempo de um quadro. A conta de um passo só por quadro (a velocidade e depois a posição)
 // fica instável com o quadro longo: a mola do tronco (inercia.ts) passa a virar pra frente e pra trás a cada quadro,
-// cada vez mais, abaixo de uns 7 quadros por segundo, e a da cabeça na Dempsey Roll abaixo de uns 11. Foi o que
+// cada vez mais, abaixo de uns 7 quadros por segundo, e a da cabeça no Oito Encadeado abaixo de uns 11. Foi o que
 // aconteceu no celular fraco com a qualidade alta (bug visto pelo usuário, 9/12: depois de andar, a peça ficava se
 // inclinando pra frente e pra trás do tronco pra cima). Aqui o quadro é dividido em passos curtos, e a mola anda igual
 // em qualquer aparelho.

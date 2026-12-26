@@ -28,7 +28,7 @@ export function forcarGolpeSemArma(golpe: GolpeSemArma | null) {
 export const sortearGolpeSemArma = (): GolpeSemArma => golpeForcado ?? (Math.random() < 0.5 ? 'socos' : 'chute')
 
 /** Até onde o golpe chega, do centro de quem bate (no tamanho do modelo): o braço é curto, a perna vai mais longe. A
- * Dempsey Roll para no alcance dos socos. */
+ * Oito Encadeado para no alcance dos socos. */
 const ALCANCE: Record<GolpeSemArma, number> = { socos: 0.27, chute: 0.4 }
 /** O quanto o pulo cobre, se der (no tamanho do modelo); o resto é corrida. */
 const PULO: Record<GolpeSemArma, number> = { socos: 0.42, chute: 0.5 }

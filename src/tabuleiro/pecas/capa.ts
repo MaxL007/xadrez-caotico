@@ -43,7 +43,7 @@ export interface ModeloDaCapa {
   forro?: PapelDaCapa
   /** A barra em ponta: o meio desce até o fim, e os lados ficam o tanto dado mais curtos (em v). */
   ponta?: number
-  /** A barra em dentes iguais (a capa do Coringa): as colunas pares descem até o fim, e as ímpares ficam o tanto dado mais
+  /** A barra em dentes iguais (a capa do Jester): as colunas pares descem até o fim, e as ímpares ficam o tanto dado mais
    * curtas (em v). */
   dentes?: number
   /** Os guizos na ponta de cada dente, presos ao pano: balançam com ele. */
@@ -82,7 +82,7 @@ const CAPAS: Record<string, ModeloDaCapa> = {
   // o manto de penas da Valquíria (25/12): largo e comprido, coberto de penas de prata com a haste dourada, a barra em
   // franja de penas, os broches e o cordão dourados
   valquiria: { largura: [0.1, 0.146], barra: 0.075, abre: 0.026, pregas: 0.0035, broches: 'coroa', cordao: 'coroa', penas: { papel: 'armadura', haste: 'coroa' } },
-  // o manto do Coringa (26/12): até a canela, coberto de losangos pretos com o friso dourado, o forro preto, a barra em
+  // o manto do Jester (26/12): até a canela, coberto de losangos pretos com o friso dourado, o forro preto, a barra em
   // dentes com um guizo em cada ponta, os broches e o cordão dourados
   coringa: { largura: [0.094, 0.13], barra: 0.11, abre: 0.022, forro: 'vidro', dentes: 0.075, guizos: 'coroa', pregas: 0.003, broches: 'coroa', cordao: 'coroa', emblema: { papel: 'vidro', v: 0.5, tamanho: 0.07, forma: 'losangos' } },
 }

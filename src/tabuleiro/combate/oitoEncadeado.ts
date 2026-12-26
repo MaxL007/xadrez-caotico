@@ -9,8 +9,8 @@ import { pedirMao } from '../pecas/dedos'
 import { andarMola } from '../sensacao/mola'
 import { fecharPunhos } from '../pecas/punhos'
 
-// A Dempsey Roll, habilidade do peão (símbolo do usuário: a luva de boxe). O golpe do boxe de Jack Dempsey, que é o golpe
-// final do Ippo em Hajime no Ippo: agachado na guarda alta (os punhos no rosto), o tronco descreve um oito deitado (∞)
+// O Oito Encadeado, habilidade do peão (símbolo do usuário: a luva de boxe). Um golpe de boxe, em desenho nosso:
+// agachado na guarda alta (os punhos no rosto), o tronco descreve um oito deitado (∞)
 // avançando sobre a vítima, e a cada lado do balanço sai um gancho, esquerdo e direito alternados, cada vez mais rápido.
 //
 //  1. A guarda: agacha, os punhos no rosto, os olhos brilham.
@@ -18,8 +18,7 @@ import { fecharPunhos } from '../pecas/punhos'
 //     rastro de luz desenhando o ∞. A vítima levanta a guarda com medo, treme, recua e acompanha o balanço com a cabeça.
 //  3. Os ganchos, mais lentos que no começo (pedido do usuário), acelerando: cada um joga a cabeça da vítima pro lado,
 //     a guarda dela cai, ela cambaleia e os joelhos vão cedendo.
-//  4. A parada brusca no meio do oito (a do Ippo depois da luta com o Sawamura), com a vítima tonta, e a roda volta mais
-//     rápida.
+//  4. A parada brusca no meio do oito, com a vítima tonta, e a roda volta mais rápida.
 //  5. A carga parada e o gancho final de direita com o peso todo: a vítima sai voando (nocaute.ts).
 //
 // Os ossos das duas peças vão por cima do clipe, como na luta sem arma: desfeitos antes dos clipes e refeitos depois.
@@ -67,7 +66,7 @@ const GANCHO_ANTES = 0.3
 const GANCHO_DEPOIS = 0.8
 const GANCHO_ACERTA = 0.6
 
-interface AvisosDaDempsey {
+interface AvisosDoOito {
   /** Agachou na guarda: o brilho nos olhos (o "tiin"). */
   aoEntrar: (olhos: THREE.Vector3) => void
   /** Cada meia volta do oito (o vento do corpo passando): `peito` de quem bate, `lado` pra onde o corpo vai (1 ou -1) e
@@ -93,7 +92,7 @@ interface PeNoChao {
   desvio: THREE.Vector3
 }
 
-interface Dempsey {
+interface OitoEmCurso {
   peca: THREE.Object3D
   vitima: THREE.Object3D
   inicio: number
@@ -126,10 +125,10 @@ interface Dempsey {
   /** Os ganchos que acertaram a cabeça: quando e com que força. Cada um soma a reação dele (`reacaoAoSoco`). */
   socosNaCabeca: { quando: number; forca: number }[]
   continua: () => boolean
-  avisos: AvisosDaDempsey
+  avisos: AvisosDoOito
 }
 
-const dempseys = new Set<Dempsey>()
+const oitos = new Set<OitoEmCurso>()
 
 const suave = (t: number) => t * t * (3 - 2 * t)
 
@@ -191,8 +190,8 @@ function pesNoChao(peca: THREE.Object3D, desvios: Record<'Left' | 'Right', THREE
   })
 }
 
-/** Começa a Dempsey Roll, com quem bate já virado pra vítima e perto dela. */
-export function dempseyRoll(peca: THREE.Object3D, vitima: THREE.Object3D, continua: () => boolean, avisos: AvisosDaDempsey) {
+/** Começa o Oito Encadeado, com quem bate já virado pra vítima e perto dela. */
+export function oitoEncadeado(peca: THREE.Object3D, vitima: THREE.Object3D, continua: () => boolean, avisos: AvisosDoOito) {
   peca.updateWorldMatrix(true, true)
   // a vítima fica de frente pra quem bate (no meio da luta não dá pra ficar de lado)
   voltarAoDescanso(vitima)
@@ -209,7 +208,7 @@ export function dempseyRoll(peca: THREE.Object3D, vitima: THREE.Object3D, contin
   vitima.userData.poseDeHabilidade = true
   // boxe é de punho fechado (pedido do usuário, 9/12)
   fecharPunhos(peca, true)
-  dempseys.add({
+  oitos.add({
     peca,
     vitima,
     inicio: agoraDoJogo(),
@@ -243,7 +242,7 @@ export function dempseyRoll(peca: THREE.Object3D, vitima: THREE.Object3D, contin
 }
 
 /** Uma vez só, no primeiro quadro depois de `quando`. */
-function primeiraVez(d: Dempsey, marco: string, t: number, quando: number): boolean {
+function primeiraVez(d: OitoEmCurso, marco: string, t: number, quando: number): boolean {
   if (t < quando || d.marcos.has(marco)) return false
   d.marcos.add(marco)
   return true
@@ -260,7 +259,7 @@ function girarTronco(peca: THREE.Object3D, eixoNaPeca: THREE.Vector3, angulo: nu
 }
 
 /** A mão no gancho (`h` de 0 a 1): sai pro lado, cruza num arco até o queixo e volta pra guarda. `lado` 1 é a esquerda. */
-function maoNoGancho(d: Dempsey, lado: 1 | -1, h: number, guarda: THREE.Vector3): THREE.Vector3 {
+function maoNoGancho(d: OitoEmCurso, lado: 1 | -1, h: number, guarda: THREE.Vector3): THREE.Vector3 {
   const fora = new THREE.Vector3(lado * 0.24, 0.56, 0.05)
   const alvo = new THREE.Vector3(-lado * 0.03, d.queixo.y, d.queixo.z + 0.05)
   const meio = new THREE.Vector3(lado * 0.17, d.queixo.y + 0.03, d.queixo.z * 0.85)
@@ -281,7 +280,7 @@ function ladoDoOito(t: number): number {
 }
 
 /** A pose de quem bate no instante `t`. */
-function posar(d: Dempsey, t: number) {
+function posar(d: OitoEmCurso, t: number) {
   const { peca } = d
   const peso = sobe(t, 0, ENTRA_ATE) * (1 - sobe(t, FIM - 260, FIM))
   // o oito: de lado (sen φ, positivo pra esquerda) e de cima pra baixo (sen 2φ)
@@ -360,7 +359,7 @@ function posar(d: Dempsey, t: number) {
  * balanço com a cabeça. Nos ganchos: a cabeça vai pro lado numa mola, o corpo gira junto, a guarda cai, ela cambaleia
  * pro lado de cada golpe e os joelhos vão cedendo. Na parada e na carga, tonta, o tronco rodando devagar.
  */
-function posarVitima(d: Dempsey, t: number, dt: number, agora: number) {
+function posarVitima(d: OitoEmCurso, t: number, dt: number, agora: number) {
   const { vitima } = d
   // a mola da cabeça em passos curtos: num passo por quadro, ficava instável abaixo de uns 11 quadros por segundo (mola.ts)
   if (dt > 0) [d.balanco, d.velocidade] = andarMola(d.balanco, d.velocidade, 0, 200, 13, dt)
@@ -462,7 +461,7 @@ function posarVitima(d: Dempsey, t: number, dt: number, agora: number) {
   if (!cavalo) for (const pe of d.pesDaVitima) levarPernaAte(vitima, pe.lado, pe.base.clone().add(andou), Math.min(1, cede * 20 + medo * 0.5))
 }
 
-function avisar(d: Dempsey, t: number) {
+function avisar(d: OitoEmCurso, t: number) {
   const queixoNoMundo = () => d.peca.localToWorld(d.queixo.clone())
   if (primeiraVez(d, 'entra', t, ENTRA_ATE * 0.6)) {
     const cabeca = ossoRPG(d.peca, 'Head')
@@ -510,30 +509,30 @@ function avisar(d: Dempsey, t: number) {
   }
 }
 
-/** A peça no meio de uma Dempsey Roll: nessa hora não começa um gesto. */
-export function estaNaDempsey(peca: THREE.Object3D): boolean {
-  for (const d of dempseys) if (d.peca === peca) return true
+/** A peça no meio de um Oito Encadeado: nessa hora não começa um gesto. */
+export function estaNoOito(peca: THREE.Object3D): boolean {
+  for (const d of oitos) if (d.peca === peca) return true
   return false
 }
 
 /** Antes dos clipes, a cada quadro: tira as poses. */
-export function desfazerPosesDasDempseys() {
-  for (const d of dempseys) {
+export function desfazerPosesDosOitos() {
+  for (const d of oitos) {
     restaurarOssos(d.ossosDaVitima)
     restaurarOssos(d.ossos)
   }
 }
 
 /** Depois dos clipes, a cada quadro (no relógio do jogo). */
-export function atualizarDempseys(agora: number) {
-  for (const d of [...dempseys]) {
+export function atualizarOitos(agora: number) {
+  for (const d of [...oitos]) {
     const t = agora - d.inicio
     if (!d.continua() || !d.peca.parent || t >= FIM) {
       d.peca.position.copy(d.base)
       delete d.peca.userData.poseDeHabilidade
       fecharPunhos(d.peca, false)
       if (!d.vitimaSolta) delete d.vitima.userData.poseDeHabilidade
-      dempseys.delete(d)
+      oitos.delete(d)
       continue
     }
     const dt = Math.max(0, agora - d.ultimoQuadro) / 1000

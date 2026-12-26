@@ -23,7 +23,7 @@ import { botasDoPaladino, calcaDoPaladino, couracaDoPaladino, elmoDoPaladino, ma
 import { botasDoGatuno, calcaDoGatuno, coleteDoGatuno, luvasDoGatuno, ombreirasDoGatuno, toucaDoGatuno } from './armaduraDoGatuno'
 import { botasDaValquiria, bracaisDaValquiria, calcaDaValquiria, couracaDaValquiria, elmoDaValquiria, ombreirasDaValquiria } from './armaduraDaValquiria'
 import { daPeca, juntarGeometrias } from './juntarMalhas'
-import { botasDoCoringa, calcaDoCoringa, capuzDoCoringa, couracaDoCoringa, luvasDoCoringa, ombreirasDoCoringa } from './armaduraDoCoringa'
+import { botasDoJester, calcaDoJester, capuzDoJester, couracaDoJester, luvasDoJester, ombreirasDoJester } from './armaduraDoJester'
 import { botasDoTirano, calcaDoTirano, capaceteDoTirano, manoplasDoTirano, ombreirasDoTirano, peitoralDoTirano, raioDoTronco, type PedacoDaArmadura } from './armaduraDoTirano'
 
 // Armaduras e armas da personalização. Todas as peças têm o mesmo corpo e o mesmo esqueleto do Mixamo, em
@@ -326,7 +326,7 @@ const CAIDA_DA_PALHA = 0.58
 /** O chapéu de palha (pedido do usuário, 6/12): o cone largo e baixo de palha trançada, com a borda escura. A trama vira
  * relevo (as varetas do topo à aba e os anéis em volta), porque o equipamento não leva textura. A palha segue a cor da
  * peça (clara nas brancas, tostada nas pretas) e a borda é o detalhe dela. */
-function chapeuDePalha(tipo?: string): Parte[] {
+function chapeuDeLavrador(tipo?: string): Parte[] {
   const boca = tipo ? BOCA_DO_CHAPEU[tipo] : undefined
   const [yBoca, rBoca] = boca ?? [0.82, 0]
   const yAba = yBoca - CAIDA_DA_PALHA * (ABA_DA_PALHA - rBoca)
@@ -562,7 +562,7 @@ function capaceteDaLua(tipo?: string): Parte[] {
 /** Os equipamentos da cabeça. Recebem a peça: o chapéu de palha abre a boca no tamanho do chapéu de cada uma. */
 const CABECA: Record<string, (tipo?: string) => Parte[]> = umaVez('cabeca', {
   elmo,
-  palha: chapeuDePalha,
+  palha: chapeuDeLavrador,
   serpente: mascaraDaSerpente,
   lunar: capaceteDaLua,
   tirano: (tipo) => daArmadura(capaceteDoTirano(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
@@ -577,7 +577,7 @@ const CABECA: Record<string, (tipo?: string) => Parte[]> = umaVez('cabeca', {
   paladino: (tipo) => daArmadura(elmoDoPaladino(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
   gatuno: (tipo) => daArmadura(toucaDoGatuno(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
   valquiria: (tipo) => daArmadura(elmoDaValquiria(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
-  coringa: (tipo) => daArmadura(capuzDoCoringa(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
+  coringa: (tipo) => daArmadura(capuzDoJester(tipo ? BOCA_DO_CHAPEU[tipo] : undefined)),
 })
 
 // --- ombros: trocam as ombreiras redondas do modelo -----------------------------------------------
@@ -607,7 +607,7 @@ const OMBROS: Record<string, () => Parte[]> = umaVez('ombros', {
   paladino: () => daArmadura(ombreirasDoPaladino()),
   gatuno: () => daArmadura(ombreirasDoGatuno()),
   valquiria: () => daArmadura(ombreirasDaValquiria()),
-  coringa: () => daArmadura(ombreirasDoCoringa()),
+  coringa: () => daArmadura(ombreirasDoJester()),
 })
 
 // --- mãos: o modelo não tem mão, o antebraço termina no punho ---------------------------------------
@@ -640,7 +640,7 @@ const MAOS: Record<string, () => Parte[]> = umaVez('maos', {
   paladino: () => daArmadura(manoplasDoPaladino()),
   gatuno: () => daArmadura(luvasDoGatuno()),
   valquiria: () => daArmadura(bracaisDaValquiria()),
-  coringa: () => daArmadura(luvasDoCoringa()),
+  coringa: () => daArmadura(luvasDoJester()),
 })
 /** As que deixam a mão de sempre por baixo, com os dedos à vista. */
 const DEIXAM_A_MAO = new Set(['tirano', 'samurai', 'viking', 'farao', 'steampunk', 'pirata', 'assassino', 'templario', 'paladino', 'gatuno', 'valquiria', 'coringa'])
@@ -700,7 +700,7 @@ const PEITO: Record<string, (tipo?: string) => Parte[]> = umaVez('peito', {
   paladino: (tipo) => daArmadura(couracaDoPaladino(tipo)),
   gatuno: (tipo) => daArmadura(coleteDoGatuno(tipo)),
   valquiria: (tipo) => daArmadura(couracaDaValquiria(tipo)),
-  coringa: (tipo) => daArmadura(couracaDoCoringa(tipo)),
+  coringa: (tipo) => daArmadura(couracaDoJester(tipo)),
 })
 /** Os peitos de placa: a tira das costas, a bandoleira e a capa passam por fora deles. */
 const COURACAS = new Set(['brasao', 'tirano', 'peste', 'samurai', 'viking', 'farao', 'steampunk', 'pirata', 'assassino', 'templario', 'paladino', 'gatuno', 'valquiria', 'coringa'])
@@ -725,7 +725,7 @@ const CALCA: Record<string, () => Parte[]> = umaVez('calca', {
   paladino: () => daArmadura(calcaDoPaladino()),
   gatuno: () => daArmadura(calcaDoGatuno()),
   valquiria: () => daArmadura(calcaDaValquiria()),
-  coringa: () => daArmadura(calcaDoCoringa()),
+  coringa: () => daArmadura(calcaDoJester()),
 })
 
 // --- botas: o pé do modelo é o fim da perna, que segue o osso da perna -------------------------------
@@ -751,7 +751,7 @@ const BOTAS: Record<string, () => Parte[]> = umaVez('botas', {
   paladino: () => daArmadura(botasDoPaladino()),
   gatuno: () => daArmadura(botasDoGatuno()),
   valquiria: () => daArmadura(botasDaValquiria()),
-  coringa: () => daArmadura(botasDoCoringa()),
+  coringa: () => daArmadura(botasDoJester()),
 })
 
 // --- cajados do bispo, da rainha e do rei -----------------------------------------------------------

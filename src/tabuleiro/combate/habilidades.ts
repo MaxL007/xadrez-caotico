@@ -12,11 +12,11 @@ import { despedacar, rachadurasNoTabuleiro, rastroDeCorte, tremerTabuleiro } fro
 import { massaDaPeca } from '../sensacao/realismo'
 import { abrirCratera, afundarNaCratera } from './cratera'
 import { anelDeImpacto, estouroDeRiscos, faisca, linhasDeVelocidade, rastroDeBrilho, redemoinhoDeAr, respingos } from './efeitosDeAnime'
-import { dempseyRoll } from './dempseyRoll'
+import { oitoEncadeado } from './oitoEncadeado'
 import { girarAKatana } from './iaido'
-import { empurraoUniversal } from './empurraoUniversal'
+import { expansaoDivina } from './expansaoDivina'
 import { espiralAbsoluto } from './espiralAbsoluto'
-import { caixaoDeAreia } from './caixaoDeAreia'
+import { prisaoDeAreia } from './prisaoDeAreia'
 import { eletrizar, trovaoDivino } from './trovaoDivino'
 import { presencaDoRei } from './presencaDoRei'
 import { coliseu as coliseuDaTorre, lascasDePedra, poeirinha } from './coliseu'
@@ -24,9 +24,9 @@ import { nocautear, sacudir } from './nocaute'
 import { congelar } from '../sensacao/relogioDoJogo'
 import { animarImpacto } from './golpes'
 import { ondaDaMarretada, poeiraDaPancada } from './marreta'
-import { puxaoUniversal } from './puxaoUniversal'
+import { puxaoDivino } from './puxaoDivino'
 import { asDoVolei, descartarCorpoDoAs } from './asDoVolei'
-import { palmaBudista } from './palmaBudista'
+import { palmaCelestial } from './palmaCelestial'
 import { pecaSemEquipamento } from '../pecas/montarPeca'
 import type { ArenaAberta } from '../cena/arenaDaHabilidade'
 
@@ -172,9 +172,9 @@ function retalhar(c: CapturaComHabilidade) {
   window.setTimeout(proximo, 220)
 }
 
-/** O Puxão Universal (rainha), na mecânica do anime: a base de luta, o brilho e o impulso da mão; a peça vem voando até a
+/** O Puxão Divino (rainha), na mecânica do anime: a base de luta, o brilho e o impulso da mão; a peça vem voando até a
  * cabeça travar na mão, gira na hélice, para no alto e é batida no chão de costas. O chão racha e cede numa cratera do
- * tamanho do peso dela, e a peça, achatada deitada de peito pra cima, afunda até sumir (ver puxaoUniversal.ts,
+ * tamanho do peso dela, e a peça, achatada deitada de peito pra cima, afunda até sumir (ver puxaoDivino.ts,
  * cratera.ts e efeitosDeAnime.ts). */
 function puxar(c: CapturaComHabilidade) {
   novaSequenciaRPG(c.vitima)
@@ -182,7 +182,7 @@ function puxar(c: CapturaComHabilidade) {
   tocarSom('puxao:chama')
   const cor = corDoBrilho(c)
   const tamanho = c.atacante.scale.x
-  puxaoUniversal(c.atacante, c.vitima, c.cena, cor, c.vigente, {
+  puxaoDivino(c.atacante, c.vitima, c.cena, cor, c.vigente, {
     aoBrilhar: (mao) => brilhoDeAnime(c, mao),
     aoEmpurrar: (mao) => impulsoDeAnime(c, mao),
     aoPuxar: () => tocarSom('puxao:arrasta'),
@@ -221,14 +221,14 @@ function puxar(c: CapturaComHabilidade) {
   })
 }
 
-/** A Dempsey Roll (peão, com os punhos): o brilho nos olhos na guarda, o oito com o rastro de luz e os ganchos (cada um
+/** O Oito Encadeado (peão, com os punhos): o brilho nos olhos na guarda, o oito com o rastro de luz e os ganchos (cada um
  * mais agudo, com faísca e um tranco curto), a parada brusca, a carga e o gancho final, que arremessa a vítima pela
- * força (ver dempseyRoll.ts e nocaute.ts). */
+ * força (ver oitoEncadeado.ts e nocaute.ts). */
 function dempsey(c: CapturaComHabilidade) {
   const cor = corDoBrilho(c)
   const tamanho = c.atacante.scale.x
   const tipoVitima = String(c.vitima.userData.tipo ?? 'p')
-  dempseyRoll(c.atacante, c.vitima, c.vigente, {
+  oitoEncadeado(c.atacante, c.vitima, c.vigente, {
     aoEntrar: (olhos) => brilhoDeAnime(c, olhos, 0.28),
     aoBalancar: (peito, lado, forca) => {
       tocarSom('dempsey:balanco')
@@ -283,18 +283,18 @@ function dempsey(c: CapturaComHabilidade) {
   })
 }
 
-/** O Empurrão Universal (rainha, com as mãos; a ideia e o símbolo são do usuário): ela vai até a peça e, as duas no
+/** A Expansão Divina (rainha, com as mãos; a ideia e o símbolo são do usuário): ela vai até a peça e, as duas no
  * mesmo lugar, recolhe as palmas e carrega a bolha de vento, que nasce entre elas e cresce até cobrir o corpo inteiro
  * dela, uma barreira que nada atravessa (o brilho, o ar sugado, as correntes de vento, a vítima empurrada pela parede);
  * as palmas saem de uma vez e a bolha se expande como uma onda (o impulso, a onda no chão e a poeira em volta da
  * rainha); a parede passa pela vítima (o golpe que decide) e ela voa alto, por cima de tudo, pra fora do tabuleiro (ver
- * empurraoUniversal.ts e nocaute.ts). */
+ * expansaoDivina.ts e nocaute.ts). */
 function empurrar(c: CapturaComHabilidade) {
   const cor = corDoBrilho(c)
   const tipoVitima = String(c.vitima.userData.tipo ?? 'p')
   novaSequenciaRPG(c.vitima)
   mostrarEspadaRPG(c.vitima, false)
-  empurraoUniversal(c.atacante, c.vitima, c.cena, cor, c.vigente, {
+  expansaoDivina(c.atacante, c.vitima, c.cena, cor, c.vigente, {
     aoBrilhar: (palmas) => brilhoDeAnime(c, palmas, 0.4),
     aoCarregar: () => tocarSom('empurrao:carrega'),
     aoEmpurrar: (palmas, centro) => {
@@ -411,17 +411,16 @@ function espiral(c: CapturaComHabilidade) {
   })
 }
 
-/** O Caixão de Areia (bispo, com ou sem arma; a ideia e a descrição são do usuário, 29/11, com o Gaara de Naruto como
- * referência): a palma acende, a areia sai do chão em espiral e forma um cristal em volta da peça, que sobe um pouco
- * com ela dentro; o bispo fecha a mão, o cristal compacta esmagando a peça e a areia estoura e cai no tabuleiro (ver
- * caixaoDeAreia.ts). */
+/** A Prisão de Areia (bispo, com ou sem arma; a ideia e a descrição são do usuário, 29/11, num desenho nosso): a palma
+ * acende, a areia sai do chão em espiral e forma um cristal em volta da peça, que sobe um pouco com ela dentro; o
+ * bispo fecha a mão, o cristal compacta esmagando a peça e a areia estoura e cai no tabuleiro (ver prisaoDeAreia.ts). */
 function caixao(c: CapturaComHabilidade) {
   novaSequenciaRPG(c.vitima)
   mostrarEspadaRPG(c.vitima, false)
   const cor = corDoBrilho(c)
   const tamanho = c.vitima.scale.x
   const AREIA = 0xe2c27e
-  caixaoDeAreia(c.atacante, c.vitima, c.cena, cor, c.vigente, {
+  prisaoDeAreia(c.atacante, c.vitima, c.cena, cor, c.vigente, {
     aoBrilhar: (palma) => brilhoDeAnime(c, palma, 0.34),
     aoJuntar: (meio) => {
       tocarSom('caixao:junta')
@@ -890,10 +889,9 @@ function as(c: CapturaComHabilidade) {
 }
 
 /** A captura de cada habilidade, pelo nome dela no catálogo. */
-/** A Palma Budista (qualquer peça; pedido do usuário, 25/12, com a técnica da palma de um filme de kung fu como
- * referência, num desenho nosso): a saudação de uma palma, as outras peças afundando nas casas, o salto pro céu, as nuvens
- * se abrindo na coluna de luz, a palma gigante se formando e descendo com quem ataca, e a marca funda da mão no
- * tabuleiro, com a peça achatada no fundo (ver palmaBudista.ts). */
+/** A Palma Celestial (qualquer peça; pedido do usuário, 25/12, num desenho nosso): a saudação de uma palma, as outras
+ * peças afundando nas casas, o salto pro céu, as nuvens se abrindo na coluna de luz, a palma gigante se formando e
+ * descendo com quem ataca, e a marca funda da mão no tabuleiro, com a peça achatada no fundo (ver palmaCelestial.ts). */
 function palma(c: CapturaComHabilidade) {
   novaSequenciaRPG(c.vitima)
   mostrarEspadaRPG(c.vitima, false)
@@ -907,7 +905,7 @@ function palma(c: CapturaComHabilidade) {
   const massa = massaDaPeca(tipoVitima)
   let afundando = false
   let voltando = false
-  palmaBudista(c.atacante, c.vitima, c.cena, cor, c.vigente, {
+  palmaCelestial(c.atacante, c.vitima, c.cena, cor, c.vigente, {
     // a saudação: a palma em pé na frente do peito acende
     aoBrilhar: (mao) => {
       brilhoDeAnime(c, mao, 0.34)

@@ -10,7 +10,7 @@ import * as THREE from 'three'
 // A mão tem poses (`POSES`: solta, segurando, punho, aberta, espalmada, garra, mole, a da corrida), e os dedos vão de
 // uma pra outra a cada quadro (`atualizarDedos`), depressa mas sem saltar. A pose de cada mão sai do que a peça faz:
 //  - quem pede, a cada quadro (`pedirMao`): as habilidades e os golpes que mexem nas mãos (a palma aberta do Puxão, o
-//    punho que fecha no Caixão, a mão que abre pra pegar o martelo no ar…);
+//    punho que fecha na Prisão, a mão que abre pra pegar o martelo no ar…);
 //  - senão, o de sempre (`poseDeSempre`): o punho fechado da luta de mãos (`fecharPunhos`), a mão que segura a arma (a
 //    do cajado, do cetro, da lança, a espada sacada), a peça derrotada de mão mole e o clipe que está tocando (a
 //    corrida, a comemoração, os gestos, a morte).

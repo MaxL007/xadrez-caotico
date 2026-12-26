@@ -179,7 +179,7 @@ export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
     katanasNaMao: () => piecesGroup.children.filter((peca) => (peca.userData.espadaRPG as { fora?: boolean } | undefined)?.fora).length,
     /** Tira a katana da bainha do peão da casa, como um gesto com ela que o lance cortou no meio. */
     /** Vigia a peça da casa até ela sair do tabuleiro: por onde passou, a cada 40 ms, em `window.__pecaVigiada` (o
-     * Empurrão a joga pra fora, o cavalo a joga longe, a lança a derruba ali mesmo). */
+     * Expansão a joga pra fora, o cavalo a joga longe, a lança a derruba ali mesmo). */
     vigiarPeca: (casa: string) => {
       const peca = pieceMeshBySquare.get(casa)
       const caminho: number[][] = []
