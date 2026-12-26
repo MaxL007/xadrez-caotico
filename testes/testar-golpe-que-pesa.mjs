@@ -45,10 +45,10 @@ async function abrir(config = {}, { desenhar = false } = {}) {
 }
 
 const h = (page, fn, ...args) => page.evaluate(({ fn, args }) => window.__xadrez[fn](...args), { fn, args })
-const esperarParar = async (page, onde = '') => {
+const esperarParar = async (page, onde = '', limite = 120000) => {
   await page.waitForTimeout(400)
   // sem parar, o erro diz o que ainda andava: o lance, a vez da máquina, a preparação e se o desenho segue
-  await page.waitForFunction(() => !window.__xadrez.ocupado(), null, { timeout: 120000, polling: 250 }).catch(async () => {
+  await page.waitForFunction(() => !window.__xadrez.ocupado(), null, { timeout: limite, polling: 250 }).catch(async () => {
     // os quadros lidos com 1 s entre eles: iguais, o desenho parou; a página travada nem responde (10 s)
     const lido = page.evaluate(async () => {
       const antes = window.__xadrez.quadros()
@@ -56,7 +56,7 @@ const esperarParar = async (page, onde = '') => {
       return { lance: window.__xadrez.lanceAndando(), aquecimento: window.__xadrez.aquecimento(), quadros: [antes, window.__xadrez.quadros()] }
     })
     const estado = await Promise.race([lido, new Promise((pronto) => setTimeout(() => pronto('a página não respondeu em 10 s'), 10000))]).catch((e) => e.message.split('\n')[0])
-    throw new Error(`o lance não parou em 120 s${onde ? ` (${onde})` : ''}: ${JSON.stringify(estado)}`)
+    throw new Error(`o lance não parou em ${limite / 1000} s${onde ? ` (${onde})` : ''}: ${JSON.stringify(estado)}`)
   })
   await page.waitForTimeout(600)
 }
@@ -309,7 +309,9 @@ try {
   await desenhando.waitForTimeout(1500)
   const antesDaLuta = (await h(desenhando, 'programasDaPlaca')).programas
   await h(desenhando, 'jogar', 'h5', 'f7')
-  await esperarParar(desenhando, 'desenhando, o mate com o Empurrão')
+  // desenhando no processador, a luta anda a uns 3 quadros por segundo e às vezes passava dos 120 s (no CI, 26/12: o
+  // mesmo commit passou num ramo e não no outro); o job tem 40 min e leva uns 17
+  await esperarParar(desenhando, 'desenhando, o mate com o Empurrão', 300000)
   await desenhando.waitForTimeout(1500)
   const depoisDaLuta = (await h(desenhando, 'programasDaPlaca')).programas
   const novos = depoisDaLuta.filter((p) => !antesDaLuta.includes(p))
