@@ -68,6 +68,8 @@ async function pedirAoMP<T>(env: Ambiente, metodo: 'GET' | 'POST', caminho: stri
   })
   if (!resposta.ok) {
     console.error('mercado pago', metodo, caminho.split('?')[0], resposta.status, (await resposta.text()).slice(0, 300))
+    // o pagamento que não existe pra este token (o aviso de teste do painel, o do outro modo) não é falha de lá
+    if (resposta.status === 404) throw new Falha(404, 'pagamento-nao-encontrado')
     throw new Falha(502, 'pagamento-indisponivel')
   }
   return (await resposta.json()) as T
@@ -196,7 +198,16 @@ export async function receberAvisoDoPagamento(env: Ambiente, pedido: Request, ur
   const id = String(url.searchParams.get('data.id') ?? (url.searchParams.get('topic') ? url.searchParams.get('id') : null) ?? corpo.data?.id ?? '')
   if (!/^\d{1,20}$/.test(id)) return 200
   if (env.MERCADO_PAGO_ASSINATURA && pedido.headers.has('x-signature') && !(await assinaturaConfere(env.MERCADO_PAGO_ASSINATURA, pedido, id))) return 401
-  await aplicarPagamento(env, await pedirAoMP<PagamentoDoMP>(env, 'GET', `/v1/payments/${id}`))
+  let pagamento: PagamentoDoMP
+  try {
+    pagamento = await pedirAoMP<PagamentoDoMP>(env, 'GET', `/v1/payments/${id}`)
+  } catch (erro) {
+    // o que não existe é ignorado com 200 (senão o Mercado Pago reenvia a cada 15 minutos); com ele fora do ar, o erro
+    // faz o aviso voltar depois
+    if (erro instanceof Falha && erro.status === 404) return 200
+    throw erro
+  }
+  await aplicarPagamento(env, pagamento)
   return 200
 }
 
