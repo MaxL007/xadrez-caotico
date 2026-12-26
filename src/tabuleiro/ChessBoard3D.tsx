@@ -3,7 +3,7 @@ import { carregandoAsPecas, pecasCarregadas } from '../app/carregamento'
 import { PROPAGANDA } from '../app/propaganda/ativa'
 import type { ControleDaPropaganda, QuadroDaPropaganda } from '../app/propaganda/tipos'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ouvirAvisosTocados } from '../app/notificacoes'
+import { ABRIR_AMIGOS, ouvirAvisosTocados } from '../app/notificacoes'
 import { sessaoAtual } from '../dados/servidor'
 import * as THREE from 'three'
 import { Chess, type Square } from 'chess.js'
@@ -435,25 +435,37 @@ export function ChessBoard3D() {
     aoRecusada: () => handleMenu(),
   })
   // tocar no aviso de uma partida (com o jogo fechado ou em segundo plano) abre o jogo em ?sala=<código>: entra direto
-  // nela. Com o jogo já aberto, o service worker manda o endereço do aviso e a tela vai pra lá
+  // nela; o lembrete pra jogar (?jogar=1) abre a escolha do novo jogo. Com o jogo já aberto, o service worker manda o
+  // endereço do aviso e a tela vai pra lá
   const abrirSalaRef = useRef(abrirSala)
   abrirSalaRef.current = abrirSala
+  const telaDoAvisoRef = useRef(tela)
+  telaDoAvisoRef.current = tela
+  const novoJogoDoAvisoRef = useRef(handleNovoJogo)
+  novoJogoDoAvisoRef.current = handleNovoJogo
   useEffect(() => {
     const abrirDoAviso = (endereco: URL) => {
       const codigo = endereco.searchParams.get('sala')
       if (codigo && /^[A-Z0-9]{8}$/.test(codigo) && sessaoAtual()) abrirSalaRef.current(codigo)
-      // o ?amigos= fica pro menu (que abre a aba Amigos)
-      if (endereco.searchParams.has('amigos')) history.replaceState(history.state, '', `${location.pathname}?amigos=1`)
+      const noMenu = telaDoAvisoRef.current === 'menu'
+      // o ?amigos= é do menu (a aba Amigos): com ele à vista, vai na hora; no meio de uma partida, fica pra volta
+      if (endereco.searchParams.has('amigos')) {
+        if (noMenu) window.dispatchEvent(new Event(ABRIR_AMIGOS))
+        else history.replaceState(history.state, '', `${location.pathname}?amigos=1`)
+      }
+      // no meio de uma partida, o lembrete não a larga
+      if (endereco.searchParams.has('jogar') && noMenu) novoJogoDoAvisoRef.current()
     }
     const aberto = new URL(location.href)
-    if (aberto.searchParams.has('sala')) {
+    if (aberto.searchParams.has('sala') || aberto.searchParams.has('jogar')) {
       // o endereço fica limpo (recarregar a página não volta pra partida do aviso)
       const limpo = new URL(aberto.href)
       limpo.searchParams.delete('sala')
+      limpo.searchParams.delete('jogar')
       history.replaceState(history.state, '', limpo.href)
       abrirDoAviso(aberto)
     }
-    ouvirAvisosTocados(abrirDoAviso)
+    return ouvirAvisosTocados(abrirDoAviso)
   }, [])
   // a recusa some sozinha depois de um tempo
   useEffect(() => {

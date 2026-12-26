@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } 
 import { leveAutomaticamente, marcarPainelAberto, MODOS_DOS_SIMBOLOS, modoDosSimbolos, NIVEIS, PADROES_DO_NIVEL, type ConfigXadrez, type ModoDosSimbolos, type Nivel, type QualidadeXadrez } from '../jogo/configXadrez'
 import { IDIOMAS, type ChaveTexto, type Idioma, type Traduzir } from '../textos/idiomas'
 import { useResumoDaNuvem } from '../dados/db'
-import { useAmigos, useSessao } from '../dados/servidor'
+import { sessaoAtual, useAmigos, useSessao } from '../dados/servidor'
 import { importarPartidas, type PartidaXadrez } from '../dados/xadrezRepo'
 import { useFecharComEsc } from '../app/teclaEsc'
 import { PainelAmigos } from './PainelAmigos'
@@ -21,7 +21,7 @@ import { PainelPrivacidade } from './PainelPrivacidade'
 import { marcarPasseioVisto, PasseioInicial, passeioJaVisto, passeioNaAutomacao } from './PasseioInicial'
 import { BONUS_DO_TUTORIAL, receberBonusDasAulas } from '../conta/tutorial'
 import { instalarAplicativo, useAplicativo } from '../app/aplicativo'
-import { avisosJaPerguntados, avisosSuportados, desligarAvisos, ligarAvisos, manterAvisos, marcarAvisosPerguntados, situacaoDosAvisos, type SituacaoDosAvisos } from '../app/notificacoes'
+import { ABRIR_AMIGOS, avisosJaPerguntados, avisosSuportados, desligarAvisos, lembretesLigados, ligarAvisos, manterAvisos, marcarAvisosPerguntados, mudarLembretes, situacaoDosAvisos, testarAviso, type SituacaoDosAvisos } from '../app/notificacoes'
 import { aceitesAvisados, dispensarAvisoDoConvite, guardarAceitesAvisados, guardarPedidosAvisados, marcaDoAceite, pedidosAvisados, useConviteDeAmizade } from '../conta/conviteDeAmizade'
 import type { VitrineDaPeca } from '../tabuleiro/pecas/equipamentos'
 import type * as THREE from 'three'
@@ -713,13 +713,20 @@ export function MenuXadrez({
   useEffect(() => {
     if (sessao) void manterAvisos(config.idioma)
   }, [sessao, config.idioma])
-  // tocar no aviso de convite ou de pedido de amizade abre o jogo em ?amigos=1: vai direto pros Amigos
+  // tocar no aviso de convite ou de pedido de amizade abre o jogo em ?amigos=1: vai direto pros Amigos. Com o menu já à
+  // vista, o ChessBoard3D avisa pelo evento
   useEffect(() => {
     const endereco = new URL(location.href)
-    if (!endereco.searchParams.has('amigos')) return
-    endereco.searchParams.delete('amigos')
-    history.replaceState(history.state, '', endereco.href)
-    if (sessao) setPainel('amigos')
+    if (endereco.searchParams.has('amigos')) {
+      endereco.searchParams.delete('amigos')
+      history.replaceState(history.state, '', endereco.href)
+      if (sessao) setPainel('amigos')
+    }
+    const abrir = () => {
+      if (sessaoAtual()) setPainel('amigos')
+    }
+    window.addEventListener(ABRIR_AMIGOS, abrir)
+    return () => window.removeEventListener(ABRIR_AMIGOS, abrir)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só na abertura
   }, [])
 
