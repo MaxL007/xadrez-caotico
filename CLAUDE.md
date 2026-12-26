@@ -1299,8 +1299,8 @@ momentos com a análise.
     mão, o pouso e o alto do "ma" (`areaDaPalma`, a `quadra` do lance).
   - Os sons são `palma:saudacao`, `palma:afundam`, `palma:nuvens`, `palma:salta`, `palma:ceu`, `palma:forma`,
     `palma:desce`, `palma:esmaga`, `palma:desfaz` e `palma:fecha`. O símbolo é o desenho do usuário (26/12, no lugar do
-    nosso): a palma aberta de lado, o polegar pra cima e os dedos pra frente, saindo da manga, no círculo de riscos de
-    vento, traçado da imagem pixel a pixel (`pecas/desenhos/palma.json`, com `tracado`, escala 1/470). A imagem tem a
+    nosso): a palma aberta saindo da manga, no círculo de riscos de vento, em pé (pedido do usuário, 26/12: deitada,
+    com os dedos pra frente, não; `palma` gira o desenho um quarto de volta, os dedos pra cima), traçado da imagem pixel a pixel (`pecas/desenhos/palma.json`, com `tracado`, escala 1/470). A imagem tem a
     sombra da palma em cinza, que com o limiar de sempre virava mancha preta: foi traçada com o limiar 72.
   - Conferido fora do navegador, com os modelos de verdade e quadros desenhados: o peão no meio, a captura no canto e na
     beira, o rei e o cavalo de lança (a mão esquerda), vistos da câmera da luta (em perspectiva, de lado); a marca dentro

@@ -210,9 +210,15 @@ const asDoVolei = () => tracado(desenhoDoAs, QUADRO_DO_AS)
 // da imagem como ela é: o contorno, seguido pixel a pixel e simplificado, e os vãos de dentro (a palma, os dedos, as
 // dobras da manga). A imagem tem a sombra da palma em cinza (de 96 a 144), que com o limiar de sempre virava mancha
 // preta: foi traçada com o limiar 72, só as linhas. Os pontos (o desenho tem 691 × 610 px) ficam em desenhos/palma.json,
-// com o bisel fino da Dempsey (as linhas da palma são finas).
+// com o bisel fino da Dempsey (as linhas da palma são finas). Na Loja, a mão fica em pé (pedido do usuário, 26/12: deitada
+// não): o desenho gira um quarto de volta, os dedos pra cima, o polegar pro lado e a manga embaixo; o círculo de vento
+// gira junto.
 const QUADRO_DA_PALMA: Quadro = { centro: new THREE.Vector2(desenhoDaPalma.centro[0], desenhoDaPalma.centro[1]), escala: 1 / 470 }
-const palma = () => tracado(desenhoDaPalma, QUADRO_DA_PALMA)
+const palma = () => {
+  const emblema = tracado(desenhoDaPalma, QUADRO_DA_PALMA)
+  for (const parte of emblema.children) parte.rotation.z = Math.PI / 2
+  return emblema
+}
 
 const EMBLEMAS: Record<string, () => THREE.Group> = { retalhamento, puxao, dempsey, empurrao, espiral, caixao, trovao, presenca, coliseu, as: asDoVolei, palma }
 
