@@ -70,7 +70,7 @@ import { ehGolpeDaCaptura, golpesQuePodem, habilidadesQuePodem, textoDoNome } fr
 import { guardarUltimoGolpe, ultimoGolpe } from '../jogo/ultimoGolpe'
 import { montarExpositor, montarVitrine } from './pecas/vitrine'
 import { agendarRetratos, retratosDoExpositor, retratosGuardados, type ItemDoRetrato } from './pecas/retratoDoExpositor'
-import { montarCena, QUALIDADES } from './cena/montarCena'
+import { borraoDaSombra, montarCena, QUALIDADES } from './cena/montarCena'
 import { aquecerEfeitos, desmarcarAquecimento, marcarAquecimento } from './cena/aquecerEfeitos'
 import { criarSombrasDeContato } from './cena/sombraDeContato'
 import { criarPecasCapturadas } from './cena/pecasCapturadas'
@@ -1898,6 +1898,7 @@ export function ChessBoard3D() {
       dirLight.castShadow = sombras > 0
       if (sombras > 0 && dirLight.shadow.mapSize.x !== sombras) {
         dirLight.shadow.mapSize.set(sombras, sombras)
+        borraoDaSombra(dirLight.shadow, sombras)
         dirLight.shadow.map?.dispose()
         dirLight.shadow.map = null
       }

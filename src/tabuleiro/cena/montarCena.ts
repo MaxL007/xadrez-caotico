@@ -40,6 +40,14 @@ const resolucaoDaBaixa = (largura: number, altura: number) => Math.min(Math.min(
  * travava muito). */
 const FRACO = aparelhoFraco()
 
+/** O borrão da sombra (VSM) pro tamanho do mapa: o mesmo na mesa (5 casas do mapa de 1024), e no mapa pequeno, com
+ * menos amostras. A cada vez que a sombra é refeita, o borrão passa duas vezes pelo mapa inteiro. */
+export function borraoDaSombra(sombra: THREE.LightShadow, tamanho: number) {
+  const pequeno = tamanho <= 512
+  sombra.radius = pequeno ? 5 * (tamanho / 1024) : 5
+  sombra.blurSamples = pequeno ? 8 : 12
+}
+
 /** O que cada qualidade do jogo muda. */
 export const QUALIDADES: Record<QualidadeXadrez, Qualidade> = {
   // a leve, pra celular e computador fracos: sem sombras, sem antisserrilhado e a 30 quadros por segundo. Antes ela
@@ -58,11 +66,12 @@ export const QUALIDADES: Record<QualidadeXadrez, Qualidade> = {
   // o padrão: até 1,6 vez a tela (no celular, que tem tela densa, bem menos que Full HD), com sombras médias e nunca
   // abaixo da resolução da tela no computador. No celular de 4 GB (o A32 desenhava 1,6 vez a tela, quase um milhão de
   // pixels, e travava), a resolução da baixa com o ajuste dinâmico, 30 quadros por segundo (o ritmo estável esquenta
-  // menos, e o aparelho quente é que trava) e os efeitos aliviados; ficam as sombras e o antisserrilhado, que é quase
-  // de graça na placa de vídeo do celular. As armaduras do tabuleiro também ficam mais leves (detalheDoTabuleiro)
+  // menos, e o aparelho quente é que trava) e os efeitos aliviados; ficam as sombras, num mapa de 512 com o mesmo
+  // borrão na mesa (`borraoDaSombra`), e o antisserrilhado, que é quase de graça na placa de vídeo do celular. As
+  // armaduras do tabuleiro também ficam mais leves (detalheDoTabuleiro)
   media: {
     resolucao: (largura, altura) => (FRACO ? resolucaoDaBaixa(largura, altura) : Math.max(Math.min(window.devicePixelRatio || 1, 1), Math.min(pixelRatioParaFullHD(largura, altura), 2) * 0.8)),
-    sombras: 1024,
+    sombras: FRACO ? 512 : 1024,
     quadrosPorSegundo: FRACO ? 30 : 60,
     acabamento: true,
     resolucaoDinamica: FRACO,
@@ -165,8 +174,7 @@ export function montarCena(container: HTMLDivElement, qualidade: QualidadeXadrez
   dirLight.shadow.camera.bottom = -6.5
   dirLight.shadow.camera.near = 1
   dirLight.shadow.camera.far = 30
-  dirLight.shadow.radius = 5
-  dirLight.shadow.blurSamples = 12
+  borraoDaSombra(dirLight.shadow, qualidadeDeInicio.sombras || 1024)
   dirLight.shadow.bias = -0.0004
   dirLight.shadow.normalBias = 0.02
   scene.add(dirLight)
