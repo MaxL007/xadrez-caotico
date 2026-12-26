@@ -553,19 +553,28 @@ momentos com a análise.
   servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
   (`data-item="q:cabeca:elmo"`, pro expositor e o "Ver na peça"), e a compra vai com o `todas:` (`compraDoItem`); o item
   aberto diz "Todas as peças" (`data-vale-pra`).
-- O Tirano (pedido do usuário, 19/12, com a imagem de uma armadura de outro jogo, que só tinha o peito e os ombros; a
-  cabeça, as mãos, a calça e as botas fomos nós que fizemos, no mesmo feitio): seis partes separadas, `tirano` em cabeça, ombros, mãos, peito,
-  calça e botas (`pecas/armaduraDoTirano.ts`). Da imagem, só a forma; o nome é nosso, e as cores são os papéis (as
-  placas na armadura, o pano no detalhe, os chifres e os frisos na coroa, o medalhão e as pedras no brilho e no vidro).
-  - O peito: a placa que estreita até a cintura com a ponta em V, o medalhão de nó na frente, a pedra com o espinho no
-    alto, o cinto com a fivela em volutas e três faixas de pano penduradas (a do meio mais curta). As faixas do lado
-    seguem as coxas (o osso misturado entre a coxa e o quadril). No cavalo, a do meio e o nó saem: bateriam na sela.
-    Conta como couraça (`COURACAS`), como o brasão.
-  - Os ombros: a canga em trapézio com os chifres grandes curvando pra cima e pra dentro, os espinhos em cima e os
-    chifres pequenos embaixo. Presos no osso do ombro (`Shoulder`, a clavícula), não no braço: assim ficam em pé com o
-    braço caído. No Comemorar e no Mortal, os braços sobem quase 90° e passam por dentro da canga por um instante;
-    seguir o braço jogaria os chifres na cabeça, e misturar os ossos amassaria a canga.
-  - A cabeça: o elmo com a testa em V, a pedra com o espinho na testa e dois espinhos atrás de cada têmpora, sem
+- O Tirano (pedido do usuário, 19/12, a partir da imagem de uma armadura de outro jogo, que só tinha o peito e os
+  ombros; a cabeça, as mãos, a calça e as botas fomos nós que fizemos, no mesmo feitio): seis partes separadas, `tirano`
+  em cabeça, ombros, mãos, peito, calça e botas (`pecas/armaduraDoTirano.ts`). O peito e os ombros foram refeitos em
+  26/12 (pedido do usuário: "algumas alterações para garantir"), pra não lembrar a imagem: saíram a placa em V, o
+  medalhão de nó, a pedra com o espinho, a fivela de volutas, as três faixas, a canga em trapézio e os chifres em
+  meia-lua. O símbolo agora é a coroa do Tirano (`coroaDoTirano`: as cinco pontas, a do meio mais alta, as bolinhas e as
+  pedras), no peito, na testa e no pano. O nome é nosso, e as cores são os papéis (as placas na armadura, o pano no
+  detalhe, os chifres e os frisos na coroa, as joias no brilho, o fundo do escudete no vidro).
+  - O peito: a placa com a beira de baixo subindo em arco na frente, a gola alta que abre pra cima, o escudete escuro
+    com a coroa, duas lâminas na cintura (`LAMINAS_DA_CINTURA`, cada uma por baixo da de cima, com a beira dourada e os
+    rebites), o cinto com a fivela quadrada e a pedra em losango; penduradas, os coxotes de duas lâminas na frente de
+    cada coxa (o osso misturado entre a coxa e o quadril) e o pano do meio em ponta com a coroa bordada. No cavalo, sem o
+    pano (bateria na sela) e com os coxotes mais curtos. Conta como couraça (`COURACAS`), como o brasão.
+  - Os ombros: a calota redonda em volta do ombro (`pontoDaCalota`, o polo pra cima e pra fora, larga na frente e atrás,
+    a beira abrindo), com a beira dourada, os rebites e o friso de frente a trás, e a crista de três chifres, de dentro
+    pra fora, cada um maior, subindo e varrendo pra trás. A calota fica no osso do ombro (`Shoulder`, a clavícula), em pé
+    com o braço caído; as duas lâminas de baixo ficam no osso do braço (`Arm`: em volta do braço aberto, por cima, que
+    caído é o lado de fora), com a ponta no meio da beira. No Comemorar, o braço sobe por dentro da calota por um
+    instante, como antes pela canga.
+  - O peso (peão vestido inteiro): de 77,8 mil vértices pra 89,5 mil (a Valquíria e o Jester passam de 200 mil).
+  - A cabeça: o elmo com a testa em V, a coroa do Tirano na testa (no lugar da pedra com o espinho, 26/12) e dois
+    espinhos atrás de cada têmpora, sem
     chifres (pedido do usuário, 19/12: os chifres ficam nos ombros). Abre na boca do chapéu de cada peça (`BOCA_DO_CHAPEU`), e o chapéu, a coroa, a mitra e a
     ameia saem por ela. O expositor o mostra fechado.
   - As mãos: os punhos com o chifre virado pro cotovelo e a placa no dorso da mão, com os nós dourados e a pedra; a mão
@@ -574,7 +583,8 @@ momentos com a análise.
     no tornozelo, o pé e a ponta dourada enrolada.
   - As partes em par dizem o lado (`lado` na `Parte`, `ladoDaParte`): presas em x 0, o expositor não acharia o lado
     esquerdo pela posição.
-  - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando e no Comemorar. Na tela, ainda não.
+  - Conferido fora do navegador, nas seis peças e nas duas cores, parado, andando e no Comemorar (o redesenho de 26/12
+    também, de perto, de lado, de costas e no cavalo). Na tela, ainda não.
 - O Médico da Peste (pedido do usuário, 19/12, com o vídeo de uma roupa de outro jogo; o nome é do usuário, um termo
   comum): cinco partes separadas, `peste` em cabeça, ombros, peito, calça e botas (`pecas/armaduraDoMedico.ts`; sem
   mãos, como o usuário pediu). Do vídeo, só a forma; as cores são os papéis (o metal na armadura, o pano e o couro no

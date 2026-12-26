@@ -2,12 +2,13 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { MateriaisDaPeca } from './equipamentos'
 
-// A armadura do Tirano (pedido do usuário, 19/12, com a imagem de uma armadura de outro jogo). Da imagem, só a forma: o
-// peitoral que afina até a cintura, com o medalhão e a pedra escura em cima; as ombreiras largas que sobem pra fora, com
-// o chifre dourado curvando pra cima, os espinhos e o chifre de baixo; o cinto com a fivela e as três faixas de pano
-// penduradas. As cores são os papéis da peça (as placas na armadura, o pano no detalhe, os chifres, os espinhos e as
-// bordas no dourado, as joias no brilho e a pedra no vidro) e o nome é nosso. O capacete, as manoplas, a calça e as botas
-// completam o conjunto no mesmo feitio. Cada parte se compra e se veste sozinha.
+// A armadura do Tirano (pedido do usuário, 19/12, a partir da imagem de uma armadura de outro jogo; o peito e os ombros
+// foram refeitos em 26/12, a pedido do usuário, pra se afastar da imagem). O desenho é nosso: a coroa do Tirano (no peito, na
+// testa e no pano) é o símbolo; o peitoral com a beira em arco, a gola alta, as lâminas da cintura, os coxotes e o pano
+// em ponta; as ombreiras de calota com a crista de três chifres varrendo pra trás e as lâminas no braço. As cores são os
+// papéis da peça (as placas na armadura, o pano no detalhe, os chifres e as bordas no dourado, as joias no brilho e o
+// fundo do escudete no vidro). O capacete, as manoplas, a calça e as botas completam o conjunto no mesmo feitio. Cada
+// parte se compra e se veste sozinha.
 //
 // As formas daqui (o tubo, a placa, o fio…) servem também às outras armaduras feitas assim (armaduraDoMedico.ts).
 //
@@ -36,6 +37,8 @@ export const VOLTA = Math.PI * 2
 /** O tronco dobra entre o quadril e o peito, como a couraça. */
 export const TRONCO: Osso = { baixo: 'Hips', alto: 'Spine2', y0: 0.31, y1: 0.61 }
 export const raioDoTronco = (y: number) => 0.07 + (y - 0.31) * (0.03 / 0.31)
+/** A altura do braço aberto (o T do modelo), onde ficam as manoplas e as lâminas dos ombros. */
+const Y_DA_MAO = 0.565
 
 /** Um tubo pela curva dos pontos, com o raio em cada trecho (0 na base, 1 na ponta): o chifre, que afina até a ponta, a
  * borda dourada, a argola (`fechado`). Liso, com as tampas nas pontas. */
@@ -158,23 +161,62 @@ export function naSuperficie(ponto: (u: number, v: number) => THREE.Vector3, u: 
 /** O giro que leva o +Z da forma pra `normal`. */
 export const deFrentePara = (normal: THREE.Vector3) => new THREE.Quaternion().setFromUnitVectors(v3(0, 0, 1), normal)
 
-/** A pedra escura em losango, com a ponta pra baixo, deitada na placa, e o espinho dourado embaixo dela. */
-function pedraComEspinho(centro: THREE.Vector3, normal: THREE.Vector3, tamanho: number, espinho: number): PedacoComPapel[] {
-  const pedra = new THREE.OctahedronGeometry(1, 0)
-  pedra.deleteAttribute('uv')
-  pedra.applyMatrix4(new THREE.Matrix4().compose(centro.clone().addScaledVector(normal, tamanho * 0.25), deFrentePara(normal), v3(tamanho * 0.65, tamanho, tamanho * 0.38)))
-  const baixo = centro.clone().add(v3(0, -tamanho * 0.95, 0)).addScaledVector(normal, tamanho * 0.1)
-  return [
-    { geo: pedra, papel: 'vidro' },
-    { geo: chifre([baixo, baixo.clone().add(v3(0, -espinho * 0.5, 0)).addScaledVector(normal, 0.002), baixo.clone().add(v3(0, -espinho, 0)).addScaledVector(normal, 0.001)], tamanho * 0.32, 6), papel: 'coroa' },
-  ]
+/** Uma forma plana (no plano XY, a frente em +Z) levada pra cima de uma superfície: no `centro`, virada pra `normal`. */
+function naPlaca(geo: THREE.BufferGeometry, centro: THREE.Vector3, normal: THREE.Vector3, fora = 0): THREE.BufferGeometry {
+  if (geo.getAttribute('uv')) geo.deleteAttribute('uv')
+  geo.applyMatrix4(new THREE.Matrix4().compose(centro.clone().addScaledVector(normal, fora), deFrentePara(normal), v3(1, 1, 1)))
+  return geo
 }
 type PedacoComPapel = { geo: THREE.BufferGeometry; papel: Papel }
 
+/** A coroa do Tirano, o símbolo dele (no peito, na testa e no pano): a faixa e as cinco pontas, a do meio mais alta, com
+ * as bolinhas douradas nas três maiores, a pedra acesa no meio da faixa e as duas escuras dos lados. `l` é a largura;
+ * deitada no plano XY, de frente pra +Z, com a base em y 0. */
+function coroaDoTirano(l: number, espessura = 0.0025): PedacoComPapel[] {
+  const h = l * 0.78
+  const pontas: [number, number][] = [
+    [0.5, 0.8],
+    [0.25, 0.64],
+    [0, 1],
+    [-0.25, 0.64],
+    [-0.5, 0.8],
+  ]
+  const forma = new THREE.Shape()
+  forma.moveTo(-0.5 * l, 0)
+  forma.lineTo(0.5 * l, 0)
+  pontas.forEach(([x, y], i) => {
+    if (i > 0) forma.lineTo((x + 0.125) * l, 0.4 * h)
+    forma.lineTo(x * l, y * h)
+  })
+  forma.closePath()
+  const pedacos: PedacoComPapel[] = [{ geo: new THREE.ExtrudeGeometry(forma, { depth: espessura, bevelEnabled: false }), papel: 'coroa' }]
+  for (const i of [0, 2, 4]) {
+    const [x, y] = pontas[i]
+    pedacos.push({ geo: noLugar(new THREE.SphereGeometry(l * 0.075, 6, 4), v3(x * l, y * h + l * 0.05, espessura * 0.5)), papel: 'coroa' })
+  }
+  pedacos.push({ geo: noLugar(new THREE.OctahedronGeometry(1, 0), v3(0, 0.19 * h, espessura), [0, 0, 0], [l * 0.1, l * 0.13, l * 0.06]), papel: 'brilho' })
+  for (const x of [-0.3, 0.3]) pedacos.push({ geo: noLugar(new THREE.OctahedronGeometry(1, 0), v3(x * l, 0.19 * h, espessura), [0, 0, 0], [l * 0.065, l * 0.085, l * 0.04]), papel: 'vidro' })
+  return pedacos
+}
+
+/** O escudete de ponta embaixo (o fundo escuro da coroa no peito): `l` de largura e `a` de altura, no meio em y 0. */
+function formaDoEscudete(l: number, a: number): THREE.Shape {
+  const f = new THREE.Shape()
+  f.moveTo(-l / 2, a / 2)
+  f.lineTo(l / 2, a / 2)
+  f.lineTo(l / 2, a * 0.04)
+  f.quadraticCurveTo(l / 2, -a * 0.3, 0, -a / 2)
+  f.quadraticCurveTo(-l / 2, -a * 0.3, -l / 2, a * 0.04)
+  f.closePath()
+  return f
+}
+
 // --- o peitoral --------------------------------------------------------------------------------------
-const PEITORAL = { folga: 0.013, alto: 0.604, baixo: 0.458, ponta: 0.03, espessura: 0.006 }
-/** A borda de baixo do peitoral: reta nos lados e nas costas e descendo em ponta no meio da frente, como na imagem. */
-const baixoDoPeitoral = (a: number) => PEITORAL.baixo - PEITORAL.ponta * Math.max(0, 1 - Math.abs(a) / 0.9) ** 1.6
+// Redesenhado em 26/12 (pedido do usuário: se afastar da imagem de onde veio): a beira de baixo em arco, as duas lâminas
+// e o cinto embaixo, a gola alta, a coroa do Tirano no escudete, a fivela quadrada, os coxotes e o pano em ponta.
+const PEITORAL = { folga: 0.013, alto: 0.604, baixo: 0.49, arco: 0.017, espessura: 0.006 }
+/** A borda de baixo do peitoral: reta nos lados e nas costas e subindo em arco na frente, mostrando as lâminas. */
+const baixoDoPeitoral = (a: number) => PEITORAL.baixo + PEITORAL.arco * Math.max(0, Math.cos(a)) ** 3
 /** O peitoral (u dá a volta, com a frente em u = 0,5; v sobe da borda de baixo até a gola): o tronco com folga, o peito
  * um pouco estufado na frente e o vinco do meio. */
 function pontoDoPeitoral(u: number, v: number, mais = 0): THREE.Vector3 {
@@ -184,28 +226,63 @@ function pontoDoPeitoral(u: number, v: number, mais = 0): THREE.Vector3 {
   const r = raioDoTronco(y) + PEITORAL.folga + 0.007 * frente ** 2 * Math.exp(-(((y - 0.53) / 0.05) ** 2)) + 0.003 * Math.exp(-((a / 0.12) ** 2)) + mais
   return v3(Math.sin(a) * r, y, Math.cos(a) * r)
 }
+/** As lâminas da cintura, de cima pra baixo: [baixo, alto]. A de cima entra por baixo do peitoral, e a de baixo, por
+ * baixo da de cima; cada uma abre um pouco na beira de baixo, que fica à vista. */
+const LAMINAS_DA_CINTURA: [number, number][] = [
+  [0.466, 0.503],
+  [0.437, 0.474],
+]
+const pontoDaLamina = (baixo: number, alto: number) => (u: number, v: number, mais = 0) => {
+  const a = (u - 0.5) * VOLTA
+  const y = lerp(baixo, alto, v)
+  const r = raioDoTronco(y) + PEITORAL.folga + lerp(0.0065, -0.001, v) + 0.002 * Math.max(0, Math.cos(a)) ** 2 + mais
+  return v3(Math.sin(a) * r, y, Math.cos(a) * r)
+}
 
-/** As três faixas de pano: a do meio, mais curta, segue o quadril; as dos lados, as coxas, pra acompanhar o passo. No
- * cavalo, o cavaleiro vai sentado: só as dos lados, por cima das coxas. */
-function faixas(tipo?: string): PedacoDaArmadura[] {
+/** Um painel pendurado da cintura, centrado no ângulo a0 com a meia abertura `meia`, de `alto` até `baixo` (que pode
+ * variar com u), no raio r0 em cima e abrindo `abre` por unidade que desce. */
+const pontoDoPendente =
+  (a0: number, meia: number, alto: number, baixo: (u: number) => number, r0: number, abre: number) =>
+  (u: number, v: number, mais = 0) => {
+    const a = a0 + (u - 0.5) * 2 * meia
+    const y = lerp(baixo(u), alto, v)
+    const r = r0 + (alto - y) * abre + mais
+    return v3(Math.sin(a) * r, y, Math.cos(a) * r)
+  }
+
+/** O que pende da cintura: os coxotes de duas lâminas na frente de cada coxa (seguem a coxa, misturada com o quadril, pra
+ * acompanhar o passo) e o pano do meio, em ponta, com a coroa bordada. No cavalo, sem o pano (bateria na sela) e com os
+ * coxotes mais curtos. */
+function pendentes(tipo?: string): PedacoDaArmadura[] {
   const pedacos: PedacoDaArmadura[] = []
-  const alturas: [number, number, number][] = tipo === 'n' ? [] : [[0, 0.398, 0.262]]
-  const lista: [number, number, number, Osso, (1 | -1)?][] = alturas.map(([x, alto, baixo]) => [x, alto, baixo, 'Hips'])
-  for (const [s, lado] of LADOS) lista.push([s * 0.043, 0.402, tipo === 'n' ? 0.27 : 0.205, { baixo: `${lado}UpLeg`, alto: 'Hips', y0: 0.28, y1: 0.38 }, s])
-  for (const [x0, alto, baixo, osso, lado] of lista) {
-    const largura = 0.031
-    const abre = lado ? lado * 0.018 : 0
-    const ponto = (u: number, v: number) => {
-      const y = lerp(baixo, alto, v)
-      const desce = (alto - y) / (alto - 0.205)
-      const x = x0 + abre * desce + (u - 0.5) * largura * (1 + 0.18 * desce)
-      const z = 0.058 + (y - 0.2) * 0.18 + 0.004 * Math.sin(u * Math.PI) + (lado ? 0 : 0.004)
-      return v3(x, y, z)
-    }
-    pedacos.push({ geo: placa(3, 8, ponto, 0.0035), papel: 'detalhe', osso, lado })
-    // a barra dourada perto da ponta, como na imagem
-    const barra = [0, 0.5, 1].map((u) => ponto(u, 0.07).add(v3(0, 0, 0.0012)))
-    pedacos.push({ geo: fio(barra, 0.0019), papel: 'coroa', osso, lado })
+  const cavalo = tipo === 'n'
+  const rCinto = raioDoTronco(0.4) + 0.0095
+  for (const [s, lado] of LADOS) {
+    const osso: Osso = { baixo: `${lado}UpLeg`, alto: 'Hips', y0: 0.28, y1: 0.38 }
+    const lista: [number, number][] = cavalo
+      ? [
+          [0.402, 0.36],
+          [0.37, 0.33],
+        ]
+      : [
+          [0.402, 0.346],
+          [0.356, 0.292],
+        ]
+    lista.forEach(([alto, baixo], k) => {
+      const lamina = pontoDoPendente(s * 0.66, 0.34, alto, (u) => baixo - 0.006 * Math.sin(Math.PI * u), rCinto + 0.005 + k * 0.004, 0.13)
+      pedacos.push({ geo: placa(8, 2, lamina, 0.0035), papel: 'armadura', osso, lado: s })
+      pedacos.push({ geo: fio(Array.from({ length: 9 }, (_, i) => lamina(i / 8, 0, 0.0012)), 0.0021), papel: 'coroa', osso, lado: s })
+      for (const u of [0.2, 0.8]) pedacos.push({ geo: noLugar(new THREE.SphereGeometry(0.0024, 6, 4), lamina(u, 0.72, 0.0012)), papel: 'coroa', osso, lado: s })
+    })
+  }
+  if (!cavalo) {
+    const ponta = (u: number) => 0.243 + 0.036 * Math.abs(2 * u - 1)
+    const pano = pontoDoPendente(0, 0.21, 0.4, ponta, rCinto + 0.0025, -0.1)
+    pedacos.push({ geo: placa(4, 6, pano, 0.0035), papel: 'detalhe', osso: 'Hips' })
+    pedacos.push({ geo: fio(Array.from({ length: 7 }, (_, i) => pano(i / 6, 0, 0.0012)), 0.0019), papel: 'coroa', osso: 'Hips' })
+    // a coroa bordada perto da ponta
+    const lugar = naSuperficie((u, v) => pano(u, v), 0.5, 0.3)
+    for (const { geo, papel } of coroaDoTirano(0.02, 0.0012)) pedacos.push({ geo: naPlaca(geo, lugar.p.clone().add(v3(0, -0.006, 0)), lugar.n, 0.0004), papel, osso: 'Hips' })
   }
   return pedacos
 }
@@ -214,29 +291,38 @@ export function peitoralDoTirano(tipo?: string): PedacoDaArmadura[] {
   const pedacos: PedacoDaArmadura[] = []
   const noTronco = (geo: THREE.BufferGeometry, papel: Papel): PedacoDaArmadura => ({ geo, papel, osso: TRONCO })
   pedacos.push(noTronco(placa(48, 10, pontoDoPeitoral, PEITORAL.espessura, true), 'armadura'))
-  // as bordas douradas: a da gola e a de baixo, com a ponta
+  // as bordas douradas: a da gola e a de baixo, em arco
   const voltas = 48
   pedacos.push(
     noTronco(fio(Array.from({ length: voltas }, (_, i) => pontoDoPeitoral(i / voltas, 1, 0.0015)), 0.0042, true), 'coroa'),
     noTronco(fio(Array.from({ length: voltas }, (_, i) => pontoDoPeitoral(i / voltas, 0, 0.0012)), 0.0034, true), 'coroa'),
   )
-  // o medalhão no peito: o disco que brilha, o nó dourado por cima e o aro
-  const medalhao = naSuperficie(pontoDoPeitoral, 0.5, (0.53 - baixoDoPeitoral(0)) / (PEITORAL.alto - baixoDoPeitoral(0)))
-  const giro = deFrentePara(medalhao.n)
-  const aqui = (geo: THREE.BufferGeometry, fora: number, escala = 1) => {
-    geo.deleteAttribute('uv')
-    geo.applyMatrix4(new THREE.Matrix4().compose(medalhao.p.clone().addScaledVector(medalhao.n, fora), giro, v3(escala, escala, escala)))
-    return geo
+  // a gola alta, que abre pra cima, com a beira dourada e os três rebites na frente
+  const gola = (u: number, v: number, mais = 0) => {
+    const a = (u - 0.5) * VOLTA
+    const y = lerp(0.597, 0.627, v)
+    const r = raioDoTronco(0.6) + PEITORAL.folga + 0.002 + 0.007 * v * v + mais
+    return v3(Math.sin(a) * r, y, Math.cos(a) * r)
   }
-  pedacos.push(
-    noTronco(aqui(new THREE.CylinderGeometry(0.0165, 0.0165, 0.006, 16).rotateX(Math.PI / 2), 0.001), 'brilho'),
-    noTronco(aqui(new THREE.TorusKnotGeometry(0.0085, 0.0021, 48, 5, 2, 3), 0.0045), 'coroa'),
-    noTronco(aqui(new THREE.TorusGeometry(0.0185, 0.0042, 6, 20), 0.002), 'coroa'),
-  )
-  // a pedra escura no alto da frente, com o espinho dourado pra baixo
-  const gola = naSuperficie(pontoDoPeitoral, 0.5, 0.86)
-  for (const { geo, papel } of pedraComEspinho(gola.p, gola.n, 0.017, 0.022)) pedacos.push(noTronco(geo, papel))
-  // o cinto (largo: a parte de cima fica por baixo do peitoral)
+  pedacos.push(noTronco(placa(32, 2, gola, 0.004, true), 'armadura'))
+  pedacos.push(noTronco(fio(Array.from({ length: 28 }, (_, i) => gola(i / 28, 1, 0.001)), 0.0032, true), 'coroa'))
+  for (const u of [0.43, 0.5, 0.57]) pedacos.push(noTronco(noLugar(new THREE.SphereGeometry(0.0028, 6, 4), gola(u, 0.45, 0.001)), 'coroa'))
+  // as duas lâminas da cintura, com a beira dourada e os rebites
+  for (const [baixo, alto] of LAMINAS_DA_CINTURA) {
+    const lamina = pontoDaLamina(baixo, alto)
+    pedacos.push(noTronco(placa(32, 1, lamina, 0.004, true), 'armadura'))
+    pedacos.push(noTronco(fio(Array.from({ length: 28 }, (_, i) => lamina(i / 28, 0, 0.0012)), 0.0026, true), 'coroa'))
+    for (const u of [0.38, 0.62, 0.12, 0.88]) pedacos.push(noTronco(noLugar(new THREE.SphereGeometry(0.0026, 6, 4), lamina(u, 0.35, 0.001)), 'coroa'))
+  }
+  // o escudete no peito: o fundo escuro com a beira dourada e a coroa do Tirano por cima
+  const meio = naSuperficie(pontoDoPeitoral, 0.5, (0.545 - baixoDoPeitoral(0)) / (PEITORAL.alto - baixoDoPeitoral(0)))
+  const escudete = formaDoEscudete(0.044, 0.05)
+  pedacos.push(noTronco(naPlaca(new THREE.ExtrudeGeometry(escudete, { depth: 0.003, bevelEnabled: false, curveSegments: 6 }), meio.p, meio.n, -0.0005), 'vidro'))
+  const contorno = escudete.getPoints(6)
+  if (contorno[0].distanceTo(contorno[contorno.length - 1]) < 1e-6) contorno.pop()
+  pedacos.push(noTronco(naPlaca(fio(contorno.map((q) => v3(q.x, q.y, 0.003)), 0.0022, true), meio.p, meio.n, -0.0005), 'coroa'))
+  for (const { geo, papel } of coroaDoTirano(0.03)) pedacos.push(noTronco(naPlaca(geo.translate(0, -0.012, 0), meio.p, meio.n, 0.0028), papel))
+  // o cinto (largo: a parte de cima fica por baixo das lâminas)
   const cinto = (u: number, v: number) => {
     const a = (u - 0.5) * VOLTA
     const y = lerp(0.394, 0.452, v)
@@ -244,76 +330,93 @@ export function peitoralDoTirano(tipo?: string): PedacoDaArmadura[] {
     return v3(Math.sin(a) * r, y, Math.cos(a) * r)
   }
   pedacos.push(noTronco(placa(32, 2, cinto, 0.005, true), 'detalhe'))
-  // a fivela: o corpo em elipse (armadura) com o aro e os dois caracóis dourados, e a conta que brilha no meio
-  const yDaFivela = 0.41
-  const frenteDoCinto = raioDoTronco(yDaFivela) + 0.0095
-  const fivela = v3(0, yDaFivela, frenteDoCinto + 0.004)
-  pedacos.push(
-    noTronco(noLugar(new THREE.CylinderGeometry(1, 1, 1, 18), fivela, [Math.PI / 2, 0, 0], [0.026, 0.008, 0.0125]), 'armadura'),
-    noTronco(fio(Array.from({ length: 18 }, (_, i) => v3(Math.sin((i / 18) * VOLTA) * 0.026, yDaFivela + Math.cos((i / 18) * VOLTA) * 0.0125, fivela.z + 0.004)), 0.0022, true), 'coroa'),
-    noTronco(noLugar(new THREE.SphereGeometry(0.0066, 8, 6), v3(0, yDaFivela, fivela.z + 0.0055)), 'brilho'),
-  )
-  for (const s of [1, -1]) {
-    pedacos.push(noTronco(noLugar(new THREE.TorusGeometry(0.0072, 0.0022, 5, 12, Math.PI * 1.6), v3(s * 0.032, yDaFivela, fivela.z + 0.001), [0, 0, s > 0 ? -0.6 : Math.PI + 0.6]), 'coroa'))
-  }
-  // o nó de pano embaixo da fivela, de onde as faixas saem
-  if (tipo !== 'n') pedacos.push({ geo: noLugar(new THREE.SphereGeometry(1, 10, 8), v3(0, 0.393, 0.095), [0, 0, 0], [0.013, 0.011, 0.008]), papel: 'detalhe', osso: 'Hips' })
-  pedacos.push(...faixas(tipo))
+  // a fivela quadrada: a placa com a moldura dourada e a pedra acesa em losango no meio
+  const yDaFivela = 0.414
+  const frente = raioDoTronco(yDaFivela) + 0.0095 + 0.004
+  pedacos.push(noTronco(noLugar(new THREE.BoxGeometry(0.04, 0.028, 0.007), v3(0, yDaFivela, frente)), 'armadura'))
+  const cantos = [
+    [0.0175, 0.0115],
+    [-0.0175, 0.0115],
+    [-0.0175, -0.0115],
+    [0.0175, -0.0115],
+  ].flatMap(([x, y], i, todos) => {
+    const [x2, y2] = todos[(i + 1) % 4]
+    return [0, 1, 2].map((k) => v3(lerp(x, x2, k / 3), yDaFivela + lerp(y, y2, k / 3), frente + 0.0038))
+  })
+  pedacos.push(noTronco(fio(cantos, 0.0019, true), 'coroa'))
+  pedacos.push(noTronco(noLugar(new THREE.OctahedronGeometry(1, 0), v3(0, yDaFivela, frente + 0.004), [0, 0, 0], [0.0062, 0.0085, 0.0035]), 'brilho'))
+  pedacos.push(...pendentes(tipo))
   return pedacos
 }
 
 // --- as ombreiras ------------------------------------------------------------------------------------
-/** A ombreira de um lado (u de dentro pra fora; v da frente, por cima do ombro, até as costas): um arco largo que sobe
- * pra fora, como as asas da imagem. */
-function pontoDaOmbreira(s: 1 | -1, u: number, v: number, mais = 0): THREE.Vector3 {
-  const x = lerp(0.07, 0.195, u)
-  const centro = 0.596 + 0.018 * u
-  const alto = 0.032 + 0.014 * u + mais
-  const fundo = 0.085 + mais
-  const comeco = lerp(0.52, -0.44, u)
-  const f = lerp(comeco, Math.PI - comeco, s > 0 ? v : 1 - v)
-  return v3(s * x, centro + alto * Math.sin(f), fundo * Math.cos(f))
+// Redesenhadas em 26/12 (pedido do usuário): a calota redonda em volta do ombro, com a beira que abre e o friso no alto,
+// duas lâminas descendo pelo braço e a crista de três chifres, crescendo pra fora, subindo e varrendo pra trás.
+const CALOTA = { centro: v3(0.11, 0.572, 0), raio: 0.06, inclina: 0.45, largura: 1.3, ate: 1.62 }
+/** A calota (u dá a volta no polo, virado pra cima e pra fora; v vai do polo até a beira, que abre um pouco). */
+function pontoDaCalota(s: 1 | -1, u: number, v: number, mais = 0): THREE.Vector3 {
+  const { inclina } = CALOTA
+  const polo = v3(s * Math.sin(inclina), Math.cos(inclina), 0)
+  const fora = v3(s * Math.cos(inclina), -Math.sin(inclina), 0)
+  const t = v * CALOTA.ate
+  const f = u * VOLTA
+  const d = polo
+    .multiplyScalar(Math.cos(t))
+    .addScaledVector(fora, Math.sin(t) * Math.cos(f))
+    .add(v3(0, 0, s * Math.sin(t) * Math.sin(f) * CALOTA.largura))
+  const beira = 0.009 * THREE.MathUtils.smoothstep(v, 0.78, 1)
+  return v3(s * CALOTA.centro.x, CALOTA.centro.y, 0).addScaledVector(d, CALOTA.raio + beira + mais)
+}
+/** Em volta do braço aberto (ao longo de X), a face de fora pra fora nos dois lados; u = 0,5 + s/4 é o alto. */
+const emVoltaDoBraco = (s: 1 | -1, x: number, r: number, u: number) => {
+  const a = s * (u - 0.5) * VOLTA
+  return v3(s * x, Y_DA_MAO + r * Math.sin(a), r * Math.cos(a))
 }
 
-/** As ombreiras seguem o ombro (a clavícula), não o braço: os chifres ficam em pé com os braços caídos. */
-const OSSO_DA_OMBREIRA = (lado: string) => `${lado}Shoulder`
-
+/** As ombreiras: a calota, com a beira, os rebites e o friso, segue o ombro (a clavícula), não o braço: os chifres ficam
+ * em pé com os braços caídos. As lâminas seguem o braço: com ele caído, ficam do lado de fora. */
 export function ombreirasDoTirano(): PedacoDaArmadura[] {
   return LADOS.flatMap(([s, lado]): PedacoDaArmadura[] => {
-    const osso = OSSO_DA_OMBREIRA(lado)
-    const daqui = (geo: THREE.BufferGeometry, papel: Papel): PedacoDaArmadura => ({ geo, papel, osso, lado: s })
-    const ponto = (u: number, v: number) => pontoDaOmbreira(s, u, v)
-    const pedacos = [daqui(placa(10, 16, ponto, 0.006), 'armadura')]
-    // as bordas douradas: a de fora, em arco, e as de baixo, na frente e nas costas
-    const arco = Array.from({ length: 13 }, (_, i) => pontoDaOmbreira(s, 1, i / 12, 0.001).add(v3(s * 0.0015, 0, 0)))
-    pedacos.push(daqui(fio(arco, 0.0045), 'coroa'))
-    for (const v of [0, 1]) pedacos.push(daqui(fio(Array.from({ length: 6 }, (_, i) => pontoDaOmbreira(s, i / 5, v, 0.0005)), 0.0032), 'coroa'))
-    // o chifre grande, subindo da ponta de fora e curvando pra dentro, como na imagem
-    const chifreGrande = [
-      [0.175, 0.648, 0],
-      [0.205, 0.672, 0],
-      [0.226, 0.708, -0.004],
-      [0.226, 0.75, -0.008],
-      [0.207, 0.787, -0.01],
-      [0.18, 0.803, -0.01],
-    ].map(([x, y, z]) => v3(s * x, y, z))
-    pedacos.push(daqui(chifre(chifreGrande, 0.017, 10), 'coroa'))
-    // os três espinhos no alto, crescendo pra fora
-    ;[0.3, 0.5, 0.7].forEach((u, i) => {
-      const base = pontoDaOmbreira(s, u, 0.5).add(v3(0, -0.003, 0))
-      const altura = 0.02 + 0.005 * i
-      pedacos.push(daqui(chifre([base, base.clone().add(v3(s * 0.003, altura * 0.5, 0)), base.clone().add(v3(s * 0.009, altura, 0))], 0.0065, 6), 'coroa'))
+    const noOmbro = (geo: THREE.BufferGeometry, papel: Papel): PedacoDaArmadura => ({ geo, papel, osso: `${lado}Shoulder`, lado: s })
+    const noBraco = (geo: THREE.BufferGeometry, papel: Papel): PedacoDaArmadura => ({ geo, papel, osso: `${lado}Arm`, lado: s })
+    const ponto = (u: number, v: number, mais = 0) => pontoDaCalota(s, u, v, mais)
+    const pedacos: PedacoDaArmadura[] = [noOmbro(placa(22, 8, ponto, 0.006, true), 'armadura')]
+    // a beira dourada e a linha dos rebites
+    pedacos.push(noOmbro(fio(Array.from({ length: 26 }, (_, i) => ponto(i / 26, 1, 0.0012)), 0.0036, true), 'coroa'))
+    for (let i = 0; i < 8; i++) pedacos.push(noOmbro(noLugar(new THREE.SphereGeometry(0.0027, 6, 4), ponto((i + 0.5) / 8, 0.8, 0.0015)), 'coroa'))
+    // o friso no alto, da frente às costas, passando pelo polo
+    const friso = Array.from({ length: 9 }, (_, i) => {
+      const w = lerp(-1, 1, i / 8)
+      return ponto(w >= 0 ? 0.25 : 0.75, Math.abs(w) * 0.72, 0.0018)
     })
-    // o chifre pequeno embaixo da ponta, curvando pra fora e pra baixo: na frente e nas costas
-    for (const v of [0.12, 0.88]) {
-      const base = pontoDaOmbreira(s, 1, v)
-      const z = Math.sign(base.z)
-      pedacos.push(
-        daqui(
-          chifre([base, base.clone().add(v3(s * 0.03, -0.006, z * 0.012)), base.clone().add(v3(s * 0.05, -0.02, z * 0.015)), base.clone().add(v3(s * 0.055, -0.04, z * 0.012))], 0.009, 6),
-          'coroa',
-        ),
-      )
+    pedacos.push(noOmbro(fio(friso, 0.0028), 'coroa'))
+    // a crista: três chifres de dentro pra fora, no alto da calota, cada um maior
+    ;[
+      [0.5, 0.36, 0.038, 0.0066],
+      [0, 0.06, 0.058, 0.0092],
+      [0, 0.42, 0.086, 0.0126],
+    ].forEach(([u, v, L, raio]) => {
+      const base = ponto(u, v, -0.004)
+      const curva = [
+        [0, 0, 0],
+        [0.04, 0.42, -0.06],
+        [0.12, 0.78, -0.33],
+        [0.22, 0.98, -0.7],
+        [0.32, 1.04, -1.02],
+      ].map(([x, y, z]) => base.clone().add(v3(s * x * L, y * L, z * L)))
+      pedacos.push(noOmbro(chifre(curva, raio, 8), 'coroa'))
+    })
+    // as duas lâminas pelo braço, cada uma por baixo da de cima, com a ponta no meio da beira de baixo
+    const cima = 0.5 + s * 0.25
+    for (const [x0, x1, r] of [
+      [0.128, 0.166, 0.057],
+      [0.157, 0.196, 0.054],
+    ]) {
+      const fim = (u: number) => x1 + 0.009 * Math.max(0, 1 - Math.abs(2 * u - 1) * 1.6)
+      const lamina = (u: number, v: number, mais = 0) => emVoltaDoBraco(s, lerp(fim(u), x0, v), r - v * 0.003 + mais, cima + (u - 0.5) * 0.46)
+      pedacos.push(noBraco(placa(10, 2, lamina, 0.004), 'armadura'))
+      pedacos.push(noBraco(fio(Array.from({ length: 15 }, (_, i) => lamina(i / 14, 0, 0.0012)), 0.0024), 'coroa'))
+      for (const u of [0.15, 0.85]) pedacos.push(noBraco(noLugar(new THREE.SphereGeometry(0.0024, 6, 4), lamina(u, 0.55, 0.0015)), 'coroa'))
     }
     return pedacos
   })
@@ -347,9 +450,9 @@ export function capaceteDoTirano(boca?: [number, number]): PedacoDaArmadura[] {
   // a borda dourada de baixo, e a da boca
   pedacos.push(naCabeca(fio(Array.from({ length: 64 }, (_, i) => ponto(i / 64, 0, 0.0015)), 0.0034, true), 'coroa'))
   if (boca) pedacos.push(naCabeca(fio(Array.from({ length: 24 }, (_, i) => ponto(i / 24, 1, 0.0005)), 0.003, true), 'coroa'))
-  // a pedra escura na testa, com o espinho até a ponta do V
-  const testa = naSuperficie(ponto, 0.5, (0.736 - baixo(0)) / (yDoAlto - baixo(0)))
-  for (const { geo, papel } of pedraComEspinho(testa.p, testa.n, 0.012, 0.011)) pedacos.push(naCabeca(geo, papel))
+  // a coroa do Tirano na testa, logo acima da ponta do V
+  const testa = naSuperficie(ponto, 0.5, (0.728 - baixo(0)) / (yDoAlto - baixo(0)))
+  for (const { geo, papel } of coroaDoTirano(0.026, 0.002)) pedacos.push(naCabeca(naPlaca(geo, testa.p, testa.n, 0.0008), papel))
   // sem chifres (pedido do usuário, 19/12): os chifres do Tirano são os das ombreiras
   for (const [s] of LADOS) {
     // os dois espinhos de cada lado, atrás da têmpora
@@ -367,7 +470,6 @@ export function capaceteDoTirano(boca?: [number, number]): PedacoDaArmadura[] {
 }
 
 // --- as manoplas -------------------------------------------------------------------------------------
-const Y_DA_MAO = 0.565
 
 /** As manoplas: o punho que abre do antebraço até a mão, com a borda dourada, a tira de pano e o chifre curvando pro
  * cotovelo; nas costas da mão, a placa, os nós dourados e a joia. A mão de sempre fica por baixo, com os dedos que se
