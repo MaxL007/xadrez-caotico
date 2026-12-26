@@ -47,7 +47,7 @@ import { criarVigiaDaTela, type Parada } from './fluxo/vigiaDaTela'
 import { aplicarInercia, desfazerInercia } from './sensacao/inercia'
 import { Vinheta } from './Vinheta'
 import { abafarAmbiente, ambienteDoTabuleiro, configurarSom, definirTomDosGolpes, destravarSom, tocarSom } from '../som/sons'
-import { leveAutomaticamente, modoDosSimbolos, painelCobreATela, painelDesenhando, passarParaLeveAutomaticamente, type QualidadeXadrez, useConfigXadrez } from '../jogo/configXadrez'
+import { aparelhoFraco, leveAutomaticamente, modoDosSimbolos, painelCobreATela, painelDesenhando, passarParaLeveAutomaticamente, type QualidadeXadrez, useConfigXadrez } from '../jogo/configXadrez'
 import { definirDensidadeDosEfeitos } from './sensacao/densidade'
 import { type ChaveTexto, tradutor, type Traduzir } from '../textos/idiomas'
 import { MenuXadrez } from '../telas/MenuXadrez'
@@ -602,7 +602,7 @@ export function ChessBoard3D() {
     const QUADRO_LENTO_MS = 1000 / 24
     const QUADRO_FOLGADO_MS = 1000 / 29
     let fatorDinamico = 1
-    definirDensidadeDosEfeitos(configRef.current.qualidade === 'baixa' ? 0.5 : 1)
+    definirDensidadeDosEfeitos(QUALIDADES[configRef.current.qualidade].densidade)
     let janela = { quadros: 0, tempo: 0 }
     let janelasFolgadas = 0
     function mudarAula(nova: EstadoDaAula | null) {
@@ -1890,7 +1890,7 @@ export function ChessBoard3D() {
 
     function aplicarQualidade(qualidade: QualidadeXadrez) {
       // na leve, os efeitos de muitas partículas saem com cerca de metade delas (sensacao/densidade.ts)
-      definirDensidadeDosEfeitos(qualidade === 'baixa' ? 0.5 : 1)
+      definirDensidadeDosEfeitos(QUALIDADES[qualidade].densidade)
       fatorDinamico = 1
       janela = { quadros: 0, tempo: 0 }
       janelasFolgadas = 0
@@ -1910,7 +1910,10 @@ export function ChessBoard3D() {
     // o símbolo de cada peça sobre a cabeça dela (ver cena/simbolosDasPecas.ts)
     const simbolosDasPecas = criarSimbolosDasPecas(scene)
     renderer.shadowMap.autoUpdate = false
-    let quadroDaSombra = false
+    let quadroDaSombra = 0
+    /** As peças se mexendo (um lance, uma luta, a promoção, a câmera indo pra outro lugar), pela conta do ritmo. */
+    let pecasSeMexendo = true
+    const SOMBRA_DO_FRACO = aparelhoFraco()
 
     // o ritmo dos quadros (pedido do usuário, 14/12: o celular esquentava jogando). Antes, na média e na alta, o jogo
     // desenhava a cada atualização da tela, 120 vezes por segundo numa tela de 120 Hz, o tempo todo. Agora:
@@ -1942,7 +1945,8 @@ export function ChessBoard3D() {
       if (andamento.lancesEmAndamento > 0 || cenasSemSimbolos.size > 0 || vista.emTransicao() || pecasCapturadas.animando()) ultimoMovimento = agora
       const noMenu = vista.emMenu()
       // na tela inicial, o toque é nos botões, não no tabuleiro
-      const ativo = agora - ultimoMovimento < ATIVO_DEPOIS_MS || (!noMenu && agora - ultimoToque < ATIVO_DEPOIS_MS)
+      pecasSeMexendo = agora - ultimoMovimento < ATIVO_DEPOIS_MS
+      const ativo = pecasSeMexendo || (!noMenu && agora - ultimoToque < ATIVO_DEPOIS_MS)
       let teto = ativo ? cheio : Math.min(cheio || RITMO_DE_DESCANSO, RITMO_DE_DESCANSO)
       if (painelDesenhando()) teto = Math.min(teto || RITMO_ATRAS_DO_PAINEL, RITMO_ATRAS_DO_PAINEL)
       if (noMenu && painelCobreATela()) teto = Math.min(teto || RITMO_COM_O_PAINEL_COBRINDO, RITMO_COM_O_PAINEL_COBRINDO)
@@ -1964,8 +1968,11 @@ export function ChessBoard3D() {
       // a sombra de verdade: a cada quadro quando o jogo está apertado (abaixo de ~40 por segundo, senão ela ficaria
       // atrasada atrás da peça que anda); com folga, a cada dois, sem diferença à vista
       if (dirLight.castShadow) {
-        quadroDaSombra = !quadroDaSombra
-        if (quadroDaSombra || intervalo > 25) renderer.shadowMap.needsUpdate = true
+        // parado (as peças só respirando, a câmera girando com o dedo: a sombra não depende da câmera), a cada quatro;
+        // no celular de 4 GB, a cada dois mesmo apertado (refazer a sombra é desenhar as peças de novo)
+        const cada = !pecasSeMexendo ? 4 : intervalo > 25 && !SOMBRA_DO_FRACO ? 1 : 2
+        quadroDaSombra = (quadroDaSombra + 1) % 4
+        if (quadroDaSombra % cada === 0) renderer.shadowMap.needsUpdate = true
       }
       const delta = relogio.getDelta()
       const agora = performance.now()

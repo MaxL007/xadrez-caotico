@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import type { QualidadeXadrez } from '../../jogo/configXadrez'
+import { aparelhoFraco, type QualidadeXadrez } from '../../jogo/configXadrez'
 import { COR_XEQUE, criarTexturaMadeira, criarTexturaTexto, definirLadoDaCamera, LETRAS_COLUNAS, materialMadeira, squareToPos } from '../casas'
 
 const LARGURA_FULL_HD = 1920
@@ -27,11 +27,18 @@ export interface Qualidade {
   filtroLeve?: number
   /** A resolução se ajusta sozinha ao aparelho: baixa quando os quadros atrasam e volta quando sobra folga. */
   resolucaoDinamica?: boolean
+  /** Quanto dos efeitos de muitas partículas sai (sensacao/densidade.ts): 0,5, cerca de metade. */
+  densidade: number
 }
 
 /** Na baixa, o máximo de pixels desenhados (perto de 1280×1000): num tablet de tela grande a nitidez do celular
  * custaria pixels demais. */
 const PIXELS_DA_BAIXA = 1_300_000
+/** A resolução da baixa: até 1,35 vez a tela, com o teto de pixels. */
+const resolucaoDaBaixa = (largura: number, altura: number) => Math.min(Math.min(window.devicePixelRatio || 1, 1.35), Math.sqrt(PIXELS_DA_BAIXA / Math.max(largura * altura, 1)))
+/** O celular de até 4 GB (configXadrez.ts): a média dele é mais leve (pedido do usuário, 26/12: num de 4 GB, a média
+ * travava muito). */
+const FRACO = aparelhoFraco()
 
 /** O que cada qualidade do jogo muda. */
 export const QUALIDADES: Record<QualidadeXadrez, Qualidade> = {
@@ -40,23 +47,29 @@ export const QUALIDADES: Record<QualidadeXadrez, Qualidade> = {
   // embaçada (visto pelo usuário). Agora vai até 1,35 vez a tela no celular e a própria tela no computador, com um teto
   // de pixels, o filtro leve nas texturas e a resolução dinâmica, que segura a fluidez no aparelho que não aguentar
   baixa: {
-    resolucao: (largura, altura) => Math.min(Math.min(window.devicePixelRatio || 1, 1.35), Math.sqrt(PIXELS_DA_BAIXA / Math.max(largura * altura, 1))),
+    resolucao: resolucaoDaBaixa,
     sombras: 0,
     quadrosPorSegundo: 30,
     acabamento: false,
     filtroLeve: 4,
     resolucaoDinamica: true,
+    densidade: 0.5,
   },
   // o padrão: até 1,6 vez a tela (no celular, que tem tela densa, bem menos que Full HD), com sombras médias e nunca
-  // abaixo da resolução da tela no computador
+  // abaixo da resolução da tela no computador. No celular de 4 GB (o A32 desenhava 1,6 vez a tela, quase um milhão de
+  // pixels, e travava), a resolução da baixa com o ajuste dinâmico, 30 quadros por segundo (o ritmo estável esquenta
+  // menos, e o aparelho quente é que trava) e os efeitos aliviados; ficam as sombras e o antisserrilhado, que é quase
+  // de graça na placa de vídeo do celular. As armaduras do tabuleiro também ficam mais leves (detalheDoTabuleiro)
   media: {
-    resolucao: (largura, altura) => Math.max(Math.min(window.devicePixelRatio || 1, 1), Math.min(pixelRatioParaFullHD(largura, altura), 2) * 0.8),
+    resolucao: (largura, altura) => (FRACO ? resolucaoDaBaixa(largura, altura) : Math.max(Math.min(window.devicePixelRatio || 1, 1), Math.min(pixelRatioParaFullHD(largura, altura), 2) * 0.8)),
     sombras: 1024,
-    quadrosPorSegundo: 60,
+    quadrosPorSegundo: FRACO ? 30 : 60,
     acabamento: true,
+    resolucaoDinamica: FRACO,
+    densidade: FRACO ? 0.5 : 1,
   },
   // a mais bonita, como sempre foi: no mínimo Full HD, com as sombras grandes
-  alta: { resolucao: (largura, altura) => pixelRatioParaFullHD(largura, altura), sombras: 2048, quadrosPorSegundo: 60, acabamento: true },
+  alta: { resolucao: (largura, altura) => pixelRatioParaFullHD(largura, altura), sombras: 2048, quadrosPorSegundo: 60, acabamento: true, densidade: 1 },
 }
 
 /** Calcula o pixel ratio necessário pra garantir que o canvas renderize em pelo menos Full HD (1920x1080), mesmo quando o card exibido na tela é menor — limitado a 3x pra não sobrecarregar a GPU em telas muito pequenas. */
