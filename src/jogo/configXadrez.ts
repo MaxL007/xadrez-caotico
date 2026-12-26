@@ -73,7 +73,7 @@ export const PADROES_DO_NIVEL: Record<Nivel, Required<Pick<ConfigXadrez, 'dificu
 
 /** Aparelho fraco: até 4 GB de memória. O navegador só informa a memória em faixas (0,25 a 8); sem a informação
  * (iPhone, Firefox), conta como aparelho comum. Os núcleos não servem: o celular de 4 GB costuma ter 8. */
-function aparelhoFraco(): boolean {
+export function aparelhoFraco(): boolean {
   if (typeof navigator === 'undefined') return false
   const memoria = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
   return typeof memoria === 'number' && memoria <= 4
@@ -152,6 +152,17 @@ export function qualidadeEmUso(): QualidadeXadrez {
   } catch {
     return qualidadePadrao()
   }
+}
+
+/** O detalhe das armaduras nas peças do tabuleiro (tabuleiro/pecas/detalhe.ts; pedido do usuário, 26/12: o jogo travava
+ * num celular de 4 GB na qualidade média). Na leve, e na média do aparelho fraco, a metade dos pedaços em cada direção:
+ * a peça vestida fica com metade a um terço dos vértices, sem diferença à vista no tamanho do tabuleiro. Na alta, na
+ * média dos outros aparelhos e no vídeo de propaganda, o inteiro. A Loja e a Personalização mostram sempre o inteiro. */
+export const DETALHE_LEVE = 0.5
+export function detalheDoTabuleiro(): number {
+  if (PROPAGANDA) return 1
+  const qualidade = qualidadeEmUso()
+  return qualidade === 'baixa' || (qualidade === 'media' && aparelhoFraco()) ? DETALHE_LEVE : 1
 }
 
 let painelDesenhouEm = -Infinity

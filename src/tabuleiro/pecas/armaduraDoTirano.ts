@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { quantosPedacos } from './detalhe'
 import type { MateriaisDaPeca } from './equipamentos'
 
 // A armadura do Tirano (pedido do usuário, 19/12, a partir da imagem de uma armadura de outro jogo; o peito e os ombros
@@ -41,8 +42,11 @@ export const raioDoTronco = (y: number) => 0.07 + (y - 0.31) * (0.03 / 0.31)
 const Y_DA_MAO = 0.565
 
 /** Um tubo pela curva dos pontos, com o raio em cada trecho (0 na base, 1 na ponta): o chifre, que afina até a ponta, a
- * borda dourada, a argola (`fechado`). Liso, com as tampas nas pontas. */
-export function tubo(pontos: THREE.Vector3[], raio: (t: number) => number, { lados = 8, passos = 20, fechado = false } = {}): THREE.BufferGeometry {
+ * borda dourada, a argola (`fechado`). Liso, com as tampas nas pontas. Os lados e os passos seguem o detalhe
+ * (detalhe.ts). */
+export function tubo(pontos: THREE.Vector3[], raio: (t: number) => number, { lados: ladosPedidos = 8, passos: passosPedidos = 20, fechado = false } = {}): THREE.BufferGeometry {
+  const lados = quantosPedacos(ladosPedidos, 3)
+  const passos = quantosPedacos(passosPedidos, fechado ? 6 : 2)
   const curva = new THREE.CatmullRomCurve3(pontos, fechado, 'centripetal')
   const quadros = curva.computeFrenetFrames(passos, fechado)
   const posicoes: number[] = []
@@ -93,8 +97,11 @@ export const fio = (pontos: THREE.Vector3[], raio: number, fechado = false) => t
 
 /** Uma placa com grossura: a face de fora é `ponto(u, v)`, virada pro lado de u × v, e a de dentro fica `espessura`
  * pra dentro; as beiradas fecham a volta. `fechadoU`: a placa dá a volta (u = 1 é u = 0), sem beirada ali. Cada
- * triângulo com a própria normal: as facetas aparecem, como no resto da peça. */
-export function placa(nu: number, nv: number, ponto: (u: number, v: number) => THREE.Vector3, espessura: number, fechadoU = false): THREE.BufferGeometry {
+ * triângulo com a própria normal: as facetas aparecem, como no resto da peça. A grade segue o detalhe (detalhe.ts): no
+ * tabuleiro do aparelho fraco, a metade em cada direção. */
+export function placa(nuPedido: number, nvPedido: number, ponto: (u: number, v: number) => THREE.Vector3, espessura: number, fechadoU = false): THREE.BufferGeometry {
+  const nu = quantosPedacos(nuPedido, fechadoU ? 6 : 2)
+  const nv = quantosPedacos(nvPedido, 1)
   const h = 1e-4
   const fora: THREE.Vector3[][] = []
   const dentro: THREE.Vector3[][] = []

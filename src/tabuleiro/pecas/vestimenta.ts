@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { detalheDoTabuleiro } from '../../jogo/configXadrez'
 
 // O que as peças vestem no tabuleiro (a escolha da Personalização) e a arma do peão.
 
@@ -18,4 +19,5 @@ export function definirVestimenta(nova: { cor: 'w' | 'b'; escolhas: EscolhasDasP
 export const escolhasDaCor = (cor: 'w' | 'b'): EscolhasDasPecas => (cor === vestimenta.cor ? vestimenta.escolhas : vestimenta.adversario)
 /** A arma do peão no tabuleiro: a escolhida, ou nenhuma. */
 export const armaDoPeaoNoTabuleiro = (peao: THREE.Object3D) => peao.userData.arma as string | undefined
-export const assinaturaDaVestimenta = (tipo: string, cor: 'w' | 'b') => JSON.stringify(escolhasDaCor(cor)[tipo] ?? {})
+/** O que a peça veste e o detalhe da armadura (detalhe.ts): mudou a qualidade, a peça é vestida de novo. */
+export const assinaturaDaVestimenta = (tipo: string, cor: 'w' | 'b') => `${JSON.stringify(escolhasDaCor(cor)[tipo] ?? {})}@${detalheDoTabuleiro()}`

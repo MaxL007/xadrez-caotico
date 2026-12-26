@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { lerp, noLugar, placa, raioDoTronco, v3, VOLTA, type Osso } from './armaduraDoTirano'
+import { quantosPedacos } from './detalhe'
 
 // As formas que as armaduras feitas já no lugar dividem, além das do Tirano (o tubo, a placa, o fio): o que deita numa
 // superfície, a fivela, a cúpula que abre na boca do chapéu, as cintas em volta do tronco, os punhos, os canos das botas
@@ -23,11 +24,11 @@ export const fivela = (tamanho: number, grossura: number) => new THREE.TorusGeom
 
 /** Uma caixa de cantos redondos no lugar. */
 export const caixa = (largura: number, altura: number, fundo: number, raio: number, pos: THREE.Vector3, giro: [number, number, number] = [0, 0, 0]) =>
-  noLugar(new RoundedBoxGeometry(largura, altura, fundo, 2, Math.min(raio, largura / 2, altura / 2, fundo / 2) * 0.999), pos, giro)
+  noLugar(new RoundedBoxGeometry(largura, altura, fundo, quantosPedacos(2, 1), Math.min(raio, largura / 2, altura / 2, fundo / 2) * 0.999), pos, giro)
 
 /** Uma esfera achatada no lugar (botões, contas, pedras). */
 export const conta = (raio: number, pos: THREE.Vector3, escala: [number, number, number] = [1, 1, 1], giro: [number, number, number] = [0, 0, 0]) =>
-  noLugar(new THREE.SphereGeometry(raio, 10, 8), pos, giro, escala)
+  noLugar(new THREE.SphereGeometry(raio, quantosPedacos(10, 6), quantosPedacos(8, 4)), pos, giro, escala)
 
 /** Um cone que sai de `base` no rumo dado (os tufos de pelo, as franjas). */
 export function ponta(raio: number, comprimento: number, base: THREE.Vector3, rumo: THREE.Vector3, lados = 5): THREE.BufferGeometry {
@@ -85,7 +86,7 @@ export function engrenagem(raio: number, dentes: number, grossura: number, { fur
 }
 
 /** Um rebite: a cabecinha redonda. */
-export const rebite = (pos: THREE.Vector3, raio = 0.0028) => noLugar(new THREE.SphereGeometry(raio, 6, 4), pos)
+export const rebite = (pos: THREE.Vector3, raio = 0.0028) => noLugar(new THREE.SphereGeometry(raio, quantosPedacos(6, 4), quantosPedacos(4, 2)), pos)
 
 /** Um mostrador (o manômetro) deitado na superfície: o aro na coroa, o fundo claro de couro, as marcas da escala, o
  * ponteiro aceso e o pino do meio. Devolve as geometrias com o papel de cada uma. */

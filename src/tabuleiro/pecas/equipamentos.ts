@@ -23,6 +23,7 @@ import { botasDoPaladino, calcaDoPaladino, couracaDoPaladino, elmoDoPaladino, ma
 import { botasDoGatuno, calcaDoGatuno, coleteDoGatuno, luvasDoGatuno, ombreirasDoGatuno, toucaDoGatuno } from './armaduraDoGatuno'
 import { botasDaValquiria, bracaisDaValquiria, calcaDaValquiria, couracaDaValquiria, elmoDaValquiria, ombreirasDaValquiria } from './armaduraDaValquiria'
 import { daPeca, juntarGeometrias } from './juntarMalhas'
+import { comDetalhe, detalheDasFormas, quantosPedacos } from './detalhe'
 import { botasDoJester, calcaDoJester, capuzDoJester, couracaDoJester, luvasDoJester, ombreirasDoJester } from './armaduraDoJester'
 import { botasDoTirano, calcaDoTirano, capaceteDoTirano, manoplasDoTirano, ombreirasDoTirano, peitoralDoTirano, raioDoTronco, type PedacoDaArmadura } from './armaduraDoTirano'
 
@@ -158,7 +159,8 @@ function umaVez<T extends Record<string, (tipo?: string) => Parte[]>>(parte: str
   const guardado: Record<string, (tipo?: string) => Parte[]> = {}
   for (const [opcao, montar] of Object.entries(catalogo)) {
     guardado[opcao] = (tipo) => {
-      const chave = `${parte}:${opcao}:${montar.length > 0 ? (tipo ?? '') : ''}`
+      // o detalhe entra na chave: a peça do tabuleiro leve não leva a armadura da Loja, nem o contrário
+      const chave = `${parte}:${opcao}:${montar.length > 0 ? (tipo ?? '') : ''}:${detalheDasFormas()}`
       const pronta = partesProntas.get(chave)
       if (pronta) {
         // a usada agora vai pro fim da fila (as do começo são as que saem)
@@ -197,17 +199,19 @@ const porLado = (montar: (s: 1 | -1, lado: Lado) => Parte[]) => LADOS.flatMap(([
  */
 const formasProntas = new Map<string, THREE.BufferGeometry>()
 function forma(chave: string, montar: () => THREE.BufferGeometry): THREE.BufferGeometry {
-  let pronta = formasProntas.get(chave)
+  // cada detalhe (detalhe.ts) tem as formas dele
+  const comDetalhe = `${chave}@${detalheDasFormas()}`
+  let pronta = formasProntas.get(comDetalhe)
   if (!pronta) {
     pronta = montar()
-    formasProntas.set(chave, pronta)
+    formasProntas.set(comDetalhe, pronta)
   }
   return new THREE.BufferGeometry().copy(pronta)
 }
-const caixa = (x: number, y: number, z: number, raio = 0.006) => forma(`caixa:${x}:${y}:${z}:${raio}`, () => new RoundedBoxGeometry(x, y, z, 2, Math.min(raio, x / 2, y / 2, z / 2) * 0.99))
-const cilindro = (cima: number, baixo: number, altura: number, lados = 12) => forma(`cilindro:${cima}:${baixo}:${altura}:${lados}`, () => new THREE.CylinderGeometry(cima, baixo, altura, lados))
-const esfera = (raio: number, largura = 10, altura = 8) => forma(`esfera:${raio}:${largura}:${altura}`, () => new THREE.SphereGeometry(raio, largura, altura))
-const cone = (raio: number, altura: number, lados = 8) => forma(`cone:${raio}:${altura}:${lados}`, () => new THREE.ConeGeometry(raio, altura, lados))
+const caixa = (x: number, y: number, z: number, raio = 0.006) => forma(`caixa:${x}:${y}:${z}:${raio}`, () => new RoundedBoxGeometry(x, y, z, quantosPedacos(2, 1), Math.min(raio, x / 2, y / 2, z / 2) * 0.99))
+const cilindro = (cima: number, baixo: number, altura: number, lados = 12) => forma(`cilindro:${cima}:${baixo}:${altura}:${lados}`, () => new THREE.CylinderGeometry(cima, baixo, altura, quantosPedacos(lados, 6)))
+const esfera = (raio: number, largura = 10, altura = 8) => forma(`esfera:${raio}:${largura}:${altura}`, () => new THREE.SphereGeometry(raio, quantosPedacos(largura, 6), quantosPedacos(altura, 4)))
+const cone = (raio: number, altura: number, lados = 8) => forma(`cone:${raio}:${altura}:${lados}`, () => new THREE.ConeGeometry(raio, altura, quantosPedacos(lados, 5)))
 const TRONCO: Osso = { baixo: 'Hips', alto: 'Spine2', y0: 0.31, y1: 0.61 }
 
 // --- cabeça: o elmo fica por baixo do chapéu, da coroa ou da mitra, que dizem qual peça é ----------
@@ -1686,7 +1690,9 @@ export interface EspadaDoPeao {
  * como a peça da promoção recebe os equipamentos um por um. Nas outras não, porque seriam muitas malhas a mais pro
  * celular desenhar.
  */
-export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record<string, string>, materiais: MateriaisDaPeca, { porParte = false } = {}) {
+/** `detalhe`: o das armaduras (detalhe.ts; 1, o inteiro). As armas ficam sempre inteiras: são pequenas, e as guardadas
+ * prontas (a Ceifadora, a foice) servem à Loja também. */
+export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record<string, string>, materiais: MateriaisDaPeca, { porParte = false, detalhe = 1 } = {}) {
   const malhas: THREE.SkinnedMesh[] = []
   grupo.traverse((filho) => {
     if (filho instanceof THREE.SkinnedMesh && typeof filho.userData.material === 'string') malhas.push(filho)
@@ -1721,13 +1727,13 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   for (const [parte, catalogo] of doCorpo) {
     const montar = catalogo[escolha(parte) ?? '']
     if (!montar) continue
-    const lista = montar(tipo)
+    const lista = comDetalhe(detalhe, () => montar(tipo))
     partes.push(...daParte(capa ? lista.filter((p) => !p.soSemCapa) : lista, parte))
     if (parte === 'ombros') regras.push(ESCONDER.ombros)
     if (parte === 'cabeca' && COBREM_O_ROSTO.has(escolha(parte) ?? '')) regras.push(ESCONDER.rosto)
   }
   // as mãos, quando nada as cobre (as manoplas do Tirano deixam a mão por baixo)
-  if (!MAOS[escolha('maos') ?? ''] || DEIXAM_A_MAO.has(escolha('maos') ?? '')) partes.push(...maosDeSempre())
+  if (!MAOS[escolha('maos') ?? ''] || DEIXAM_A_MAO.has(escolha('maos') ?? '')) partes.push(...comDetalhe(detalhe, maosDeSempre))
 
   // sem escolha, a peça fica sem arma: as armas saem pela Loja. A katana e o cajado de sempre vêm no modelo
   const arma = escolha('arma') ?? 'nenhuma'
@@ -1824,7 +1830,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     for (const [parte, catalogo] of Object.entries(MONTARIA)) {
       const montar = catalogo[escolha(parte) ?? '']
       if (!montar) continue
-      partes.push(...daParte(montar(), parte))
+      partes.push(...daParte(comDetalhe(detalhe, () => montar()), parte))
       if (parte === 'sela') regras.push(ESCONDER.sela)
     }
   }
@@ -1833,7 +1839,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   if (comCouraca) for (const malha of malhas) refazerOLadoDoTronco(malha)
 
   // a capa: a gola e os broches ficam duros no peito; o pano segue os ossos da capa (a pele dele vem pronta)
-  const daCapa = capa && ossoDaCapa ? malhasDaCapa(capa, comCouraca, ossoDaCapa) : null
+  const daCapa = capa && ossoDaCapa ? comDetalhe(detalhe, () => malhasDaCapa(capa, comCouraca, ossoDaCapa)) : null
   /** A capa que vem no modelo não é equipamento: na promoção, ela já está na peça. */
   const parteDaCapa = escolha('capa') && escolha('capa') !== 'padrao' ? 'capa' : undefined
   if (daCapa) for (const { geo, papel } of daCapa.duras) partes.push({ ...noLugar(geo, papel, 'Spine2'), parte: parteDaCapa })

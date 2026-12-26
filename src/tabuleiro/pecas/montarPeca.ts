@@ -6,6 +6,7 @@ import { CONFIG_BRACO_DIR, CONFIG_BRACO_ESQ, CONFIG_PERNA_DIR, CONFIG_PERNA_ESQ,
 import { geoCaboEspada, materiaisDaPeca, materialCaboEspada, materialDaParte } from './materiais'
 import { buildPecaRPG, modelosRPG } from './modelosRPG'
 import { assinaturaDaVestimenta, escolhasDaCor } from './vestimenta'
+import { detalheDoTabuleiro } from '../../jogo/configXadrez'
 
 // Monta a peça de uma casa: o modelo RPG vestido ou, sem ele, a geométrica.
 
@@ -20,7 +21,8 @@ export function buildPieceMesh(tipo: string, cor: 'w' | 'b', { porParte = false 
     const grupo = buildPecaRPG(modeloRPG, cor)
     // toda peça passa por aqui: sem escolha (a máquina), fica sem arma
     const escolhas = escolhasDaCor(cor)[tipo]
-    vestirPeca(grupo, tipo, escolhas ?? {}, materiaisDaPeca(cor), { porParte })
+    // no aparelho fraco, a armadura mais leve (detalhe.ts); a peça da promoção, vista de perto, fica inteira
+    vestirPeca(grupo, tipo, escolhas ?? {}, materiaisDaPeca(cor), { porParte, detalhe: porParte ? 1 : detalheDoTabuleiro() })
     // menos desenhos por quadro: as malhas do mesmo material viram uma (a da promoção fica parte por parte)
     if (!porParte) juntarMalhasPorMaterial(grupo)
     grupo.userData.vestimenta = assinaturaDaVestimenta(tipo, cor)
