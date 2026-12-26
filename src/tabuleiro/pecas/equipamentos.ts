@@ -22,6 +22,7 @@ import { botasTemplarias, calcaTemplaria, cotaTemplaria, elmoTemplario, manoplas
 import { botasDoPaladino, calcaDoPaladino, couracaDoPaladino, elmoDoPaladino, manoplasDoPaladino, ombreirasDoPaladino } from './armaduraDoPaladino'
 import { botasDoGatuno, calcaDoGatuno, coleteDoGatuno, luvasDoGatuno, ombreirasDoGatuno, toucaDoGatuno } from './armaduraDoGatuno'
 import { botasDaValquiria, bracaisDaValquiria, calcaDaValquiria, couracaDaValquiria, elmoDaValquiria, ombreirasDaValquiria } from './armaduraDaValquiria'
+import { daPeca, juntarGeometrias } from './juntarMalhas'
 import { botasDoCoringa, calcaDoCoringa, capuzDoCoringa, couracaDoCoringa, luvasDoCoringa, ombreirasDoCoringa } from './armaduraDoCoringa'
 import { botasDoTirano, calcaDoTirano, capaceteDoTirano, manoplasDoTirano, ombreirasDoTirano, peitoralDoTirano, raioDoTronco, type PedacoDaArmadura } from './armaduraDoTirano'
 
@@ -1422,7 +1423,7 @@ function refazerOLadoDoTronco(malha: THREE.SkinnedMesh) {
   }
   nova.setIndex(ficam)
   nova.computeBoundingSphere()
-  malha.geometry = nova
+  malha.geometry = daPeca(nova)
 }
 
 /** Os da cabeça que cobrem o rosto. */
@@ -1519,6 +1520,20 @@ function dividirNaAltura(geo: THREE.BufferGeometry, passo: number): THREE.Buffer
 }
 
 /** Geometria da parte no espaço do modelo, com os ossos que cada vértice segue. */
+/** Com índice (pedido do usuário, 26/12: o jogo pesado). A forma que já vem com ele (o tubo, a esfera, o cone) divide
+ * cada vértice entre os triângulos em volta, e a placa de vídeo passa cada um uma vez só pela pele dos ossos, no desenho
+ * e na sombra. Juntar tirando o índice (`toNonIndexed`, como era) dava três vértices por triângulo: o peão de Paladino
+ * tinha 433 mil, e o tabuleiro vestido passava de 5 milhões por quadro. A que vem sem (a placa) ganha o índice em ordem,
+ * pra juntar com as outras. A geometria é a cópia desta peça (`geometriaComOssos`), não a guardada. */
+function comIndice(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (geo.index) return geo
+  const vertices = geo.attributes.position.count
+  const lista = vertices > 65535 ? new Uint32Array(vertices) : new Uint16Array(vertices)
+  for (let i = 0; i < vertices; i++) lista[i] = i
+  geo.setIndex(new THREE.BufferAttribute(lista, 1))
+  return geo
+}
+
 function geometriaComOssos(parte: Parte, indiceDoOsso: (nome: string) => number): THREE.BufferGeometry | null {
   // os ossos da parte, procurados uma vez (e não a cada vértice)
   const osso = parte.osso
@@ -1545,8 +1560,9 @@ function geometriaComOssos(parte: Parte, indiceDoOsso: (nome: string) => number)
       pesos[i * 4 + 1] = t
     }
   }
-  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(indices, 4))
-  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(pesos, 4))
+  // o array já é do tipo certo: o Uint16BufferAttribute copiaria de novo
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(indices, 4))
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(pesos, 4))
   return geo
 }
 
@@ -1582,7 +1598,7 @@ function esconderNaMalha(malha: THREE.SkinnedMesh, regras: Esconder[]) {
   if (dentro.length === 0) return
   const nova = malha.geometry.clone()
   nova.setIndex(fora)
-  malha.geometry = nova
+  malha.geometry = daPeca(nova)
 }
 
 /** Tira do modelo o que segue a regra e põe numa malha com esqueleto própria (`nome`), no mesmo lugar e com os mesmos
@@ -1609,7 +1625,7 @@ function separarDoModelo(malhas: THREE.SkinnedMesh[], regra: Esconder, nome: str
     malha.parent.add(parte)
     const semEla = malha.geometry.clone()
     semEla.setIndex(fora)
-    malha.geometry = semEla
+    malha.geometry = daPeca(semEla)
     separadas.push(parte)
   }
   return separadas
@@ -1840,7 +1856,8 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   const nasCostas2: THREE.SkinnedMesh[] = []
   const suporte: THREE.SkinnedMesh[] = []
   for (const { papel, camada, parte, geos } of porGrupo.values()) {
-    const geo = mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g)))
+    const comIndices = geos.map(comIndice)
+    const geo = juntarGeometrias(comIndices) ?? mergeGeometries(comIndices)
     if (!geo) continue
     const malha = new THREE.SkinnedMesh(geo, materiais[papel])
     malha.name = `vestimenta:${camada}:${papel}`

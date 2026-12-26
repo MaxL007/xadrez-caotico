@@ -4,6 +4,7 @@ import { endireitarRumo, rumoDaPeca } from '../animacoes/movimento'
 import { RITMO_DAS_CORRIDAS } from '../animacoes/ritmoDasCorridas'
 import { pendurarArmaNasCostas } from '../pecas/armaNasCostas'
 import { pedirMao, type PoseDaMao } from '../pecas/dedos'
+import { soltarPeca } from '../pecas/juntarMalhas'
 import { desligarClipesRPG, mostrarEspadaRPG, novaSequenciaRPG, tocarClipeRPGUmaVez, type DadosRPG } from '../pecas/modelosRPG'
 import { girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
 import { agoraDoJogo } from '../sensacao/relogioDoJogo'
@@ -1710,13 +1711,7 @@ function montarCorpos(a: As, t: number) {
  * descartadas). A própria peça fica. */
 export function descartarCorpoDoAs(corpo: THREE.Object3D) {
   if (!corpo.userData.copiaDoAs) return
-  corpo.removeFromParent()
-  const mixer = corpo.userData.mixer as THREE.AnimationMixer | undefined
-  mixer?.stopAllAction()
-  mixer?.uncacheRoot(corpo)
-  corpo.traverse((obj) => {
-    if (obj instanceof THREE.Mesh && obj.name.startsWith('juntas:')) obj.geometry.dispose()
-  })
+  soltarPeca(corpo)
   delete corpo.userData.copiaDoAs
 }
 

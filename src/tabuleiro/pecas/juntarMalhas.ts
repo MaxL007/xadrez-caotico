@@ -14,6 +14,84 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 //
 // As mãos entram junto: os dedos são ossos do mesmo esqueleto da peça (dedos.ts), não malhas que acendem e apagam.
 
+/** Junta geometrias com índice e os mesmos atributos (simples, do mesmo tipo), em arrays tipados de uma vez. O
+ * `mergeGeometries` do three.js monta o índice numa lista comum, número por número: com a armadura inteira (uns 250 mil
+ * vértices), era o que mais pesava ao vestir a peça (pedido do usuário, 26/12: o jogo pesado). Null se alguma não serve
+ * (sem índice, com outros atributos, intercalada ou com morph): quem chama junta pelo three.js. Os grupos (as tampas do
+ * cone e do cilindro) ficam de fora, como no `mergeGeometries` sem `useGroups`: a malha junta tem um material só. */
+export function juntarGeometrias(geometrias: THREE.BufferGeometry[]): THREE.BufferGeometry | null {
+  if (!geometrias.length) return null
+  const nomes = Object.keys(geometrias[0].attributes)
+  let vertices = 0
+  let indices = 0
+  for (const g of geometrias) {
+    if (!g.index || Object.keys(g.morphAttributes).length || Object.keys(g.attributes).length !== nomes.length) return null
+    for (const nome of nomes) {
+      const atributo = g.getAttribute(nome)
+      const primeiro = geometrias[0].getAttribute(nome)
+      if (!(atributo instanceof THREE.BufferAttribute) || !(primeiro instanceof THREE.BufferAttribute)) return null
+      if (atributo.itemSize !== primeiro.itemSize || atributo.normalized !== primeiro.normalized || atributo.array.constructor !== primeiro.array.constructor) return null
+    }
+    vertices += g.attributes.position.count
+    indices += g.index.count
+  }
+  const junta = new THREE.BufferGeometry()
+  for (const nome of nomes) {
+    const primeiro = geometrias[0].getAttribute(nome) as THREE.BufferAttribute
+    const Tipo = primeiro.array.constructor as new (n: number) => Float32Array | Uint16Array | Uint32Array
+    const valores = new Tipo(vertices * primeiro.itemSize)
+    let k = 0
+    for (const g of geometrias) {
+      const atributo = g.getAttribute(nome) as THREE.BufferAttribute
+      const tamanho = atributo.count * atributo.itemSize
+      valores.set((atributo.array as Float32Array | Uint16Array | Uint32Array).subarray(0, tamanho), k)
+      k += tamanho
+    }
+    junta.setAttribute(nome, new THREE.BufferAttribute(valores, primeiro.itemSize, primeiro.normalized))
+  }
+  const lista = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices)
+  let i = 0
+  let base = 0
+  for (const g of geometrias) {
+    const indice = g.index!
+    const origem = indice.array
+    for (let j = 0; j < indice.count; j++) lista[i++] = origem[j] + base
+    base += g.attributes.position.count
+  }
+  junta.setIndex(new THREE.BufferAttribute(lista, 1))
+  return junta
+}
+
+// --- soltar a peça que sai do tabuleiro ---------------------------------------------------------------------------
+// A geometria do modelo é de todas as peças do mesmo tipo, mas a juntada (`juntas:`), a dos equipamentos
+// (`vestimenta:`) e a do corpo com o que a armadura esconde são só de uma. O tabuleiro tirava as peças sem soltar nada
+// (pedido do usuário, 26/12: o jogo pesado e lento): cada tabuleiro novo, a prévia da Loja e a tela inicial deixavam a
+// peça vestida inteira na placa de vídeo (o peão de Paladino, uns 20 MB), e o three.js segura a geometria desenhada até
+// o `dispose`.
+
+/** As geometrias que só uma peça usa, fora as que o nome da malha já diz (`juntas:` e `vestimenta:`). */
+const SO_DE_UMA_PECA = new WeakSet<THREE.BufferGeometry>()
+/** Marca a geometria feita pra uma peça só (uma cópia, sem atributo dividido com o modelo): sai com ela. */
+export function daPeca(geometria: THREE.BufferGeometry): THREE.BufferGeometry {
+  SO_DE_UMA_PECA.add(geometria)
+  return geometria
+}
+
+/** Tira a peça da cena e solta o que é só dela: as malhas juntadas, as dos equipamentos, o corpo recortado, o mixer e a
+ * textura dos ossos. Os materiais e a geometria do modelo são de todas e ficam. Soltar o que ainda está à vista só faz o
+ * three.js mandar de novo pra placa no próximo desenho. */
+export function soltarPeca(peca: THREE.Object3D) {
+  peca.removeFromParent()
+  const mixer = peca.userData.mixer as THREE.AnimationMixer | undefined
+  mixer?.stopAllAction()
+  mixer?.uncacheRoot(peca)
+  peca.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return
+    if (obj.name.startsWith('juntas:') || obj.name.startsWith('vestimenta:') || SO_DE_UMA_PECA.has(obj.geometry)) obj.geometry.dispose()
+    if (obj instanceof THREE.SkinnedMesh) obj.skeleton.dispose()
+  })
+}
+
 /** As malhas do modelo que acendem e apagam (a katana do modelo e a bainha dela). */
 const DO_MODELO_QUE_ALTERNAM = new Set(['EspadaLamina', 'EspadaCabo', 'CaboBainha', 'BainhaKatana'])
 
@@ -77,7 +155,7 @@ export function juntarMalhasPorMaterial(peca: THREE.Object3D) {
     const nomes = ['position', 'normal', 'skinIndex', 'skinWeight', ...(usaTextura(material) ? ['uv'] : [])]
     const geometrias = malhas.map((m) => prepararGeometria(m.geometry, nomes))
     if (geometrias.some((g) => !g)) continue
-    const geometria = mergeGeometries(geometrias as THREE.BufferGeometry[])
+    const geometria = juntarGeometrias(geometrias as THREE.BufferGeometry[]) ?? mergeGeometries(geometrias as THREE.BufferGeometry[])
     if (!geometria) continue
     const junta = new THREE.SkinnedMesh(geometria, material)
     junta.name = `juntas:${malhas.map((m) => m.name || String(m.userData.material ?? '')).join('+')}`

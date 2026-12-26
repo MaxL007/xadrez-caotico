@@ -272,8 +272,8 @@ As pastas de `src` são por função:
   navegador, com o `partidaOnline.ts` de verdade e um lance falso que demora.
 - A vez em destaque (pedido do usuário, 26/12: deixar mais claro de quem é a vez). `vez` (no ChessBoard3D, acertado em
   `atualizarStatusTexto`) diz se a vez é de quem joga e a cor. Na sua vez, a situação embaixo vira o dourado cheio
-  (maior, em negrito, brilhando devagar com `brilhoDaVez`, em index.css; parado com
-  "Menos movimento") e a placa de cima acende (`data-sua-vez`); na do outro, o vidro de sempre. A bolinha antes do texto
+  (maior, em negrito, brilhando devagar com `.brilho-da-vez`, em index.css: só a opacidade de uma camada com a sombra pulsa, sem
+  repintar; parado com "Menos movimento") e a placa de cima acende (`data-sua-vez`); na do outro, o vidro de sempre. A bolinha antes do texto
   é a cor de quem joga agora; no xeque, continua vermelho. `data-vez="minha|outro"` no texto.
 - O tabuleiro conferido antes de cada lance (bug visto pelo usuário, 18/12: no Ás, o bispo capturado sacou e levou a
   bolada como um cavalo; fora do navegador, a simulação saiu certa em todos os casos). `conferirOTabuleiro`, em
@@ -729,6 +729,23 @@ momentos com a análise.
   - Uns 108 mil triângulos vestido inteiro (a Valquíria, uns 105 mil). Conferido fora do navegador, nas seis peças e nas
     duas cores, de perto, no rosto, sem o manto (a varinha), andando, correndo, no Comemorar, no cavalo e no expositor.
     Na tela, ainda não.
+- O peso das peças vestidas (pedido do usuário, 26/12: "o jogo parece estar bem pesado e lento agora, os movimentos o
+  tempo de resposta"; e "priorize sempre a jogabilidade"). Medido fora do navegador:
+  - A armadura juntada perdia o índice (`toNonIndexed`): três vértices por triângulo, cada um passando pela pele dos
+    ossos no desenho e de novo na sombra. O peão de Paladino tinha 433 mil vértices (o peão sem nada, 28 mil), e o
+    tabuleiro vestido passava de 5 milhões por quadro. Agora o tubo, a esfera e o cone guardam o índice (`comIndice`, em
+    equipamentos.ts): o Paladino caiu pra 227 mil, o Coringa de 355 pra 245 mil, sem mudar o desenho. O que sobra é a
+    `placa`, facetada de propósito (a normal de cada triângulo): dividir os vértices dela mudaria o visual.
+  - Juntar pelo `mergeGeometries` do three.js montava o índice numa lista comum, número por número. `juntarGeometrias`
+    (juntarMalhas.ts) junta em arrays tipados de uma vez, no vestir e no `juntarMalhasPorMaterial`: vestir o peão de
+    Coringa caiu de uns 200 pra uns 110 ms.
+  - O tabuleiro tirava as peças sem soltar nada: a geometria juntada de cada peça vestida ficava na placa de vídeo a cada
+    tabuleiro novo (a partida nova, o replay, a prévia da Loja, a tela inicial). `soltarPeca` (juntarMalhas.ts) solta o
+    que é só da peça (`juntas:`, `vestimenta:` e o corpo recortado, marcado com `daPeca`), o mixer e a textura dos ossos;
+    a geometria do modelo, que as outras peças usam, fica. Chamado no `sincronizarPecas` (só na que ainda é filha do
+    grupo das peças: a que está na maça ou voando termina como antes), na promoção, nas capturadas da mesa e nas
+    cópias do Ás.
+  - Na tela, ainda não medido: a placa de vídeo do celular é que diz quanto isso deu.
 - O tronco do modelo debaixo das couraças (visto no Gatuno, 25/12, e corrigido em todas): o tronco é um cone preso só em
   dois anéis (0,31 no quadril e 0,61 no `Spine2`), e cada face virava uma corda reta quando o peito se curvava. A corda
   passava pela frente do peito da armadura, preso com o peso misturado (o `TRONCO`), que segue a curva. Medido

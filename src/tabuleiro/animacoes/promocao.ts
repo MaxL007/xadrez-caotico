@@ -6,6 +6,7 @@ import { faisca } from '../combate/efeitosDeAnime'
 import { spriteDeBrilho } from '../combate/poderes'
 import { cajadoQueVoa, pecasDoEquipamento, vestirPeca, type MateriaisDaPeca, type PedacoQueVoa } from '../pecas/equipamentos'
 import { ESCALA_POR_TIPO } from '../pecas/geometricas'
+import { soltarPeca } from '../pecas/juntarMalhas'
 import { buildPecaRPG, desligarClipesRPG, modelosRPG } from '../pecas/modelosRPG'
 import { girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG } from '../pecas/ossos'
 import { deslocarRPG, diferencaAngular, pararRPG, rumoDeDescanso, virarRPG } from './movimento'
@@ -410,7 +411,7 @@ export function cavaloChegaEMontam(m: Montaria) {
     montarNoCavalo(peao, cavalo, m.continua, () => {
       // montado: quem fica é o cavaleiro do próprio cavalo, no mesmo lugar e na mesma pose
       trazerCavaleiro()
-      peao.removeFromParent()
+      soltarPeca(peao)
       const clarao = spriteDeBrilho(m.cor, 0.9)
       const quadril = osso(cavalo, 'Hips')
       ;(quadril ?? cavalo).getWorldPosition(clarao.position)

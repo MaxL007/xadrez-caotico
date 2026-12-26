@@ -122,14 +122,32 @@
   }
 }
 
-/* o aviso da sua vez na partida brilhando devagar (ChessBoard3D, pedido do usuário, 26/12: a vez mais destacada) */
+/* o aviso da sua vez na partida brilhando devagar (ChessBoard3D, pedido do usuário, 26/12: a vez mais destacada). O
+   brilho é uma camada embaixo do aviso, com a sombra parada, e só a opacidade dela pulsa: animar a própria sombra
+   repintava o desfoque a cada quadro na linha principal, bem na vez de quem joga (pedido do usuário, 26/12: o jogo
+   pesado); a opacidade o navegador anima sozinho, sem repintar */
+.brilho-da-vez {
+  position: relative;
+  isolation: isolate;
+}
+.brilho-da-vez::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 28px rgba(240, 213, 138, 0.8);
+  opacity: 0;
+  animation: brilhoDaVez 1.8s ease-in-out infinite;
+}
 @keyframes brilhoDaVez {
   0%,
   100% {
-    box-shadow: 0 0 14px rgba(230, 198, 117, 0.35);
+    opacity: 0;
   }
   50% {
-    box-shadow: 0 0 28px rgba(240, 213, 138, 0.8);
+    opacity: 1;
   }
 }
 

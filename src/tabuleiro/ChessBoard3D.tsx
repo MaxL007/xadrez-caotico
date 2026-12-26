@@ -64,6 +64,7 @@ import { COR_DESTINO, COR_SELECIONADA, squareToPos, squareToPosPeca } from './ca
 import { atualizarMarretadas } from './combate/marreta'
 import { garantirModelosRPG, modelosRPG } from './pecas/modelosRPG'
 import { buildPieceMesh } from './pecas/montarPeca'
+import { soltarPeca } from './pecas/juntarMalhas'
 import { assinaturaDaVestimenta, definirVestimenta, vestimenta } from './pecas/vestimenta'
 import { ehGolpeDaCaptura, golpesQuePodem, habilidadesQuePodem, textoDoNome } from '../conta/habilidades'
 import { guardarUltimoGolpe, ultimoGolpe } from '../jogo/ultimoGolpe'
@@ -797,7 +798,9 @@ export function ChessBoard3D() {
       // os símbolos da escolha do golpe ficam prontos antes da primeira captura (desenhados com o jogo parado)
       if (!semDesenho3D()) agendarRetratos(retratosDaVestimenta())
       if (recriar) {
-        // inclusive as que estavam caindo/sumindo de uma captura em andamento
+        // inclusive as que estavam caindo/sumindo de uma captura em andamento; o que é só de cada uma sai junto
+        // (`soltarPeca`: a geometria vestida ficava presa na placa de vídeo a cada tabuleiro novo)
+        for (const filho of [...piecesGroup.children]) soltarPeca(filho)
         piecesGroup.clear()
         pieceMeshBySquare.clear()
       }
@@ -835,8 +838,9 @@ export function ChessBoard3D() {
           pieceMeshBySquare.set(casa.square, mesh)
         }
       }
+      // a que está presa noutro lugar (na maça, voando) termina a animação dela e fica como antes
       for (const [, meshVelho] of meshesAntigos) {
-        piecesGroup.remove(meshVelho)
+        if (meshVelho.parent === piecesGroup) soltarPeca(meshVelho)
       }
       // as capturadas na mesa: sobem, afundam e deslizam com o lance; o tabuleiro montado de novo as põe na hora. Fora
       // da prévia da Loja e da propaganda, e o +N fora das aulas (a posição delas não tem rei nem o material de sempre)
@@ -2537,7 +2541,7 @@ export function ChessBoard3D() {
                       emXeque
                         ? `${VIDRO_FUNDO} border-rose-400/80 px-4 py-1.5 text-sm font-semibold text-rose-100 shadow-[0_0_18px_rgba(244,63,94,0.35)]`
                         : vez?.minha
-                          ? `border-[#f0d58a] bg-gradient-to-b from-[#f0d58a] to-[#c9a24a] px-5 py-2 text-base font-bold text-[#1c120a] shadow-[0_0_22px_rgba(230,198,117,0.55)] ${config.menosMovimento || menosMovimento() ? '' : 'animate-[brilhoDaVez_1.8s_ease-in-out_infinite]'}`
+                          ? `border-[#f0d58a] bg-gradient-to-b from-[#f0d58a] to-[#c9a24a] px-5 py-2 text-base font-bold text-[#1c120a] ${config.menosMovimento || menosMovimento() ? 'shadow-[0_0_22px_rgba(230,198,117,0.55)]' : 'brilho-da-vez shadow-[0_0_14px_rgba(230,198,117,0.35)]'}`
                           : `${VIDRO_FUNDO} border-[#c9a24a]/45 px-4 py-1.5 text-sm font-semibold text-[#f5e6c8] ${SOMBRA}`
                     }`}
                     data-vez={vez ? (vez.minha ? 'minha' : 'outro') : undefined}

@@ -118,6 +118,8 @@ export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
     paginaSossegada: () => modelosRPGResolvidos() && efeitosAquecidos(),
     /** Onde a preparação dos efeitos está (a etapa) e o que faltou, se uma espera passou do limite. */
     aquecimento: () => estadoDoAquecimento(),
+    /** Quantos quadros a placa já desenhou: parado entre duas leituras, o desenho travou. */
+    quadros: () => renderer.info.render.frame,
     programasDaPlaca: () => ({ aquecidos: efeitosAquecidos(), programas: (renderer.info.programs ?? []).map((p) => `${p.name}:${p.cacheKey.length}:${p.cacheKey.slice(0, 60)}`) }),
     /** Golpes de marreta em andamento. */
     marretadas: () => marretadas.size,

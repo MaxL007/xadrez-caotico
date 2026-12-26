@@ -33,16 +33,28 @@ async function abrir(config = {}, { desenhar = false } = {}) {
     localStorage.setItem('xadrez:config', JSON.stringify({ qualidade: 'baixa', qualidadeEscolhida: true, som: true, ambiente: true, ...extra }))
   }, { extra: config, desenhar })
   await page.goto(SITE, { waitUntil: 'load' })
-  await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { polling: 300 })
+  await page.waitForFunction(() => !!window.__xadrez?.carregarTeste, null, { polling: 300 }).catch(() => {
+    throw new Error(`a página não montou o jogo em 120 s (desenhando: ${desenhar})`)
+  })
   // o primeiro clique libera o som, como faria quem joga
   await page.mouse.click(5, 5)
   return page
 }
 
 const h = (page, fn, ...args) => page.evaluate(({ fn, args }) => window.__xadrez[fn](...args), { fn, args })
-const esperarParar = async (page) => {
+const esperarParar = async (page, onde = '') => {
   await page.waitForTimeout(400)
-  await page.waitForFunction(() => !window.__xadrez.ocupado(), null, { timeout: 120000, polling: 250 })
+  // sem parar, o erro diz o que ainda andava: o lance, a vez da máquina, a preparação e se o desenho segue
+  await page.waitForFunction(() => !window.__xadrez.ocupado(), null, { timeout: 120000, polling: 250 }).catch(async () => {
+    // os quadros lidos com 1 s entre eles: iguais, o desenho parou; a página travada nem responde (10 s)
+    const lido = page.evaluate(async () => {
+      const antes = window.__xadrez.quadros()
+      await new Promise((pronto) => setTimeout(pronto, 1000))
+      return { lance: window.__xadrez.lanceAndando(), aquecimento: window.__xadrez.aquecimento(), quadros: [antes, window.__xadrez.quadros()] }
+    })
+    const estado = await Promise.race([lido, new Promise((pronto) => setTimeout(() => pronto('a página não respondeu em 10 s'), 10000))]).catch((e) => e.message.split('\n')[0])
+    throw new Error(`o lance não parou em 120 s${onde ? ` (${onde})` : ''}: ${JSON.stringify(estado)}`)
+  })
   await page.waitForTimeout(600)
 }
 
@@ -290,11 +302,11 @@ try {
   const preparou = ((Date.now() - comecouAPreparar) / 1000).toFixed(0) + (demora ? `, com uma espera no limite: ${demora}` : '')
   await h(desenhando, 'vestirParaTeste', { q: { golpe: 'empurrao' } })
   await h(desenhando, 'carregarTeste', '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6', 'w', 'facil')
-  await esperarParar(desenhando)
+  await esperarParar(desenhando, 'desenhando, a partida montada')
   await desenhando.waitForTimeout(1500)
   const antesDaLuta = (await h(desenhando, 'programasDaPlaca')).programas
   await h(desenhando, 'jogar', 'h5', 'f7')
-  await esperarParar(desenhando)
+  await esperarParar(desenhando, 'desenhando, o mate com o Empurrão')
   await desenhando.waitForTimeout(1500)
   const depoisDaLuta = (await h(desenhando, 'programasDaPlaca')).programas
   const novos = depoisDaLuta.filter((p) => !antesDaLuta.includes(p))

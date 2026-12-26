@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Chess } from 'chess.js'
 import { ladoDaCamera } from '../casas'
 import { moverLivro } from '../pecas/livroFlutuante'
+import { soltarPeca } from '../pecas/juntarMalhas'
 
 // As peças capturadas na mesa (pedido do usuário, 18/12). As peças de verdade, menores e paradas, em fila na mesa atrás
 // da última fileira de quem capturou, e o +N do material ao lado das de quem está na frente. Com o celular em pé, a
@@ -157,16 +158,8 @@ function criarRotulo(): { sprite: THREE.Sprite; escrever: (texto: string) => voi
   }
 }
 
-/** Tira a peça da cena e solta o que é só dela (as malhas juntadas e o mixer; os materiais são os de todas). */
-function descartarPeca(peca: THREE.Object3D) {
-  peca.removeFromParent()
-  const mixer = peca.userData.mixer as THREE.AnimationMixer | undefined
-  mixer?.stopAllAction()
-  mixer?.uncacheRoot(peca)
-  peca.traverse((obj) => {
-    if (obj instanceof THREE.Mesh && obj.name.startsWith('juntas:')) obj.geometry.dispose()
-  })
-}
+/** Tira a peça da cena e solta o que é só dela (`soltarPeca`; os materiais são os de todas). */
+const descartarPeca = soltarPeca
 
 export function criarPecasCapturadas(
   cena: THREE.Object3D,
