@@ -1,9 +1,0 @@
-{
-  "pacotes": [
-    { "id": "boas-vindas", "oticoins": 100, "bonus": 0, "centavos": 290, "umaVez": true },
-    { "id": "punhado", "oticoins": 100, "bonus": 0, "centavos": 490 },
-    { "id": "saco", "oticoins": 200, "bonus": 20, "centavos": 990 },
-    { "id": "bau", "oticoins": 450, "bonus": 50, "centavos": 1990, "destaque": "popular" },
-    { "id": "tesouro", "oticoins": 900, "bonus": 200, "centavos": 3990, "destaque": "valor" }
-  ]
-}

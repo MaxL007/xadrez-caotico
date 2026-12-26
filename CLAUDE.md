@@ -54,7 +54,7 @@ As pastas de `src` são por função:
   tem o avatar com moldura, o ID e o placar que amigos e perfil dividem.
 - `conta/`: `senha.ts` (PBKDF2 no aparelho; a fórmula do sal não pode mudar sem migrar as contas), `personalizacao.ts`, `colecoes.ts`
   (as coleções de armadura), `conquistas.ts`, `bilhete.ts`, `tutorial.ts` (o bônus das aulas), `aparencia.ts`, `foto.ts`, `presenca.ts`,
-  `conviteDeAmizade.ts`, `titulos.ts`, `compras.ts` (as compras de óticoins pelo Mercado Pago) e
+  `conviteDeAmizade.ts`, `titulos.ts` e
   `minhaAparencia.ts` (o avatar e a moldura da conta, pro cartão da tela inicial).
 - `dados/`: `db.ts` (salva primeiro no aparelho, IndexedDB com um banco por conta, e depois na nuvem, com fila),
   `servidor.ts` (chamadas ao servidor e sessão), `salaAoVivo.ts` (WebSocket da partida, com reconexão; o token vai como
@@ -2201,49 +2201,16 @@ momentos com a análise.
   só (tabela `conquistas`), então o máximo de uma conta é a soma do catálogo. O recibo e a moeda entram juntos no mesmo
   lote, com `changes()`.
 
-## Pacotes de óticoins (Mercado Pago)
+## Pacotes de óticoins (retirados)
 
-- Pedido do usuário, 26/12 ("comece pelos pacotes de óticoins do Mercado Pago, para vermos como irá ficar"). Pelo
-  Checkout Pro: o jogo nunca vê e-mail, CPF nem cartão de ninguém; quem paga faz tudo na página do Mercado Pago (Pix,
-  cartão ou o saldo de lá). Fica desligado até o segredo `MERCADO_PAGO_TOKEN` existir no Worker (`pagamentosLigados`):
-  sem ele, a aba mostra os pacotes com o aviso e os botões apagados.
-- O catálogo é `src/catalogos/oticoins.json`, que o Worker também importa (mudou, publica o servidor junto): o id, as
-  óticoins, o `bonus`, o preço em `centavos`, `umaVez` (o de boas-vindas, uma vez por conta) e o `destaque` (`popular`,
-  `valor`). Os preços de hoje são sugestão nossa: boas-vindas 100 por R$ 2,90; Punhado 100 por R$ 4,90; Saco 200 + 20
-  por R$ 9,90; Baú 450 + 50 por R$ 19,90; Tesouro do rei 900 + 200 por R$ 39,90. O nome de cada um está em
-  `pacotes.nome.<id>` (idiomas.ts).
-- O servidor (`worker/src/pagamentos.ts`, migração 0028, tabela `compras_de_oticoins`, uma linha por pedido):
-  - `POST /oticoins/comprar` (com a conta): confere o pacote, a volta (`voltar` tem de ser de uma das `ORIGENS`), o
-    limite (20 por hora) e o `umaVez`; cria a linha `aberta` com um id de 24 hex e a preferência no Mercado Pago (o
-    item, `external_reference` = o id, `notification_url` = `/pagamentos/aviso` deste servidor, a volta com
-    `?compra=<id>`, sem boleto nem lotérica, à vista, válida por 2 horas) e devolve o endereço de pagamento (o
-    `sandbox_init_point` quando o token começa com `TEST-`).
-  - `POST /pagamentos/aviso` (o webhook; sem `Origin`, de servidor pra servidor): o aviso só dispara a conferência. O
-    servidor busca o pagamento no Mercado Pago com o token e só credita se está aprovado, é nosso pedido, o valor bate
-    e é em reais. Credita uma vez só (o lote com `changes()`, como as conquistas). Devolvido ou contestado depois, a
-    linha vira `devolvida` e as óticoins saem (sem passar de 0). Com o segredo `MERCADO_PAGO_ASSINATURA`, confere a
-    assinatura (`x-signature`, o HMAC do Mercado Pago). 300 avisos a cada 10 minutos por endereço.
-  - `GET /oticoins/compras/<id>` (só o dono): a situação e o saldo. Aberta, pergunta ao Mercado Pago pela referência
-    (no máximo a cada 8 s por pedido), pra quando o aviso não chegou.
-  - `GET /oticoins/pacotes`: ligado ou não, e os `umaVez` que a conta já comprou.
-  - Excluir a conta não apaga as compras (o comprovante da venda; a linha da conta some, e com ela o nome).
-- O aparelho: a aba Óticoins da Loja (`telas/PacotesDeOticoins.tsx`; `data-pacotes`, `data-pagamentos`,
-  `data-pacote`, `data-comprar-pacote`), aberta também pelo "+ Comprar óticoins" ao lado do saldo
-  (`data-ir-para-oticoins`). Comprar anota o pedido no aparelho (`xadrez:comprasPendentes`, esquecido em 24 horas) e
-  vai pra página do Mercado Pago. Na volta, `conta/compras.ts` (`useComprasDeOticoins`, na tela inicial) tira o
-  `?compra=` do endereço, pergunta a cada 3 s por 90 s e depois a cada 30 s com o jogo à vista, e avisa
-  (`data-aviso-compra`: conferindo, paga com as óticoins, pendente ou recusada); o saldo sobe na hora.
-- Ligar: criar a aplicação no Mercado Pago Developers (Checkout Pro), copiar o Access Token (o de teste primeiro) e
-  pôr como segredo `MERCADO_PAGO_TOKEN` no Worker (painel da Cloudflare ou `npx wrangler secret put`). A chave da
-  assinatura dos webhooks, se configurada lá, vai em `MERCADO_PAGO_ASSINATURA`. O endereço do aviso já vai em cada
-  preferência; não precisa cadastrar. Nenhum dos dois entra no repositório.
-- Na Play Store (o aplicativo empacotado), item digital tem de ser pela cobrança do Google Play: este caminho vale pro
-  site.
-- Testes: `testar-servidor` confere as rotas desligadas (o simulador não tem o token). O caminho inteiro foi conferido
-  fora do CI, com as migrações de verdade num SQLite (`node:sqlite`), um D1 de mentira e um Mercado Pago falso no
-  `fetch`: a preferência, o pendente, o aprovado (uma vez só, com o aviso repetido), o valor errado, a pergunta da
-  volta, a devolução, a referência de outro, o de boas-vindas repetido e a assinatura. As telas, no happy-dom: a aba
-  com e sem conta, ligada e desligada, a compra indo pro Mercado Pago, o erro e a volta até o aviso de paga.
+- A venda de óticoins pelo Mercado Pago (Checkout Pro) entrou e saiu no mesmo dia, 26/12. Saiu a pedido do usuário ("por
+  enquanto vamos retirar essa parte de comprar óticoins da loja, e apague os registros que vinculem esses dados de
+  Mercado Pago e o jogo"): a aba da Loja, as rotas do servidor (`/oticoins/*` e `/pagamentos/aviso`) e o texto da
+  privacidade. A migração 0029 apaga a tabela `compras_de_oticoins` da 0028 (os pedidos, com os números de preferência
+  e de pagamento) e as contagens do limite (`compra-oticoins:`, `aviso-mp:` em `tentativas`), e o aparelho apaga a anotação `xadrez:comprasPendentes` ao abrir (`main.tsx`). As óticoins que já
+  tinham entrado nas contas ficam.
+- O código está no histórico (3b5cf6a a d3ef180), pra quando voltar: aí entra uma migração nova com a tabela, não a 0028
+  de novo. Os segredos `MERCADO_PAGO_TOKEN` e `MERCADO_PAGO_ASSINATURA` saem do Worker pelo painel do Cloudflare.
 
 ## Privacidade, erros, backup e testes no GitHub
 

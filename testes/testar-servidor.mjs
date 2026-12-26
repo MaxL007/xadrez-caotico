@@ -813,22 +813,6 @@ try {
   conferir('desliga os avisos do aparelho', (await api('POST', '/push/sair', { token: ana.token, corpo: { endpoint: inscricaoValida.endpoint } })).status === 200)
   conferir('desligado, o aparelho sai da lista', consultarBanco("SELECT COUNT(*) AS n FROM inscricoes_push WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/teste-do-servidor'")[0]?.n === 0)
 
-  // =================== pacotes de óticoins (worker/src/pagamentos.ts) ===================
-  // O simulador não tem o MERCADO_PAGO_TOKEN: os pacotes aparecem desligados, e nada fala com o Mercado Pago. O caminho
-  // inteiro (a preferência, o aviso, o crédito uma vez só, a devolução) foi conferido fora do CI, com um Mercado Pago falso.
-  const pacotesSemConta = await api('GET', '/oticoins/pacotes')
-  conferir('sem o token, os pacotes vêm desligados', pacotesSemConta.status === 200 && pacotesSemConta.json?.ligado === false && Array.isArray(pacotesSemConta.json?.jaComprados), JSON.stringify(pacotesSemConta.json))
-  const pacotesDaAna = await api('GET', '/oticoins/pacotes', { token: ana.token })
-  conferir('com a conta também, sem nenhum comprado', pacotesDaAna.status === 200 && pacotesDaAna.json?.ligado === false && pacotesDaAna.json?.jaComprados.length === 0, JSON.stringify(pacotesDaAna.json))
-  conferir('comprar pede a conta', (await api('POST', '/oticoins/comprar', { corpo: { pacote: 'saco', voltar: `${ORIGEM}/xadrez-caotico/` } })).status === 401)
-  const compraDesligada = await api('POST', '/oticoins/comprar', { token: ana.token, corpo: { pacote: 'saco', voltar: `${ORIGEM}/xadrez-caotico/` } })
-  conferir('sem o token, comprar avisa que está desligado', compraDesligada.status === 503 && compraDesligada.json?.erro === 'pagamentos-desligados', JSON.stringify(compraDesligada.json))
-  const compraQueNaoExiste = await api('GET', '/oticoins/compras/0123456789abcdef01234567', { token: ana.token })
-  conferir('a compra que não existe dá 404', compraQueNaoExiste.status === 404 && compraQueNaoExiste.json?.erro === 'compra-nao-encontrada', JSON.stringify(compraQueNaoExiste.json))
-  const avisoDoMP = await api('POST', '/pagamentos/aviso?type=payment&data.id=123', { corpo: { type: 'payment', data: { id: '123' } }, origem: null })
-  conferir('o aviso do Mercado Pago, desligado, responde 200 sem fazer nada', avisoDoMP.status === 200 && avisoDoMP.json?.ok === true, JSON.stringify(avisoDoMP.json))
-  conferir('e não cria compra nenhuma', consultarBanco('SELECT COUNT(*) AS n FROM compras_de_oticoins')[0]?.n === 0)
-
   // =================== conquistas e óticoins ===================
   const receber = (ids, token = ana.token) => api('POST', '/conquistas/receber', { token, corpo: { ids } })
   conferir('sem sessão não vê conquistas', (await api('GET', '/conquistas')).status === 401)
