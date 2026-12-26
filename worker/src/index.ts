@@ -32,7 +32,8 @@ import { TITULOS, tituloValido } from './titulos'
 import { gravarPersonalizacao, lerPersonalizacao, type Cor, type PersonalizacaoPorCor } from './vestimentas'
 
 export { Sala } from './sala'
-import { avisar, deBase64Url, enderecoDePushValido, idiomaValido, type Acontecimento } from './push'
+import { avisar, avisoDe, deBase64Url, enderecoDePushValido, enviarAviso, idiomaValido, type Acontecimento } from './push'
+import { chamarPraJogar } from './chamados'
 
 export interface Ambiente {
   DB: D1Database
@@ -76,6 +77,8 @@ const TROCAS_DE_CONVITE_POR_HORA = 5
 const ACEITE_AVISADO_POR_MS = 7 * 24 * 60 * 60 * 1000
 /** O aparelho avisa a cada minuto; sem aviso há dois minutos e meio, o amigo está fora. */
 const ONLINE_MS = 150 * 1000
+/** O cron da limpeza diária (wrangler.toml); o outro é o do chamado pra jogar. */
+const CRON_DA_LIMPEZA = '0 6 * * *'
 /** Grava a presença no máximo a cada 45 s, pra cada aviso custar no máximo uma escrita. */
 const PRESENCA_GRAVA_MS = 45 * 1000
 const MAXIMO_NA_CONTAGEM = 10_000_000
@@ -537,7 +540,8 @@ async function verPerfil(pedido: Request, env: Ambiente, idJogador: string) {
 async function marcarPresenca(pedido: Request, env: Ambiente) {
   const usuario = await exigirUsuario(pedido, env)
   const agora = Date.now()
-  await env.DB.prepare('UPDATE usuarios SET visto_em = ?1 WHERE id = ?2 AND (visto_em IS NULL OR visto_em < ?3)').bind(agora, usuario.id, agora - PRESENCA_GRAVA_MS).run()
+  // `aberto_em` fica (o `visto_em` volta a 0 ao sair): é por ele que o chamado pra jogar sabe há quanto tempo (chamados.ts)
+  await env.DB.prepare('UPDATE usuarios SET visto_em = ?1, aberto_em = ?1 WHERE id = ?2 AND (visto_em IS NULL OR visto_em < ?3)').bind(agora, usuario.id, agora - PRESENCA_GRAVA_MS).run()
   return responder({ ok: true })
 }
 
@@ -546,7 +550,7 @@ async function sairDaPresenca(pedido: Request, env: Ambiente) {
   const { token } = await lerCorpo<{ token?: unknown }>(pedido)
   const usuario = await usuarioDoToken(env, typeof token === 'string' ? token : null)
   if (!usuario) throw new Falha(401, 'sessao')
-  await env.DB.prepare('UPDATE usuarios SET visto_em = 0 WHERE id = ?1').bind(usuario.id).run()
+  await env.DB.prepare('UPDATE usuarios SET visto_em = 0, aberto_em = ?2 WHERE id = ?1').bind(usuario.id, Date.now()).run()
   return responder({ ok: true })
 }
 
@@ -1632,7 +1636,7 @@ async function avisarSemDemora(env: Ambiente, usuarioId: string, acontecimento: 
  * mesmo aparelho, passam pra esta). */
 async function inscreverNoPush(pedido: Request, env: Ambiente) {
   const usuario = await exigirUsuario(pedido, env)
-  const { endpoint, p256dh, auth, idioma } = await lerCorpo<{ endpoint?: unknown; p256dh?: unknown; auth?: unknown; idioma?: unknown }>(pedido)
+  const { endpoint, p256dh, auth, idioma, fuso, lembretes } = await lerCorpo<{ endpoint?: unknown; p256dh?: unknown; auth?: unknown; idioma?: unknown; fuso?: unknown; lembretes?: unknown }>(pedido)
   if (!enderecoDePushValido(endpoint)) throw new Falha(422, 'endereco-invalido')
   const chaveValida = (valor: unknown, tamanho: number): valor is string => {
     if (typeof valor !== 'string' || valor.length > 200 || !/^[A-Za-z0-9_-]+$/.test(valor)) return false
@@ -1645,10 +1649,12 @@ async function inscreverNoPush(pedido: Request, env: Ambiente) {
   }
   if (!chaveValida(p256dh, 65) || !chaveValida(auth, 16)) throw new Falha(422, 'chaves-invalidas')
   await env.DB.prepare(
-    `INSERT INTO inscricoes_push (endpoint, usuario_id, p256dh, auth, idioma, criada_em) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-     ON CONFLICT(endpoint) DO UPDATE SET usuario_id = ?2, p256dh = ?3, auth = ?4, idioma = ?5`,
+    `INSERT INTO inscricoes_push (endpoint, usuario_id, p256dh, auth, idioma, criada_em, fuso, lembretes) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+     ON CONFLICT(endpoint) DO UPDATE SET usuario_id = ?2, p256dh = ?3, auth = ?4, idioma = ?5, fuso = ?7, lembretes = ?8`,
   )
-    .bind(endpoint, usuario.id, p256dh, auth, idiomaValido(idioma), Date.now())
+    // o fuso do aparelho (os minutos do getTimezoneOffset), pro lembrete pra jogar sair de dia; sem ele (o site antigo),
+    // o de Brasília. Os lembretes vêm ligados, a não ser que a pessoa os desligue nas Configurações
+    .bind(endpoint, usuario.id, p256dh, auth, idiomaValido(idioma), Date.now(), fusoValido(fuso), lembretes === false ? 0 : 1)
     .run()
   // no máximo uns aparelhos por pessoa: os mais antigos saem
   await env.DB.prepare(
@@ -1658,6 +1664,23 @@ async function inscreverNoPush(pedido: Request, env: Ambiente) {
     .bind(usuario.id, APARELHOS_COM_AVISO_POR_PESSOA)
     .run()
   return responder({ ok: true })
+}
+
+const fusoValido = (fuso: unknown) => (typeof fuso === 'number' && Number.isInteger(fuso) && fuso >= -840 && fuso <= 720 ? fuso : null)
+
+/** O aviso de teste das Configurações, só pro aparelho que pediu (e dele mesmo): uns por minuto. */
+async function testarOPush(pedido: Request, env: Ambiente) {
+  const usuario = await exigirUsuario(pedido, env)
+  const { endpoint } = await lerCorpo<{ endpoint?: unknown }>(pedido)
+  if (typeof endpoint !== 'string') throw new Falha(422, 'endereco-invalido')
+  if ((await somarTentativa(env, `push-teste:${usuario.id}`, 60 * 1000)) > 3) throw new Falha(429, 'muitas-tentativas')
+  const inscricao = await env.DB.prepare('SELECT endpoint, p256dh, auth, idioma FROM inscricoes_push WHERE endpoint = ?1 AND usuario_id = ?2')
+    .bind(endpoint, usuario.id)
+    .first<{ endpoint: string; p256dh: string; auth: string; idioma: string }>()
+  if (!inscricao) throw new Falha(404, 'sem-inscricao')
+  const resultado = await enviarAviso(inscricao, avisoDe({ tipo: 'teste' }, idiomaValido(inscricao.idioma)), env)
+  if (resultado === 'expirou') await env.DB.prepare('DELETE FROM inscricoes_push WHERE endpoint = ?1').bind(endpoint).run()
+  return responder({ ok: resultado === 'ok', resultado })
 }
 
 /** Desliga os avisos neste aparelho (também ao sair da conta). */
@@ -1719,6 +1742,7 @@ async function rotear(pedido: Request, env: Ambiente, url: URL): Promise<Respons
   if (metodo === 'GET' && caminho === '/push/chave') return responder({ chave: env.VAPID_PUBLICA ?? null })
   if (metodo === 'POST' && caminho === '/push') return inscreverNoPush(pedido, env)
   if (metodo === 'POST' && caminho === '/push/sair') return sairDoPush(pedido, env)
+  if (metodo === 'POST' && caminho === '/push/teste') return testarOPush(pedido, env)
   if (metodo === 'POST' && caminho === '/fila') return entrarNaFila(pedido, env)
   if (metodo === 'GET' && caminho === '/fila') return verFila(pedido, env)
   if (metodo === 'POST' && caminho === '/fila/sair') return sairDaFila(pedido, env)
@@ -1760,7 +1784,9 @@ export default {
     }
   },
 
-  async scheduled(_evento: ScheduledController, env: Ambiente) {
-    await limpezaDiaria(env)
+  // os dois crons de wrangler.toml: a limpeza uma vez por dia e o chamado pra jogar de hora em hora
+  async scheduled(evento: ScheduledController, env: Ambiente) {
+    if (evento.cron === CRON_DA_LIMPEZA) await limpezaDiaria(env)
+    else await chamarPraJogar(env)
   },
 } satisfies ExportedHandler<Ambiente>

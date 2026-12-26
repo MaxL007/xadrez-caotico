@@ -19,6 +19,7 @@ class_name = "Sala"
 tag = "v1"
 new_sqlite_classes = ["Sala"]
 
-# limpeza diária de sessões vencidas e contadores de tentativas
+# a limpeza diária de sessões vencidas e contadores de tentativas (CRON_DA_LIMPEZA, em src/index.ts) e, de hora em
+# hora, o chamado pra jogar (src/chamados.ts)
 [triggers]
-crons = ["0 6 * * *"]
+crons = ["0 6 * * *", "30 * * * *"]

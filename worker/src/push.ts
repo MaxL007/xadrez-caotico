@@ -23,7 +23,22 @@ export interface AvisoPush {
   url: string
   /** Avisos com a mesma etiqueta se substituem (a vez numa partida, por exemplo). */
   etiqueta: string
+  /** Os botões do aviso (o Android mostra até dois): cada um abre o seu endereço, relativo ao site. */
+  acoes?: { acao: string; titulo: string; url: string }[]
+  /** A figura grande do aviso, relativa ao site (o retrato de uma peça, em public/avatares). */
+  icone?: string
+  /** O jeito de chamar atenção no service worker: 'urgente' (a vez, o convite), 'calmo' (o lembrete) ou o de sempre. */
+  tom?: 'urgente' | 'calmo'
+  /** Mostra mesmo com o jogo aberto e à vista (o aviso de teste das Configurações). */
+  mostrarSempre?: boolean
 }
+
+/** Quanto tempo o serviço de push guarda o aviso esperando o aparelho ligar, e a pressa dele. */
+export interface Entrega {
+  ttl: number
+  urgencia: 'very-low' | 'low' | 'normal' | 'high'
+}
+const ENTREGA_URGENTE: Entrega = { ttl: 24 * 60 * 60, urgencia: 'high' }
 
 /** Os serviços de push conhecidos: o servidor só manda pra eles (e não pra um endereço qualquer que alguém inscreva). */
 const SERVICOS_DE_PUSH = [/\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/, /^push\.services\.mozilla\.com$/]
@@ -129,7 +144,7 @@ const ASSUNTO = 'https://maxl007.github.io/xadrez-caotico/'
  * Manda um aviso pra uma inscrição. Devolve 'ok', 'expirou' (o serviço diz que o aparelho saiu: apaga-se a inscrição)
  * ou 'falhou' (tenta-se de novo no próximo aviso).
  */
-export async function enviarAviso(inscricao: InscricaoPush, aviso: AvisoPush, chaves: ChavesDoVapid): Promise<'ok' | 'expirou' | 'falhou' | 'sem-chaves'> {
+export async function enviarAviso(inscricao: InscricaoPush, aviso: AvisoPush, chaves: ChavesDoVapid, entrega: Entrega = ENTREGA_URGENTE): Promise<'ok' | 'expirou' | 'falhou' | 'sem-chaves'> {
   if (!chaves.VAPID_PUBLICA || !chaves.VAPID_PRIVADA) return 'sem-chaves'
   if (!enderecoDePushValido(inscricao.endpoint)) return 'expirou'
   try {
@@ -141,9 +156,10 @@ export async function enviarAviso(inscricao: InscricaoPush, aviso: AvisoPush, ch
         Authorization: `vapid t=${jwt}, k=${chaves.VAPID_PUBLICA}`,
         'Content-Encoding': 'aes128gcm',
         'Content-Type': 'application/octet-stream',
-        // um dia no serviço de push, esperando o aparelho ligar; a vez numa partida é urgente
-        TTL: String(24 * 60 * 60),
-        Urgency: 'high',
+        // a vez numa partida: um dia no serviço de push, esperando o aparelho ligar, e urgente. O lembrete pra jogar:
+        // umas horas, sem pressa (chegar de madrugada ou no dia seguinte não faz sentido)
+        TTL: String(entrega.ttl),
+        Urgency: entrega.urgencia,
         Topic: aviso.etiqueta.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'aviso',
       },
       body: corpo,
@@ -169,6 +185,65 @@ export type Acontecimento =
   | { tipo: 'pedido-amizade'; amigo: string }
   | { tipo: 'amizade-aceita'; amigo: string }
   | { tipo: 'adversario-achado'; codigo: string; adversario: string }
+  /** O lembrete pra jogar (chamados.ts): `vez` escolhe o texto (eles vão variando); com um amigo online, fala dele. */
+  | { tipo: 'chamar-pra-jogar'; vez: number; amigoOnline?: { nome: string; avatar: string | null } }
+  /** O aviso de teste das Configurações. */
+  | { tipo: 'teste' }
+
+/** O retrato de uma peça (public/avatares) como figura do aviso; a foto de alguém não serve (mora no servidor). */
+const retrato = (avatar: string | null | undefined) => (avatar && /^(peao|torre|cavalo|bispo|dama|rei)-(brancas|pretas)$/.test(avatar) ? `avatares/${avatar}.webp` : undefined)
+
+/** Os textos do lembrete, um de cada vez: o título, o texto e a peça do retrato. Sem prometer o que o jogo não dá. */
+const CHAMADOS: { 'pt-BR': [string, string]; en: [string, string]; es: [string, string]; peca: string }[] = [
+  {
+    'pt-BR': ['As peças estão prontas', 'O tabuleiro está montado esperando por você. Bora uma partida?'],
+    en: ['Your pieces are ready', 'The board is set and waiting for you. Up for a game?'],
+    es: ['Tus piezas están listas', 'El tablero está listo y te espera. ¿Una partida?'],
+    peca: 'peao-brancas',
+  },
+  {
+    'pt-BR': ['O rei chamou você', 'A corte está reunida no tabuleiro. Venha jogar uma partida.'],
+    en: ['The king summons you', 'The court has gathered on the board. Come play a game.'],
+    es: ['El rey te llama', 'La corte está reunida en el tablero. Ven a jugar una partida.'],
+    peca: 'rei-brancas',
+  },
+  {
+    'pt-BR': ['Hora do xeque-mate?', 'Uma vitória contra a máquina rende óticoins pra Loja.'],
+    en: ['Checkmate time?', 'A win against the machine earns óticoins for the Shop.'],
+    es: ['¿Hora del jaque mate?', 'Una victoria contra la máquina da óticoins para la Tienda.'],
+    peca: 'dama-pretas',
+  },
+  {
+    'pt-BR': ['Tem cinco minutos?', 'Uma blitz contra a máquina cabe em qualquer intervalo.'],
+    en: ['Got five minutes?', 'A blitz game against the machine fits any break.'],
+    es: ['¿Tienes cinco minutos?', 'Una partida blitz contra la máquina cabe en cualquier pausa.'],
+    peca: 'cavalo-brancas',
+  },
+  {
+    'pt-BR': ['As peças sentiram sua falta', 'Escolha a cor e mostre quem manda no tabuleiro.'],
+    en: ['Your pieces missed you', 'Pick a color and show who rules the board.'],
+    es: ['Tus piezas te extrañaron', 'Elige el color y muestra quién manda en el tablero.'],
+    peca: 'torre-pretas',
+  },
+  {
+    'pt-BR': ['Suas habilidades esperam', 'Cada captura vira uma luta. Venha ver a próxima.'],
+    en: ['Your skills are waiting', 'Every capture becomes a fight. Come see the next one.'],
+    es: ['Tus habilidades te esperan', 'Cada captura se convierte en una pelea. Ven a ver la próxima.'],
+    peca: 'bispo-brancas',
+  },
+]
+export const QUANTOS_CHAMADOS = CHAMADOS.length
+
+/** Os botões dos avisos, nos três idiomas. */
+const BOTOES = {
+  jogar: { 'pt-BR': 'Jogar agora', en: 'Play now', es: 'Jugar ahora' },
+  desafiar: { 'pt-BR': 'Desafiar', en: 'Challenge', es: 'Desafiar' },
+  lance: { 'pt-BR': 'Jogar o lance', en: 'Make your move', es: 'Hacer tu jugada' },
+  convite: { 'pt-BR': 'Ver convite', en: 'View invite', es: 'Ver invitación' },
+  responder: { 'pt-BR': 'Responder', en: 'Respond', es: 'Responder' },
+  partida: { 'pt-BR': 'Abrir partida', en: 'Open game', es: 'Abrir partida' },
+} satisfies Record<string, Record<Idioma, string>>
+const botao = (qual: keyof typeof BOTOES, idioma: Idioma, url: string) => ({ acao: qual, titulo: BOTOES[qual][idioma], url })
 
 const MOTIVOS: Record<Idioma, Record<string, string>> = {
   'pt-BR': { 'xeque-mate': 'xeque-mate', tempo: 'no tempo', desistencia: 'por desistência', afogamento: 'afogamento', repeticao: 'repetição', material: 'falta de material', 'cinquenta-lances': '50 lances', acordo: 'acordo' },
@@ -196,13 +271,17 @@ export function avisoDe(acontecimento: Acontecimento, idioma: Idioma): AvisoPush
         texto: pt ? m`${adversario} jogou ${lance}` : en ? m`${adversario} played ${lance}` : m`${adversario} jugó ${lance}`,
         url: `?sala=${acontecimento.codigo}`,
         etiqueta: `sala-${acontecimento.codigo}`,
+        acoes: [botao('lance', idioma, `?sala=${acontecimento.codigo}`)],
+        icone: retrato('cavalo-brancas'),
+        tom: 'urgente',
       }
     }
     case 'fim': {
       const { resultado: r, adversario } = acontecimento
       const titulo = r === 'venceu' ? (pt ? m`Você venceu!` : en ? m`You won!` : m`¡Ganaste!`) : r === 'perdeu' ? (pt ? m`Você perdeu` : en ? m`You lost` : m`Perdiste`) : pt ? m`Empate` : en ? m`Draw` : m`Empate`
       const contra = pt ? m`contra ${adversario}` : en ? m`against ${adversario}` : m`contra ${adversario}`
-      return { titulo, texto: `${contra} · ${motivo(acontecimento.motivo)}`, url: `?sala=${acontecimento.codigo}`, etiqueta: `sala-${acontecimento.codigo}` }
+      const icone = retrato(r === 'venceu' ? 'rei-brancas' : r === 'perdeu' ? 'rei-pretas' : 'torre-brancas')
+      return { titulo, texto: `${contra} · ${motivo(acontecimento.motivo)}`, url: `?sala=${acontecimento.codigo}`, etiqueta: `sala-${acontecimento.codigo}`, icone }
     }
     case 'convite-partida': {
       const { amigo } = acontecimento
@@ -211,6 +290,9 @@ export function avisoDe(acontecimento: Acontecimento, idioma: Idioma): AvisoPush
         texto: pt ? m`${amigo} chamou você pra uma partida` : en ? m`${amigo} invited you to a game` : m`${amigo} te invitó a una partida`,
         url: '?amigos=1',
         etiqueta: `convite-${acontecimento.codigo}`,
+        acoes: [botao('convite', idioma, '?amigos=1')],
+        icone: retrato('dama-brancas'),
+        tom: 'urgente',
       }
     }
     case 'pedido-amizade': {
@@ -220,6 +302,8 @@ export function avisoDe(acontecimento: Acontecimento, idioma: Idioma): AvisoPush
         texto: pt ? m`${amigo} quer ser seu amigo no Xadrez Caótico` : en ? m`${amigo} wants to be your friend in Xadrez Caótico` : m`${amigo} quiere ser tu amigo en Xadrez Caótico`,
         url: '?amigos=1',
         etiqueta: 'amizade',
+        acoes: [botao('responder', idioma, '?amigos=1')],
+        icone: retrato('peao-brancas'),
       }
     }
     case 'amizade-aceita': {
@@ -229,6 +313,8 @@ export function avisoDe(acontecimento: Acontecimento, idioma: Idioma): AvisoPush
         texto: pt ? m`${amigo} aceitou seu convite. Agora vocês são amigos` : en ? m`${amigo} accepted your invitation. You are now friends` : m`${amigo} aceptó tu invitación. Ahora son amigos`,
         url: '?amigos=1',
         etiqueta: 'amizade-aceita',
+        acoes: [botao('desafiar', idioma, '?amigos=1')],
+        icone: retrato('peao-pretas'),
       }
     }
     case 'adversario-achado': {
@@ -238,8 +324,41 @@ export function avisoDe(acontecimento: Acontecimento, idioma: Idioma): AvisoPush
         texto: pt ? m`Sua partida contra ${adversario} começou` : en ? m`Your game against ${adversario} has started` : m`Tu partida contra ${adversario} empezó`,
         url: `?sala=${acontecimento.codigo}`,
         etiqueta: `sala-${acontecimento.codigo}`,
+        acoes: [botao('partida', idioma, `?sala=${acontecimento.codigo}`)],
+        icone: retrato('torre-brancas'),
+        tom: 'urgente',
       }
     }
+    case 'chamar-pra-jogar': {
+      const { amigoOnline } = acontecimento
+      // o mesmo lembrete substitui o anterior que ainda estiver na bandeja
+      const etiqueta = 'chamar'
+      if (amigoOnline) {
+        const { nome } = amigoOnline
+        return {
+          titulo: pt ? m`${nome} está online` : en ? m`${nome} is online` : m`${nome} está en línea`,
+          texto: pt ? m`Aproveite e chame pra uma partida amistosa.` : en ? m`Challenge your friend to a friendly game.` : m`Aprovecha para jugar una partida amistosa.`,
+          url: '?amigos=1',
+          etiqueta,
+          acoes: [botao('desafiar', idioma, '?amigos=1'), botao('jogar', idioma, '?jogar=1')],
+          icone: retrato(amigoOnline.avatar) ?? retrato('peao-brancas'),
+          tom: 'calmo',
+        }
+      }
+      const chamado = CHAMADOS[((acontecimento.vez % CHAMADOS.length) + CHAMADOS.length) % CHAMADOS.length]
+      const [titulo, texto] = chamado[idioma]
+      return { titulo: comMaiusculas(titulo), texto: comMaiusculas(texto), url: '?jogar=1', etiqueta, acoes: [botao('jogar', idioma, '?jogar=1')], icone: retrato(chamado.peca), tom: 'calmo' }
+    }
+    case 'teste':
+      return {
+        titulo: pt ? m`Os avisos estão ligados` : en ? m`Notifications are on` : m`Los avisos están activados`,
+        texto: pt ? m`É assim que o Xadrez Caótico chama você com o jogo fechado.` : en ? m`This is how Xadrez Caótico calls you when the game is closed.` : m`Así te llama Xadrez Caótico con el juego cerrado.`,
+        url: '',
+        etiqueta: 'teste',
+        acoes: [botao('jogar', idioma, '?jogar=1')],
+        icone: retrato('rei-brancas'),
+        mostrarSempre: true,
+      }
   }
 }
 
