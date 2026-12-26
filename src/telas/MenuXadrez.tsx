@@ -23,6 +23,7 @@ import { BONUS_DO_TUTORIAL, receberBonusDasAulas } from '../conta/tutorial'
 import { instalarAplicativo, useAplicativo } from '../app/aplicativo'
 import { ABRIR_AMIGOS, avisosJaPerguntados, avisosSuportados, desligarAvisos, lembretesLigados, ligarAvisos, manterAvisos, marcarAvisosPerguntados, mudarLembretes, situacaoDosAvisos, testarAviso, type SituacaoDosAvisos } from '../app/notificacoes'
 import { aceitesAvisados, dispensarAvisoDoConvite, guardarAceitesAvisados, guardarPedidosAvisados, marcaDoAceite, pedidosAvisados, useConviteDeAmizade } from '../conta/conviteDeAmizade'
+import { useComprasDeOticoins } from '../conta/compras'
 import type { VitrineDaPeca } from '../tabuleiro/pecas/equipamentos'
 import type * as THREE from 'three'
 
@@ -913,6 +914,9 @@ export function MenuXadrez({
     return () => window.clearTimeout(prazo)
   }, [bonusDasAulas])
 
+  // as compras de óticoins no Mercado Pago (pedido do usuário, 26/12): a volta da página de pagamento e o Pix que cai depois
+  const avisoDaCompra = useComprasDeOticoins(sessao?.usuario.id ?? null, (oticoins) => setConquistas((atual) => atual && { ...atual, oticoins }))
+
   // o código de recuperação só aparece uma vez: nem Esc nem Voltar fecham essa tela sem querer
   const [mostrandoCodigo, setMostrandoCodigo] = useState(false)
   // a privacidade, a conta e as conquistas voltam pra tela de onde foram abertas (as Configurações, o Perfil ou a tela
@@ -1090,8 +1094,22 @@ export function MenuXadrez({
       )}
 
 
-      {painel === 'inicio' && (conquistasNovas.length > 0 || bonusDasAulas > 0 || premioDasVitorias > 0 || vitoriasSemPremio > 0 || pedidoNovo || aceiteNovo || textoDoLink) && (
+      {painel === 'inicio' && (avisoDaCompra || conquistasNovas.length > 0 || bonusDasAulas > 0 || premioDasVitorias > 0 || vitoriasSemPremio > 0 || pedidoNovo || aceiteNovo || textoDoLink) && (
         <div className="absolute left-1/2 top-[5.5rem] z-20 flex w-max max-w-[90%] -translate-x-1/2 flex-col items-center gap-2">
+          {avisoDaCompra && (
+            <div role="status" className={`${avisoFlutuante} px-4 py-2 ${avisoDaCompra.tipo === 'recusada' ? 'border-[#ffb4a8]' : ''}`} data-aviso-compra={avisoDaCompra.tipo}>
+              {avisoDaCompra.tipo === 'paga' ? (
+                <Oticoin tamanho={34} girando />
+              ) : avisoDaCompra.tipo === 'conferindo' ? (
+                <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-[#e6c675] border-t-transparent" />
+              ) : null}
+              <span>
+                {avisoDaCompra.tipo === 'paga'
+                  ? t('compra.paga', { n: avisoDaCompra.oticoins })
+                  : t(avisoDaCompra.tipo === 'conferindo' ? 'compra.conferindo' : avisoDaCompra.tipo === 'pendente' ? 'compra.pendente' : 'compra.recusada')}
+              </span>
+            </div>
+          )}
           {bonusDasAulas > 0 && (
             <div role="status" className={`${avisoFlutuante} px-4 py-2`} data-aviso-bonus-das-aulas>
               <Oticoin tamanho={34} girando />

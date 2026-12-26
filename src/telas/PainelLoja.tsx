@@ -12,6 +12,7 @@ import { SeletorDeCor } from './SeletorDeCor'
 import { temPrevia } from '../tabuleiro/fluxo/previaDaLoja'
 import { ErroDoServidor } from '../dados/servidor'
 import { Oticoin } from './ElementosDoJogador'
+import { PacotesDeOticoins } from './PacotesDeOticoins'
 import { criarExpositor, desenharNoExpositor, noSuporte } from '../tabuleiro/pecas/expositor'
 import type { VitrineDaPeca } from '../tabuleiro/pecas/equipamentos'
 import { HABILIDADES, textoDoQueFaz } from '../conta/habilidades'
@@ -40,12 +41,12 @@ const daColecao = (id: string) => {
   const [parte, opcao] = id.split(':')
   return !!colecaoDaOpcao(parte, opcao)
 }
-type Aba = 'armaduras' | 'armas' | 'habilidades'
+type Aba = 'armaduras' | 'armas' | 'habilidades' | 'oticoins'
 /** As abas que são uma lista só, separada por peça. */
-type AbaPorPeca = Exclude<Aba, 'armaduras'>
+type AbaPorPeca = Exclude<Aba, 'armaduras' | 'oticoins'>
 
-const ABAS: Aba[] = ['armaduras', 'armas', 'habilidades']
-const ICONE_DA_ABA: Record<Aba, string> = { armaduras: '🛡️', armas: '⚔️', habilidades: '✨' }
+const ABAS: Aba[] = ['armaduras', 'armas', 'habilidades', 'oticoins']
+const ICONE_DA_ABA: Record<Exclude<Aba, 'oticoins'>, string> = { armaduras: '🛡️', armas: '⚔️', habilidades: '✨' }
 const AVATAR_DA_PECA: Record<Peca, string> = { p: 'peao-brancas', r: 'torre-brancas', n: 'cavalo-brancas', b: 'bispo-brancas', q: 'dama-brancas', k: 'rei-brancas' }
 
 /** As partes de cada aba por peça: as armas; as habilidades especiais ('golpe') e os blocos pra ter mais de uma. */
@@ -404,9 +405,11 @@ export function PainelLoja({
   /** No fim das armaduras, os atalhos pras armas e as habilidades daquela peça. */
   const atalhos = (['armas', 'habilidades'] as AbaPorPeca[]).filter((a) => POR_PECA[a].some((daPeca) => daPeca.peca === peca))
   const listaDoPalco =
-    aba === 'armaduras'
-      ? [...NOMES_DAS_COLECOES.map(vistaDaColecao), ...partesDaAberta.map((p) => itemDaParte(p.parte, p.opcao)), ...armaduras.map(([item]) => item)]
-      : TODOS_POR_PECA[aba]
+    aba === 'oticoins'
+      ? []
+      : aba === 'armaduras'
+        ? [...NOMES_DAS_COLECOES.map(vistaDaColecao), ...partesDaAberta.map((p) => itemDaParte(p.parte, p.opcao)), ...armaduras.map(([item]) => item)]
+        : TODOS_POR_PECA[aba]
   const { vistasRef, palco } = usePalco(raizRef, montarExpositor, vistaDoAberto?.endsWith(NA_PECA) ? [...listaDoPalco, vistaDoAberto] : listaDoPalco, montarVitrine, personalizacao.porCor[corDaVitrine], corDaVitrine)
 
   useEffect(() => {
@@ -733,6 +736,19 @@ export function PainelLoja({
         <p className="flex items-center justify-center gap-2 text-sm font-semibold" data-saldo-loja>
           <Oticoin tamanho={28} girando />
           {t('loja.saldo', { n: saldo })}
+          {aba !== 'oticoins' && (
+            <button
+              type="button"
+              onClick={() => {
+                setAba('oticoins')
+                setAberto(null)
+              }}
+              className="rounded-full border border-[#e6c675] bg-[#c9a24a] px-2 py-0.5 text-[0.65rem] font-bold text-[#1c120a] transition hover:bg-[#e6c675]"
+              data-ir-para-oticoins
+            >
+              + {t('loja.comprarOticoins')}
+            </button>
+          )}
           {/* o que entra quando a internet voltar: comprar continua precisando dela (o saldo é do servidor) */}
           {!!situacao?.aReceber && (
             <span className="text-xs font-medium text-[#c9b48a]" data-a-receber>
@@ -744,7 +760,7 @@ export function PainelLoja({
         <p className="text-xs text-[#c9b48a]">{t('loja.entrar')}</p>
       )}
 
-      <div role="tablist" aria-label={t('menu.loja')} className="grid grid-cols-3 gap-1 rounded-xl border border-[#c9a24a]/40 bg-[#2a1c10]/60 p-1">
+      <div role="tablist" aria-label={t('menu.loja')} className="grid grid-cols-4 gap-1 rounded-xl border border-[#c9a24a]/40 bg-[#2a1c10]/60 p-1">
         {ABAS.map((a) => (
           <button
             key={a}
@@ -755,132 +771,139 @@ export function PainelLoja({
               setAba(a)
               setAberto(null)
             }}
-            className={`truncate rounded-lg px-1 py-2 text-[0.8rem] font-semibold transition ${aba === a ? 'bg-[#c9a24a] text-[#1c120a]' : 'text-[#f5e6c8] hover:bg-[#3a2614]'}`}
+            className={`flex items-center justify-center gap-1 truncate rounded-lg px-1 py-2 text-[0.75rem] font-semibold transition ${aba === a ? 'bg-[#c9a24a] text-[#1c120a]' : 'text-[#f5e6c8] hover:bg-[#3a2614]'}`}
+            data-aba-da-loja={a}
           >
-            <span aria-hidden="true">{ICONE_DA_ABA[a]} </span>
-            {t(`loja.aba.${a}` as ChaveTexto)}
+            {a === 'oticoins' ? <Oticoin tamanho={15} /> : <span aria-hidden="true">{ICONE_DA_ABA[a]}</span>}
+            <span className="truncate">{t(`loja.aba.${a}` as ChaveTexto)}</span>
           </button>
         ))}
       </div>
 
-      {aba === 'armaduras' && (
-        <div role="tablist" aria-label={t('loja.aba.armaduras')} className="grid grid-cols-6 gap-1">
-          {PECAS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              role="tab"
-              aria-selected={peca === p}
-              onClick={() => {
-                setPeca(p)
-                setAberto(null)
-              }}
-              className={`truncate rounded-lg border px-1 py-1.5 text-[0.7rem] font-semibold transition ${peca === p ? 'border-[#e6c675] bg-[#c9a24a] text-[#1c120a]' : 'border-[#c9a24a]/40 text-[#f5e6c8] hover:bg-[#3a2614]'}`}
-            >
-              {nomeDaPeca(p)}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <SeletorDeCor t={t} />
-      <p className="text-xs text-[#c9b48a]">{t(aba === 'armas' ? 'loja.explicacaoArmas' : aba === 'habilidades' ? 'loja.explicacaoHabilidades' : 'loja.explicacao')}</p>
-      {erro && (
-        <p role="alert" className="text-xs font-medium text-[#ffb4a8]">
-          {t(erro)}
-        </p>
-      )}
-
-      {aberto && precoAberto !== undefined ? (
-        // o equipamento grande, pra ver de perto e girar com o dedo
-        <div className="space-y-3" data-item-aberto={aberto}>
-          {/* um botão de verdade, dourado e cheio (pedido do usuário, 1/12: o link pequeno se perdia na tela) */}
-          <button
-            type="button"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#e6c675] bg-[#c9a24a] px-4 py-2 text-sm font-bold text-[#1c120a] shadow-[0_2px_10px_rgba(0,0,0,0.45)] transition hover:bg-[#e6c675] active:scale-[0.97]"
-            onClick={() => {
-              setAberto(null)
-              setRolarAte(`[data-item="${aberto}"]`)
-            }}
-          >
-            <span aria-hidden="true" className="text-base leading-none">
-              ←
-            </span>
-            {t('loja.voltar')}
-          </button>
-          <div
-            ref={vista(vistaDoAberto ?? aberto)}
-            className="mx-auto aspect-square w-full max-w-[18rem] cursor-grab touch-none rounded-xl bg-[radial-gradient(ellipse_at_center,#3a2614_0%,#1c120a_75%)] active:cursor-grabbing"
-            {...giroComODedo(vistaDoAberto ?? aberto)}
-          />
-          <p className="text-center text-[0.65rem] text-[#c9b48a]">{t('personalizacao.girar')}</p>
-          {podeVerNaPeca(aberto) && (
-            <button type="button" className="mx-auto block rounded-full border border-[#c9a24a]/60 px-3 py-1 text-xs font-semibold text-[#f5e6c8] hover:bg-[#3a2614]" onClick={() => setNaPeca((agora) => !agora)} data-ver-na-peca={naPeca ? 'peca' : 'item'}>
-              {t(naPeca ? 'loja.verSoOItem' : 'loja.verNaPeca')}
-            </button>
-          )}
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate text-base font-semibold">{nomeDoItem(aberto)}</p>
-              {aba !== 'armaduras' ? (
-                etiquetaDaPeca(aberto, true)
-              ) : (
-                <p className="text-xs text-[#c9b48a]" data-vale-pra={valePraTodas(aberto) ? 'todas' : partesDoItem(aberto).peca}>
-                  {t(`personalizacao.parte.${partesDoItem(aberto).parte}` as ChaveTexto)} · {valePraTodas(aberto) ? t('loja.todasAsPecas') : nomeDaPeca(partesDoItem(aberto).peca)}
-                </p>
-              )}
-            </div>
-            {botaoDeCompra(aberto, precoAberto)}
-          </div>
-          {botaoVerEmAcao(aberto, true)}
-          {comoConseguir(aberto, precoAberto)}
-        </div>
-      ) : aba !== 'armaduras' ? (
-        <div className="space-y-5">
-          {aba === 'habilidades' && DE_TODAS.length > 0 && (
-            <div className="scroll-mt-2 space-y-2" data-habilidades-da-peca="todas">
-              <h4 className="flex items-center gap-2 border-b border-[#c9a24a]/30 pb-1.5 font-display text-base font-semibold">
-                <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2a1c10] text-lg ring-1 ring-[#c9a24a]/60">
-                  ♟
-                </span>
-                {t('loja.habilidadesDa.todas')}
-              </h4>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{DE_TODAS.map(([item, preco]) => cartao(item, preco))}</div>
-            </div>
-          )}
-          {POR_PECA[aba].map(({ peca: p, itens }) => (
-            <div key={p} className="scroll-mt-2 space-y-2" {...{ [`data-${aba}-da-peca`]: p }}>
-              <h4 className="flex items-center gap-2 border-b border-[#c9a24a]/30 pb-1.5 font-display text-base font-semibold">
-                <img src={urlDoAvatar(AVATAR_DA_PECA[p])} alt="" className="h-9 w-9 shrink-0 rounded-full bg-[#2a1c10] object-cover ring-1 ring-[#c9a24a]/60" />
-                {t(`loja.${aba}Da.${p}` as ChaveTexto)}
-              </h4>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{itens.map(([item, preco]) => cartao(item, preco))}</div>
-            </div>
-          ))}
-        </div>
+      {aba === 'oticoins' ? (
+        <PacotesDeOticoins t={t} />
       ) : (
         <>
-          {NOMES_DAS_COLECOES.length > 0 && (
-            <div className="space-y-2" data-colecoes>
-              <h4 className="border-b border-[#c9a24a]/30 pb-1.5 font-display text-base font-semibold">{t('colecao.titulo')}</h4>
-              <p className="text-[0.65rem] text-[#c9b48a]">{t('colecao.explicacao')}</p>
-              {NOMES_DAS_COLECOES.map(cartaoDaColecao)}
+          {aba === 'armaduras' && (
+            <div role="tablist" aria-label={t('loja.aba.armaduras')} className="grid grid-cols-6 gap-1">
+              {PECAS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="tab"
+                  aria-selected={peca === p}
+                  onClick={() => {
+                    setPeca(p)
+                    setAberto(null)
+                  }}
+                  className={`truncate rounded-lg border px-1 py-1.5 text-[0.7rem] font-semibold transition ${peca === p ? 'border-[#e6c675] bg-[#c9a24a] text-[#1c120a]' : 'border-[#c9a24a]/40 text-[#f5e6c8] hover:bg-[#3a2614]'}`}
+                >
+                  {nomeDaPeca(p)}
+                </button>
+              ))}
             </div>
           )}
-          {NOMES_DAS_COLECOES.length > 0 && armaduras.length > 0 && <h4 className="border-b border-[#c9a24a]/30 pb-1.5 pt-1 font-display text-base font-semibold">{t('colecao.outras')}</h4>}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{armaduras.map(([item, preco]) => cartao(item, preco))}</div>
-          {atalhos.map((destino) => (
-            <button
-              key={destino}
-              type="button"
-              onClick={() => irPara(destino, peca)}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#c9a24a]/60 px-3 py-2 text-xs font-semibold text-[#f5e6c8] transition hover:bg-[#3a2614]"
-              data-ir-para={destino}
-            >
-              <span aria-hidden="true">{ICONE_DA_ABA[destino]}</span>
-              {t(`loja.${destino}Da.${peca}` as ChaveTexto)} →
-            </button>
-          ))}
+
+          <SeletorDeCor t={t} />
+          <p className="text-xs text-[#c9b48a]">{t(aba === 'armas' ? 'loja.explicacaoArmas' : aba === 'habilidades' ? 'loja.explicacaoHabilidades' : 'loja.explicacao')}</p>
+          {erro && (
+            <p role="alert" className="text-xs font-medium text-[#ffb4a8]">
+              {t(erro)}
+            </p>
+          )}
+
+          {aberto && precoAberto !== undefined ? (
+            // o equipamento grande, pra ver de perto e girar com o dedo
+            <div className="space-y-3" data-item-aberto={aberto}>
+              {/* um botão de verdade, dourado e cheio (pedido do usuário, 1/12: o link pequeno se perdia na tela) */}
+              <button
+                type="button"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#e6c675] bg-[#c9a24a] px-4 py-2 text-sm font-bold text-[#1c120a] shadow-[0_2px_10px_rgba(0,0,0,0.45)] transition hover:bg-[#e6c675] active:scale-[0.97]"
+                onClick={() => {
+                  setAberto(null)
+                  setRolarAte(`[data-item="${aberto}"]`)
+                }}
+              >
+                <span aria-hidden="true" className="text-base leading-none">
+                  ←
+                </span>
+                {t('loja.voltar')}
+              </button>
+              <div
+                ref={vista(vistaDoAberto ?? aberto)}
+                className="mx-auto aspect-square w-full max-w-[18rem] cursor-grab touch-none rounded-xl bg-[radial-gradient(ellipse_at_center,#3a2614_0%,#1c120a_75%)] active:cursor-grabbing"
+                {...giroComODedo(vistaDoAberto ?? aberto)}
+              />
+              <p className="text-center text-[0.65rem] text-[#c9b48a]">{t('personalizacao.girar')}</p>
+              {podeVerNaPeca(aberto) && (
+                <button type="button" className="mx-auto block rounded-full border border-[#c9a24a]/60 px-3 py-1 text-xs font-semibold text-[#f5e6c8] hover:bg-[#3a2614]" onClick={() => setNaPeca((agora) => !agora)} data-ver-na-peca={naPeca ? 'peca' : 'item'}>
+                  {t(naPeca ? 'loja.verSoOItem' : 'loja.verNaPeca')}
+                </button>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-base font-semibold">{nomeDoItem(aberto)}</p>
+                  {aba !== 'armaduras' ? (
+                    etiquetaDaPeca(aberto, true)
+                  ) : (
+                    <p className="text-xs text-[#c9b48a]" data-vale-pra={valePraTodas(aberto) ? 'todas' : partesDoItem(aberto).peca}>
+                      {t(`personalizacao.parte.${partesDoItem(aberto).parte}` as ChaveTexto)} · {valePraTodas(aberto) ? t('loja.todasAsPecas') : nomeDaPeca(partesDoItem(aberto).peca)}
+                    </p>
+                  )}
+                </div>
+                {botaoDeCompra(aberto, precoAberto)}
+              </div>
+              {botaoVerEmAcao(aberto, true)}
+              {comoConseguir(aberto, precoAberto)}
+            </div>
+          ) : aba !== 'armaduras' ? (
+            <div className="space-y-5">
+              {aba === 'habilidades' && DE_TODAS.length > 0 && (
+                <div className="scroll-mt-2 space-y-2" data-habilidades-da-peca="todas">
+                  <h4 className="flex items-center gap-2 border-b border-[#c9a24a]/30 pb-1.5 font-display text-base font-semibold">
+                    <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2a1c10] text-lg ring-1 ring-[#c9a24a]/60">
+                      ♟
+                    </span>
+                    {t('loja.habilidadesDa.todas')}
+                  </h4>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{DE_TODAS.map(([item, preco]) => cartao(item, preco))}</div>
+                </div>
+              )}
+              {POR_PECA[aba].map(({ peca: p, itens }) => (
+                <div key={p} className="scroll-mt-2 space-y-2" {...{ [`data-${aba}-da-peca`]: p }}>
+                  <h4 className="flex items-center gap-2 border-b border-[#c9a24a]/30 pb-1.5 font-display text-base font-semibold">
+                    <img src={urlDoAvatar(AVATAR_DA_PECA[p])} alt="" className="h-9 w-9 shrink-0 rounded-full bg-[#2a1c10] object-cover ring-1 ring-[#c9a24a]/60" />
+                    {t(`loja.${aba}Da.${p}` as ChaveTexto)}
+                  </h4>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{itens.map(([item, preco]) => cartao(item, preco))}</div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              {NOMES_DAS_COLECOES.length > 0 && (
+                <div className="space-y-2" data-colecoes>
+                  <h4 className="border-b border-[#c9a24a]/30 pb-1.5 font-display text-base font-semibold">{t('colecao.titulo')}</h4>
+                  <p className="text-[0.65rem] text-[#c9b48a]">{t('colecao.explicacao')}</p>
+                  {NOMES_DAS_COLECOES.map(cartaoDaColecao)}
+                </div>
+              )}
+              {NOMES_DAS_COLECOES.length > 0 && armaduras.length > 0 && <h4 className="border-b border-[#c9a24a]/30 pb-1.5 pt-1 font-display text-base font-semibold">{t('colecao.outras')}</h4>}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{armaduras.map(([item, preco]) => cartao(item, preco))}</div>
+              {atalhos.map((destino) => (
+                <button
+                  key={destino}
+                  type="button"
+                  onClick={() => irPara(destino, peca)}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#c9a24a]/60 px-3 py-2 text-xs font-semibold text-[#f5e6c8] transition hover:bg-[#3a2614]"
+                  data-ir-para={destino}
+                >
+                  <span aria-hidden="true">{ICONE_DA_ABA[destino]}</span>
+                  {t(`loja.${destino}Da.${peca}` as ChaveTexto)} →
+                </button>
+              ))}
+            </>
+          )}
         </>
       )}
     </div>

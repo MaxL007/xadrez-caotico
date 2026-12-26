@@ -242,6 +242,20 @@ export function lerMeuPerfil(): Promise<MeuPerfil> {
 /** Compra um equipamento com óticoins; devolve o saldo e os itens comprados. */
 export const comprarNaLoja = (item: string) => pedir<{ oticoins: number; itens: string[]; pagos?: Record<string, number> }>('POST', '/loja/comprar', { item })
 /** A escolha vale só pra cor pedida: brancas e pretas se vestem separadas. */
+// --- pacotes de óticoins (Mercado Pago, worker/src/pagamentos.ts) ------------------------------------
+export type StatusDaCompra = 'aberta' | 'paga' | 'devolvida'
+export interface SituacaoDaCompra {
+  status: StatusDaCompra
+  /** O que o Mercado Pago disse por último (pending, rejected…), enquanto a compra está aberta. */
+  situacao: string | null
+  pacote: string
+  oticoins: number
+  saldo: number
+}
+export const lerPacotes = () => pedir<{ ligado: boolean; jaComprados: string[] }>('GET', '/oticoins/pacotes')
+export const comprarPacote = (pacote: string, voltar: string) => pedir<{ compra: string; endereco: string }>('POST', '/oticoins/comprar', { pacote, voltar })
+export const verCompra = (id: string) => pedir<SituacaoDaCompra>('GET', `/oticoins/compras/${id}`)
+
 export const salvarEscolhaDaPeca = (cor: 'w' | 'b', peca: string, parte: string, opcao: string) =>
   pedir<{ personalizacaoPorCor: EscolhasPorCor }>('POST', '/perfil/personalizacao', { peca, parte, opcao, cor })
 export const mudarAparencia = (aparencia: { avatar?: string; moldura?: string }) => pedir('POST', '/perfil/aparencia', aparencia)
