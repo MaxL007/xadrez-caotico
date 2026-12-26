@@ -1226,8 +1226,10 @@ momentos com a análise.
     ataque. A mão é a direita; com uma arma na direita (`seguraArma`), a esquerda (`ladoDaPalma`). A câmera enquadra a
     mão, o pouso e o alto do "ma" (`areaDaPalma`, a `quadra` do lance).
   - Os sons são `palma:saudacao`, `palma:afundam`, `palma:nuvens`, `palma:salta`, `palma:ceu`, `palma:forma`,
-    `palma:desce`, `palma:esmaga`, `palma:desfaz` e `palma:fecha`. O símbolo é nosso (`emblemas.ts`): a palma dourada em
-    pé, dentro do anel de aço com os raios.
+    `palma:desce`, `palma:esmaga`, `palma:desfaz` e `palma:fecha`. O símbolo é o desenho do usuário (26/12, no lugar do
+    nosso): a palma aberta de lado, o polegar pra cima e os dedos pra frente, saindo da manga, no círculo de riscos de
+    vento, traçado da imagem pixel a pixel (`pecas/desenhos/palma.json`, com `tracado`, escala 1/470). A imagem tem a
+    sombra da palma em cinza, que com o limiar de sempre virava mancha preta: foi traçada com o limiar 72.
   - Conferido fora do navegador, com os modelos de verdade e quadros desenhados: o peão no meio, a captura no canto e na
     beira, o rei e o cavalo de lança (a mão esquerda), vistos da câmera da luta (em perspectiva, de lado); a marca dentro
     do tabuleiro, a peça achatada no fundo, as outras de volta nas casas, nada sobrando na cena. `testar-armas` confere
@@ -1441,8 +1443,9 @@ momentos com a análise.
    peça ao contrário (a torre branca corria de costas pra casa depois do Coliseu, visto pelo usuário em 10/12). O
    `virarRPG` lê o rumo pelo quaternion (`rumoDaPeca`).
 4. **Símbolo** em `EMBLEMAS` (`pecas/emblemas.ts`). Para um desenho do usuário: `node scripts/ferramentas/tracar-desenho.mjs
-   imagem.png src/tabuleiro/pecas/desenhos/<nome>.json` e `tracado(desenho, quadro)` (o centro do JSON e a escala, uns
-   1/820). Todas as partes saem numa malha só (`extrudarFino` com a lista de formas): um desenho por símbolo na Loja.
+   imagem.png src/tabuleiro/pecas/desenhos/<nome>.json [limiar]` e `tracado(desenho, quadro)` (o centro do JSON e a
+   escala, uns 1,5 dividido pelo lado maior do desenho: 1/820 num de 1200 px). O limiar (128 se não vier) é a média
+   abaixo da qual o pixel é preto: com sombra cinza no desenho, um mais baixo (72, na Palma). Todas as partes saem numa malha só (`extrudarFino` com a lista de formas): um desenho por símbolo na Loja.
 5. **Textos** `personalizacao.opcao.<nome>` e `personalizacao.habilidade.<nome>` nos três idiomas, e os sons em
    `SONS`.
 6. **Testes:**

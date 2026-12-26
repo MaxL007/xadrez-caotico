@@ -8,6 +8,7 @@ import desenhoDoColiseu from './desenhos/coliseu.json'
 import desenhoDoPuxao from './desenhos/puxao.json'
 import desenhoDoEmpurrao from './desenhos/empurrao.json'
 import desenhoDoAs from './desenhos/as.json'
+import desenhoDaPalma from './desenhos/palma.json'
 
 // O símbolo de cada habilidade especial, pro expositor da Personalização e da Loja (no lugar da arma, que não é o que
 // se compra). Todos vêm de desenhos do usuário: o do Puxão Universal (dois elos cercados de anéis e arcos), o do
@@ -22,7 +23,7 @@ const BISEL = { bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bev
 /** Aço escuro e polido: o preto do desenho, com o brilho do metal pra aparecer no fundo escuro do expositor. */
 const acoEscuro = new THREE.MeshStandardMaterial({ color: 0x4a4c55, metalness: 1, roughness: 0.26 })
 
-function extrudar(forma: THREE.Shape | THREE.Shape[], segmentos = 64): THREE.BufferGeometry {
+function extrudar(forma: THREE.Shape, segmentos = 64): THREE.BufferGeometry {
   const geo = new THREE.ExtrudeGeometry(forma, { depth: PROFUNDIDADE, curveSegments: segmentos, ...BISEL })
   geo.translate(0, 0, -PROFUNDIDADE / 2)
   return geo
@@ -204,64 +205,14 @@ const coliseu = () => tracado(desenhoDoColiseu, QUADRO_DO_COLISEU)
 const QUADRO_DO_AS: Quadro = { centro: new THREE.Vector2(desenhoDoAs.centro[0], desenhoDoAs.centro[1]), escala: 1 / 600 }
 const asDoVolei = () => tracado(desenhoDoAs, QUADRO_DO_AS)
 
-// --- a Palma Budista (desenho nosso, 25/12): a palma aberta em ouro, de frente, os dedos em leque e o polegar de lado
-// (a mesma mão da habilidade, palmaBudista.ts), com o anel e os raios de luz de aço atrás.
-
-/** Uma cápsula de `a` a `b`, afinando de `raioA` pra `raioB` (o dedo). */
-function capsula(a: THREE.Vector2, b: THREE.Vector2, raioA: number, raioB: number): THREE.Shape {
-  const angulo = Math.atan2(b.y - a.y, b.x - a.x)
-  const forma = new THREE.Shape()
-  forma.absarc(b.x, b.y, raioB, angulo - Math.PI / 2, angulo + Math.PI / 2, false)
-  forma.absarc(a.x, a.y, raioA, angulo + Math.PI / 2, angulo + Math.PI * 1.5, false)
-  forma.closePath()
-  return forma
-}
-
-function palma(): THREE.Group {
-  const emblema = new THREE.Group()
-  const ouro = new THREE.MeshStandardMaterial({ color: 0xd9ae4a, metalness: 0.9, roughness: 0.3 })
-  // a mão no plano dela (u de lado, v ao longo dos dedos), centrada e no tamanho do símbolo
-  const k = 0.205
-  const ponto = (u: number, v: number) => new THREE.Vector2((u + 0.5) * k, (v - 0.87) * k)
-  const [l, baixo, cima, r] = [0.98, -1.0, 0.92, 0.42]
-  const mao = new THREE.Shape()
-  mao.moveTo(ponto(-l + r, baixo).x, ponto(-l + r, baixo).y)
-  mao.absarc(ponto(l - r, baixo + r).x, ponto(l - r, baixo + r).y, r * k, -Math.PI / 2, 0, false)
-  mao.absarc(ponto(l - r, cima - r).x, ponto(l - r, cima - r).y, r * k, 0, Math.PI / 2, false)
-  mao.absarc(ponto(-l + r, cima - r).x, ponto(-l + r, cima - r).y, r * k, Math.PI / 2, Math.PI, false)
-  mao.absarc(ponto(-l + r, baixo + r).x, ponto(-l + r, baixo + r).y, r * k, Math.PI, (Math.PI * 3) / 2, false)
-  const dedos: [number, number, number, number, number][] = [
-    // a base (u, v), o ângulo a partir dos dedos pra cima, o comprimento e o raio
-    [-0.62, 0.86, -0.16, 1.42, 0.205],
-    [-0.2, 0.92, -0.04, 1.62, 0.215],
-    [0.22, 0.9, 0.07, 1.5, 0.205],
-    [0.62, 0.8, 0.2, 1.15, 0.18],
-    [-0.8, -0.3, -0.95, 1.22, 0.235],
-  ]
-  const formas = [
-    mao,
-    ...dedos.map(([u, v, angulo, comprimento, raio]) =>
-      capsula(ponto(u, v), ponto(u + Math.sin(angulo) * comprimento, v + Math.cos(angulo) * comprimento), raio * k, raio * k * 0.86),
-    ),
-  ]
-  const mao3d = new THREE.Mesh(extrudar(formas, 24), ouro)
-  mao3d.castShadow = true
-  emblema.add(mao3d)
-  // atrás: o anel e os raios de luz, compridos e curtos alternados
-  const raios: THREE.Shape[] = [faixa(0.56, 0.04)]
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2
-    const [de, ate, largura] = i % 2 ? [0.61, 0.69, 0.012] : [0.61, 0.78, 0.02]
-    const lado = new THREE.Vector2(-Math.sin(a), Math.cos(a)).multiplyScalar(largura)
-    const base = new THREE.Vector2(Math.cos(a), Math.sin(a)).multiplyScalar(de)
-    raios.push(new THREE.Shape([base.clone().add(lado), new THREE.Vector2(Math.cos(a), Math.sin(a)).multiplyScalar(ate), base.clone().sub(lado)]))
-  }
-  const fundo = new THREE.Mesh(extrudar(raios, 48), acoEscuro)
-  fundo.position.z = -0.03
-  fundo.castShadow = true
-  emblema.add(fundo)
-  return emblema
-}
+// --- a Palma Budista, do desenho do usuário (26/12, no lugar do nosso): a palma aberta de lado, o polegar pra cima e os
+// quatro dedos esticados pra frente, saindo da manga de pano, dentro do círculo de riscos de vento. Cada parte preta sai
+// da imagem como ela é: o contorno, seguido pixel a pixel e simplificado, e os vãos de dentro (a palma, os dedos, as
+// dobras da manga). A imagem tem a sombra da palma em cinza (de 96 a 144), que com o limiar de sempre virava mancha
+// preta: foi traçada com o limiar 72, só as linhas. Os pontos (o desenho tem 691 × 610 px) ficam em desenhos/palma.json,
+// com o bisel fino da Dempsey (as linhas da palma são finas).
+const QUADRO_DA_PALMA: Quadro = { centro: new THREE.Vector2(desenhoDaPalma.centro[0], desenhoDaPalma.centro[1]), escala: 1 / 470 }
+const palma = () => tracado(desenhoDaPalma, QUADRO_DA_PALMA)
 
 const EMBLEMAS: Record<string, () => THREE.Group> = { retalhamento, puxao, dempsey, empurrao, espiral, caixao, trovao, presenca, coliseu, as: asDoVolei, palma }
 

@@ -2,12 +2,14 @@
 // src/tabuleiro/pecas/desenhos/ (centro, tamanho e as formas com os buracos). Serve para transformar um símbolo
 // enviado como imagem num emblema 3D (foi como saiu o do Caixão de Areia).
 //
-//   node scripts/ferramentas/tracar-desenho.mjs entrada.png saida.json
+//   node scripts/ferramentas/tracar-desenho.mjs entrada.png saida.json [limiar]
 //
-// O preto (média < 128) é a forma; o resto é fundo. Lê PNG RGB ou RGBA de 8 bits, sem entrelaçamento.
+// O preto (média < limiar, 128 se não vier) é a forma; o resto é fundo. Um desenho com sombra cinza (a Palma, 96 a 144)
+// pede um limiar mais baixo (72), senão a sombra vira mancha preta. Lê PNG RGB ou RGBA de 8 bits, sem entrelaçamento.
 import { inflateSync } from 'node:zlib'
 import { readFileSync, writeFileSync } from 'node:fs'
-const [, , entrada, saida] = process.argv
+const [, , entrada, saida, limiarDado] = process.argv
+const limiar = Number(limiarDado ?? 128)
 const b = readFileSync(entrada)
 const w = b.readUInt32BE(16), h = b.readUInt32BE(20), canais = { 2: 3, 6: 4 }[b[25]]
 const partes = []
@@ -22,7 +24,7 @@ for (let y = 0; y < h; y++) {
     px[y * linha + x] = v & 255
   }
 }
-const preto = (x, y) => x >= 0 && y >= 0 && x < w && y < h && (px[(y * w + x) * canais] + px[(y * w + x) * canais + 1] + px[(y * w + x) * canais + 2]) / 3 < 128
+const preto = (x, y) => x >= 0 && y >= 0 && x < w && y < h && (px[(y * w + x) * canais] + px[(y * w + x) * canais + 1] + px[(y * w + x) * canais + 2]) / 3 < limiar
 // as arestas entre preto e branco, com o preto à esquerda; cada uma liga dois cantos de pixel
 const saidas = new Map()
 const chave = (x, y) => y * (w + 1) + x
