@@ -806,8 +806,8 @@ try {
   conferir('sem as chaves do VAPID, o aviso de teste não sai', testeSemChaves.status === 200 && testeSemChaves.json?.ok === false && testeSemChaves.json?.resultado === 'sem-chaves', JSON.stringify(testeSemChaves.json))
   await api('POST', '/presenca', { token: ana.token })
   await api('POST', '/presenca/sair', { corpo: { token: ana.token } })
-  const presenca = consultarBanco(`SELECT visto_em, aberto_em FROM usuarios WHERE nome = 'Ana ${sufixo}'`)[0]
-  conferir('a presença guarda a última abertura, que fica depois de sair', presenca?.visto_em === 0 && presenca?.aberto_em > Date.now() - 10 * 60 * 1000, JSON.stringify(presenca))
+  const ultimaAbertura = consultarBanco(`SELECT visto_em, aberto_em FROM usuarios WHERE nome = 'Ana ${sufixo}'`)[0]
+  conferir('a presença guarda a última abertura, que fica depois de sair', ultimaAbertura?.visto_em === 0 && ultimaAbertura?.aberto_em > Date.now() - 10 * 60 * 1000, JSON.stringify(ultimaAbertura))
   conferir('desliga os avisos do aparelho', (await api('POST', '/push/sair', { token: ana.token, corpo: { endpoint: inscricaoValida.endpoint } })).status === 200)
   conferir('desligado, o aparelho sai da lista', consultarBanco("SELECT COUNT(*) AS n FROM inscricoes_push WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/teste-do-servidor'")[0]?.n === 0)
 
