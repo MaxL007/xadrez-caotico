@@ -59,6 +59,14 @@ function compraDoEndereco(): string | null {
   return id
 }
 
+/** A compra da volta do Mercado Pago, lida do endereço uma vez só (a renderização dupla do modo estrito leria de novo,
+ * já sem ela); `null` quando já foi conferida. */
+let volta: string | null | undefined
+function aVolta() {
+  if (volta === undefined) volta = typeof window === 'undefined' ? null : compraDoEndereco()
+  return volta
+}
+
 export type AvisoDaCompra =
   | { tipo: 'conferindo' }
   | { tipo: 'paga'; oticoins: number }
@@ -71,14 +79,13 @@ export function useComprasDeOticoins(conta: string | null, onSaldo: (saldo: numb
   const [aviso, setAviso] = useState<AvisoDaCompra | null>(null)
   const onSaldoRef = useRef(onSaldo)
   onSaldoRef.current = onSaldo
-  const voltouRef = useRef<string | null | undefined>(undefined)
-  if (voltouRef.current === undefined) voltouRef.current = typeof window === 'undefined' ? null : compraDoEndereco()
+  aVolta()
 
   useEffect(() => {
     if (!conta) return
     let cancelado = false
     let prazo = 0
-    const voltou = voltouRef.current
+    const voltou = aVolta()
     const comecou = Date.now()
     if (voltou) setAviso({ tipo: 'conferindo' })
     const conferir = async () => {
@@ -100,19 +107,19 @@ export function useComprasDeOticoins(conta: string | null, onSaldo: (saldo: numb
             esquecerCompra(id)
             onSaldoRef.current(situacao.saldo)
             if (situacao.status === 'paga') setAviso({ tipo: 'paga', oticoins: situacao.oticoins })
-            if (id === voltou) voltouRef.current = null
+            if (id === voltou) volta = null
           } else if (id === voltou && (situacao.situacao === 'rejected' || situacao.situacao === 'cancelled')) {
             setAviso({ tipo: 'recusada' })
-            voltouRef.current = null
+            volta = null
           }
         }
       }
       if (cancelado) return
-      const rapida = Date.now() - comecou < RAPIDA_ATE_MS && voltouRef.current
+      const rapida = Date.now() - comecou < RAPIDA_ATE_MS && !!volta
       // a volta que não confirmou no tempo rápido: o aviso diz que as óticoins entram sozinhas
-      if (!rapida && voltouRef.current) {
+      if (!rapida && volta) {
         setAviso({ tipo: 'pendente' })
-        voltouRef.current = null
+        volta = null
       }
       prazo = window.setTimeout(() => void conferir(), rapida ? PERGUNTA_RAPIDA_MS : PERGUNTA_LENTA_MS)
     }
