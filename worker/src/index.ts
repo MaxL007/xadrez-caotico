@@ -23,6 +23,7 @@ import {
   type Usuario,
 } from './conta'
 import type { Sala } from './sala'
+import { Falha } from './falha'
 import { Chess } from 'chess.js'
 import { ehRitmo, semMaterialParaMate, temposDoRitmo, type Ritmo } from '../../src/jogo/relogio'
 import aparencia from '../../src/catalogos/aparencia.json'
@@ -34,6 +35,7 @@ import { gravarPersonalizacao, lerPersonalizacao, type Cor, type PersonalizacaoP
 export { Sala } from './sala'
 import { avisar, avisoDe, deBase64Url, enderecoDePushValido, enviarAviso, idiomaValido, type Acontecimento } from './push'
 import { chamadoGeral, chamarPraJogar } from './chamados'
+import { comprarOticoins, receberAvisoDoPagamento, situacaoDaCompra, situacaoDosPacotes } from './pagamentos'
 
 export interface Ambiente {
   DB: D1Database
@@ -48,6 +50,12 @@ export interface Ambiente {
    * simulador), os avisos não saem. */
   VAPID_PUBLICA?: string
   VAPID_PRIVADA?: string
+  /** O token de acesso do Mercado Pago (os pacotes de óticoins, pagamentos.ts). Sem ele, o pagamento fica desligado. */
+  MERCADO_PAGO_TOKEN?: string
+  /** O segredo da assinatura dos avisos do Mercado Pago (opcional). */
+  MERCADO_PAGO_ASSINATURA?: string
+  /** Só no simulador: o endereço de um Mercado Pago de mentira, pros testes. */
+  MERCADO_PAGO_API?: string
 }
 
 const LIMITE_CORPO = 256 * 1024
@@ -90,13 +98,6 @@ const ERROS_POR_CONTA = 10
 const CONTAS_POR_ENDERECO = 5
 const RECUPERACOES_POR_ENDERECO = 5
 
-class Falha extends Error {
-  status: number
-  constructor(status: number, codigo: string) {
-    super(codigo)
-    this.status = status
-  }
-}
 
 function origemPermitida(pedido: Request, env: Ambiente): string | null {
   const origem = pedido.headers.get('Origin')
@@ -1732,6 +1733,17 @@ async function rotear(pedido: Request, env: Ambiente, url: URL): Promise<Respons
   if (metodo === 'POST' && caminho === '/perfil/personalizacao') return mudarPersonalizacao(pedido, env)
   if (foto && metodo === 'GET') return verFoto(env, foto[1])
   if (metodo === 'POST' && caminho === '/loja/comprar') return comprarItem(pedido, env)
+  if (metodo === 'GET' && caminho === '/oticoins/pacotes') return responder(await situacaoDosPacotes(env, (await usuarioDoToken(env, tokenDoCabecalho(pedido)))?.id ?? null))
+  if (metodo === 'POST' && caminho === '/oticoins/comprar') {
+    const usuario = await exigirUsuario(pedido, env)
+    return responder(await comprarOticoins(env, usuario.id, await lerCorpo(pedido), url.origin))
+  }
+  const compra = caminho.match(/^\/oticoins\/compras\/([0-9a-f]{24})$/)
+  if (compra && metodo === 'GET') return responder(await situacaoDaCompra(env, (await exigirUsuario(pedido, env)).id, compra[1]))
+  if (metodo === 'POST' && caminho === '/pagamentos/aviso') {
+    const status = await receberAvisoDoPagamento(env, pedido, url, enderecoDe(pedido))
+    return responder({ ok: status === 200 }, status)
+  }
   if (metodo === 'GET' && caminho === '/conquistas') return lerConquistas(pedido, env)
   if (metodo === 'POST' && caminho === '/conquistas/receber') return receberConquistas(pedido, env)
   if (metodo === 'POST' && caminho === '/conquistas/progresso') return guardarProgresso(pedido, env)
