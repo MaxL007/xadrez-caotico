@@ -793,6 +793,21 @@ try {
   ]) {
     conferir(`avisos recusados: ${nome}`, (await api('POST', '/push', { token: ana.token, corpo })).status === 422)
   }
+  // o lembrete pra jogar (worker/src/chamados.ts): o fuso do aparelho e se a pessoa quer o lembrete nele
+  const doAparelho = () => consultarBanco("SELECT fuso, lembretes FROM inscricoes_push WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/teste-do-servidor'")[0]
+  conferir('o site antigo (sem o fuso) fica com os lembretes ligados e o fuso vazio', doAparelho()?.fuso === null && doAparelho()?.lembretes === 1, JSON.stringify(doAparelho()))
+  await api('POST', '/push', { token: ana.token, corpo: { ...inscricaoValida, fuso: 180, lembretes: false } })
+  conferir('guarda o fuso e os lembretes desligados', doAparelho()?.fuso === 180 && doAparelho()?.lembretes === 0, JSON.stringify(doAparelho()))
+  await api('POST', '/push', { token: ana.token, corpo: { ...inscricaoValida, fuso: 99999, lembretes: true } })
+  conferir('o fuso fora do mundo fica vazio, e os lembretes voltam', doAparelho()?.fuso === null && doAparelho()?.lembretes === 1, JSON.stringify(doAparelho()))
+  const testeDeOutro = await api('POST', '/push/teste', { token: bia.token, corpo: { endpoint: inscricaoValida.endpoint } })
+  conferir('o aviso de teste só vai pro aparelho da própria conta', testeDeOutro.status === 404, String(testeDeOutro.status))
+  const testeSemChaves = await api('POST', '/push/teste', { token: ana.token, corpo: { endpoint: inscricaoValida.endpoint } })
+  conferir('sem as chaves do VAPID, o aviso de teste não sai', testeSemChaves.status === 200 && testeSemChaves.json?.ok === false && testeSemChaves.json?.resultado === 'sem-chaves', JSON.stringify(testeSemChaves.json))
+  await api('POST', '/presenca', { token: ana.token })
+  await api('POST', '/presenca/sair', { corpo: { token: ana.token } })
+  const presenca = consultarBanco(`SELECT visto_em, aberto_em FROM usuarios WHERE nome = 'Ana ${sufixo}'`)[0]
+  conferir('a presença guarda a última abertura, que fica depois de sair', presenca?.visto_em === 0 && presenca?.aberto_em > Date.now() - 10 * 60 * 1000, JSON.stringify(presenca))
   conferir('desliga os avisos do aparelho', (await api('POST', '/push/sair', { token: ana.token, corpo: { endpoint: inscricaoValida.endpoint } })).status === 200)
   conferir('desligado, o aparelho sai da lista', consultarBanco("SELECT COUNT(*) AS n FROM inscricoes_push WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/teste-do-servidor'")[0]?.n === 0)
 
