@@ -2565,6 +2565,14 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
     materiais da preparação ficam guardados: o three.js apaga o programa que ninguém usa. Efeito novo com material
     diferente: incluir na lista. O `testar-golpe-que-pesa` (com o desenho ligado) confere que a primeira luta com
     habilidade não monta programa novo.
+  - A espera dos programas tem limite (26/12: no CI, desde a Palma, uma em duas vezes a preparação não terminava, e
+    quando termina leva 3 s). O `compileAsync` do three.js espera pra sempre o programa que nunca diz que ficou pronto
+    (com a placa perdida no meio, ele responde nulo pra sempre), e a preparação ficava em andamento, segurando a tela de
+    carregamento até os 25 s. No lugar dele, `prepararProgramas` faz a mesma espera com 20 s por etapa
+    (`LIMITE_DA_ESPERA`), sai com a placa perdida (prepara de novo quando ela volta) e manda pro registro de erros o
+    erro e a espera que passou do limite, com os materiais que faltaram (o de sombreador próprio, pelo tamanho dele).
+    `__xadrez.aquecimento()` diz a etapa (`etapa`) e o que faltou (`demora`): o `testar-golpe-que-pesa` mostra os dois
+    quando a preparação demora. A causa no CI ainda não foi vista: o próximo log diz a etapa.
   - Sombra de contato (`cena/sombraDeContato.ts`): sem a sombra de verdade (a leve), uma mancha suave sob cada peça,
     todas num desenho só, que encolhe com a peça no ar e some com ela afundando; o cavalo tem a mancha comprida. Com a
     sombra de verdade, ela é refeita a cada dois quadros quando o jogo está folgado (abaixo de ~40 por segundo, a cada

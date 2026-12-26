@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { efeitosPreparados } from '../../app/carregamento'
+import { registrarErro } from '../../app/registroDeErros'
 import { objetosDoColiseuParaAquecer } from '../combate/coliseu'
 import { objetosDoAsParaAquecer } from '../combate/asDoVolei'
 import { objetosDaPalmaParaAquecer } from '../combate/palmaBudista'
@@ -118,9 +119,46 @@ let marcada = 0
  * trava a página por segundos, e um teste que mede o tempo de tela espera por isto. */
 export const efeitosAquecidos = () => aquecidos && preparando === 0 && !marcada
 
+/** Onde a preparação está e, se uma espera passou do limite, o que faltou: os testes mostram quando ela demora. */
+let etapa = 'nenhuma'
+let demora = ''
+export const estadoDoAquecimento = () => ({ aquecidos, preparando, marcada: !!marcada, etapa, demora })
+
+/** O limite de cada espera dos programas. O `compileAsync` do three.js espera pra sempre o programa que nunca diz que
+ * ficou pronto (com a placa perdida no meio, o programa responde nulo pra sempre): a preparação ficava em andamento,
+ * segurando a tela de carregamento até os 25 s e os testes que esperam por ela (no CI, uma em duas vezes desde 25/12). */
+const LIMITE_DA_ESPERA = 20000
+
+/** O `compileAsync` com o limite: monta os programas dos materiais de `objeto` e espera a placa terminá-los (com a
+ * extensão de compilar em paralelo, sem travar a tela; sem ela, `compile` já os deixa prontos). */
+async function prepararProgramas(renderer: THREE.WebGLRenderer, objeto: THREE.Object3D, camera: THREE.Camera, cena?: THREE.Scene) {
+  const materiais = renderer.compile(objeto, camera, cena)
+  const comeco = performance.now()
+  for (;;) {
+    await new Promise((pronto) => window.setTimeout(pronto, 10))
+    if (renderer.getContext().isContextLost()) throw new PlacaPerdida()
+    for (const material of materiais) {
+      const programa = (renderer.properties.get(material) as { currentProgram?: { isReady(): boolean } }).currentProgram
+      if (!programa || programa.isReady()) materiais.delete(material)
+    }
+    if (!materiais.size) return
+    if (performance.now() - comeco > LIMITE_DA_ESPERA) {
+      // os de sombreador próprio não têm nome: o tamanho do sombreador diz qual é
+      const nome = (m: THREE.Material) => m.name || (m instanceof THREE.ShaderMaterial ? `${m.type}/${m.fragmentShader.length}` : m.type)
+      const quais = [...materiais].slice(0, 6).map(nome).join(', ')
+      demora = `${etapa}: ${materiais.size} sem o programa pronto (${quais})`
+      registrarErro(new Error(`preparação dos efeitos passou de ${LIMITE_DA_ESPERA / 1000} s em ${demora}`))
+      return
+    }
+  }
+}
+
+class PlacaPerdida extends Error {}
+
 /** Marca a preparação pra daqui a `ms`, no lugar da que estava marcada. */
 export function marcarAquecimento(renderer: THREE.WebGLRenderer, cena: THREE.Scene, camera: THREE.Camera, ms: number) {
   window.clearTimeout(marcada)
+  etapa = 'marcada'
   marcada = window.setTimeout(() => {
     marcada = 0
     void aquecerEfeitos(renderer, cena, camera)
@@ -137,42 +175,56 @@ export function desmarcarAquecimento() {
  * Chamar com o jogo parado, depois de a cena estar montada; de novo se a placa de vídeo for perdida e devolvida.
  */
 export async function aquecerEfeitos(renderer: THREE.WebGLRenderer, cena: THREE.Scene, camera: THREE.Camera) {
-  if (!guardados) {
-    guardados = new THREE.Group()
-    const geometria = geometriaMinima()
-    for (const [objeto, material] of COMBINACOES) guardados.add(montar(objeto, material(), geometria))
-    // a arena da habilidade: a esfera, o céu, o chão, o sigilo e os brilhos (os materiais de verdade, divididos)
-    guardados.add(...objetosDaArenaParaAquecer())
-    // o Coliseu: a pedra das colunas (inteira e nas lascas), os elos das correntes, a muralha e a areia (os materiais de
-    // verdade: as texturas dele também ficam prontas antes; a pedra da muralha é montada aos poucos, no fim)
-    guardados.add(...objetosDoColiseuParaAquecer())
-    // o Ás: o piso, as linhas e a rede da quadra, e a bola
-    guardados.add(...objetosDoAsParaAquecer())
-    // a Palma Budista: a palma gigante e a borda acesa dela, a luz, a roda, as nuvens e a marca no chão
-    guardados.add(...objetosDaPalmaParaAquecer())
-    guardados.updateMatrixWorld(true)
-  }
-  // o cristal da rainha e a cerimônia da promoção acendem uma luz: o número de luzes faz parte do programa de todo
-  // material iluminado, e o tabuleiro e as peças inteiros montariam programas novos ao acender (e ao apagar, se o de
-  // antes tivesse sido largado). Cada material guarda os programas que já teve: com uma luz apagada a mais, só durante a
-  // preparação, ficam prontos os dois
-  const luz = new THREE.PointLight(0xffffff, 0, 1)
   preparando++
+  demora = ''
+  const luz = new THREE.PointLight(0xffffff, 0, 1)
   try {
-    // com a extensão de compilar em paralelo, sem travar a tela; sem ela, de uma vez (o jogo está parado)
-    await renderer.compileAsync(guardados, camera, cena)
+    etapa = 'montando os objetos'
+    guardados ??= objetosParaAquecer()
+    // o cristal da rainha e a cerimônia da promoção acendem uma luz: o número de luzes faz parte do programa de todo
+    // material iluminado, e o tabuleiro e as peças inteiros montariam programas novos ao acender (e ao apagar, se o de
+    // antes tivesse sido largado). Cada material guarda os programas que já teve: com uma luz apagada a mais, só durante
+    // a preparação, ficam prontos os dois
+    etapa = 'os efeitos'
+    await prepararProgramas(renderer, guardados, camera, cena)
     cena.add(luz)
-    await renderer.compileAsync(cena, camera)
-    await renderer.compileAsync(guardados, camera, cena)
+    etapa = 'a cena com a luz a mais'
+    await prepararProgramas(renderer, cena, camera)
+    etapa = 'os efeitos com a luz a mais'
+    await prepararProgramas(renderer, guardados, camera, cena)
     aquecidos = true
+    etapa = 'pronta'
     // só depois dos programas: montada no meio deles, a muralha atrasava a preparação
     prepararMuralhaAosPoucos()
-  } catch {
+  } catch (erro) {
     // sem placa de vídeo agora (perdida): prepara quando ela voltar
+    if (erro instanceof PlacaPerdida || renderer.getContext().isContextLost()) etapa = 'placa perdida'
+    else {
+      etapa = `falhou: ${erro instanceof Error ? erro.message : String(erro)}`
+      registrarErro(erro, 'preparação dos efeitos')
+    }
   } finally {
     cena.remove(luz)
     preparando--
     // a tela de carregamento sai com tudo preparado (ou com a placa perdida: esperar por ela não adianta)
     if (preparando === 0 && !marcada) efeitosPreparados()
   }
+}
+
+/** Um objeto de cada combinação, com os materiais guardados (montados uma vez). */
+function objetosParaAquecer() {
+  const guardados = new THREE.Group()
+  const geometria = geometriaMinima()
+  for (const [objeto, material] of COMBINACOES) guardados.add(montar(objeto, material(), geometria))
+  // a arena da habilidade: a esfera, o céu, o chão, o sigilo e os brilhos (os materiais de verdade, divididos)
+  guardados.add(...objetosDaArenaParaAquecer())
+  // o Coliseu: a pedra das colunas (inteira e nas lascas), os elos das correntes, a muralha e a areia (os materiais de
+  // verdade: as texturas dele também ficam prontas antes; a pedra da muralha é montada aos poucos, no fim)
+  guardados.add(...objetosDoColiseuParaAquecer())
+  // o Ás: o piso, as linhas e a rede da quadra, e a bola
+  guardados.add(...objetosDoAsParaAquecer())
+  // a Palma Budista: a palma gigante e a borda acesa dela, a luz, a roda, as nuvens e a marca no chão
+  guardados.add(...objetosDaPalmaParaAquecer())
+  guardados.updateMatrixWorld(true)
+  return guardados
 }

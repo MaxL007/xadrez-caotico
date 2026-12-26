@@ -282,8 +282,12 @@ try {
   // no mate do pastor: a partida acaba ali, sem a resposta da máquina no meio
   const desenhando = await abrir({}, { desenhar: true })
   const comecouAPreparar = Date.now()
-  await desenhando.waitForFunction(() => window.__xadrez.programasDaPlaca().aquecidos, null, { timeout: 120000, polling: 500 })
-  const preparou = ((Date.now() - comecouAPreparar) / 1000).toFixed(0)
+  // sem terminar, o erro diz em que etapa ela parou
+  await desenhando.waitForFunction(() => window.__xadrez.programasDaPlaca().aquecidos, null, { timeout: 120000, polling: 500 }).catch(async () => {
+    throw new Error(`a preparação dos efeitos não terminou em 120 s: ${JSON.stringify(await h(desenhando, 'aquecimento'))}`)
+  })
+  const { demora } = await h(desenhando, 'aquecimento')
+  const preparou = ((Date.now() - comecouAPreparar) / 1000).toFixed(0) + (demora ? `, com uma espera no limite: ${demora}` : '')
   await h(desenhando, 'vestirParaTeste', { q: { golpe: 'empurrao' } })
   await h(desenhando, 'carregarTeste', '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6', 'w', 'facil')
   await esperarParar(desenhando)

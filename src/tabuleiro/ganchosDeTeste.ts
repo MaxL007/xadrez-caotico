@@ -20,7 +20,7 @@ import type { VistaDaCamera } from './cena/vistaDaCamera'
 import { habilidadesIncompletas } from './combate/habilidades'
 import { quantosCongelamentos } from './sensacao/relogioDoJogo'
 import { estadoDoClimaDoSom } from '../som/sons'
-import { efeitosAquecidos } from './cena/aquecerEfeitos'
+import { efeitosAquecidos, estadoDoAquecimento } from './cena/aquecerEfeitos'
 import { chaoSemBeira } from './cena/arenaDaHabilidade'
 
 /** Só nos testes: veste as peças de quem joga sem passar pela conta (as habilidades também). */
@@ -116,6 +116,8 @@ export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
     /** A página sossegou: os modelos chegaram e a preparação dos programas (que sem placa de vídeo trava a página por
      * segundos) terminou, sem outra marcada. O teste que mede o tempo de tela espera por isto antes de medir. */
     paginaSossegada: () => modelosRPGResolvidos() && efeitosAquecidos(),
+    /** Onde a preparação dos efeitos está (a etapa) e o que faltou, se uma espera passou do limite. */
+    aquecimento: () => estadoDoAquecimento(),
     programasDaPlaca: () => ({ aquecidos: efeitosAquecidos(), programas: (renderer.info.programs ?? []).map((p) => `${p.name}:${p.cacheKey.length}:${p.cacheKey.slice(0, 60)}`) }),
     /** Golpes de marreta em andamento. */
     marretadas: () => marretadas.size,
