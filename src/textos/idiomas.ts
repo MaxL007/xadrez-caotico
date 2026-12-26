@@ -1,6 +1,7 @@
 // Textos do jogo nos idiomas que ele oferece. O idioma é uma configuração do jogo (ver configXadrez.ts).
 
 import { comMaiusculas } from './maiusculas'
+import { registrarErro } from '../app/registroDeErros'
 
 export type Idioma = 'pt-BR' | 'en' | 'es'
 
@@ -2479,13 +2480,24 @@ export type Traduzir = (chave: ChaveTexto, valores?: Record<string, string | num
 // Pedaços que entram no meio de outra frase ("com as {cor}", "2 online, novidades: 3"): sem a maiúscula do começo.
 const MEIO_DE_FRASE = new Set<ChaveTexto>(['status.brancas', 'status.pretas', 'loja.comAKatana', 'conquistas.maisNovas', 'menu.amigosNovidades'])
 
+/** O texto que falta (uma chave montada por nome que não existe): a tela mostra o do português, ou a própria chave, em
+ * vez de quebrar. Antes, o `undefined` quebrava a tela inteira, que ficava escura até reabrir o jogo (bug visto pelo
+ * usuário, 26/12: os blocos 2 e 3 da Habilidade pediam `personalizacao.parte.golpe2`). Vai pro registro de erros. */
+function textoQueFalta(idioma: Idioma, chave: ChaveTexto): string {
+  registrarErro(new Error(`texto que falta: ${chave} (${idioma})`))
+  return (PT as Record<string, string>)[chave] ?? chave
+}
+
 export function tradutor(idioma: Idioma): Traduzir {
   const textos = TEXTOS[idioma] ?? PT
   const prontos = new Map<ChaveTexto, string>()
   return (chave, valores) => {
     // a maiúscula do começo vai no texto do jogo antes dos valores: o nome de quem joga fica como foi escrito
     let texto = prontos.get(chave)
-    if (texto === undefined) prontos.set(chave, (texto = MEIO_DE_FRASE.has(chave) ? textos[chave] : comMaiusculas(textos[chave])))
+    if (texto === undefined) {
+      const doIdioma = (textos as Record<string, string | undefined>)[chave] ?? textoQueFalta(idioma, chave)
+      prontos.set(chave, (texto = MEIO_DE_FRASE.has(chave) ? doIdioma : comMaiusculas(doIdioma)))
+    }
     for (const [nome, valor] of Object.entries(valores ?? {})) texto = texto.replace(`{${nome}}`, String(valor))
     return texto
   }

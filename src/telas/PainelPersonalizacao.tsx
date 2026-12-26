@@ -60,7 +60,10 @@ type MontarVitrine = (tipo: string, escolhas: Record<string, string>, cor?: CorD
 const VITRINES_GUARDADAS = 4
 
 // a arma de cada peça se chama só "Arma" (pedido do usuário, 1/12: com o livro no bispo, "Cajado" não batia)
-const rotuloDaParte = (t: Traduzir, _peca: Peca, parte: string) => t(`personalizacao.parte.${parte}` as ChaveTexto)
+/** O nome da parte; os blocos 2 e 3 da habilidade (`golpe2`, `golpe3`) não têm o deles, e são "Habilidade 2" e 3 (sem
+ * isso, o texto que faltava quebrava a tela ao abrir a Habilidade com os blocos liberados, visto pelo usuário, 26/12). */
+const rotuloDaParte = (t: Traduzir, _peca: Peca, parte: string) =>
+  numeroDoBloco(parte) > 1 ? t('personalizacao.bloco', { n: numeroDoBloco(parte) }) : t(`personalizacao.parte.${parte}` as ChaveTexto)
 /** Embaixo do quadrado cabe pouco: a habilidade especial vira só "Habilidade". */
 const rotuloDoQuadrado = (t: Traduzir, peca: Peca, parte: string) => (parte === 'golpe' ? t('personalizacao.parte.golpeCurto') : rotuloDaParte(t, peca, parte))
 

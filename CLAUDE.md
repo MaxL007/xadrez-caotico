@@ -72,6 +72,11 @@ As pastas de `src` são por função:
   os pedaços que entram no meio de outra frase (`MEIO_DE_FRASE` no `tradutor`: "brancas", "e mais {n}"). Os textos se
   escrevem já como devem aparecer: nomes próprios (Loja, Xadrez Caótico, as habilidades e os títulos) com maiúscula, o
   resto em minúscula. Nada de `uppercase` nas classes: os títulos também seguem a regra.
+- O texto que falta (a chave montada por nome que não existe no idioma) não quebra a tela: o `tradutor` mostra o do
+  português, ou a própria chave, e manda pro registro de erros ("texto que falta: <chave>"). Antes, o `undefined` ia pro
+  `comMaiusculas` e derrubava o React inteiro. Os testes no happy-dom usam o `tradutor` de verdade, não um `(k) => k`.
+- O registro de erros pelo celular: o `.github/workflows/erros.yml` (Actions → "Ver os erros do jogo") imprime os mais
+  recentes no log. A pilha vem do código publicado: o arquivo grande é o `assets/ChessBoard3D-<hash>.js` do site.
 
 ## Nomes das contas
 
@@ -1350,7 +1355,10 @@ momentos com a análise.
     2º e do 3º bloco passava sem a compra conferida). A mesma
     habilidade escolhida noutro bloco muda de bloco, no servidor e no aparelho.
   - A Personalização mostra os três blocos ao tocar em Habilidade; a Loja vende os blocos na aba Habilidades, depois
-    das habilidades da peça, com o símbolo de placas (`emblemaDoBloco`).
+    das habilidades da peça, com o símbolo de placas (`emblemaDoBloco`). O nome do 2º e do 3º bloco é "Habilidade 2" e
+    "Habilidade 3" (`rotuloDaParte`): `personalizacao.parte.golpe2` não existe, e pedir esse texto deixava a tela
+    inteira escura até reabrir o jogo, com os blocos liberados (bug visto pelo usuário, 26/12, achado pelo registro de
+    erros: "reading 'replace'" no `tradutor`).
   - Na captura (`tentarMover` no ChessBoard3D), "Como capturar?" antes do lance (pedido do usuário, 5/12: em toda
     captura, com a opção de desligar): as habilidades que podem sair (`habilidadesQuePodem`: a peça certa e a arma na
     mão) e os golpes de sempre (`golpesQuePodem`, `GOLPES_DA_CAPTURA` em conta/habilidades.ts): o "Golpe normal" (o
