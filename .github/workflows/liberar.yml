@@ -1,0 +1,72 @@
+name: Liberar tudo pra uma conta
+
+# A marca tudo_liberado (molduras, armaduras, montarias, armas e habilidades), pra quem ajuda a desenvolver e testar o
+# jogo, sem o wrangler no aparelho (no celular ele não roda). Rodado à mão, com o ID de jogador (o de 8 letras do perfil)
+# na entrada: o ID não fica no repositório, que é público, e sai mascarado no log (ver "Perfil" no CLAUDE.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      id_jogador:
+        description: 'O ID de jogador (8 letras, como aparece no perfil)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  liberar:
+    runs-on: ubuntu-latest
+    env:
+      SEGREDO_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      SEGREDO_CONTA: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ID_PEDIDO: ${{ inputs.id_jogador }}
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      # o ID mascarado antes de tudo, e só no formato dos IDs (o alfabeto de ALFABETO_CODIGO, em worker/src/index.ts):
+      # nada além disso chega no SQL
+      - name: Confere o ID
+        run: |
+          id=$(printf '%s' "$ID_PEDIDO" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
+          echo "::add-mask::$id"
+          if ! printf '%s' "$id" | grep -Eq '^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$'; then
+            echo "::error::O ID de jogador tem 8 caracteres do alfabeto dos IDs."
+            exit 1
+          fi
+          echo "ID_JOGADOR=$id" >> "$GITHUB_ENV"
+      # os segredos sem os espaços e as quebras de linha que vêm ao colar, como no deploy.yml
+      - name: Limpa os segredos
+        run: |
+          conta=$(printf '%s' "$SEGREDO_CONTA" | tr -d '[:space:]')
+          token=$(printf '%s' "$SEGREDO_TOKEN" | tr -d '[:space:]')
+          if [ -z "$conta" ] || [ -z "$token" ]; then
+            echo "::error::Os segredos CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID não chegaram a este job."
+            exit 1
+          fi
+          echo "::add-mask::$conta"
+          echo "::add-mask::$token"
+          echo "CLOUDFLARE_ACCOUNT_ID=$conta" >> "$GITHUB_ENV"
+          echo "CLOUDFLARE_API_TOKEN=$token" >> "$GITHUB_ENV"
+      # o wrangler 4 pede o Node 22
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - run: npm ci
+      - name: Liga a marca
+        run: npx wrangler d1 execute xadrez-caotico --remote --command "UPDATE usuarios SET tudo_liberado = 1 WHERE id_jogador = '$ID_JOGADOR'"
+      # a conta tem de existir: sem nenhuma linha com o ID, falha (um ID digitado errado não passa calado)
+      - name: Confere a conta
+        run: |
+          npx wrangler d1 execute xadrez-caotico --remote --json --command "SELECT COUNT(*) AS liberadas FROM usuarios WHERE id_jogador = '$ID_JOGADOR' AND tudo_liberado = 1" > conferencia.json
+          liberadas=$(node -e "const r = JSON.parse(require('fs').readFileSync('conferencia.json', 'utf8')); console.log(r[0].results[0].liberadas)")
+          echo "contas com o ID e tudo liberado: $liberadas"
+          if [ "$liberadas" != "1" ]; then
+            echo "::error::Nenhuma conta com esse ID."
+            exit 1
+          fi

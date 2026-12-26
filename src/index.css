@@ -122,6 +122,17 @@
   }
 }
 
+/* o aviso da sua vez na partida brilhando devagar (ChessBoard3D, pedido do usuário, 26/12: a vez mais destacada) */
+@keyframes brilhoDaVez {
+  0%,
+  100% {
+    box-shadow: 0 0 14px rgba(230, 198, 117, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(240, 213, 138, 0.8);
+  }
+}
+
 /* a borda da tela pulsando com o rei em xeque (Vinheta.tsx, "o golpe que pesa") */
 @keyframes pulsoDaVinheta {
   0%,

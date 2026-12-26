@@ -468,6 +468,8 @@ export function ChessBoard3D() {
   const vinhetaRef = useRef(vinhetaDaLuta)
   vinhetaRef.current = vinhetaDaLuta
   const [emXeque, setEmXeque] = useState(false)
+  /** De quem é a vez, na partida em andamento: a sua (o aviso dourado embaixo e a placa acesa) ou a do outro. */
+  const [vez, setVez] = useState<{ minha: boolean; cor: 'w' | 'b' } | null>(null)
   useEffect(() => definirMenosMovimento(config.menosMovimento), [config.menosMovimento])
   // no xeque, o vento e a música abaixam
   useEffect(() => {
@@ -1023,6 +1025,10 @@ export function ChessBoard3D() {
       const corHumano = corHumanoRef.current
       setPodeDesistir(jogando)
       setEmXeque(jogando && chess.isCheck() && chess.turn() === corHumano)
+      setVez((antes) => {
+        const agora = jogando ? { minha: chess.turn() === corHumano, cor: chess.turn() } : null
+        return antes?.minha === agora?.minha && antes?.cor === agora?.cor ? antes : agora
+      })
       setPodeEmpatar(
         jogando && andamento.ultimoPedidoDeEmpate !== chess.history().length && (salaAtual ? !salaAtual.empate : chess.turn() === corHumano && !vezDaMaquinaRef.current),
       )
@@ -2406,6 +2412,7 @@ export function ChessBoard3D() {
                   <PlacaDoJogador
                     nome={sessao.usuario.nome}
                     cor={corDoJogador}
+                    suaVez={!!vez?.minha}
                     titulo={sala ? (sala.titulos?.[sala.minhaCor] ?? null) : meuTitulo}
                     rating={sala ? ratingNaPartida(sala, sala.minhaCor) : null}
                     t={t}
@@ -2522,11 +2529,25 @@ export function ChessBoard3D() {
             )}
             {!resultadoOverlay && (statusTexto || avisoDoEmpate) && (
               <div className="pointer-events-auto flex max-w-full flex-col items-center gap-1" data-status-partida>
-                {/* a situação: o vidro dourado, vermelho no xeque */}
+                {/* a situação, com a vez em destaque (pedido do usuário, 26/12): na sua vez, o dourado cheio, maior e
+                    brilhando devagar; na do outro, o vidro. A bolinha é a cor de quem joga agora. No xeque, vermelho */}
                 {statusTexto && (
                   <p
-                    className={`rounded-full border px-4 py-1.5 text-center text-sm font-semibold ${VIDRO_FUNDO} ${emXeque ? 'border-rose-400/80 text-rose-100 shadow-[0_0_18px_rgba(244,63,94,0.35)]' : `border-[#c9a24a]/45 text-[#f5e6c8] ${SOMBRA}`}`}
+                    className={`flex items-center gap-2 rounded-full border text-center ${
+                      emXeque
+                        ? `${VIDRO_FUNDO} border-rose-400/80 px-4 py-1.5 text-sm font-semibold text-rose-100 shadow-[0_0_18px_rgba(244,63,94,0.35)]`
+                        : vez?.minha
+                          ? `border-[#f0d58a] bg-gradient-to-b from-[#f0d58a] to-[#c9a24a] px-5 py-2 text-base font-bold text-[#1c120a] shadow-[0_0_22px_rgba(230,198,117,0.55)] ${config.menosMovimento || menosMovimento() ? '' : 'animate-[brilhoDaVez_1.8s_ease-in-out_infinite]'}`
+                          : `${VIDRO_FUNDO} border-[#c9a24a]/45 px-4 py-1.5 text-sm font-semibold text-[#f5e6c8] ${SOMBRA}`
+                    }`}
+                    data-vez={vez ? (vez.minha ? 'minha' : 'outro') : undefined}
                   >
+                    {vez && (
+                      <span
+                        aria-hidden
+                        className={`h-3.5 w-3.5 shrink-0 rounded-full border ${vez.cor === 'w' ? 'border-[#9c9384] bg-[#f7f1e4]' : 'border-[#b8975a] bg-[#0d0b09]'}`}
+                      />
+                    )}
                     {statusTexto}
                   </p>
                 )}
@@ -2685,9 +2706,28 @@ export function ChessBoard3D() {
 }
 
 /** O nome de quem joga, no alto da partida, com a cor dele ao lado e o título escolhido embaixo. */
-function PlacaDoJogador({ nome, cor, titulo, rating, t }: { nome: string; cor: 'w' | 'b'; titulo: string | null; rating: string | null; t: (chave: ChaveTexto) => string }) {
+function PlacaDoJogador({
+  nome,
+  cor,
+  suaVez,
+  titulo,
+  rating,
+  t,
+}: {
+  nome: string
+  cor: 'w' | 'b'
+  /** A placa acende (a borda e o brilho dourados) na vez de quem joga. */
+  suaVez: boolean
+  titulo: string | null
+  rating: string | null
+  t: (chave: ChaveTexto) => string
+}) {
   return (
-    <div className={`${VIDRO} pointer-events-none flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1 leading-tight`} data-placa-do-jogador>
+    <div
+      className={`pointer-events-none flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-1 leading-tight text-[#f5e6c8] transition-shadow ${VIDRO_FUNDO} ${suaVez ? 'border-[#f0d58a] shadow-[0_0_16px_rgba(230,198,117,0.5)]' : `border-[#c9a24a]/45 ${SOMBRA}`}`}
+      data-placa-do-jogador
+      data-sua-vez={suaVez || undefined}
+    >
       <span
         aria-hidden
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-base leading-none ${cor === 'w' ? 'border-[#9c9384] bg-[#f7f1e4] text-[#3a2a1a]' : 'border-[#b8975a] bg-[#0d0b09] text-[#e6c675]'}`}

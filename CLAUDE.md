@@ -265,6 +265,11 @@ As pastas de `src` são por função:
   resultado, o som e a comemoração): o fim de cada lance o chama de novo. A desistência e o tempo que chegam no meio
   (`receberFimDaSala`) esperam em `fimEsperando` e saem em `processarFilaDaSala`, com a fila vazia. Conferido fora do
   navegador, com o `partidaOnline.ts` de verdade e um lance falso que demora.
+- A vez em destaque (pedido do usuário, 26/12: deixar mais claro de quem é a vez). `vez` (no ChessBoard3D, acertado em
+  `atualizarStatusTexto`) diz se a vez é de quem joga e a cor. Na sua vez, a situação embaixo vira o dourado cheio
+  (maior, em negrito, brilhando devagar com `brilhoDaVez`, em index.css; parado com
+  "Menos movimento") e a placa de cima acende (`data-sua-vez`); na do outro, o vidro de sempre. A bolinha antes do texto
+  é a cor de quem joga agora; no xeque, continua vermelho. `data-vez="minha|outro"` no texto.
 - O tabuleiro conferido antes de cada lance (bug visto pelo usuário, 18/12: no Ás, o bispo capturado sacou e levou a
   bolada como um cavalo; fora do navegador, a simulação saiu certa em todos os casos). `conferirOTabuleiro`, em
   lanceAnimado, compara cada casa do motor com a peça do mapa casa → peça: tipo e cor errados, ou peça a mais, refaz as
@@ -306,7 +311,9 @@ As pastas de `src` são por função:
   `npx wrangler d1 execute xadrez-caotico --remote --command "UPDATE usuarios SET tudo_liberado = 1 WHERE nome_busca = '<nome exato>'"`.
   Quem liga qual conta fica fora do repositório, que é público. Pelo ID de jogador (o de 8 letras do perfil):
   `... SET tudo_liberado = 1 WHERE id_jogador = '<ID>'`. A marca libera tudo: molduras, armaduras, montarias, armas e
-  habilidades (serve pra quem ajuda a testar o jogo).
+  habilidades (serve pra quem ajuda a testar o jogo). Pelo celular, sem o wrangler: disparar o
+  `.github/workflows/liberar.yml` (Actions → "Liberar tudo pra uma conta") com o ID na entrada; ele confere o formato,
+  esconde o ID no log, roda o `UPDATE` com os segredos do Cloudflare e falha se a conta não existir.
 - `usuarios.avatar` é uma sugestão do jogo (`peao-brancas`) ou a foto (`foto:<versão>`), e `moldura` é só o id. As listas
   válidas ficam em `src/catalogos/aparencia.json`, que o Worker também importa: moldura nova entra ali e em `ANEL_DA_MOLDURA`.
 - A foto é recortada e reduzida no aparelho (`src/conta/foto.ts`) e fica na tabela `fotos`. O servidor só aceita JPEG até
