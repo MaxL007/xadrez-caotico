@@ -396,7 +396,8 @@ momentos com a análise.
   - o fim da partida (com o motivo);
   - o convite pra uma partida amistosa e o amigo que aceitou o convite;
   - o pedido de amizade e o aceite dele;
-  - o adversário automático encontrado.
+  - o adversário automático encontrado;
+  - o chamado pra jogar (abaixo).
 
   O resto do jogo para fora da tela de propósito: o relógio da blitz contra a máquina é guardado e congela, a máquina
   espera, o som suspende. A partida online mora no servidor, então nada se perde: ao voltar, a tela confere com ele.
@@ -417,9 +418,44 @@ momentos com a análise.
 - O ícone pequeno do aviso (o `badge`, na barra do Android) é `public/icones/insignia-96.png`, a óticoin em silhueta
   branca sobre fundo transparente (`node scripts/gerar-insignia.mjs`): o Android usa só a transparência, e o ícone opaco
   de antes virava um quadrado branco (visto pelo usuário, 27/11).
-- O service worker (`scripts/aplicativo/sw.js`) mostra o aviso (não mostra se o jogo está aberto e à vista) e, no toque,
-  abre o jogo no endereço dele: `?sala=<código>` entra na partida (`ChessBoard3D`) e `?amigos=1` abre os Amigos (menu).
-  Com o jogo já aberto, manda o endereço por mensagem. Só existe no site publicado: no desenvolvimento a chave não aparece.
+- O service worker (`scripts/aplicativo/sw.js`) mostra o aviso (não mostra se o jogo está aberto e à vista, a não ser o
+  de teste, `mostrarSempre`) e, no toque, abre o jogo no endereço dele: `?sala=<código>` entra na partida
+  (`ChessBoard3D`), `?amigos=1` abre os Amigos (menu) e `?jogar=1` abre a escolha do novo jogo (no meio de uma partida,
+  não a larga). Com o jogo já aberto, manda o endereço por mensagem; com o menu à vista, os Amigos abrem na hora pelo
+  evento `ABRIR_AMIGOS` (antes, só na próxima abertura do menu). Só existe no site publicado: no desenvolvimento a chave
+  não aparece.
+- O desenho do aviso (pedido do usuário, 26/12: melhorar as notificações e o design): o `AvisoPush` leva os botões
+  (`acoes`, até dois, cada um com o seu endereço: "Jogar o lance", "Ver convite", "Responder", "Desafiar", "Jogar
+  agora"), a figura grande (`icone`, o retrato de uma peça de `public/avatares` que combina com o aviso: o cavalo na
+  vez, o rei branco na vitória e o preto na derrota, a dama no convite; no amigo online, o avatar dele quando é um
+  retrato, porque a foto mora no servidor) e o tom (`urgente` na vez, no convite e no adversário achado, `calmo` no
+  lembrete), que dá a vibração no service worker (`VIBRACAO`). A hora do aviso é a da chegada (`timestamp`).
+- O chamado pra jogar (pedido do usuário, 26/12: "um sistema de notificação que chame o jogador para jogar uma
+  partida", "a cada umas 12 horas"; `worker/src/chamados.ts`). Uma rodada de hora em hora (o segundo cron de
+  `wrangler.toml`, aos 30 minutos; o `scheduled` separa pela `CRON_DA_LIMPEZA`) chama quem:
+  - tem os avisos e os lembretes ligados no aparelho (`inscricoes_push.lembretes`, migração 0026);
+  - não abre o jogo há 3 horas (`usuarios.aberto_em`: a presença grava junto com o `visto_em`, que volta a 0 ao sair e
+    não serve pra isso; começou com o último uso da sessão);
+  - não foi chamado nas últimas 12 horas (`usuarios.chamado_em`, com 5 minutos de folga pra rodada que atrasa). Quem
+    sumiu há mais de uma semana é chamado a cada 3 dias, e depois de 30 dias, nunca mais: um aviso que não para faz a
+    pessoa bloquear todos (escolha nossa; as constantes ficam no começo de chamados.ts);
+  - e só nos aparelhos em que é dia, das 9h às 22h (`inscricoes_push.fuso`, os minutos do `getTimezoneOffset`, que o
+    aparelho manda a cada abertura; sem ele, o de Brasília).
+
+  No máximo 20 pessoas e 40 envios por rodada (cada envio é um pedido pra fora); os nunca chamados primeiro. Marca o
+  `chamado_em` antes de mandar. Com um amigo aceito online na hora, o aviso fala dele ("<nome> está online", com
+  Desafiar e Jogar agora); senão, um dos seis textos de `CHAMADOS` (push.ts), trocando a cada 12 horas e diferente de uma
+  pessoa pra outra (`textoDaVez`), sem prometer o que o jogo não dá. Sai com 3 horas de validade e sem urgência (o
+  serviço de push não o entrega de madrugada no dia seguinte). Conferido fora do navegador, num SQLite em memória
+  (`node:sqlite`) com a migração de verdade, um D1 de mentira e o `fetch` anotado: quem jogou há pouco, o chamado de
+  11h50 e o de 11h57, o sumido, o de 40 dias, a madrugada em outro fuso, os lembretes desligados, os dois aparelhos em
+  fusos diferentes e a rodada repetida.
+- Nas Configurações, com os avisos ligados, aparecem embaixo deles "Lembretes pra jogar" (desliga só o chamado, neste
+  aparelho: `xadrez:semLembretes` no aparelho e o `lembretes` da inscrição, `mudarLembretes`) e "Aviso de teste"
+  (`data-testar-aviso`: `POST /push/teste` manda o aviso de teste só pro aparelho que pediu e da própria conta, 3 por
+  minuto). A pergunta dos avisos (`PerguntaDosAvisos`) mostra o sino balançando uma vez (`.sino-dos-avisos`, parado com
+  o pedido do sistema), a prévia de um aviso no feitio do Android (`PreviaDoAviso`: o retrato, o título, o texto e o
+  botão) e o que chega, com um ícone em cada linha.
 - `node testes/testar-push.mjs` (à mão: ainda fora do testes.yml, porque o token deste celular não tem a permissão `workflow`) confere a cifra com o exemplo da RFC 8291 (o resultado tem de bater byte a byte), a
   decifra como o aparelho faria, o JWT do VAPID e os endereços aceitos. `testar-servidor` confere as rotas.
 
