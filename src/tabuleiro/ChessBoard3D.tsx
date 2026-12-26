@@ -1033,6 +1033,12 @@ export function ChessBoard3D() {
       marcarPerigo(emPerigo)
       const comBotoes = ajudando && ajudaPossivel()
       setAjudas(ajudando ? { dica: comBotoes, desfazer: comBotoes && chess.history().length >= 2, perigo: emPerigo.length } : SEM_AJUDAS)
+      // a partida acabou com um lance que ainda está andando (a captura com a habilidade): o resultado, o som e a
+      // comemoração esperam a animação, que chama isto de novo no fim. Na partida entre amigos o fim do servidor chega
+      // logo depois do lance, e o resultado aparecia no meio da habilidade (bug visto pelo usuário, 26/12)
+      const lanceAndando = andamento.lancesEmAndamento > 0 || andamento.animandoDaSala || andamento.filaDaSala.length > 0
+      const acabou = chess.isGameOver() || salaAtual?.status === 'fim' || partidaDoJogador?.status === 'FINALIZADA'
+      if (partidaDoJogador && lanceAndando && acabou) return
       const t = tRef.current
       const nomeCor = (c: 'w' | 'b') => t(c === 'w' ? 'status.brancas' : 'status.pretas')
       const venciASala = !!salaAtual?.resultado && (salaAtual.resultado === 'brancas') === (salaAtual.minhaCor === 'w')

@@ -258,6 +258,13 @@ As pastas de `src` são por função:
     prévia da Loja e na propaganda (`escolhasDaPrevia`); a arena as esconde como o resto.
   - Têm a sombra de contato na mesa (`chaoDaSombra` e `pesNoChao`, em `sombraDeContato.ts`). Conferido fora do
     navegador: os lugares projetados na câmera da partida em vários formatos e o subir, deslizar e afundar.
+- O resultado espera o último lance (bug visto pelo usuário, 26/12: na partida entre amigos, a vitória e a derrota
+  apareciam no meio da habilidade). O lance entra no motor no começo da animação, e o fim do servidor chega logo depois
+  dele: o `atualizarStatusTexto` que ele chamava já via o mate. Agora, com um lance andando ou na fila
+  (`lancesEmAndamento`, `animandoDaSala`, `filaDaSala`) e a partida acabada, `atualizarStatusTexto` não mostra o fim (o
+  resultado, o som e a comemoração): o fim de cada lance o chama de novo. A desistência e o tempo que chegam no meio
+  (`receberFimDaSala`) esperam em `fimEsperando` e saem em `processarFilaDaSala`, com a fila vazia. Conferido fora do
+  navegador, com o `partidaOnline.ts` de verdade e um lance falso que demora.
 - O tabuleiro conferido antes de cada lance (bug visto pelo usuário, 18/12: no Ás, o bispo capturado sacou e levou a
   bolada como um cavalo; fora do navegador, a simulação saiu certa em todos os casos). `conferirOTabuleiro`, em
   lanceAnimado, compara cada casa do motor com a peça do mapa casa → peça: tipo e cor errados, ou peça a mais, refaz as

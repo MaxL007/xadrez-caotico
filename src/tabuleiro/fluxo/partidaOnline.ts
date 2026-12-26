@@ -61,11 +61,19 @@ export function criarPartidaOnline(dependencias: DependenciasDaPartidaOnline) {
   /** Quanto o lance que fizemos espera a confirmação do servidor antes de o tabuleiro ser remontado a partir dele. */
   const ESPERA_DA_CONFIRMACAO_MS = 5000
 
+  /** A desistência ou o tempo que chegou com um lance andando: a comemoração espera ele terminar. */
+  let fimEsperando: (() => void) | null = null
+
   /** Anda com os lances do adversário, um de cada vez e nunca por cima de outra animação. */
   function processarFilaDaSala() {
     if (andamento.animandoDaSala || andamento.lancesEmAndamento > 0) return
     const san = andamento.filaDaSala.shift()
-    if (!san) return
+    if (!san) {
+      const fim = fimEsperando
+      fimEsperando = null
+      fim?.()
+      return
+    }
     andamento.animandoDaSala = true
     // trava os cliques enquanto a peça do adversário anda
     vezDaMaquinaRef.current = true
@@ -92,6 +100,7 @@ export function criarPartidaOnline(dependencias: DependenciasDaPartidaOnline) {
     setRitmoNaTela(estado.ritmo ?? null)
     setTela('jogo')
     andamento.comemoracaoDisparada = false
+    fimEsperando = null
     setResultadoOverlay(null)
     const chess = chessRef.current
     corHumanoRef.current = estado.minhaCor
@@ -164,7 +173,12 @@ export function criarPartidaOnline(dependencias: DependenciasDaPartidaOnline) {
     selecionadaRef.current = null
     destinosRef.current = []
     limparDestaques()
-    if ((motivo === 'desistencia' || motivo === 'tempo') && resultado !== 'empate') comemorarFimDaSala(resultado === 'brancas' ? 'w' : 'b', motivo)
+    if ((motivo === 'desistencia' || motivo === 'tempo') && resultado !== 'empate') {
+      const comemorar = () => comemorarFimDaSala(resultado === 'brancas' ? 'w' : 'b', motivo)
+      // com um lance andando (o último, com a habilidade), o resultado só aparece quando ele termina
+      if (andamento.animandoDaSala || andamento.lancesEmAndamento > 0 || andamento.filaDaSala.length > 0) fimEsperando = comemorar
+      else comemorar()
+    }
     atualizarStatusTexto()
   }
 
