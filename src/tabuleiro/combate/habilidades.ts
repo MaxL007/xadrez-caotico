@@ -7,6 +7,7 @@ import { materiaisPorFaccao } from '../pecas/materiais'
 import { clipesRPGComPrefixo, guardarEspadaRPG, imobilizar, mostrarEspadaRPG, novaSequenciaRPG, sequenciaRPGValida, tocarClipeRPGUmaVez } from '../pecas/modelosRPG'
 import { emblemaDaHabilidade } from '../pecas/emblemas'
 import { laminaDeEnergia } from '../pecas/equipamentos'
+import { esconderArmaNova } from './arsenal'
 import { depoisDoCongelamento, type SensacaoDaPartida } from '../sensacao/golpeQuePesa'
 import { despedacar, rachadurasNoTabuleiro, rastroDeCorte, tremerTabuleiro } from './efeitosDasArmas'
 import { massaDaPeca } from '../sensacao/realismo'
@@ -105,7 +106,10 @@ function retalhar(c: CapturaComHabilidade) {
   const corDoCorte = corDoBrilho(c)
   const comLamina = ['katana', 'espada', 'kunai', 'ceifadora'].includes(String(c.atacante.userData.arma ?? 'nenhuma'))
   const energia = comLamina ? null : laminaDeEnergia(c.atacante, corDoCorte)
+  // a arma do arsenal na mão (o mangual, o arco) dá lugar à lâmina de energia e volta no fim dos cortes
+  const devolverArma = energia ? esconderArmaNova(c.atacante) : null
   const apagarEnergia = () => {
+    devolverArma?.()
     if (!energia) return
     energia.removeFromParent()
     energia.geometry.dispose()

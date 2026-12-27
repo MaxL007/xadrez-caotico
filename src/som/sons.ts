@@ -682,6 +682,141 @@ export const SONS: Record<string, (s: Saida) => number> = {
     sino(s, 1100, 0.4, 0.035, 0.09)
     return 0.75
   },
+  // o arsenal (pedido do usuário, 27/12: as 15 armas novas, pecas/arsenal). Os sons de todas, presos aos momentos de
+  // cada coreografia; o `tom` de cada momento os deixa mais graves ou agudos (o turíbulo, a rapieira, a âncora).
+  // A arma sai do lugar: o couro raspando e um anel curto do metal
+  'arsenal:saca': (s) => {
+    sopro(s, { ataque: 0.04, dur: 0.3, vol: 0.2, freq: 800, ate: 2600, q: 2 })
+    sino(s, 1700, 0.5, 0.04, 0.3)
+    return 0.9
+  },
+  // e volta: o arrasto descendo e o estalo da trava
+  'arsenal:guarda': (s) => {
+    sopro(s, { ataque: 0.03, dur: 0.26, vol: 0.16, freq: 2400, ate: 900, q: 2 })
+    sopro(s, { inicio: 0.27, dur: 0.012, vol: 0.14, freq: 3400, q: 3 })
+    return 0.5
+  },
+  // a lâmina cortando o ar e entrando: o chiado subindo e o rasgo curto
+  'arsenal:corte': (s) => {
+    sopro(s, { ataque: 0.05, dur: 0.12, vol: 0.24, freq: 900, ate: 3600, q: 2.2 })
+    sopro(s, { inicio: 0.11, dur: 0.07, vol: 0.18, freq: 2200, ate: 900, q: 1.2 })
+    pancada(s, 260, 110, 0.12, 0.2, 0.11)
+    return 0.4
+  },
+  // o vento de um golpe largo ou de um arremesso
+  'arsenal:sopro': (s) => {
+    sopro(s, { ataque: 0.08, dur: 0.22, vol: 0.2, freq: 380, ate: 1500, q: 1.3 })
+    return 0.35
+  },
+  // a pancada no corpo: o baque grave com o tranco
+  'arsenal:pancada': (s) => {
+    pancada(s, 160, 50, 0.4, 0.6)
+    sopro(s, { dur: 0.18, vol: 0.18, filtro: 'lowpass', freq: 1300, ate: 220 })
+    return 0.5
+  },
+  // metal batendo em metal (o escudo, o colar do tridente, o elmo)
+  'arsenal:metal': (s) => {
+    pancada(s, 300, 140, 0.12, 0.3)
+    sino(s, 1320, 0.6, 0.06)
+    sino(s, 1910, 0.4, 0.03, 0.005)
+    return 0.7
+  },
+  // a corrente correndo e tilintando
+  'arsenal:corrente': (s) => {
+    elos(s, 6, 0, 0.035, 0.035)
+    sopro(s, { ataque: 0.04, dur: 0.2, vol: 0.06, freq: 2800, q: 3 })
+    return 0.45
+  },
+  // a ponta entrando: o estalo seco e o rasgo
+  'arsenal:crava': (s) => {
+    sopro(s, { dur: 0.015, vol: 0.2, freq: 3000, q: 2 })
+    pancada(s, 220, 90, 0.16, 0.35, 0.01)
+    sopro(s, { inicio: 0.02, dur: 0.1, vol: 0.12, freq: 1400, ate: 500, q: 1 })
+    return 0.35
+  },
+  // a arma no chão: o baque fundo e a poeira
+  'arsenal:chao': (s) => {
+    pancada(s, 90, 30, 0.6, 0.8)
+    sopro(s, { dur: 0.5, vol: 0.18, filtro: 'lowpass', freq: 900, ate: 120 })
+    sopro(s, { inicio: 0.03, dur: 0.3, vol: 0.06, freq: 2200, ate: 700, q: 0.8 })
+    return 0.9
+  },
+  // a corda (do arco, das boleadeiras, o couro do chicote) esticando e soltando
+  'arsenal:corda': (s) => {
+    corda(s, 110, 0.35, 0.16)
+    sopro(s, { ataque: 0.02, dur: 0.08, vol: 0.08, freq: 1800, q: 2 })
+    return 0.45
+  },
+  // a flecha de luz saindo: o zunido que vai embora
+  'arsenal:flecha': (s) => {
+    corda(s, 140, 0.25, 0.14)
+    tom(s, { freq: 1900, ate: 900, dur: 0.3, vol: 0.05 })
+    sopro(s, { ataque: 0.02, dur: 0.3, vol: 0.12, freq: 2600, ate: 1100, q: 3 })
+    return 0.45
+  },
+  // o estalo do chicote passando do som
+  'arsenal:estalo': (s) => {
+    sopro(s, { ataque: 0.06, dur: 0.06, vol: 0.12, freq: 1200, ate: 4200, q: 1.5 })
+    sopro(s, { inicio: 0.065, dur: 0.01, vol: 0.4, filtro: 'highpass', freq: 1800 })
+    pancada(s, 900, 200, 0.03, 0.18, 0.065)
+    return 0.3
+  },
+  // os leques abrindo num estalo (as varetas batendo uma na outra)
+  'arsenal:abre': (s) => {
+    for (let i = 0; i < 5; i++) sopro(s, { inicio: i * 0.012, dur: 0.008, vol: 0.12, freq: 3200 + i * 300, q: 4 })
+    sino(s, 2600, 0.3, 0.025, 0.06)
+    return 0.4
+  },
+  // a arma girando: o ar cortado a cada volta
+  'arsenal:gira': (s) => {
+    sopro(s, { ataque: 0.04, dur: 0.12, vol: 0.18, freq: 500, ate: 2000, q: 1.8 })
+    sopro(s, { inicio: 0.15, ataque: 0.04, dur: 0.1, vol: 0.13, freq: 600, ate: 2200, q: 1.8 })
+    return 0.3
+  },
+  // a fumaça do turíbulo: um sopro macio e a brasa estalando
+  'arsenal:fumaca': (s) => {
+    sopro(s, { ataque: 0.12, dur: 0.4, vol: 0.1, freq: 700, ate: 400, q: 0.8, sustenta: 0.5 })
+    sopro(s, { inicio: 0.08, dur: 0.006, vol: 0.08, freq: 3600, q: 4 })
+    sopro(s, { inicio: 0.21, dur: 0.006, vol: 0.06, freq: 4100, q: 4 })
+    return 0.6
+  },
+  // a carga parada: o zumbido grave crescendo
+  'arsenal:carga': (s) => {
+    tom(s, { tipo: 'sawtooth', freq: 70, ate: 110, ataque: 0.3, dur: 0.25, vol: 0.05, corte: 600 })
+    sopro(s, { ataque: 0.3, dur: 0.2, vol: 0.08, freq: 500, ate: 1400, q: 2 })
+    return 0.6
+  },
+  // puxando a peça presa: o arrasto dos pés e o tranco
+  'arsenal:puxa': (s) => {
+    sopro(s, { ataque: 0.05, dur: 0.35, vol: 0.12, filtro: 'lowpass', freq: 900, ate: 300 })
+    pancada(s, 140, 60, 0.2, 0.3, 0.02)
+    return 0.45
+  },
+  // o Montante do Bastião: a espada grande saindo das costas, o corte que racha a peça, a lâmina no chão e a volta
+  'montante:saca': (s) => {
+    sopro(s, { ataque: 0.06, dur: 0.5, vol: 0.26, freq: 600, ate: 2600, q: 2.2 })
+    tom(s, { tipo: 'sawtooth', freq: 140, ate: 210, ataque: 0.06, dur: 0.45, vol: 0.035, corte: 1000 })
+    sino(s, 1240, 1.2, 0.08, 0.5)
+    return 1.6
+  },
+  'montante:corta': (s) => {
+    sopro(s, { ataque: 0.06, dur: 0.14, vol: 0.3, freq: 500, ate: 3000, q: 1.6 })
+    pancada(s, 180, 60, 0.3, 0.55, 0.12)
+    sopro(s, { inicio: 0.12, dur: 0.16, vol: 0.2, freq: 1800, ate: 500, q: 1 })
+    return 0.55
+  },
+  'montante:crava': (s) => {
+    pancada(s, 100, 35, 0.5, 0.7)
+    sino(s, 880, 1, 0.05, 0.01)
+    sopro(s, { dur: 0.4, vol: 0.16, filtro: 'lowpass', freq: 900, ate: 150 })
+    return 1.1
+  },
+  'montante:guarda': (s) => {
+    sopro(s, { ataque: 0.05, dur: 0.45, vol: 0.2, freq: 2600, ate: 700, q: 2 })
+    sopro(s, { inicio: 0.48, dur: 0.015, vol: 0.16, freq: 2400, q: 3 })
+    pancada(s, 200, 90, 0.1, 0.2, 0.48)
+    return 0.7
+  },
   // a Foice dos Caminhos (pedido do usuário, 14/12; os cortes de vento, 15/12): erguida, o aço grande raspando e um sino
   // grave, sombrio
   'foice:ergue': (s) => {

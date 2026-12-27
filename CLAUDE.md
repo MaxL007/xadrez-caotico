@@ -1833,6 +1833,44 @@ momentos com a análise.
     vista dos quatro lados, os três acertos, o bastão passando por cima da cabeça, o cavalo de joelhos e a peça pousando
     a uma casa. Ainda sem `testar-armas` nem `fotos-armas`, que pedem o
     Playwright; a luta de mãos do bispo com a foice nas costas (`pendurarArmaNasCostas`) não foi vista.
+- O arsenal (pedido do usuário, 27/12: "15 tipos de armas novas condizentes com o jogo, destinada a peça condizente,
+  com detalhes focados na execução do movimento da arma"; os nomes, as formas e os golpes são nossos). Duas por peça e
+  três na torre e na rainha, cada uma com o preço sugerido por nós (o usuário pode mudar), o nome e o `loja.acao`:
+  - peão: Arco da Aurora (`arco`, 60, de longe: duas flechas de luz, a segunda no peito) e Mangual Estrela (`mangual`,
+    50: a bola girando por cima da cabeça, o ombro, a cabeça e o chão);
+  - torre: Montante do Bastião (`montante`, 80, guardado nas costas: a guarda alta e o corte que racha a peça e crava no
+    chão), Escudo Muralha (`escudo`, 60: a face no peito, a beira no rosto e a carga) e Âncora Abissal (`ancora`, 100,
+    nas costas: o giro, o arremesso que crava, a peça girada por cima da cabeça e afundada no chão);
+  - cavalo: Sabre do Galope (`sabre`, 45), Boleadeiras do Vento (`boleadeira`, 60, de longe: as bolas enrolam nas
+    pernas) e Bico de Corvo (`bicoDeCorvo`, 55: o martelo no elmo, o bico no ombro e a peça puxada pro lado do cavalo);
+  - bispo: Turíbulo Sagrado (`incensario`, 70: o incensário na corrente, com o rastro de fumaça) e Báculo do Pastor
+    (`baculo`, 60: a hélice, a volta presa no pescoço e o pé no peito);
+  - rainha: Leques de Aço (`leques`, 90, em par: abrem num estalo, giram como lâminas e o da direita é atirado e volta),
+    Chicote Real (`chicote`, 75: o estalo no ombro e o laço no pescoço) e Rapieira da Corte (`rapieira`, 65: a saudação,
+    a guarda de lado, as estocadas, o molinete e a estocada longa);
+  - rei: Tridente do Trono (`tridente`, 85: o molinete do lado do corpo, o pé no chão, as pontas no peito e a peça
+    erguida espetada) e Alabarda do Rei (`alabarda`, 80: o giro do corpo inteiro rente ao chão e o machado de cima).
+
+  Cada arma é um arquivo só de dados em `pecas/arsenal/` (a forma, onde descansa, o alcance e a coreografia: as poses-
+  chave e os eventos de cada instante; tipos em `tipos.ts`, a lista em `index.ts`), e quem anda as poses é um motor só,
+  `combate/arsenal.ts` (`golpearComArmaNova`, chamado por `golpearComArmaDoArsenal` no lanceAnimado), por cima do clipe e
+  desfeito e refeito no laço como as outras. Cada pose diz a pegada (um ponto, ou o ponto da arma num lugar da vítima,
+  `NoAlvo`), pra onde a arma aponta e o fio, a outra mão (um ponto, ou `cabo`, a segunda pegada), o tronco (`torce`,
+  `inclina`, `tomba`), o agachar e a base dos pés (os pés ficam chatos no chão, pela IK das pernas), o giro da peça
+  inteira (`vira`), o passo (`avanca`), a curva de chegada (o estalo do anime, `saida`) e o "ma" (`segura` com `treme`).
+  As flexíveis (o mangual, o turíbulo, a âncora, as boleadeiras, o chicote) têm a `cabeca` em cada pose: um ponto, uma
+  volta (`Orbita`, o ângulo pelo tempo do golpe, sem salto entre as poses) ou um lugar da vítima com a `folga` do lado
+  `de` (a bola encosta por fora, não entra na cabeça); a corrente e a corda são desenhadas a cada quadro
+  (`flexiveis.ts`, instanciadas, caindo pelo peso e ficando pra trás da cabeça). Os eventos: o som, o brilho, o impulso,
+  o rastro, o vento, o chão, o acerto (a vítima cambaleia), o `prende` (a vítima segue a arma, como no tridente e no
+  laço do chicote), o projétil (crava na vítima ou volta pra mão) e o `final`, um só por arma (nocaute, corte no plano
+  dado, tomba ou arremesso). A arma vestida fica na mão (ou guardada num osso) e some no golpe, quando a solta toma o
+  lugar. Nas habilidades de longe e no Retalhamento (que corta com a lâmina de energia) a arma do arsenal some da mão e
+  volta no fim. Os sons são os `arsenal:*` (e os `montante:*`), em sons.ts.
+
+  Conferido fora do navegador, com os modelos de verdade e o motor de verdade quadro a quadro (o simulador desenha as
+  malhas instanciadas): os 15 golpes até o fim, com um `final` cada, nas peças certas, e a vítima presa fora do corpo de
+  quem ataca (o cavalo também). Na tela, ainda não.
 - O contorno de luz das armas (pedido do usuário, 15/12: primeiro a Foice dos Caminhos, depois as armas do tipo cajado,
   o cajado do bispo, o cristal e a lua da rainha e o cetro do rei; a torre não tem cajado). Quando a arma vai ser usada,
   um contorno na cor do brilho da peça envolve a arma toda (`pecas/contornoDeLuz.ts`): duas cascas da arma estufadas

@@ -134,34 +134,49 @@
       "espada",
       "kunai",
       "ceifadora",
-      "nunchaku"
+      "nunchaku",
+      "arco",
+      "mangual"
     ],
     "r": [
       "nenhuma",
       "marreta",
       "machado",
       "maca",
-      "martelos"
+      "martelos",
+      "montante",
+      "escudo",
+      "ancora"
     ],
     "n": [
       "nenhuma",
-      "lanca"
+      "lanca",
+      "sabre",
+      "boleadeira",
+      "bicoDeCorvo"
     ],
     "b": [
       "nenhuma",
       "cajado",
       "livro",
-      "foice"
+      "foice",
+      "incensario",
+      "baculo"
     ],
     "q": [
       "nenhuma",
       "cristal",
       "lua",
-      "tonfa"
+      "tonfa",
+      "leques",
+      "chicote",
+      "rapieira"
     ],
     "k": [
       "nenhuma",
-      "cetro"
+      "cetro",
+      "tridente",
+      "alabarda"
     ]
   },
   "montaria": {
@@ -453,6 +468,8 @@
       "arma:kunai": 30,
       "arma:ceifadora": 70,
       "arma:nunchaku": 70,
+      "arma:arco": 60,
+      "arma:mangual": 50,
       "golpe:retalhamento": 80,
       "golpe:dempsey": 300,
       "golpe:espiral": 250
@@ -462,6 +479,9 @@
       "arma:machado": 35,
       "arma:maca": 40,
       "arma:martelos": 90,
+      "arma:montante": 80,
+      "arma:escudo": 60,
+      "arma:ancora": 100,
       "golpe:coliseu": 1000
     },
     "n": {
@@ -469,23 +489,33 @@
       "sela:guerra": 40,
       "cabresto:guerra": 15,
       "arma:lanca": 20,
+      "arma:sabre": 45,
+      "arma:boleadeira": 60,
+      "arma:bicoDeCorvo": 55,
       "golpe:trovao": 300
     },
     "b": {
       "arma:cajado": 35,
       "arma:livro": 100,
       "arma:foice": 120,
+      "arma:incensario": 70,
+      "arma:baculo": 60,
       "golpe:caixao": 200
     },
     "q": {
       "arma:cristal": 35,
       "arma:lua": 35,
       "arma:tonfa": 70,
+      "arma:leques": 90,
+      "arma:chicote": 75,
+      "arma:rapieira": 65,
       "golpe:puxao": 500,
       "golpe:empurrao": 500
     },
     "k": {
       "arma:cetro": 50,
+      "arma:tridente": 85,
+      "arma:alabarda": 80,
       "golpe:presenca": 200
     }
   }

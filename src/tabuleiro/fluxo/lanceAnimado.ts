@@ -799,6 +799,8 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
         // as habilidades que não usam a katana (as de longe e as de mãos livres) e os socos começam com ela na bainha
         if (habilidade && HABILIDADES[habilidade].alcance === 'aDistancia') {
           voltarAoDescanso(atacante)
+          // a arma do arsenal na mão some durante a habilidade (a mão é dela) e volta quando a peça chega na casa
+          if (temArmaNova(atacante)) devolverArma = esconderArmaNova(atacante)
           embainharAntes(atacante, () =>
             vigente() &&
             virarRPG(atacante, rumoEntre(atacante.position, posVitima), () => {
