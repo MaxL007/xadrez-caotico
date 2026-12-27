@@ -1,0 +1,768 @@
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { armaNova } from '../pecas/arsenal'
+import type { ArmaNova, ArmaNovaVestida, ArmaSolta, Curva, EstadoDoDesenho, Evento, Lado, NoAlvo, OndeNaVitima, Orbita, Papel, Pose, V3 } from '../pecas/arsenal/tipos'
+import { matrizNaMao } from '../pecas/arsenal/tipos'
+import { pedirMao } from '../pecas/dedos'
+import { materiaisDaPeca } from '../pecas/materiais'
+import { girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
+import { cabecaDoCavalo, ehCavalo } from '../sensacao/realismo'
+import { agoraDoJogo } from '../sensacao/relogioDoJogo'
+import { acaso, QUADRO_EM_DOIS, rastroDeBrilho, redemoinhoDeAr } from './efeitosDeAnime'
+import { bordaDaVitima } from './lutaSemArma'
+
+// O motor do arsenal (pedido do usuário, 27/12: 15 armas novas, "com detalhes focados na execução do movimento da arma").
+// Cada arma diz a coreografia dela (pecas/arsenal/*.ts): as poses-chave da pegada, do rumo da arma, do fio, da outra
+// mão e do tronco, e o que acontece em cada instante. O motor anda as poses por cima do clipe, no relógio do jogo
+// (desfeito antes dos clipes e refeito depois, como as tonfas):
+// - o corpo: o passo pra frente, o agachar (o quadril desce e os pés ficam no chão) e o tronco (torce, inclina, tomba);
+// - a mão da pegada vai por IK até onde a arma pede e gira pra ela apontar pra onde a pose diz; a arma solta (fora do
+//   esqueleto) segue a mão de verdade, então nunca se solta dela, e a vestida fica escondida até o fim;
+// - a pegada anda por uma curva (Catmull-Rom) entre as poses, com a curva de chegada de cada uma (o estalo do anime, a
+//   pancada que acelera), e o rumo da arma gira junto; a pose parada treme em dois;
+// - a outra mão segura a arma na segunda pegada (as de duas mãos), vai a um ponto ou fica no clipe;
+// - nas flexíveis (o mangual, o turíbulo, a âncora, o chicote, as boleadeiras), a cabeça segue a pose (um ponto, a
+//   vítima ou uma volta) e o desenho da arma liga a pegada a ela;
+// - os eventos: o som, o brilho, o impulso, o rastro de luz, o vento, os acertos, o final, a vítima presa na arma e os
+//   projéteis. O lance (lanceAnimado) faz os efeitos e a reação da vítima.
+
+const OSSOS = [
+  'Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head',
+  'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand',
+  'RightUpLeg', 'RightLeg', 'RightFoot', 'LeftUpLeg', 'LeftLeg', 'LeftFoot',
+]
+const CIMA = new THREE.Vector3(0, 1, 0)
+const FRENTE = new THREE.Vector3(0, 0, 1)
+const LADO = new THREE.Vector3(1, 0, 0)
+/** O quanto o quadril desce no `agacha` 1. */
+const AGACHA = 0.09
+
+const suave = (u: number) => u * u * (3 - 2 * u)
+const CURVAS: Record<Curva, (u: number) => number> = {
+  suave,
+  saida: (u) => 1 - Math.pow(1 - u, 3),
+  entrada: (u) => u * u * u,
+  linear: (u) => u,
+  segura: (u) => (u < 0.85 ? 0 : suave((u - 0.85) / 0.15)),
+}
+const v3 = (v: V3) => new THREE.Vector3(v[0], v[1], v[2])
+const outroLado = (lado: Lado): Lado => (lado === 'Right' ? 'Left' : 'Right')
+
+/** A pegada de verdade (o cabo atravessando o punho, a ponta pro lado do polegar e o fio pro lado dos nós dos dedos), na
+ * pose de ligação: é como a mão gira no golpe. A da arma parada (`naMao`) é a que fica bonita no clipe. */
+function pegadaNoGolpe(lado: Lado): THREE.Matrix4 {
+  const s = lado === 'Left' ? 1 : -1
+  const x = new THREE.Vector3(0, 0, 1)
+  const y = new THREE.Vector3(s, 0, 0)
+  const z = new THREE.Vector3().crossVectors(x, y)
+  return new THREE.Matrix4().makeBasis(x, y, z).setPosition(s * 0.36, 0.553, 0.004)
+}
+
+export interface AcertoDoArsenal {
+  numero: number
+  ponto: THREE.Vector3
+  /** Pra onde a pancada empurra (no mundo, deitado). */
+  rumo: THREE.Vector3
+  forca: number
+  efeito: 'pancada' | 'corte' | 'perfura' | 'estalo'
+  /** Só no final. */
+  reacao?: 'nocaute' | 'corte' | 'tomba' | 'arremesso'
+  /** No corte: o plano (no mundo). */
+  plano?: { normal: THREE.Vector3; ponto: THREE.Vector3 }
+  /** Onde o golpe pega, de 0 (os pés) a 1 (a cabeça). */
+  altura: number
+}
+
+export interface AvisosDoArsenal {
+  aoSom: (nome: string, tom?: number) => void
+  aoBrilho: (ponto: THREE.Vector3) => void
+  aoImpulso: (ponto: THREE.Vector3) => void
+  aoAcerto: (acerto: AcertoDoArsenal) => void
+  aoFinal: (acerto: AcertoDoArsenal) => void
+  aoChao: (ponto: THREE.Vector3, forca: number) => void
+  /** O golpe terminou: a arma voltou pro lugar e a pose soltou. */
+  aoTerminar: () => void
+}
+
+/** A conta da pele de uma mão: do referencial da arma pro osso, parada e no golpe. */
+interface Mao {
+  lado: Lado
+  osso: THREE.Object3D
+  parada: THREE.Matrix4
+  noGolpe: THREE.Matrix4
+}
+
+interface Projetil {
+  qual: string
+  objeto: THREE.Object3D
+  de: THREE.Vector3
+  onde: OndeNaVitima
+  inicio: number
+  ms: number
+  arco: number
+  gira: number
+  crava: boolean
+  volta: boolean
+  chegou: boolean
+}
+
+interface Golpe {
+  arma: ArmaNova
+  peca: THREE.Object3D
+  vitima: THREE.Object3D
+  cena: THREE.Object3D
+  cor: THREE.Color
+  continua: () => boolean
+  avisos: AvisosDoArsenal
+  inicio: number
+  duracao: number
+  poses: Pose[]
+  eventos: Evento[]
+  solta: ArmaSolta
+  soltaPar: ArmaSolta | null
+  maos: Record<Lado, Mao>
+  /** A arma guardada: o osso e a conta da pele, pra achar onde ela descansa. */
+  guardada: { osso: THREE.Object3D; matriz: THREE.Matrix4 } | null
+  escondidas: THREE.Object3D[]
+  ossos: OssoSalvo[]
+  quadril: { osso: THREE.Object3D; posicao: THREE.Vector3 } | null
+  base: THREE.Vector3
+  /** Os pés no espaço da peça, no começo: no agachar eles ficam onde estavam. */
+  pes: Partial<Record<Lado, THREE.Vector3>>
+  ultimoT: number
+  numeroDoAcerto: number
+  rastros: { ate: number; com: number; ultimo: THREE.Vector3 | null }[]
+  presa: { ate: number; com: number; deslocamento: THREE.Vector3 } | null
+  projeteis: Projetil[]
+  disparados: Set<string>
+  ultimaCabeca: THREE.Vector3 | null
+  ultimaMatriz: THREE.Matrix4 | null
+}
+const golpes = new Set<Golpe>()
+
+/** As partes da arma numa malha por papel (a arma solta de sempre). */
+const juntadas = new Map<string, Map<Papel, THREE.BufferGeometry>>()
+function soltaDeSempre(arma: ArmaNova, materiais: Record<Papel, THREE.Material>): ArmaSolta {
+  let porPapel = juntadas.get(arma.id)
+  if (!porPapel) {
+    const listas = new Map<Papel, THREE.BufferGeometry[]>()
+    for (const { geo, papel } of arma.pecas()) {
+      const g = geo.index ? geo.toNonIndexed() : geo.clone()
+      if (g.attributes.uv) g.deleteAttribute('uv')
+      listas.set(papel, [...(listas.get(papel) ?? []), g])
+    }
+    porPapel = new Map([...listas].map(([papel, geos]) => [papel, mergeGeometries(geos) as THREE.BufferGeometry]))
+    juntadas.set(arma.id, porPapel)
+  }
+  const grupo = new THREE.Group()
+  for (const [papel, geo] of porPapel) {
+    const malha = new THREE.Mesh(geo, materiais[papel])
+    malha.castShadow = true
+    grupo.add(malha)
+  }
+  return { grupo, rigida: grupo }
+}
+
+function contaDaMao(peca: THREE.Object3D, malha: THREE.SkinnedMesh, lado: Lado, arma: ArmaNova): Mao | null {
+  const osso = ossoRPG(peca, `${lado}Hand`)
+  if (!osso) return null
+  const indice = (malha.skeleton.bones as THREE.Object3D[]).indexOf(osso)
+  if (indice < 0) return null
+  const daPele = malha.skeleton.boneInverses[indice].clone().multiply(malha.bindMatrix)
+  const ladoDaArma = arma.emPar ? lado : arma.lado
+  const parada = daPele.clone().multiply(matrizNaMao(lado, arma.naMao.eixo, (ladoDaArma === lado ? 1 : -1) * (arma.naMao.giro ?? 0), arma.naMao.desloca ?? 0))
+  return { lado, osso, parada, noGolpe: daPele.clone().multiply(pegadaNoGolpe(lado)) }
+}
+
+
+/** A peça com uma arma do arsenal na mão (ou guardada). */
+export function temArmaNova(peca: THREE.Object3D): boolean {
+  const vestida = peca.userData.armaNova as ArmaNovaVestida | undefined
+  return Boolean(vestida && armaNova(String(peca.userData.tipo ?? ''), vestida.id))
+}
+
+/** Esconde a arma do arsenal que está na mão (a luta de mãos, as habilidades de mãos livres); devolve o que a mostra de
+ * novo. */
+export function esconderArmaNova(peca: THREE.Object3D): (() => void) | null {
+  const vestida = peca.userData.armaNova as ArmaNovaVestida | undefined
+  if (!vestida || vestida.maos.length === 0) return null
+  const escondidas = vestida.malhas.filter((m) => m.visible)
+  for (const m of escondidas) m.visible = false
+  return () => {
+    for (const m of escondidas) m.visible = true
+  }
+}
+
+/** De longe: a arma que não vai até a vítima (a peça só vira pra ela). */
+export function armaNovaDeLonge(tipo: string, id: string): boolean {
+  const arma = armaNova(tipo, id)
+  return Boolean(arma && arma.golpe.alcance === undefined)
+}
+
+/** Até onde a peça vai antes do golpe, do centro da vítima. */
+export function alcanceDaArmaNova(peca: THREE.Object3D, vitima: THREE.Object3D): number | undefined {
+  const arma = armaNova(String(peca.userData.tipo ?? ''), String(peca.userData.arma ?? ''))
+  if (!arma || arma.golpe.alcance === undefined) return undefined
+  return arma.golpe.alcance * peca.scale.x + bordaDaVitima(vitima, peca) * vitima.scale.x
+}
+
+/** O peso da arma no golpe que pesa. */
+export function pesoDaArmaNova(tipo: string, id: string): number | undefined {
+  return armaNova(tipo, id)?.peso
+}
+
+/** Começa o golpe (a peça já perto da vítima, ou virada pra ela nas de longe). Null se a peça não tem a arma. */
+export function golpearComArmaNova(peca: THREE.Object3D, vitima: THREE.Object3D, cena: THREE.Object3D, cor: THREE.ColorRepresentation, continua: () => boolean, avisos: AvisosDoArsenal): boolean {
+  const tipo = String(peca.userData.tipo ?? '')
+  const vestida = peca.userData.armaNova as ArmaNovaVestida | undefined
+  const arma = vestida ? armaNova(tipo, vestida.id) : undefined
+  // a conta da pele é a da própria arma vestida (o esqueleto do corpo)
+  const pele = vestida?.malhas.find((m): m is THREE.SkinnedMesh => m instanceof THREE.SkinnedMesh)
+  if (!arma || !vestida || !pele) return false
+  const direita = contaDaMao(peca, pele, 'Right', arma)
+  const esquerda = contaDaMao(peca, pele, 'Left', arma)
+  if (!direita || !esquerda) return false
+  let guardada: Golpe['guardada'] = null
+  if (arma.guardada) {
+    const osso = ossoRPG(peca, arma.guardada.osso)
+    const indice = osso ? (pele.skeleton.bones as THREE.Object3D[]).indexOf(osso) : -1
+    if (!osso || indice < 0) return false
+    guardada = { osso, matriz: pele.skeleton.boneInverses[indice].clone().multiply(pele.bindMatrix).multiply(arma.guardada.matriz()) }
+  }
+  const materiais = materiaisDaPeca(peca.userData.cor === 'b' ? 'b' : 'w') as unknown as Record<Papel, THREE.Material>
+  const solta = arma.solta ? arma.solta(materiais) : soltaDeSempre(arma, materiais)
+  const soltaPar = arma.emPar ? (arma.solta ? arma.solta(materiais) : soltaDeSempre(arma, materiais)) : null
+  for (const s of [solta, soltaPar]) {
+    if (!s) continue
+    s.rigida.matrixAutoUpdate = false
+    s.grupo.matrixAutoUpdate = false
+    cena.add(s.grupo)
+  }
+  const escondidas = vestida.malhas.filter((m) => m.visible)
+  for (const m of escondidas) m.visible = false
+  peca.userData.poseDeHabilidade = true
+  // os pés no começo, no espaço da peça
+  peca.updateWorldMatrix(true, true)
+  const pes: Golpe['pes'] = {}
+  for (const lado of ['Left', 'Right'] as const) {
+    const pe = ossoRPG(peca, `${lado}Foot`)
+    if (pe) pes[lado] = peca.worldToLocal(pe.getWorldPosition(new THREE.Vector3()))
+  }
+  const quadril = ossoRPG(peca, 'Hips')
+  const poses = completarPoses(arma.golpe.poses)
+  const ultima = poses[poses.length - 1]
+  golpes.add({
+    arma,
+    peca,
+    vitima,
+    cena,
+    cor: new THREE.Color(cor),
+    continua,
+    avisos,
+    inicio: agoraDoJogo(),
+    duracao: ultima.t + (ultima.segura ?? 0) + (arma.golpe.sai ?? 220),
+    poses,
+    eventos: [...arma.golpe.eventos].sort((a, b) => a.t - b.t),
+    solta,
+    soltaPar,
+    maos: { Right: direita, Left: esquerda },
+    guardada,
+    escondidas,
+    ossos: [],
+    quadril: quadril ? { osso: quadril, posicao: quadril.position.clone() } : null,
+    base: peca.position.clone(),
+    pes,
+    ultimoT: -1,
+    numeroDoAcerto: 0,
+    rastros: [],
+    presa: null,
+    projeteis: [],
+    disparados: new Set(),
+    ultimaCabeca: null,
+    ultimaMatriz: null,
+  })
+  return true
+}
+
+/** O fio e a outra mão que faltam numa pose vêm da anterior. */
+function completarPoses(poses: Pose[]): Pose[] {
+  const ordenadas = [...poses].sort((a, b) => a.t - b.t)
+  let fio: V3 | undefined
+  let fioDoPar: V3 | undefined
+  return ordenadas.map((p) => {
+    fio = p.fio ?? fio
+    const par = p.par ? { ...p.par, fio: p.par.fio ?? fioDoPar } : undefined
+    fioDoPar = par?.fio ?? fioDoPar
+    return { ...p, fio, par }
+  })
+}
+
+function encerrar(g: Golpe) {
+  golpes.delete(g)
+  for (const s of [g.solta, g.soltaPar]) {
+    if (!s) continue
+    s.grupo.removeFromParent()
+    s.liberar?.()
+  }
+  for (const m of g.escondidas) m.visible = true
+  for (const p of g.projeteis) if (!p.crava) p.objeto.removeFromParent()
+  if (g.quadril) g.quadril.osso.position.copy(g.quadril.posicao)
+  delete g.peca.userData.poseDeHabilidade
+  if (g.presa) delete g.vitima.userData.poseDeHabilidade
+}
+
+/** Antes dos clipes, a cada quadro: tira as poses. */
+export function desfazerPosesDoArsenal() {
+  for (const g of golpes) {
+    restaurarOssos(g.ossos)
+    if (g.quadril) g.quadril.osso.position.copy(g.quadril.posicao)
+  }
+}
+
+/** Depois dos clipes, a cada quadro (no relógio do jogo). */
+export function atualizarArsenal(agora: number) {
+  for (const g of [...golpes]) {
+    if (!g.continua() || !g.peca.parent) {
+      // a peça tirada da cena no meio (o lance ainda valendo) não segura o lance: ele segue
+      const seguir = g.continua()
+      encerrar(g)
+      if (seguir) g.avisos.aoTerminar()
+      continue
+    }
+    const t = agora - g.inicio
+    g.ossos = salvarOssos(g.peca, OSSOS)
+    if (g.quadril) g.quadril.posicao.copy(g.quadril.osso.position)
+    posar(g, Math.min(t, g.duracao))
+    if (t >= g.duracao) {
+      encerrar(g)
+      g.avisos.aoTerminar()
+    }
+  }
+}
+
+// --- os lugares -------------------------------------------------------------------------------------------------
+
+const ALTURAS: Record<OndeNaVitima, number> = { cabeca: 0.7, rosto: 0.7, pescoco: 0.61, peito: 0.52, barriga: 0.43, quadril: 0.37, joelhos: 0.2, pes: 0.04, ombroD: 0.56, ombroE: 0.56, costelaD: 0.47, costelaE: 0.47 }
+const ALTURAS_DO_CAVALO: Partial<Record<OndeNaVitima, number>> = { peito: 0.42, barriga: 0.36, quadril: 0.4, joelhos: 0.18, pes: 0.04, costelaD: 0.4, costelaE: 0.4 }
+
+/** Um lugar da vítima, no mundo. Os lados são os de quem ataca. */
+function pontoNaVitima(g: Golpe, onde: OndeNaVitima): THREE.Vector3 {
+  const { vitima, peca } = g
+  vitima.updateWorldMatrix(true, true)
+  const vs = vitima.scale.x
+  const alto = vitima.scale.y
+  const daPeca = peca.position.clone().sub(vitima.position).setY(0)
+  if (daPeca.lengthSq() < 1e-8) daPeca.copy(FRENTE).transformDirection(vitima.matrixWorld).setY(0)
+  daPeca.normalize()
+  const direita = new THREE.Vector3().crossVectors(daPeca, CIMA).normalize()
+  const borda = bordaDaVitima(vitima, peca) * vs
+  const cavalo = ehCavalo(vitima)
+  const naAltura = (onde: OndeNaVitima, frente: number) => vitima.position.clone().addScaledVector(CIMA, ((cavalo ? ALTURAS_DO_CAVALO[onde] : undefined) ?? ALTURAS[onde]) * alto).addScaledVector(daPeca, frente * borda)
+  const cabeca = () => {
+    const doCavalo = cavalo ? cabecaDoCavalo(vitima) : null
+    if (doCavalo) return doCavalo
+    const osso = ossoRPG(vitima, 'Head')
+    return osso ? osso.getWorldPosition(new THREE.Vector3()).addScaledVector(CIMA, 0.039 * alto) : naAltura('cabeca', 0)
+  }
+  switch (onde) {
+    case 'cabeca':
+      return cabeca()
+    case 'rosto':
+      return cabeca().addScaledVector(daPeca, 0.06 * vs)
+    case 'pescoco': {
+      const osso = ossoRPG(vitima, 'Neck')
+      return (osso ? osso.getWorldPosition(new THREE.Vector3()) : naAltura('pescoco', 0)).addScaledVector(daPeca, 0.03 * vs)
+    }
+    case 'ombroD':
+    case 'ombroE': {
+      const osso = ossoRPG(vitima, 'Spine2')
+      const base = osso ? osso.getWorldPosition(new THREE.Vector3()).addScaledVector(CIMA, 0.02 * alto) : naAltura(onde, 0)
+      return base.addScaledVector(direita, (onde === 'ombroD' ? -1 : 1) * 0.1 * vs).addScaledVector(daPeca, 0.03 * vs)
+    }
+    case 'costelaD':
+    case 'costelaE':
+      return naAltura(onde, 0.6).addScaledVector(direita, (onde === 'costelaD' ? -1 : 1) * 0.075 * vs)
+    case 'peito':
+      return naAltura('peito', 0.9)
+    case 'barriga':
+      return naAltura('barriga', 0.85)
+    case 'quadril':
+      return naAltura('quadril', 0.75)
+    default:
+      return naAltura(onde, 0.5)
+  }
+}
+
+/** Um ponto da arma (o X no referencial dela), no mundo. */
+const pontoDaArma = (matriz: THREE.Matrix4, x: number) => new THREE.Vector3(x, 0, 0).applyMatrix4(matriz)
+
+/** O giro da arma, no mundo, pelo rumo e pelo fio (no espaço da peça). */
+function giroDaArma(peca: THREE.Object3D, rumo: V3, fio: V3 | undefined, giro: number): THREE.Quaternion {
+  const x = v3(rumo).transformDirection(peca.matrixWorld).normalize()
+  let y = fio ? v3(fio).transformDirection(peca.matrixWorld) : CIMA.clone()
+  y.addScaledVector(x, -y.dot(x))
+  if (y.lengthSq() < 1e-6) {
+    y = FRENTE.clone().transformDirection(peca.matrixWorld)
+    y.addScaledVector(x, -y.dot(x))
+  }
+  y.normalize()
+  const z = new THREE.Vector3().crossVectors(x, y)
+  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z))
+  return giro ? q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), giro)) : q
+}
+
+/** Onde a arma descansa agora (na mão, no clipe; ou guardada), no mundo. */
+function matrizDeRepouso(g: Golpe, mao: Mao): THREE.Matrix4 {
+  if (g.guardada) return g.guardada.osso.matrixWorld.clone().multiply(g.guardada.matriz)
+  return mao.osso.matrixWorld.clone().multiply(mao.parada)
+}
+
+/** Uma pose resolvida no mundo: a pegada e o giro da arma. */
+function pegadaDa(g: Golpe, mao: Mao, entrada: Pose['mao'], rumo: Pose['arma'], fio: V3 | undefined, giro: number, repouso: THREE.Matrix4): { pegada: THREE.Vector3; giro: THREE.Quaternion } {
+  const q = rumo === 'repouso' ? new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(repouso)) : giroDaArma(g.peca, rumo, fio, giro)
+  if (entrada === 'repouso') return { pegada: new THREE.Vector3().setFromMatrixPosition(repouso), giro: q }
+  if (Array.isArray(entrada)) return { pegada: g.peca.localToWorld(v3(entrada)), giro: q }
+  const alvo = entrada as NoAlvo
+  const ponto = pontoNaVitima(g, alvo.alvo)
+  const x = new THREE.Vector3(1, 0, 0).applyQuaternion(q)
+  const s = g.peca.scale.x
+  return { pegada: ponto.addScaledVector(x, -((alvo.com ?? g.arma.ponta) + (alvo.folga ?? 0)) * s), giro: q }
+}
+
+/** A cabeça das flexíveis, no mundo. */
+function cabecaDa(g: Golpe, cabeca: Pose['cabeca'], t: number, poseT: number): THREE.Vector3 | null {
+  if (!cabeca) return null
+  if (Array.isArray(cabeca)) return g.peca.localToWorld(v3(cabeca))
+  if ('alvo' in cabeca) return pontoNaVitima(g, cabeca.alvo)
+  const o = cabeca as Orbita
+  const eixo = v3(o.eixo).normalize()
+  const u = Math.abs(eixo.y) < 0.9 ? new THREE.Vector3().crossVectors(eixo, CIMA).normalize() : new THREE.Vector3().crossVectors(eixo, LADO).normalize()
+  const w = new THREE.Vector3().crossVectors(eixo, u)
+  const angulo = o.inicio + ((t - poseT) / 1000) * o.voltasPorS * Math.PI * 2
+  return g.peca.localToWorld(v3(o.centro).addScaledVector(u, Math.cos(angulo) * o.raio).addScaledVector(w, Math.sin(angulo) * o.raio))
+}
+
+/** Os quatro pontos em volta do trecho (o de antes, os dois do trecho e o depois): a pegada anda pela curva. */
+function catmull(p0: THREE.Vector3, p1: THREE.Vector3, p2: THREE.Vector3, p3: THREE.Vector3, u: number): THREE.Vector3 {
+  const u2 = u * u
+  const u3 = u2 * u
+  return new THREE.Vector3()
+    .addScaledVector(p0, -0.5 * u3 + u2 - 0.5 * u)
+    .addScaledVector(p1, 1.5 * u3 - 2.5 * u2 + 1)
+    .addScaledVector(p2, -1.5 * u3 + 2 * u2 + 0.5 * u)
+    .addScaledVector(p3, 0.5 * u3 - 0.5 * u2)
+}
+
+/** Inclina ou torce o tronco (repartido na coluna) em volta de um eixo da peça. */
+function girarTronco(peca: THREE.Object3D, eixoNaPeca: THREE.Vector3, angulo: number) {
+  if (Math.abs(angulo) < 1e-4) return
+  const giro = new THREE.Quaternion().setFromAxisAngle(eixoNaPeca.clone().transformDirection(peca.matrixWorld), angulo / 3)
+  for (const nome of ['Spine', 'Spine1', 'Spine2']) {
+    const osso = ossoRPG(peca, nome)
+    if (osso) girarOssoNoMundo(osso, giro)
+  }
+}
+
+/** Em que trecho das poses `t` está, e quanto dele já andou (com a curva da pose de chegada). */
+function trecho(poses: Pose[], t: number): { i: number; u: number } {
+  let i = 0
+  while (i < poses.length - 1 && poses[i + 1].t <= t) i++
+  if (i >= poses.length - 1) return { i: poses.length - 1, u: 0 }
+  const a = poses[i]
+  const b = poses[i + 1]
+  const de = a.t + (a.segura ?? 0)
+  if (t <= de || b.t <= de) return { i, u: t <= de ? 0 : 1 }
+  return { i, u: CURVAS[b.curva ?? 'suave'](Math.min(1, (t - de) / (b.t - de))) }
+}
+
+const lerp = (a: number | undefined, b: number | undefined, u: number) => THREE.MathUtils.lerp(a ?? 0, b ?? 0, u)
+
+function posar(g: Golpe, t: number) {
+  const { peca, arma, poses } = g
+  const s = peca.scale.x
+  const { i, u } = trecho(poses, t)
+  const a = poses[i]
+  const b = poses[Math.min(poses.length - 1, i + 1)]
+  const antes = poses[Math.max(0, i - 1)]
+  const depois = poses[Math.min(poses.length - 1, i + 2)]
+  // as mãos entram no golpe e saem dele devagar
+  const entra = arma.golpe.entra ?? 160
+  const sai = arma.golpe.sai ?? 220
+  const fimDasPoses = poses[poses.length - 1].t + (poses[poses.length - 1].segura ?? 0)
+  const peso = Math.min(1, t / entra) * Math.min(1, Math.max(0, (g.duracao - t) / sai))
+  // a pose parada treme em dois (o "ma")
+  const parada = u === 0 && (a.treme ?? 0) > 0 && t >= a.t
+  const desenho = Math.floor(t / QUADRO_EM_DOIS)
+  const tremor = parada ? new THREE.Vector3(acaso(desenho) - 0.5, acaso(desenho + 7) - 0.5, acaso(desenho + 13) - 0.5).multiplyScalar(2 * (a.treme ?? 0) * s) : null
+
+  // o corpo: o passo, o agachar e o tronco
+  const frente = FRENTE.clone().transformDirection(peca.matrixWorld).setY(0).normalize()
+  peca.position.copy(g.base).addScaledVector(frente, lerp(a.avanca, b.avanca, u) * s * peso)
+  peca.updateWorldMatrix(true, true)
+  const agacha = lerp(a.agacha, b.agacha, u) * peso
+  const base = lerp(a.base, b.base, u) * peso
+  if (g.quadril && (agacha > 0.001 || Math.abs(base) > 0.001)) {
+    // o giro dos pés no mundo, antes de as pernas dobrarem: eles continuam chatos no chão
+    const giroDosPes = (['Left', 'Right'] as const).map((lado) => {
+      const pe = ossoRPG(peca, `${lado}Foot`)
+      return pe ? ([pe, pe.getWorldQuaternion(new THREE.Quaternion())] as const) : null
+    })
+    const pai = g.quadril.osso.parent as THREE.Object3D
+    const noMundo = g.quadril.osso.getWorldPosition(new THREE.Vector3()).addScaledVector(CIMA, -AGACHA * agacha * s)
+    g.quadril.osso.position.copy(pai.worldToLocal(noMundo))
+    g.quadril.osso.updateWorldMatrix(false, true)
+    for (const lado of ['Left', 'Right'] as const) {
+      const pe = g.pes[lado]
+      // a base: o pé esquerdo à frente e o direito atrás (ou o contrário, com ela negativa)
+      if (pe) levarPernaAte(peca, lado, peca.localToWorld(pe.clone().add(new THREE.Vector3(0, 0, ((lado === 'Left' ? 1 : -1) * base) / 2))), 1)
+    }
+    for (const par of giroDosPes) {
+      if (!par) continue
+      const [pe, antes] = par
+      girarOssoNoMundo(pe, antes.clone().multiply(pe.getWorldQuaternion(new THREE.Quaternion()).invert()))
+    }
+  }
+  girarTronco(peca, CIMA, lerp(a.torce, b.torce, u) * peso)
+  girarTronco(peca, LADO, lerp(a.inclina, b.inclina, u) * peso)
+  girarTronco(peca, FRENTE, -lerp(a.tomba, b.tomba, u) * peso)
+  peca.updateWorldMatrix(true, true)
+
+  // a arma: a pegada pela curva e o giro entre as duas poses
+  const mao = g.maos[arma.lado]
+  const repouso = matrizDeRepouso(g, mao)
+  const resolver = (p: Pose) => pegadaDa(g, mao, p.mao, p.arma, p.fio, p.giro ?? 0, repouso)
+  const ra = resolver(a)
+  const rb = resolver(b)
+  const pegada = catmull(resolver(antes).pegada, ra.pegada, rb.pegada, resolver(depois).pegada, u)
+  if (tremor) pegada.add(tremor)
+  const giro = ra.giro.clone().slerp(rb.giro, u)
+  const alvo = new THREE.Matrix4().compose(pegada, giro, new THREE.Vector3(s, s, s))
+  // segurando: a arma segue a mão. Guardada, só depois de a mão chegar nela e até ela voltar pro lugar
+  const segurando = !g.guardada || (t >= poses[0].t + (poses[0].segura ?? 0) && t < fimDasPoses)
+  const noGolpe = g.guardada ? 1 : Math.min(1, t / entra) * Math.min(1, Math.max(0, (fimDasPoses - t) / sai))
+  const matriz = levarAMao(g, mao, alvo, peso, noGolpe, segurando ? null : repouso)
+  colocar(g, g.solta, matriz, a, b, u, t)
+
+  // a outra mão: na segunda pegada, num ponto, ou com a outra arma do par
+  const outra = g.maos[outroLado(arma.lado)]
+  if (arma.emPar && g.soltaPar) {
+    const repousoPar = outra.osso.matrixWorld.clone().multiply(outra.parada)
+    const resolverPar = (p: Pose) => (p.par ? pegadaDa(g, outra, p.par.mao, p.par.arma, p.par.fio, 0, repousoPar) : { pegada: new THREE.Vector3().setFromMatrixPosition(repousoPar), giro: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(repousoPar)) })
+    const pa = resolverPar(a)
+    const pb = resolverPar(b)
+    const pegadaPar = catmull(resolverPar(antes).pegada, pa.pegada, pb.pegada, resolverPar(depois).pegada, u)
+    if (tremor) pegadaPar.add(tremor)
+    const alvoPar = new THREE.Matrix4().compose(pegadaPar, pa.giro.clone().slerp(pb.giro, u), new THREE.Vector3(s, s, s))
+    colocar(g, g.soltaPar, levarAMao(g, outra, alvoPar, peso, noGolpe, null), a, b, u, t)
+  } else {
+    const naOutra = (p: Pose) => (p.outra === 'cabo' && arma.segundaPegada !== undefined ? 'cabo' : Array.isArray(p.outra) ? p.outra : null)
+    const oa = naOutra(a)
+    const ob = naOutra(b)
+    const pesoDaOutra = (oa ? 1 - u : 0) + (ob ? u : 0)
+    if (pesoDaOutra > 0.01) {
+      const ponto = (o: V3 | 'cabo' | null) => (o === 'cabo' ? new THREE.Vector3(arma.segundaPegada ?? 0, 0, 0).applyMatrix4(matriz) : o ? peca.localToWorld(v3(o)) : null)
+      const pa = ponto(oa)
+      const pb = ponto(ob)
+      const destino = pa && pb ? pa.lerp(pb, u) : (pa ?? pb) as THREE.Vector3
+      if (oa === 'cabo' || ob === 'cabo') {
+        // segurando o cabo: a mão vira como a da pegada, com o punho na segunda pegada
+        const segunda = matriz.clone().multiply(new THREE.Matrix4().makeTranslation(arma.segundaPegada ?? 0, 0, 0))
+        segunda.setPosition(destino)
+        levarAMao(g, outra, segunda, peso * pesoDaOutra, 1, null)
+      } else {
+        levarBracoAte(peca, outra.lado, destino, peso * pesoDaOutra)
+        pedirMao(peca, outra.lado, 'aberta')
+      }
+    }
+  }
+
+  eventos(g, t, matriz)
+  g.ultimoT = t
+  g.ultimaMatriz = matriz
+}
+
+/** Leva a mão pra segurar a arma em `alvo` (a arma no mundo): o pulso por IK e o giro da mão. Devolve onde a arma fica
+ * de verdade (presa na mão; `fixa`, onde ela está guardada, quando a mão ainda não a pegou). `noGolpe` mistura a
+ * pegada da arma parada (0) com a do golpe (1). */
+function levarAMao(g: Golpe, mao: Mao, alvo: THREE.Matrix4, peso: number, noGolpe: number, fixa: THREE.Matrix4 | null): THREE.Matrix4 {
+  const { peca } = g
+  const pegadaNoOsso = new THREE.Matrix4()
+  {
+    const p1 = new THREE.Vector3()
+    const q1 = new THREE.Quaternion()
+    const e1 = new THREE.Vector3()
+    const p2 = new THREE.Vector3()
+    const q2 = new THREE.Quaternion()
+    mao.parada.decompose(p1, q1, e1)
+    mao.noGolpe.decompose(p2, q2, new THREE.Vector3())
+    pegadaNoOsso.compose(p1.lerp(p2, noGolpe), q1.slerp(q2, noGolpe), e1)
+  }
+  // o osso da mão, pra a arma ficar em `alvo` (ou onde está guardada, até a mão chegar nela)
+  const destino = (fixa ?? alvo).clone().multiply(pegadaNoOsso.clone().invert())
+  const pulso = new THREE.Vector3()
+  const giroDoOsso = new THREE.Quaternion()
+  destino.decompose(pulso, giroDoOsso, new THREE.Vector3())
+  levarBracoAte(peca, mao.lado, pulso, peso)
+  const agora = mao.osso.getWorldQuaternion(new THREE.Quaternion())
+  girarOssoNoMundo(mao.osso, new THREE.Quaternion().slerp(giroDoOsso.multiply(agora.invert()), peso))
+  if (peso > 0.3) pedirMao(peca, mao.lado, 'segura')
+  mao.osso.updateWorldMatrix(true, false)
+  return fixa ? fixa.clone() : mao.osso.matrixWorld.clone().multiply(pegadaNoOsso)
+}
+
+/** A arma solta no lugar (e o desenho dela: a corda, o leque, a corrente até a cabeça). */
+function colocar(g: Golpe, solta: ArmaSolta, matriz: THREE.Matrix4, a: Pose, b: Pose, u: number, t: number) {
+  const paraACena = g.cena.matrixWorld.clone().invert()
+  solta.rigida.matrix.copy(paraACena.clone().multiply(matriz))
+  solta.rigida.matrixWorldNeedsUpdate = true
+  if (solta.rigida !== solta.grupo) {
+    solta.grupo.matrix.copy(paraACena)
+    solta.grupo.matrixWorldNeedsUpdate = true
+  }
+  if (!solta.desenhar) return
+  let cabeca: THREE.Vector3 | null = null
+  if (a.cabeca || b.cabeca) {
+    const ca = cabecaDa(g, a.cabeca ?? b.cabeca, t, a.t)
+    const cb = cabecaDa(g, b.cabeca ?? a.cabeca, t, b.t)
+    cabeca = ca && cb ? ca.lerp(cb, u) : ca ?? cb
+  }
+  const rumoDaCabeca = cabeca && g.ultimaCabeca && t > g.ultimoT ? cabeca.clone().sub(g.ultimaCabeca).divideScalar(t - g.ultimoT) : null
+  if (solta === g.solta) g.ultimaCabeca = cabeca?.clone() ?? null
+  const outra = g.maos[outroLado(g.arma.lado)].osso.getWorldPosition(new THREE.Vector3())
+  const estado: EstadoDoDesenho = { matriz, abre: lerp(a.abre, b.abre, u), outra, cabeca, rumoDaCabeca, escala: g.peca.scale.x, t, disparados: g.disparados }
+  solta.desenhar(estado)
+}
+
+// --- os eventos -------------------------------------------------------------------------------------------------
+
+function eventos(g: Golpe, t: number, matriz: THREE.Matrix4) {
+  const { peca, arma, avisos } = g
+  const s = peca.scale.x
+  const rumoNoMundo = (v: V3 | undefined) => (v ? v3(v).transformDirection(peca.matrixWorld) : FRENTE.clone().transformDirection(peca.matrixWorld)).setY(0).normalize()
+  for (const e of g.eventos) {
+    if (e.t <= g.ultimoT || e.t > t) continue
+    switch (e.tipo) {
+      case 'som':
+        avisos.aoSom(e.nome, e.tom)
+        break
+      case 'brilho':
+        avisos.aoBrilho(pontoDaArma(matriz, e.com ?? arma.ponta))
+        break
+      case 'impulso':
+        avisos.aoImpulso(pontoDaArma(matriz, arma.ponta))
+        break
+      case 'rastro':
+        g.rastros.push({ ate: e.ate, com: e.com ?? arma.ponta, ultimo: null })
+        break
+      case 'vento': {
+        const eixo = new THREE.Vector3(0, 0, 1).transformDirection(matriz).normalize()
+        const centro = new THREE.Vector3().setFromMatrixPosition(matriz)
+        redemoinhoDeAr(g.cena, centro, 0.6 * arma.ponta * s, 0, 1, e.forca, g.cor, 320, eixo)
+        break
+      }
+      case 'chao': {
+        const ponto = g.ultimaCabeca ?? pontoDaArma(matriz, arma.ponta)
+        avisos.aoChao(ponto.clone().setY(0), e.forca)
+        break
+      }
+      case 'acerto':
+      case 'final': {
+        const ponto = pontoNaVitima(g, e.onde)
+        const acerto: AcertoDoArsenal = {
+          numero: g.numeroDoAcerto++,
+          ponto,
+          rumo: rumoNoMundo(e.empurra),
+          forca: e.forca,
+          efeito: e.efeito,
+          altura: e.tipo === 'final' && e.altura !== undefined ? e.altura : ALTURAS[e.onde] / 0.8,
+        }
+        if (e.tipo === 'final') {
+          acerto.reacao = e.reacao
+          if (e.plano) acerto.plano = { normal: v3(e.plano).transformDirection(peca.matrixWorld).normalize(), ponto }
+          // a que estava presa na arma é solta pro arremesso
+          if (g.presa) {
+            g.presa = null
+            delete g.vitima.userData.poseDeHabilidade
+          }
+          avisos.aoFinal(acerto)
+        } else avisos.aoAcerto(acerto)
+        break
+      }
+      case 'prende': {
+        const naArma = pontoDaArma(matriz, e.com ?? arma.ponta)
+        const lugar = pontoNaVitima(g, e.onde)
+        g.presa = { ate: e.ate, com: e.com ?? arma.ponta, deslocamento: g.vitima.position.clone().sub(lugar) }
+        g.vitima.userData.poseDeHabilidade = true
+        // a vítima vem até a arma de uma vez (o puxão)
+        g.vitima.position.copy(naArma).add(g.presa.deslocamento)
+        break
+      }
+      case 'projetil': {
+        const objeto = arma.projetil?.(e.qual, materiaisDaPeca(peca.userData.cor === 'b' ? 'b' : 'w') as unknown as Record<Papel, THREE.Material>)
+        if (!objeto) break
+        const de = e.de === 'cabeca' ? (g.ultimaCabeca?.clone() ?? pontoDaArma(matriz, arma.ponta)) : pontoDaArma(matriz, e.de)
+        objeto.scale.setScalar(s)
+        objeto.position.copy(de)
+        g.cena.add(objeto)
+        g.disparados.add(e.qual)
+        g.projeteis.push({ qual: e.qual, objeto, de, onde: e.onde, inicio: t, ms: e.ms, arco: e.arco ?? 0, gira: e.gira ?? 0, crava: Boolean(e.crava), volta: Boolean(e.volta), chegou: false })
+        break
+      }
+    }
+  }
+  // a vítima presa segue a arma
+  if (g.presa) {
+    if (t >= g.presa.ate) {
+      g.presa = null
+      delete g.vitima.userData.poseDeHabilidade
+    } else g.vitima.position.copy(pontoDaArma(matriz, g.presa.com)).add(g.presa.deslocamento)
+  }
+  // o rastro de luz na ponta
+  for (const r of g.rastros) {
+    if (t > r.ate) continue
+    const ponto = pontoDaArma(matriz, r.com)
+    if (!r.ultimo || r.ultimo.distanceTo(ponto) > 0.022 * s) {
+      if (r.ultimo) rastroDeBrilho(g.cena, ponto, g.cor, 0.05 * s, 200)
+      r.ultimo = ponto
+    }
+  }
+  g.rastros = g.rastros.filter((r) => t <= r.ate)
+  // os projéteis no ar
+  for (const p of g.projeteis) voar(g, p, t, matriz)
+}
+
+function voar(g: Golpe, p: Projetil, t: number, matriz: THREE.Matrix4) {
+  if (p.chegou && !p.volta) return
+  const s = g.peca.scale.x
+  const alvo = pontoNaVitima(g, p.onde)
+  const tau = t - p.inicio
+  if (tau < p.ms) {
+    const u = tau / p.ms
+    const ponto = p.de.clone().lerp(alvo, u).addScaledVector(CIMA, 4 * p.arco * s * u * (1 - u))
+    const seguinte = p.de.clone().lerp(alvo, Math.min(1, u + 0.02)).addScaledVector(CIMA, 4 * p.arco * s * Math.min(1, u + 0.02) * (1 - Math.min(1, u + 0.02)))
+    p.objeto.position.copy(ponto)
+    const rumo = seguinte.sub(ponto)
+    if (rumo.lengthSq() > 1e-10) p.objeto.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), rumo.normalize())
+    if (p.gira) p.objeto.rotateX(u * p.gira * Math.PI * 2)
+    return
+  }
+  if (!p.chegou) {
+    p.chegou = true
+    p.objeto.position.copy(alvo)
+    // cravado, vai junto com a vítima (no nocaute, no corte)
+    if (p.crava) g.vitima.attach(p.objeto)
+    else if (!p.volta) p.objeto.removeFromParent()
+    return
+  }
+  // a que volta pra mão
+  const u = Math.min(1, (tau - p.ms) / p.ms)
+  const mao = pontoDaArma(matriz, 0)
+  p.objeto.position.copy(alvo.lerp(mao, suave(u)))
+  if (p.gira) p.objeto.rotateX(0.35)
+  if (u >= 1) {
+    p.objeto.removeFromParent()
+    p.volta = false
+    // de volta na mão: o desenho a mostra de novo
+    g.disparados.delete(p.qual)
+  }
+}

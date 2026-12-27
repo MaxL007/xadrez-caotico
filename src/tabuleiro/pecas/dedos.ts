@@ -256,6 +256,9 @@ function poseDoClipe(peca: THREE.Object3D, lado: LadoDaMao): PoseDaMao | undefin
 export function seguraArma(peca: THREE.Object3D, lado: LadoDaMao): boolean {
   const { tipo, arma } = peca.userData as { tipo?: string; arma?: string }
   if (!arma || arma === 'nenhuma') return false
+  // a do arsenal: as mãos que a seguram parada, com ela à vista
+  const nova = peca.userData.armaNova as { malhas: THREE.Object3D[]; maos: LadoDaMao[] } | undefined
+  if (nova) return nova.maos.includes(lado) && nova.malhas.some((malha) => malha.visible && malha.parent)
   if (tipo === 'p') {
     const espada = peca.userData.espadaRPG as { fora?: boolean; semLamina?: boolean } | undefined
     if (!espada?.fora || espada.semLamina) return false

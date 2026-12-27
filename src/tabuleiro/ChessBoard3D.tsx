@@ -35,6 +35,7 @@ import { atualizarIaidos, desfazerPosesDosIaidos } from './combate/iaido'
 import { atualizarCeifadoras, desfazerPosesDasCeifadoras } from './combate/ceifadora'
 import { atualizarNunchakus, desfazerPosesDosNunchakus } from './combate/nunchaku'
 import { atualizarTonfas, desfazerPosesDasTonfas } from './combate/tonfas'
+import { atualizarArsenal, desfazerPosesDoArsenal } from './combate/arsenal'
 import { atualizarDestaquesDasArmas } from './combate/destaqueDaArma'
 import { atualizarFoices, desfazerPosesDasFoices } from './combate/foice'
 import { atualizarMartelos, desfazerPosesDosMartelos } from './combate/martelosDoJuizo'
@@ -2007,6 +2008,7 @@ export function ChessBoard3D() {
       desfazerPosesDasCeifadoras()
       desfazerPosesDosNunchakus()
       desfazerPosesDasTonfas()
+      desfazerPosesDoArsenal()
       desfazerPosesDasFoices()
       desfazerPosesDosIaidos()
       desfazerPosesDosNocautes()
@@ -2047,6 +2049,7 @@ export function ChessBoard3D() {
       atualizarCeifadoras(agoraDoCorpo)
       atualizarNunchakus(agoraDoCorpo)
       atualizarTonfas(agoraDoCorpo)
+      atualizarArsenal(agoraDoCorpo)
       atualizarFoices(agoraDoCorpo)
       atualizarDestaquesDasArmas(agoraDoCorpo)
       atualizarMartelos(agoraDoCorpo)

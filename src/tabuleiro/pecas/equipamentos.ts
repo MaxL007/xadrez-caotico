@@ -23,6 +23,8 @@ import { botasDoPaladino, calcaDoPaladino, couracaDoPaladino, elmoDoPaladino, ma
 import { botasDoGatuno, calcaDoGatuno, coleteDoGatuno, luvasDoGatuno, ombreirasDoGatuno, toucaDoGatuno } from './armaduraDoGatuno'
 import { botasDaValquiria, bracaisDaValquiria, calcaDaValquiria, couracaDaValquiria, elmoDaValquiria, ombreirasDaValquiria } from './armaduraDaValquiria'
 import { daPeca, juntarGeometrias } from './juntarMalhas'
+import { armaNova } from './arsenal'
+import { matrizNaMao, type ArmaNova, type ArmaNovaVestida } from './arsenal/tipos'
 import { comDetalhe, detalheDasFormas, quantosPedacos } from './detalhe'
 import { botasDoJester, calcaDoJester, capuzDoJester, couracaDoJester, luvasDoJester, ombreirasDoJester } from './armaduraDoJester'
 import { botasDoTirano, calcaDoTirano, capaceteDoTirano, manoplasDoTirano, ombreirasDoTirano, peitoralDoTirano, raioDoTronco, type PedacoDaArmadura } from './armaduraDoTirano'
@@ -53,7 +55,7 @@ type Osso = string | { baixo: string; alto: string; y0: number; y1: number }
  * bispo, da rainha e do rei, que vai pras costas na luta de mãos (armaNasCostas.ts). `nasCostas`: a arma da torre, que
  * some enquanto ela a tem na mão, no golpe (combate/marreta.ts). `suporte`: a tira que segura nas costas a arma de mão do
  * bispo, da rainha e do rei, escondida até a arma ir pra lá (suporteNasCostas.ts). */
-type Camada = 'fixa' | 'naMao' | 'naBainha' | 'nasCostas' | 'nasCostas2' | 'suporte'
+type Camada = 'fixa' | 'naMao' | 'naBainha' | 'nasCostas' | 'nasCostas2' | 'suporte' | 'arsenal'
 
 /** A tira das costas do bispo, da rainha e do rei (escondida) e por onde ela passa, pra a presilha da arma achar onde
  * se apoiar. */
@@ -143,6 +145,17 @@ interface Parte {
 
 /** O lado de uma parte em par: o expositor mostra só a do lado esquerdo, e a promoção faz voar uma pra cada lado. */
 const ladoDaParte = (parte: Parte) => parte.lado ?? (parte.pos[0] >= 0 ? 1 : -1)
+/** As armas do arsenal (pecas/arsenal): na mão (as duas, nas de par) ou guardadas, na camada delas, que o golpe esconde
+ * (combate/arsenal.ts põe a arma solta no lugar). */
+function partesDoArsenal(arma: ArmaNova): Parte[] {
+  const pecas = arma.pecas()
+  if (arma.guardada) return pecasNaMatriz(pecas, arma.guardada.matriz(), arma.guardada.osso, 'arsenal')
+  const lados: Lado[] = arma.emPar ? ['Right', 'Left'] : [arma.lado]
+  return lados.flatMap((lado) =>
+    pecasNaMatriz(pecas, matrizNaMao(lado, arma.naMao.eixo, arma.naMao.giro ?? 0, arma.naMao.desloca ?? 0), `${lado}Hand`, 'arsenal').map((p): Parte => ({ ...p, lado: lado === 'Left' ? 1 : -1 })),
+  )
+}
+
 /** Os pedaços das armaduras feitas já no lugar (armaduraDoTirano.ts, armaduraDoMedico.ts). */
 const daArmadura = (pedacos: PedacoDaArmadura[]): Parte[] => pedacos.map((pedaco) => ({ ...pedaco, pos: [0, 0, 0] }))
 
@@ -1763,6 +1776,9 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     grupo.userData.livro = livro
   }
   if (tipo === 'n' && arma === 'lanca') partes.push(...daParte(lanca(), 'arma'))
+  // as armas do arsenal (pedido do usuário, 27/12)
+  const doArsenal = armaNova(tipo, arma)
+  if (doArsenal) partes.push(...daParte(partesDoArsenal(doArsenal), 'arma'))
   // a arma da torre fica nas costas e sai delas no golpe (pedido do usuário, 6/12; antes só aparecia na mão, no golpe)
   const armaDaTorre = tipo === 'r' && ARMAS_DA_TORRE.includes(arma) ? armaDaTorreNasCostas(arma, ARMA_LONGE_DAS_COSTAS[escolha('cabeca')] ?? 0) : null
   if (armaDaTorre) {
@@ -1861,6 +1877,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   const nasCostas: THREE.SkinnedMesh[] = []
   const nasCostas2: THREE.SkinnedMesh[] = []
   const suporte: THREE.SkinnedMesh[] = []
+  const doArsenalNaPeca: THREE.SkinnedMesh[] = []
   for (const { papel, camada, parte, geos } of porGrupo.values()) {
     const comIndices = geos.map(comIndice)
     const geo = juntarGeometrias(comIndices) ?? mergeGeometries(comIndices)
@@ -1880,6 +1897,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     if (camada === 'naBainha') naBainha.push(malha)
     if (camada === 'nasCostas') nasCostas.push(malha)
     if (camada === 'nasCostas2') nasCostas2.push(malha)
+    if (camada === 'arsenal') doArsenalNaPeca.push(malha)
     if (camada === 'suporte') {
       malha.visible = false
       suporte.push(malha)
@@ -1903,6 +1921,10 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   // o martelo da mão esquerda, nos Martelos do Juízo (o da direita é o `armaDaTorreNasCostas`)
   grupo.userData.marteloEsquerdoNasCostas = armaDaTorre?.noModeloEsquerdo ? ({ malhas: nasCostas2, noModelo: armaDaTorre.noModeloEsquerdo } satisfies ArmaDaTorreNasCostas) : undefined
 
+  // a arma do arsenal: as malhas (o golpe as esconde e põe a solta no lugar) e as mãos que a seguram parada
+  grupo.userData.armaNova = doArsenal
+    ? ({ id: doArsenal.id, malhas: doArsenalNaPeca, maos: doArsenal.guardada ? [] : doArsenal.emPar ? ['Left', 'Right'] : [doArsenal.lado] } satisfies ArmaNovaVestida)
+    : undefined
   // a arma de mão do bispo, da rainha e do rei (os cajados): o que vai pras costas na luta de mãos
   if (maoDoCajado) grupo.userData.armaNaMao = [...naMao, ...cajadoDoModeloNaMao]
 
@@ -1915,7 +1937,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
     espada.naMao = naMao
     espada.naBainha = naBainha
     // sem arma nenhuma, nada pra sacar: o peão não faz mais os movimentos da katana (bug visto pelo usuário, 29/11)
-    espada.semLamina = arma === 'nenhuma'
+    espada.semLamina = arma === 'nenhuma' || Boolean(doArsenal)
     if (espada.semLamina) espada.fora = false
     for (const parte of naMao) parte.visible = espada.fora
     for (const parte of naBainha) parte.visible = !espada.fora
@@ -1938,6 +1960,8 @@ const EM_PE = -Math.PI / 2
 /** O equipamento montado em código, sozinho. Null pra opção que não monta nada aqui (as que vêm do modelo). */
 export function equipamentoSozinho(tipo: string, parte: string, opcao: string, materiais: MateriaisDaPeca): THREE.Object3D | null {
   let partes: Parte[] = []
+  const doArsenal = parte === 'arma' ? armaNova(tipo, opcao) : undefined
+  if (doArsenal) return arsenalSozinho(doArsenal, materiais)
   if (parte === 'arma') {
     if (tipo === 'p' && opcao === 'espada') partes = espadaNaMao()
     // a kunai: o par, cruzado (vai nas duas mãos)
@@ -1975,6 +1999,17 @@ export function equipamentoSozinho(tipo: string, parte: string, opcao: string, m
     grupo.add(malha)
   }
   if (parte === 'arma') grupo.rotation.z = EM_PE
+  return grupo
+}
+
+/** A arma do arsenal no expositor, como a arma diz (`expositor`): no referencial dela, girada e no tamanho da vitrine. */
+function arsenalSozinho(arma: ArmaNova, materiais: MateriaisDaPeca): THREE.Object3D {
+  const grupo = new THREE.Group()
+  const dentro = new THREE.Group()
+  for (const { geo, papel } of arma.pecas()) dentro.add(new THREE.Mesh(geo, materiais[papel]))
+  dentro.rotation.set(...arma.expositor.giro)
+  dentro.scale.setScalar(arma.expositor.escala ?? 1)
+  grupo.add(dentro)
   return grupo
 }
 
@@ -2077,6 +2112,8 @@ export function pecasDoEquipamento(tipo: string, parte: string, opcao: string, m
     else if (MAO_DO_CAJADO[tipo] && CAJADOS[opcao]) partes = CAJADOS[opcao](...MAO_DO_CAJADO[tipo])
     // a arma da torre voa pras costas
     else if (tipo === 'r' && ARMAS_DA_TORRE.includes(opcao)) partes = armaDaTorreNasCostas(opcao).partes
+    // a do arsenal, pra mão (as de par, uma pra cada) ou pra onde fica guardada
+    else if (armaNova(tipo, opcao)) partes = partesDoArsenal(armaNova(tipo, opcao) as ArmaNova)
   } else if (tipo === 'n' && MONTARIA[parte]) {
     partes = MONTARIA[parte][opcao]?.() ?? []
   } else {
@@ -2085,7 +2122,8 @@ export function pecasDoEquipamento(tipo: string, parte: string, opcao: string, m
   }
   // as tonfas voam uma pra cada mão
   const tonfas = tipo === 'q' && parte === 'arma' && opcao === 'tonfa' ? LADOS.map(([s, lado]) => tonfaNaMao(s, lado)) : null
-  const lados = tonfas ?? (EM_PAR.has(parte) ? [partes.filter((p) => ladoDaParte(p) > 0), partes.filter((p) => ladoDaParte(p) < 0)] : [partes])
+  const emPar = EM_PAR.has(parte) || (parte === 'arma' && armaNova(tipo, opcao)?.emPar)
+  const lados = tonfas ?? (emPar ? [partes.filter((p) => ladoDaParte(p) > 0), partes.filter((p) => ladoDaParte(p) < 0)] : [partes])
   return lados
     .filter((lista) => lista.length > 0)
     .map((lista) => {
