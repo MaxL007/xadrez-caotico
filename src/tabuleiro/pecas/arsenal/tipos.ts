@@ -29,6 +29,9 @@ export interface NoAlvo {
   alvo: OndeNaVitima
   com?: number
   folga?: number
+  /** Nas cabeças das flexíveis (a bola, o turíbulo): de que lado ela encosta, no espaço de quem ataca (sem ele, do lado
+   * de quem ataca); o meio dela fica a `folga` do lugar. */
+  de?: V3
 }
 
 /** Uma volta (a bola do mangual girando, o turíbulo, as boleadeiras): o centro e o eixo no espaço da peça. */
@@ -36,9 +39,17 @@ export interface Orbita {
   centro: V3
   raio: number
   eixo: V3
-  /** O ângulo no começo da pose e quantas voltas por segundo. */
+  /** O ângulo no começo do golpe, quantas voltas por segundo e o quanto isso cresce por segundo. O ângulo vem do tempo
+   * do golpe: a mesma volta em poses seguidas continua sem salto. */
   inicio: number
   voltasPorS: number
+  acelera?: number
+}
+
+/** O `inicio` de uma volta pra ela estar no ângulo `angulo` no instante `t` (ms). */
+export function inicioPara(angulo: number, t: number, voltasPorS: number, acelera = 0): number {
+  const s = t / 1000
+  return angulo - 2 * Math.PI * (voltasPorS * s + 0.5 * acelera * s * s)
 }
 
 /** Como se chega numa pose, desde a anterior: `saida` é o estalo do anime (sai de uma vez e freia), `entrada` acelera até
@@ -52,8 +63,8 @@ export interface Pose {
   curva?: Curva
   /** A pegada: um ponto, o ponto da arma num lugar da vítima, ou onde a arma descansa (na mão ou guardada). */
   mao: V3 | NoAlvo | 'repouso'
-  /** Pra onde a arma aponta, da pegada pra ponta (ou como ela descansa). */
-  arma: V3 | 'repouso'
+  /** Pra onde a arma aponta, da pegada pra ponta (ou como ela descansa; ou, nas flexíveis, pra cabeça). */
+  arma: V3 | 'repouso' | 'cabeca'
   /** Pra onde vira o fio (ou a face); ajustado pra ficar de través com a arma. Sem ele, o da pose de antes. */
   fio?: V3
   /** A outra mão: um ponto, `cabo` (segura a arma na segunda pegada) ou nada (fica no clipe). */
@@ -70,6 +81,9 @@ export interface Pose {
   /** A base: o pé esquerdo à frente e o direito atrás (negativa, o contrário), a distância entre eles no tamanho do
    * modelo. Pede um pouco de `agacha`, senão a perna não alcança. */
   base?: number
+  /** O giro da peça inteira em volta do eixo de cima (rad; positivo, pra esquerda). A última pose volta a 0 (ou a uma
+   * volta inteira). */
+  vira?: number
   /** O passo pra frente da peça inteira, no tamanho do modelo. */
   avanca?: number
   /** Quanto a pose fica parada antes de seguir pra próxima (ms). */
@@ -94,7 +108,7 @@ export type Reacao = 'nocaute' | 'corte' | 'tomba' | 'arremesso'
 export type Evento =
   | { t: number; tipo: 'som'; nome: string; tom?: number }
   /** O brilho de anime na ponta da arma (o "tiin"). */
-  | { t: number; tipo: 'brilho'; com?: number }
+  | { t: number; tipo: 'brilho'; com?: number; naCabeca?: boolean }
   /** O golpe saindo: o estalo, as linhas de foco e a câmera fechando um pouco. */
   | { t: number; tipo: 'impulso' }
   /** Um acerto que não decide: a vítima cambaleia. `empurra` é pra onde, no espaço de quem ataca. */
@@ -102,9 +116,9 @@ export type Evento =
   /** O que decide. No `corte`, `plano` é a normal do corte no espaço de quem ataca. */
   | { t: number; tipo: 'final'; onde: OndeNaVitima; forca: number; efeito: Efeito; reacao: Reacao; empurra?: V3; plano?: V3; altura?: number }
   /** O rastro de luz na ponta da arma, de `t` até `ate` (`com`: o X do rastro; sem ele, a ponta). */
-  | { t: number; tipo: 'rastro'; ate: number; com?: number }
-  /** A meia-lua de vento no plano em que a arma gira. */
-  | { t: number; tipo: 'vento'; forca: number }
+  | { t: number; tipo: 'rastro'; ate: number; com?: number; naCabeca?: boolean }
+  /** A meia-lua de vento no plano em que a arma gira (em volta do eixo Z dela; `eixo: 'y'`, em volta do fio). */
+  | { t: number; tipo: 'vento'; forca: number; eixo?: 'y' | 'z'; naCabeca?: boolean }
   /** A arma bate no chão: a onda, a poeira e as rachaduras. */
   | { t: number; tipo: 'chao'; forca: number }
   /** A vítima presa na ponta da arma (o tridente, o chicote no pescoço) até `ate`; `com` é o X da arma que a segura,
@@ -130,12 +144,16 @@ export interface EstadoDoDesenho {
   /** A arma, no mundo (a pegada e os eixos). */
   matriz: THREE.Matrix4
   abre: number
-  /** As pegadas das duas mãos no mundo (a corda do arco vai até a outra). */
-  outra: THREE.Vector3 | null
+  /** O meio do punho da outra mão, no mundo (a corda do arco vai até ela). */
+  outra: THREE.Vector3
   /** A cabeça das flexíveis, no mundo. */
   cabeca: THREE.Vector3 | null
   /** Pra onde a cabeça anda (mundo, por ms), pra corrente ficar pra trás. */
   rumoDaCabeca: THREE.Vector3 | null
+  /** A vítima presa na arma (o chicote enrolado no pescoço). */
+  presa: boolean
+  /** O desenho da arma da outra mão, nas de par. */
+  par: boolean
   escala: number
   t: number
   /** Os projéteis que já saíram (a flecha some do arco). */
