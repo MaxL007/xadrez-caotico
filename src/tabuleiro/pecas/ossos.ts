@@ -56,6 +56,21 @@ export function levarBracoAte(peca: THREE.Object3D, lado: 'Left' | 'Right', alvo
   levarMembroAte(peca, [`${lado}Arm`, `${lado}ForeArm`, `${lado}Hand`], dobra ?? new THREE.Vector3(lado === 'Right' ? -1 : 1, -0.8, -0.4), alvo, peso)
 }
 
+/** Pra onde o cotovelo dobra com a mão em `alvo` (no mundo), no espaço da peça: com a mão baixa, pra fora, pra baixo e
+ * um pouco pra trás, como sempre; com a mão acima do ombro (por cima dele até as costas, erguida acima da cabeça), pra
+ * fora, pra cima e pra frente, como um braço de verdade. Com o cotovelo sempre pra baixo, a mão que ia por cima do ombro
+ * até a arma nas costas dobrava o braço ao contrário e girava o pulso até meia volta (visto pelo usuário, 2/1/2027). */
+export function dobraDoCotovelo(peca: THREE.Object3D, lado: 'Left' | 'Right', alvo: THREE.Vector3): THREE.Vector3 {
+  const s = lado === 'Right' ? -1 : 1
+  const baixa = new THREE.Vector3(s, -0.8, -0.4)
+  const ombro = ossoRPG(peca, `${lado}Arm`)
+  if (!ombro) return baixa
+  const daMao = peca.worldToLocal(alvo.clone()).sub(peca.worldToLocal(ombro.getWorldPosition(new THREE.Vector3())))
+  const escala = peca.scale.y || 1
+  const alta = THREE.MathUtils.smoothstep(daMao.y / escala, -0.02, 0.12)
+  return baixa.lerp(new THREE.Vector3(s * 0.75, 0.65, 0.45), alta)
+}
+
 /** Leva o pé até `alvo` com o joelho dobrando pra frente e pra cima. */
 export function levarPernaAte(peca: THREE.Object3D, lado: 'Left' | 'Right', alvo: THREE.Vector3, peso: number) {
   levarMembroAte(peca, [`${lado}UpLeg`, `${lado}Leg`, `${lado}Foot`], new THREE.Vector3(lado === 'Right' ? -0.15 : 0.15, 0.45, 1), alvo, peso)

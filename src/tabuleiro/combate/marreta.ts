@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG, type OssoSalvo, restaurarOssos, salvarOssos } from '../pecas/ossos'
+import { dobraDoCotovelo, girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG, type OssoSalvo, restaurarOssos, salvarOssos } from '../pecas/ossos'
 import { tocarSom } from '../../som/sons'
 import { prepararParaSumir } from '../animacoes/queda'
 import { animarParticulas, geoOndaPoder, type Particula, texturaBrilho } from './poderes'
@@ -213,8 +213,15 @@ function posarNoCabo(torre: THREE.Object3D, cabo: LugarDaArma, tronco: number, d
     if (osso) girarOssoNoMundo(osso, inclinacao)
   }
   const pegada = (s: number) => torre.localToWorld(new THREE.Vector3(0, s, 0).applyQuaternion(cabo.giro).add(cabo.pos))
-  if (direita > 0) levarBracoAte(torre, 'Right', pegada(pegadaDireita), direita)
-  if (esquerda > 0 && !numaMaoSo(torre)) levarBracoAte(torre, 'Left', pegada(PEGADA_MAO_ESQUERDA), esquerda)
+  // o cotovelo sobe com a mão acima do ombro (pegando o cabo nas costas, erguendo a arma)
+  if (direita > 0) {
+    const alvo = pegada(pegadaDireita)
+    levarBracoAte(torre, 'Right', alvo, direita, dobraDoCotovelo(torre, 'Right', alvo))
+  }
+  if (esquerda > 0 && !numaMaoSo(torre)) {
+    const alvo = pegada(PEGADA_MAO_ESQUERDA)
+    levarBracoAte(torre, 'Left', alvo, esquerda, dobraDoCotovelo(torre, 'Left', alvo))
+  }
 }
 
 /** Os ossos que o golpe mexe, com a posição de antes dele. O mixer só regrava um osso quando o valor

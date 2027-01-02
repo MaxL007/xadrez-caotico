@@ -179,8 +179,7 @@ const PESO_DA_ARMA: Record<string, number> = {
   machado: 1.25,
   maca: 1.2,
   // o arsenal (27/12)
-  arco: 0.9,
-  mangual: 1.15,
+  arco: 1,
   montante: 1.3,
   escudo: 1.15,
   ancora: 1.35,

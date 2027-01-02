@@ -142,8 +142,7 @@
       "kunai",
       "ceifadora",
       "nunchaku",
-      "arco",
-      "mangual"
+      "arco"
     ],
     "r": [
       "nenhuma",
@@ -492,7 +491,6 @@
       "arma:ceifadora": 70,
       "arma:nunchaku": 70,
       "arma:arco": 60,
-      "arma:mangual": 50,
       "golpe:retalhamento": 80,
       "golpe:dempsey": 300,
       "golpe:espiral": 250

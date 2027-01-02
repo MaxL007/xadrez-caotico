@@ -8,7 +8,6 @@ import { chicote } from './chicote'
 import { escudo } from './escudo'
 import { incensario } from './incensario'
 import { leques } from './leques'
-import { mangual } from './mangual'
 import { montante } from './montante'
 import { rapieira } from './rapieira'
 import { sabre } from './sabre'
@@ -20,7 +19,6 @@ import type { ArmaNova } from './tipos'
 export const ARSENAL: readonly ArmaNova[] = [
   // o peão
   arco,
-  mangual,
   // a torre
   montante,
   escudo,

@@ -1859,9 +1859,9 @@ momentos com a análise.
     Playwright; a luta de mãos do bispo com a foice nas costas (`pendurarArmaNasCostas`) não foi vista.
 - O arsenal (pedido do usuário, 27/12: "15 tipos de armas novas condizentes com o jogo, destinada a peça condizente,
   com detalhes focados na execução do movimento da arma"; os nomes, as formas e os golpes são nossos). Duas por peça e
-  três na torre e na rainha, cada uma com o preço sugerido por nós (o usuário pode mudar), o nome e o `loja.acao`:
-  - peão: Arco da Aurora (`arco`, 60, de longe: duas flechas de luz, a segunda no peito) e Mangual Estrela (`mangual`,
-    50: a bola girando por cima da cabeça, o ombro, a cabeça e o chão);
+  três na torre e na rainha (o peão ficou com uma: o Mangual Estrela saiu em 2/1/2027, o usuário não gostou dele), cada
+  uma com o preço sugerido por nós (o usuário pode mudar), o nome e o `loja.acao`:
+  - peão: Arco (`arco`, 60, de longe; era o Arco da Aurora, refeito em 2/1/2027, abaixo);
   - torre: Montante do Bastião (`montante`, 80, guardado nas costas: a guarda alta e o corte que racha a peça e crava no
     chão), Escudo Muralha (`escudo`, 60: a face no peito, a beira no rosto e a carga) e Âncora Abissal (`ancora`, 100,
     nas costas: o giro, o arremesso que crava, a peça girada por cima da cabeça e afundada no chão);
@@ -1882,7 +1882,7 @@ momentos com a análise.
   `NoAlvo`), pra onde a arma aponta e o fio, a outra mão (um ponto, ou `cabo`, a segunda pegada), o tronco (`torce`,
   `inclina`, `tomba`), o agachar e a base dos pés (os pés ficam chatos no chão, pela IK das pernas), o giro da peça
   inteira (`vira`), o passo (`avanca`), a curva de chegada (o estalo do anime, `saida`) e o "ma" (`segura` com `treme`).
-  As flexíveis (o mangual, o turíbulo, a âncora, as boleadeiras, o chicote) têm a `cabeca` em cada pose: um ponto, uma
+  As flexíveis (o turíbulo, a âncora, as boleadeiras, o chicote) têm a `cabeca` em cada pose: um ponto, uma
   volta (`Orbita`, o ângulo pelo tempo do golpe, sem salto entre as poses) ou um lugar da vítima com a `folga` do lado
   `de` (a bola encosta por fora, não entra na cabeça); a corrente e a corda são desenhadas a cada quadro
   (`flexiveis.ts`, instanciadas, caindo pelo peso e ficando pra trás da cabeça). Os eventos: o som, o brilho, o impulso,
@@ -1892,8 +1892,42 @@ momentos com a análise.
   lugar. Nas habilidades de longe e no Retalhamento (que corta com a lâmina de energia) a arma do arsenal some da mão e
   volta no fim. Os sons são os `arsenal:*` (e os `montante:*`), em sons.ts.
 
+  O Arco (pedido do usuário, 2/1/2027: o nome só "Arco", maior, com um pouco de steampunk, a aljava nas costas, a flecha
+  tirada dela sem distorcer, uma flecha só e maior, o encaixe e a puxada como um momento de concentração e precisão, o
+  efeito de quem rompe a barreira do som e, no cavalo, o alvo no cavaleiro e o cavalo fugindo do tabuleiro):
+  - o arco recurvo de braços longos (de ponta a ponta 0,52; o de antes, 0,41): o corpo de metal com a engrenagem acesa,
+    o mostrador, a luneta e o apoio da flecha, a empunhadura de couro com os colares, as luvas de latão rebitadas nos
+    braços, um pistão em cada braço e as polias dentadas nas pontas, de onde sai a corda;
+  - a aljava (`aljava` na `ArmaNova`: o osso, o referencial e as partes), atravessada nas costas no `Spine2`, a boca
+    atrás do ombro direito: o tubo de couro com as cintas e a boca de latão, a placa com a engrenagem e o mostrador, o
+    cano de cobre, as argolas e quatro flechas saindo. Fica na camada fixa (também no golpe), com a tira por cima da capa
+    (`talabarteDaAljava`, segurando o pano), e aparece ao lado do arco no expositor (`arsenalSozinho`). O peão com o arco
+    e a aljava pesa uns 9 mil triângulos a mais (o arco 5 mil, a aljava 2,5 mil; a espada, mil);
+  - o golpe (uns 3,6 s): a mão direita vai por cima do ombro até a aljava, o cotovelo pra cima (`dobraOutra`), e pega
+    uma flecha (`pegaOutra`, `flecha` 0 → 0,5); tira pra cima (o braço do peão é curto pra tirá-la inteira: a flecha
+    corre pelos dedos enquanto sai e volta pro encaixe a caminho da corda), a ponta sai pra trás das costas, passa por
+    cima e desce pra frente do arco (`flecha` 1 → 2, no desenho da arma: girando pra trás, o lado do encaixe passa por
+    cima do ombro, longe da cabeça); encaixa com calma, puxa devagar até o rosto respirando fundo (`iaido:inspira`, a
+    catraca das polias em `arco:puxa`), a mira fecha na vítima (o evento `mira`: o fio de luz e o retículo girando e
+    fechando) e ele segura tremendo; solta uma flecha só (`projetil` com `supersonico`): o cone de vapor e o anel de
+    choque na saída, o estrondo (`arsenal:estrondo`), um anel a cada trecho do voo e os riscos do ar rasgado
+    (`combate/barreiraDoSom.ts`), e a flecha crava no peito e joga a peça longe;
+  - no cavalo (`miraNoCavaleiro`: os lugares saem dos ossos do cavaleiro), a mira e a flecha vão no peito do cavaleiro, e
+    o `final` com `cavaloFoge` faz o lance soltar o cavalo (`soltarOCavalo`, como na maça) antes do nocaute: o cavaleiro
+    voa sozinho e o cavalo foge a galope.
+
+  O cotovelo e o pulso (pedido do usuário, 2/1/2027, "como quando a torre saca alguma arma das costas, quero que corrija
+  isso também"). O braço das peças é de pedaços rígidos (o braço, o antebraço e a mão), e o que se via era a mão virada
+  em volta do antebraço: com o cotovelo sempre pra fora e pra baixo, a mão que ia por cima do ombro até o cabo nas costas
+  (o montante, a âncora) girava até meia volta. Agora, no motor, `levarAMao` escolhe o cotovelo entre doze lados em volta
+  da reta do ombro ao pulso (`dobraComMenosTorcao`: a menor torção, sem dobrar demais o pulso nem entrar no tronco,
+  preferindo o lado natural, `dobraDoCotovelo`, e andando aos poucos), e o que sobra é repartido entre o antebraço e o
+  pulso (`repartirATorcao`). Na marreta, no machado e na maça da torre (marreta.ts), o cotovelo sobe com a mão acima do
+  ombro (`dobraDoCotovelo`, em ossos.ts). Medido fora do navegador (a mão girada em volta do antebraço, no pior
+  instante): o montante de 168° pra 89°, a âncora de 180° pra 88°; o arco fica em até 51°.
+
   Conferido fora do navegador, com os modelos de verdade e o motor de verdade quadro a quadro (o simulador desenha as
-  malhas instanciadas): os 15 golpes até o fim, com um `final` cada, nas peças certas, e a vítima presa fora do corpo de
+  malhas instanciadas): os golpes até o fim, com um `final` cada, nas peças certas, e a vítima presa fora do corpo de
   quem ataca (o cavalo também). Na tela, ainda não.
 - O contorno de luz das armas (pedido do usuário, 15/12: primeiro a Foice dos Caminhos, depois as armas do tipo cajado,
   o cajado do bispo, o cristal e a lua da rainha e o cetro do rei; a torre não tem cajado). Quando a arma vai ser usada,

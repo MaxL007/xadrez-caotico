@@ -34,7 +34,7 @@ export interface NoAlvo {
   de?: V3
 }
 
-/** Uma volta (a bola do mangual girando, o turíbulo, as boleadeiras): o centro e o eixo no espaço da peça. */
+/** Uma volta (o turíbulo girando, as boleadeiras): o centro e o eixo no espaço da peça. */
 export interface Orbita {
   centro: V3
   raio: number
@@ -96,6 +96,14 @@ export interface Pose {
   cabeca?: V3 | NoAlvo | Orbita
   /** O quanto a arma abre (o leque, o arco puxado), de 0 a 1: vai pro desenho dela. */
   abre?: number
+  /** A flecha da outra mão (o arco): 0 guardada na aljava, 1 na mão (saindo da aljava, no rumo dela) e 2 encaixada na
+   * corda; entre 1 e 2 ela vira da aljava pra corda. Vai pro desenho da arma. */
+  flecha?: number
+  /** Pra onde dobra o cotovelo da outra mão (no espaço da peça). Sem ele, pra fora e pra baixo; indo por cima do ombro
+   * até as costas, ele sobe e vai pra frente. */
+  dobraOutra?: V3
+  /** A outra mão fechada (segurando a corda, a flecha); sem ele, aberta. */
+  pegaOutra?: boolean
 }
 
 /** O que a pancada faz no lugar: os efeitos de cada tipo ficam no lance. */
@@ -113,8 +121,12 @@ export type Evento =
   | { t: number; tipo: 'impulso' }
   /** Um acerto que não decide: a vítima cambaleia. `empurra` é pra onde, no espaço de quem ataca. */
   | { t: number; tipo: 'acerto'; onde: OndeNaVitima; forca: number; efeito: Efeito; empurra?: V3 }
-  /** O que decide. No `corte`, `plano` é a normal do corte no espaço de quem ataca. */
-  | { t: number; tipo: 'final'; onde: OndeNaVitima; forca: number; efeito: Efeito; reacao: Reacao; empurra?: V3; plano?: V3; altura?: number }
+  /** O que decide. No `corte`, `plano` é a normal do corte no espaço de quem ataca. `cavaloFoge`: no cavalo, o animal,
+   * sem ninguém montado, foge a galope pra fora do tabuleiro (o cavaleiro leva o golpe sozinho). */
+  | { t: number; tipo: 'final'; onde: OndeNaVitima; forca: number; efeito: Efeito; reacao: Reacao; empurra?: V3; plano?: V3; altura?: number; cavaloFoge?: boolean }
+  /** A mira: o fio de luz de um ponto da arma (`de`, no referencial dela; sem ele, a ponta) até o lugar da vítima e o
+   * retículo fechando nele, de `t` até `ate`. */
+  | { t: number; tipo: 'mira'; ate: number; onde: OndeNaVitima; de?: V3 }
   /** O rastro de luz na ponta da arma, de `t` até `ate` (`com`: o X do rastro; sem ele, a ponta). */
   | { t: number; tipo: 'rastro'; ate: number; com?: number; naCabeca?: boolean }
   /** A meia-lua de vento no plano em que a arma gira (em volta do eixo Z dela; `eixo: 'y'`, em volta do fio). */
@@ -126,7 +138,7 @@ export type Evento =
   | { t: number; tipo: 'prende'; ate: number; onde: OndeNaVitima; com?: number; naCabeca?: boolean }
   /** Algo sai voando da arma até a vítima (a flecha, as boleadeiras, um leque): parte de `de` (o X da arma, ou a
    * cabeça nas flexíveis) e chega em `ms`. */
-  | { t: number; tipo: 'projetil'; qual: string; de: number | 'cabeca'; onde: OndeNaVitima; ms: number; arco?: number; gira?: number; crava?: boolean; volta?: boolean }
+  | { t: number; tipo: 'projetil'; qual: string; de: number | 'cabeca'; onde: OndeNaVitima; ms: number; arco?: number; gira?: number; crava?: boolean; volta?: boolean; supersonico?: boolean }
 
 export interface Coreografia {
   /** Até onde a peça vai: da borda da vítima até o meio de quem ataca (no tamanho do modelo). Sem ele, de longe: ela
@@ -158,6 +170,10 @@ export interface EstadoDoDesenho {
   t: number
   /** Os projéteis que já saíram (a flecha some do arco). */
   disparados: Set<string>
+  /** A flecha da outra mão (o `flecha` da pose): 0 na aljava, 1 na mão, 2 na corda. */
+  flecha: number
+  /** A aljava nas costas, no mundo (o referencial dela: a boca na origem, +X pro fundo). */
+  aljava: THREE.Matrix4 | null
 }
 
 /** A arma solta que faz o golpe: o grupo (fora do esqueleto, posto a cada quadro) e o que muda nele. */
@@ -182,6 +198,11 @@ export interface ArmaNova {
   /** Guardada fora do golpe (nas costas, no cinto): o osso e a matriz do referencial dela no espaço do modelo. Sem ela,
    * fica sempre na mão. */
   guardada?: { osso: string; matriz: () => THREE.Matrix4 }
+  /** O que fica nas costas o tempo todo, também no golpe (a aljava do arco): o osso e o referencial no espaço do modelo
+   * (a boca na origem, +X descendo pro fundo, o rumo em que as flechas entram; +Y pra fora das costas), e as partes nele. */
+  aljava?: { osso: string; matriz: () => THREE.Matrix4; pecas: () => PecaDaArma[] }
+  /** No cavalo, o que a arma mira é o cavaleiro (o peito e a cabeça dele), não o animal. */
+  miraNoCavaleiro?: boolean
   /** Nas armas de par: a outra fica na outra mão, espelhada. */
   emPar?: boolean
   /** O X da segunda pegada (as de duas mãos), no referencial da arma. */

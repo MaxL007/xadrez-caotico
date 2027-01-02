@@ -150,11 +150,24 @@ const ladoDaParte = (parte: Parte) => parte.lado ?? (parte.pos[0] >= 0 ? 1 : -1)
  * (combate/arsenal.ts põe a arma solta no lugar). */
 function partesDoArsenal(arma: ArmaNova): Parte[] {
   const pecas = arma.pecas()
-  if (arma.guardada) return pecasNaMatriz(pecas, arma.guardada.matriz(), arma.guardada.osso, 'arsenal')
+  // a aljava do arco fica nas costas também no golpe (a flecha sai dela): na camada fixa
+  const aljava = arma.aljava ? pecasNaMatriz(arma.aljava.pecas(), arma.aljava.matriz(), arma.aljava.osso, 'fixa') : []
+  if (arma.guardada) return [...pecasNaMatriz(pecas, arma.guardada.matriz(), arma.guardada.osso, 'arsenal'), ...aljava]
   const lados: Lado[] = arma.emPar ? ['Right', 'Left'] : [arma.lado]
-  return lados.flatMap((lado) =>
-    pecasNaMatriz(pecas, matrizNaMao(lado, arma.naMao.eixo, arma.naMao.giro ?? 0, arma.naMao.desloca ?? 0), `${lado}Hand`, 'arsenal').map((p): Parte => ({ ...p, lado: lado === 'Left' ? 1 : -1 })),
-  )
+  return [
+    ...lados.flatMap((lado) =>
+      pecasNaMatriz(pecas, matrizNaMao(lado, arma.naMao.eixo, arma.naMao.giro ?? 0, arma.naMao.desloca ?? 0), `${lado}Hand`, 'arsenal').map((p): Parte => ({ ...p, lado: lado === 'Left' ? 1 : -1 })),
+    ),
+    ...aljava,
+  ]
+}
+
+/** A tira da aljava: pela reta dela nas costas (o `talabarteDoCabo` lê o eixo na segunda coluna, pra cima). */
+function talabarteDaAljava(arma: ArmaNova, couraca: boolean, capa?: PerfilDaCapa): Talabarte | null {
+  if (!arma.aljava) return null
+  const m = arma.aljava.matriz()
+  const pracima = new THREE.Vector3().setFromMatrixColumn(m, 0).negate()
+  return talabarteDoCabo(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), pracima, new THREE.Vector3(1, 0, 0)).setPosition(new THREE.Vector3().setFromMatrixPosition(m)), couraca, capa)
 }
 
 /** Os pedaços das armaduras feitas já no lugar (armaduraDoTirano.ts, armaduraDoMedico.ts). */
@@ -1786,6 +1799,13 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   // as armas do arsenal (pedido do usuário, 27/12)
   const doArsenal = armaNova(tipo, arma)
   if (doArsenal) partes.push(...daParte(partesDoArsenal(doArsenal), 'arma'))
+  // a tira da aljava, por cima da capa, segurando o pano
+  const tiraDaAljava = doArsenal && talabarteDaAljava(doArsenal, comCouraca, perfilNasCostas)
+  if (doArsenal && tiraDaAljava) {
+    const { tira, fivela } = geometriaDoTalabarte(tiraDaAljava)
+    partes.push(...daParte([noLugar(tira, 'palha', TRONCO), noLugar(fivela, 'coroa', TRONCO)], 'arma'))
+    prenderNaTira(grupo, [talabarteDaAljava(doArsenal, comCouraca) as Talabarte], true)
+  }
   // a arma da torre fica nas costas e sai delas no golpe (pedido do usuário, 6/12; antes só aparecia na mão, no golpe)
   const armaDaTorre = tipo === 'r' && ARMAS_DA_TORRE.includes(arma) ? armaDaTorreNasCostas(arma, ARMA_LONGE_DAS_COSTAS[escolha('cabeca')] ?? 0) : null
   if (armaDaTorre) {
@@ -2017,6 +2037,15 @@ function arsenalSozinho(arma: ArmaNova, materiais: MateriaisDaPeca): THREE.Objec
   dentro.rotation.set(...arma.expositor.giro)
   dentro.scale.setScalar(arma.expositor.escala ?? 1)
   grupo.add(dentro)
+  // a aljava em pé ao lado, a boca pra cima, um pouco inclinada e atrás
+  if (arma.aljava) {
+    const aljava = new THREE.Group()
+    for (const { geo, papel } of arma.aljava.pecas()) aljava.add(new THREE.Mesh(geo, materiais[papel]))
+    aljava.rotation.set(0, -0.5, -Math.PI / 2 + 0.22)
+    aljava.position.set(0.085, 0.03, -0.04)
+    aljava.scale.setScalar(arma.expositor.escala ?? 1)
+    grupo.add(aljava)
+  }
   return grupo
 }
 

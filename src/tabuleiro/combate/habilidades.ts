@@ -106,7 +106,7 @@ function retalhar(c: CapturaComHabilidade) {
   const corDoCorte = corDoBrilho(c)
   const comLamina = ['katana', 'espada', 'kunai', 'ceifadora'].includes(String(c.atacante.userData.arma ?? 'nenhuma'))
   const energia = comLamina ? null : laminaDeEnergia(c.atacante, corDoCorte)
-  // a arma do arsenal na mão (o mangual, o arco) dá lugar à lâmina de energia e volta no fim dos cortes
+  // a arma do arsenal na mão (o arco) dá lugar à lâmina de energia e volta no fim dos cortes
   const devolverArma = energia ? esconderArmaNova(c.atacante) : null
   const apagarEnergia = () => {
     devolverArma?.()

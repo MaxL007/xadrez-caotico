@@ -1055,6 +1055,13 @@ export function criarLanceAnimado(dependencias: DependenciasDoLance) {
               setTimeout(() => vigente() && cortarAoMeio(scene, vitima, rumo, umaParte, a.plano), ms)
               return
             }
+            // o arco no cavalo (pedido do usuário, 2/1/2027): a flecha acerta o cavaleiro, que voa sozinho, e o cavalo
+            // foge a galope pra fora do tabuleiro
+            const galope = a?.cavaloFoge && vitima.userData.tipo === 'n' ? (vitima.userData.acoesRPG as Record<string, THREE.AnimationAction> | undefined)?.Walk?.getClip() : undefined
+            if (galope) {
+              tocarSom('fuga:n')
+              soltarOCavalo(scene, vitima, atacante.position, galope)
+            }
             const forca = a?.reacao === 'tomba' ? 0.7 : a?.reacao === 'arremesso' ? 1.6 + 0.5 * a.forca : 1.3 + 0.6 * (a?.forca ?? 1)
             acertar(rumo, forca, a?.altura ?? 0.55, false, { aoTerminar: umaParte, distancia: a?.reacao === 'tomba' ? 0.35 : undefined })
           }

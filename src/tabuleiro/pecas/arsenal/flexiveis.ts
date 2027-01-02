@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { elosPelaLinha, geometriaDoElo } from '../ceifadora'
 import type { ArmaSolta, PecaDaArma, Papel } from './tipos'
 
-// O que as armas flexíveis dividem (o mangual, a âncora, o turíbulo, as boleadeiras, o chicote): a corrente e a corda
+// O que as armas flexíveis dividem (a âncora, o turíbulo, as boleadeiras, o chicote): a corrente e a corda
 // desenhadas a cada quadro do golpe, em coordenadas do mundo, e a linha que liga a mão à cabeça da arma, caída pelo peso
 // e puxada pra trás quando a cabeça anda.
 

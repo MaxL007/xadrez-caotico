@@ -792,6 +792,42 @@ export const SONS: Record<string, (s: Saida) => number> = {
     pancada(s, 140, 60, 0.2, 0.3, 0.02)
     return 0.45
   },
+  // o Arco (pedido do usuário, 2/1/2027): a mão na aljava (o couro e as flechas batendo uma na outra)
+  'arco:aljava': (s) => {
+    sopro(s, { ataque: 0.03, dur: 0.14, vol: 0.09, filtro: 'lowpass', freq: 900, ate: 500 })
+    for (const [i, t] of [0.05, 0.075, 0.115].entries()) sopro(s, { inicio: t, dur: 0.006, vol: 0.09 - i * 0.02, freq: 2100 + i * 380, q: 5 })
+    return 0.3
+  },
+  // a flecha saindo da aljava: a haste raspando na boca e as penas
+  'arco:saca': (s) => {
+    sopro(s, { ataque: 0.03, dur: 0.13, vol: 0.1, freq: 1700, ate: 3800, q: 3 })
+    sopro(s, { inicio: 0.1, ataque: 0.01, dur: 0.05, vol: 0.06, freq: 900, q: 1 })
+    return 0.25
+  },
+  // o encaixe na corda: o estalo seco e o dente da polia
+  'arco:encaixa': (s) => {
+    sopro(s, { dur: 0.006, vol: 0.16, freq: 3600, q: 6 })
+    tom(s, { freq: 2400, dur: 0.03, vol: 0.03 })
+    sino(s, 3300, 0.18, 0.02, 0.01)
+    return 0.3
+  },
+  // puxando a corda: os braços rangendo e a catraca das polias, um dente atrás do outro, cada vez mais juntos
+  'arco:puxa': (s) => {
+    sopro(s, { ataque: 0.25, dur: 0.55, vol: 0.08, filtro: 'lowpass', freq: 420, ate: 260, sustenta: 0.6 })
+    tom(s, { tipo: 'sawtooth', freq: 52, ate: 74, ataque: 0.3, dur: 0.45, vol: 0.028, corte: 420 })
+    for (let i = 0; i < 8; i++) sopro(s, { inicio: 0.06 + 0.09 * i ** 0.85, dur: 0.005, vol: 0.05, freq: 2900 + (i % 3) * 260, q: 8 })
+    return 0.9
+  },
+  // a flecha rompendo o som: o estalo duplo do ar, o rasgo e o estrondo grave que rola
+  'arsenal:estrondo': (s) => {
+    sopro(s, { dur: 0.008, vol: 0.42, filtro: 'highpass', freq: 1500 })
+    sopro(s, { inicio: 0.014, dur: 0.008, vol: 0.32, filtro: 'highpass', freq: 1500 })
+    pancada(s, 64, 26, 0.75, 0.7, 0.01)
+    sopro(s, { inicio: 0.01, ataque: 0.01, dur: 0.9, vol: 0.2, filtro: 'lowpass', freq: 700, ate: 90 })
+    sopro(s, { ataque: 0.01, dur: 0.2, vol: 0.14, freq: 900, ate: 3400, q: 1.4 })
+    tom(s, { freq: 2400, ate: 700, dur: 0.22, vol: 0.03 })
+    return 1.1
+  },
   // o Montante do Bastião: a espada grande saindo das costas, o corte que racha a peça, a lâmina no chão e a volta
   'montante:saca': (s) => {
     sopro(s, { ataque: 0.06, dur: 0.5, vol: 0.26, freq: 600, ate: 2600, q: 2.2 })
