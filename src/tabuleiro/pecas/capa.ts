@@ -56,8 +56,9 @@ export interface ModeloDaCapa {
    * meio e os raios), com o meio a `v` e o braço (ou o raio comprido) de `tamanho`, ou os remendos costurados (três,
    * em volta de `v`, do lado de `tamanho`). Os losangos de arlequim cobrem o pano inteiro até a raiz dos dentes: o
    * losango do meio de cada casa (quatro na largura, de `tamanho` de altura) no papel do emblema, com o friso dourado,
-   * e os dos cantos ficam com o pano (`v` não conta). */
-  emblema?: { papel: PapelDaCapa; v: number; tamanho: number; forma?: 'cruz' | 'sol' | 'remendos' | 'losangos' }
+   * e os dos cantos ficam com o pano (`v` não conta). A coroa de louros: os dois ramos no círculo de diâmetro `tamanho`
+   * em volta de `v`, abertos em cima, com o laço embaixo. */
+  emblema?: { papel: PapelDaCapa; v: number; tamanho: number; forma?: 'cruz' | 'sol' | 'remendos' | 'losangos' | 'louros' }
   /** O manto de penas: as fileiras de penas deitadas por fora do pano (no papel `papel`, a haste no `haste`), cada uma
    * por cima da de baixo, e a última passando da barra em franja. */
   penas?: { papel: PapelDaCapa; haste: PapelDaCapa }
@@ -84,6 +85,9 @@ const CAPAS: Record<string, ModeloDaCapa> = {
   valquiria: { largura: [0.1, 0.146], barra: 0.075, abre: 0.026, pregas: 0.0035, broches: 'coroa', cordao: 'coroa', penas: { papel: 'armadura', haste: 'coroa' } },
   // o manto do Jester (26/12): até a canela, coberto de losangos pretos com o friso dourado, o forro preto, a barra em
   // dentes com um guizo em cada ponta, os broches e o cordão dourados
+  // o manto do Centurião (2/1/2027): o manto militar de lã, até a canela, com as pregas, as fíbulas douradas nos ombros
+  // e a coroa de louros bordada nas costas
+  centuriao: { largura: [0.1, 0.142], barra: 0.13, abre: 0.024, pregas: 0.005, broches: 'coroa', emblema: { papel: 'coroa', v: 0.3, tamanho: 0.072, forma: 'louros' } },
   coringa: { largura: [0.094, 0.13], barra: 0.11, abre: 0.022, forro: 'vidro', dentes: 0.075, guizos: 'coroa', pregas: 0.003, broches: 'coroa', cordao: 'coroa', emblema: { papel: 'vidro', v: 0.5, tamanho: 0.07, forma: 'losangos' } },
 }
 /** A capa que vem no modelo (o padrão), do tamanho da placa de antes: a da rainha, a do rei e a do cavaleiro. */
@@ -449,6 +453,63 @@ function bordarOEmblema(m: ModeloDaCapa, fundo: number, montada: Montagem, acesa
         }
       }
     }
+    return
+  }
+  if (forma === 'louros') {
+    // dois ramos subindo pelos lados de um círculo, de baixo até perto do alto (que fica aberto), cada um com o talo e as
+    // folhas em pares (uma pra fora e uma pra dentro), as de cima menores, e a folha da ponta; embaixo, o laço com as duas
+    // pontas caídas. Em (x, s), s desce pelo pano: o alto é s menor. `angulo` é o do ramo da direita (x > 0), de -π/2
+    // (embaixo) a π/2 (em cima); o da esquerda é o espelho dele
+    const raio = tamanho * 0.5
+    const DE = -Math.PI / 2 + 0.16
+    const ATE = Math.PI / 2 - 0.42
+    for (const lado of [1, -1]) {
+      const noRamo = (angulo: number, r = raio): [number, number] => [lado * r * Math.cos(angulo), sDoMeio - r * Math.sin(angulo)]
+      // o talo
+      grade((t, w) => noRamo(lerp(DE, ATE + 0.1, t), raio + (2 * w - 1) * 0.0009), 14, 1)
+      const folha = (angulo: number, rumo: THREE.Vector2, comprimento: number) => {
+        const [bx, bs] = noRamo(angulo)
+        const de = v2(-rumo.y, rumo.x)
+        const largura = comprimento * 0.3
+        grade(
+          (a, b) => {
+            const meia = largura * Math.sin(Math.PI * a) ** 0.8 * (2 * b - 1)
+            return [bx + rumo.x * comprimento * a + de.x * meia, bs + rumo.y * comprimento * a + de.y * meia]
+          },
+          4,
+          2,
+        )
+      }
+      const FOLHAS = 8
+      for (let k = 0; k < FOLHAS; k++) {
+        const t = (k + 0.4) / FOLHAS
+        const angulo = lerp(DE + 0.05, ATE, t)
+        // ao longo do ramo, pro alto, e pra fora do círculo
+        const ao = v2(-lado * Math.sin(angulo), -Math.cos(angulo))
+        const fora = v2(lado * Math.cos(angulo), -Math.sin(angulo))
+        const comprimento = tamanho * lerp(0.21, 0.14, t)
+        for (const [f, menor] of [
+          [1, 1],
+          [-1, 0.82],
+        ]) {
+          folha(angulo, ao.clone().multiplyScalar(Math.cos(0.62)).addScaledVector(fora, f * Math.sin(0.62)).normalize(), comprimento * menor)
+        }
+      }
+      folha(ATE + 0.1, v2(-lado * Math.sin(ATE + 0.1), -Math.cos(ATE + 0.1)), tamanho * 0.15)
+      // a alça do laço e a ponta caída
+      grade((a, b) => {
+        const angulo = a * Math.PI * 2
+        const r = lerp(0.45, 1, b)
+        return [lado * (0.0085 + 0.0075 * Math.cos(angulo) * r), sDoMeio + raio - 0.001 + 0.0045 * Math.sin(angulo) * r]
+      }, 12, 1)
+      grade((a, b) => {
+        const largura = lerp(0.0035, 0.0016, a) * (2 * b - 1)
+        // de través da ponta, que desce pro lado
+        return [lado * lerp(0.002, 0.014, a) - largura * 0.92, sDoMeio + raio + lerp(0.002, 0.03, a) + largura * 0.39 * lado]
+      }, 5, 1)
+    }
+    // o nó
+    grade((a, b) => [lerp(-0.0035, 0.0035, a), sDoMeio + raio + lerp(-0.0035, 0.0035, b)], 1, 1)
     return
   }
   if (forma === 'sol') {

@@ -26,7 +26,8 @@
       "paladino",
       "gatuno",
       "valquiria",
-      "coringa"
+      "coringa",
+      "centuriao"
     ],
     "ombros": [
       "padrao",
@@ -44,7 +45,8 @@
       "paladino",
       "gatuno",
       "valquiria",
-      "coringa"
+      "coringa",
+      "centuriao"
     ],
     "maos": [
       "padrao",
@@ -61,7 +63,8 @@
       "paladino",
       "gatuno",
       "valquiria",
-      "coringa"
+      "coringa",
+      "centuriao"
     ],
     "peito": [
       "padrao",
@@ -78,7 +81,8 @@
       "paladino",
       "gatuno",
       "valquiria",
-      "coringa"
+      "coringa",
+      "centuriao"
     ],
     "capa": [
       "padrao",
@@ -90,7 +94,8 @@
       "paladino",
       "gatuno",
       "valquiria",
-      "coringa"
+      "coringa",
+      "centuriao"
     ],
     "calca": [
       "padrao",
@@ -107,7 +112,8 @@
       "paladino",
       "gatuno",
       "valquiria",
-      "coringa"
+      "coringa",
+      "centuriao"
     ],
     "botas": [
       "padrao",
@@ -124,7 +130,8 @@
       "paladino",
       "gatuno",
       "valquiria",
-      "coringa"
+      "coringa",
+      "centuriao"
     ]
   },
   "armas": {
@@ -257,6 +264,7 @@
     "cabeca:gatuno": 40,
     "cabeca:valquiria": 50,
     "cabeca:coringa": 50,
+    "cabeca:centuriao": 50,
     "ombros:placas": 80,
     "ombros:espinhos": 110,
     "ombros:tirano": 20,
@@ -272,6 +280,7 @@
     "ombros:gatuno": 25,
     "ombros:valquiria": 35,
     "ombros:coringa": 35,
+    "ombros:centuriao": 30,
     "maos:manoplas": 50,
     "maos:garras": 100,
     "maos:tirano": 15,
@@ -286,6 +295,7 @@
     "maos:gatuno": 25,
     "maos:valquiria": 25,
     "maos:coringa": 25,
+    "maos:centuriao": 20,
     "peito:brasao": 170,
     "peito:tirano": 40,
     "peito:peste": 60,
@@ -300,6 +310,7 @@
     "peito:gatuno": 60,
     "peito:valquiria": 65,
     "peito:coringa": 65,
+    "peito:centuriao": 65,
     "capa:manto": 70,
     "capa:rasgada": 90,
     "capa:real": 150,
@@ -309,6 +320,7 @@
     "capa:gatuno": 70,
     "capa:valquiria": 90,
     "capa:coringa": 90,
+    "capa:centuriao": 80,
     "calca:grevas": 130,
     "calca:tirano": 30,
     "calca:peste": 30,
@@ -323,6 +335,7 @@
     "calca:gatuno": 25,
     "calca:valquiria": 30,
     "calca:coringa": 30,
+    "calca:centuriao": 25,
     "botas:ferro": 110,
     "botas:tirano": 20,
     "botas:peste": 20,
@@ -336,7 +349,8 @@
     "botas:paladino": 30,
     "botas:gatuno": 20,
     "botas:valquiria": 30,
-    "botas:coringa": 30
+    "botas:coringa": 30,
+    "botas:centuriao": 30
   },
   "colecoes": {
     "tirano": {
@@ -455,6 +469,15 @@
       "capa": "coringa",
       "calca": "coringa",
       "botas": "coringa"
+    },
+    "centuriao": {
+      "cabeca": "centuriao",
+      "ombros": "centuriao",
+      "maos": "centuriao",
+      "peito": "centuriao",
+      "capa": "centuriao",
+      "calca": "centuriao",
+      "botas": "centuriao"
     }
   },
   "habilidadesDeTodas": {

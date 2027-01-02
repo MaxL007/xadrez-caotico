@@ -38,7 +38,7 @@ As pastas de `src` são por função:
     (o que as peças de quem joga vestem), `equipamentos.ts` (armaduras e armas em malha com esqueleto), `armaduraDoTirano.ts` (as partes da armadura do
     Tirano e as formas que as outras armaduras usam), `armaduraDoMedico.ts` (as do Médico da Peste), `formasDeArmadura.ts` (as formas que as armaduras novas dividem: a cúpula que abre na
     boca do chapéu, as cintas, os painéis, os punhos, os canos), `armaduraDoSamurai.ts`, `armaduraViking.ts`,
-    `armaduraDoFarao.ts`, `armaduraSteampunk.ts`, `armaduraDoPirata.ts`, `armaduraTemplaria.ts`, `armaduraDoAssassino.ts`, `armaduraDoPaladino.ts`, `armaduraDoGatuno.ts`, `armaduraDaValquiria.ts` e `armaduraDoJester.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
+    `armaduraDoFarao.ts`, `armaduraSteampunk.ts`, `armaduraDoPirata.ts`, `armaduraTemplaria.ts`, `armaduraDoAssassino.ts`, `armaduraDoPaladino.ts`, `armaduraDoGatuno.ts`, `armaduraDaValquiria.ts`, `armaduraDoJester.ts` e `armaduraDoCenturiao.ts`, `capa.ts` (a capa de pano), `ossos.ts` (o
     IK de dois ossos), `expositor.ts`, `vitrine.ts`, `emblemas.ts` (os símbolos das habilidades) e `medalhao.ts` (o
     disco claro em que eles aparecem nos cartões).
   - `tabuleiro/animacoes/`: `movimento.ts` (andar, correr, virar, o salto do cavalo), `gestos.ts` (gestos, gesto
@@ -557,7 +557,7 @@ momentos com a análise.
   `loja`, com o item `todas:parte:opção` (`itemDaCompra` no aparelho, `precoNaLoja('todas', …)` no servidor). O preço é
   a metade da soma dos seis preços que cada peça tinha, arredondada de 5 em 5, e no empate pra baixo (escolha do usuário): elmo 110, palha 90,
   serpente 90, lunar 150, placas 80, espinhos 110, manoplas 50, garras 100, brasão 170, grevas 130 e botas de ferro 110.
-  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Steampunk 50, 25, 20, 60, 30 e 30 (os do Astronauta, que ela substituiu); Pirata 35, 20, 15, 45, 25 e 25. O Templário e o Assassino (25/12) também, com a capa de cada um, na ordem cabeça, ombros, mãos, peito, capa, calça e botas: Templário 45, 30, 20, 60, 80, 30 e 25; Assassino 45, 25, 25, 55, 90, 25 e 20; o Paladino (25/12), 50, 35, 25, 65, 90, 30 e 30; o Gatuno (25/12), 40, 25, 25, 60, 70, 25 e 20; a Valquíria (25/12), 50, 35, 25, 65, 90, 30 e 30; e o Jester (26/12), os mesmos da Valquíria. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
+  As capas (19/12) já entraram assim: manto 70, capa de guerra 90 e manto real 150. O Tirano (19/12) tem o preço de cada parte dado pelo usuário: cabeça 20, ombros 20, mãos 15, peito 40, calça 30 e botas 20. O Médico da Peste (19/12) também: cabeça 40, ombros 20, peito 60, calça 30 e botas 20 (sem mãos). As cinco de 25/12 têm preços sugeridos por nós (o usuário pode mudar), na ordem cabeça, ombros, mãos, peito, calça e botas: Samurai 35, 25, 15, 50, 30 e 20; Viking 30, 25, 15, 45, 25 e 20; Faraó 45, 30, 20, 55, 30 e 20; Steampunk 50, 25, 20, 60, 30 e 30 (os do Astronauta, que ela substituiu); Pirata 35, 20, 15, 45, 25 e 25. O Templário e o Assassino (25/12) também, com a capa de cada um, na ordem cabeça, ombros, mãos, peito, capa, calça e botas: Templário 45, 30, 20, 60, 80, 30 e 25; Assassino 45, 25, 25, 55, 90, 25 e 20; o Paladino (25/12), 50, 35, 25, 65, 90, 30 e 30; o Gatuno (25/12), 40, 25, 25, 60, 70, 25 e 20; a Valquíria (25/12), 50, 35, 25, 65, 90, 30 e 30; e o Jester (26/12), os mesmos da Valquíria; o Centurião (2/1/2027), 50, 30, 20, 65, 80, 25 e 30. Equipar continua sendo por peça e por cor. Quem já tinha comprado uma armadura pra alguma peça ficou com ela nas seis
   (pedido do usuário): a migração 0025 deu o item `todas:` com o que a pessoa pagou somado, sem devolver óticoins. As
   compras antigas (`p:cabeca:elmo`) ficam no banco e continuam valendo na peça delas (`antes` em `acessoDaOpcao`; o
   servidor aceita as duas em `mudarPersonalizacao`). Na Loja, o cartão continua com o id da peça escolhida
@@ -793,6 +793,30 @@ momentos com a análise.
   - Uns 108 mil triângulos vestido inteiro (a Valquíria, uns 105 mil). Conferido fora do navegador, nas seis peças e nas
     duas cores, de perto, no rosto, sem o manto (a varinha), andando, correndo, no Comemorar, no cavalo e no expositor.
     Na tela, ainda não.
+- O Centurião (`centuriao`, `armaduraDoCenturiao.ts`; pedido do usuário, 2/1/2027: "Faça uma armadura de centurião"; o
+  desenho é nosso, o oficial das legiões antigas), as sete partes com a capa e a coleção dela. Deixa a mão e é couraça,
+  mas não cobre o rosto (o elmo é aberto, fora de `COBREM_O_ROSTO`); os dois lados são iguais. As faleras (`falera`: o
+  disco dourado, o aro e o miolo de prata) se repetem nas bochechas, nos ombros e no peito.
+  - O elmo (a `cupula`, que abre na boca do chapéu) com a testeira dourada, as sobrancelhas em relevo e a aba na frente;
+    a crista atravessada de orelha a orelha (o que diz que é oficial), em três camadas de crina com a beira desfiada, do
+    lado do chapéu até acima da orelha (na torre não cabe: a boca dela é larga e baixa, e a crista sai); as bochechas por
+    dentro da casca, com a dobradiça, as tachas e a falera; a nuca larga com as nervuras (abre menos nas pontas, senão
+    vira uma asa dos lados); e o lenço no pescoço com o nó (no osso do pescoço).
+  - As ombreiras: a calota de três lâminas com a falera e a manga da túnica; no osso do braço, as tiras de couro com a
+    franja em duas camadas, só na frente, em cima e atrás (embaixo, o braço caído encosta no corpo).
+  - As braçadeiras de couro com os anéis dourados, a chapa de bronze em cima e o cordão cruzado embaixo; a tira da mão.
+  - A couraça de músculos (`relevoDaCouraca`: os peitorais, os seis gomos, o umbigo, as omoplatas) em duas metades com a
+    dobradiça e as fivelas dos lados, as alças dos ombros; o arreio de couro com as seis faleras e os dois torques; o
+    cinto de placas; o avental de seis tiras com as tachas e os pingentes; as tiras com franja da cintura em duas camadas
+    (as de trás saem com a capa, `soSemCapa`: o pano passava por elas) e a túnica por baixo; e a vara de videira no cinto,
+    na frente, à direita (no cavalo, sai, e os painéis de trás também).
+  - A calça até o joelho com a barra de couro, a joelheira com a roseta; a greva de bronze nos dois terços da frente da
+    canela, com a aresta, a palmeta e as correias de trás; a sandália de tiras.
+  - O Manto do Centurião (`capa.ts`, `centuriao`): até a canela, com as pregas, os broches dourados e a coroa de louros
+    bordada nas costas (`emblema` com `forma: 'louros'`: os dois ramos com as folhas em pares, o laço e as pontas).
+  - Mais leve que as últimas: uns 90 mil triângulos o peão vestido inteiro (na mesma medida, a Valquíria 120 mil e o
+    Jester 124 mil). Conferido fora do navegador, nas seis peças e nas duas cores, de perto, de lado, de costas com e
+    sem o manto, andando, no Comemorar, no cavalo e no expositor. Na tela, ainda não.
 - O peso das peças vestidas (pedido do usuário, 26/12: "o jogo parece estar bem pesado e lento agora, os movimentos o
   tempo de resposta"; e "priorize sempre a jogabilidade"). Medido fora do navegador:
   - A armadura juntada perdia o índice (`toNonIndexed`): três vértices por triângulo, cada um passando pela pele dos
@@ -824,7 +848,7 @@ momentos com a análise.
 - As coleções de armadura (pedido do usuário, 19/12; `conta/colecoes.ts`): as partes que formam um conjunto, vistas
   juntas. Ficam em `colecoes` no catálogo (o nome e a opção de cada parte do corpo): o Tirano e o Cavaleiro (Elmo,
   Placas, Manoplas, Brasão, Grevas e Botas de ferro; escolha do usuário), o Médico da Peste e as cinco de 25/12 (Samurai,
-  Viking, Faraó, Steampunk e Pirata) o Templário, o Assassino, o Paladino, o Gatuno, a Valquíria e o Jester, que levam a capa junto. Cada parte continua sendo uma armadura comum,
+  Viking, Faraó, Steampunk e Pirata) o Templário, o Assassino, o Paladino, o Gatuno, a Valquíria, o Jester e o Centurião, que levam a capa junto. Cada parte continua sendo uma armadura comum,
   comprada pras seis peças e vestida por peça e por cor; o servidor não lê as coleções.
   - Na Personalização, as coleções ficam na aba Coleções, embaixo da peça (`data-colecao`, com a barra de quantas partes
     a conta já tem e "Vestindo" na que a peça veste inteira). Tocar abre a coleção: a peça mostra o conjunto inteiro por cima do que veste (só a prévia), e embaixo, no
@@ -847,7 +871,7 @@ momentos com a análise.
 - A capa é uma parte equipável e se mexe com a peça (pedido do usuário, 19/12; `pecas/capa.ts`). A parte `capa` do
   `corpo` tem o padrão (a capa do modelo: a rainha, o rei e o cavaleiro; o peão, a torre e o bispo ficam sem), o Manto
   (`manto`, com os broches na coroa), a Capa de guerra (`rasgada`, comprida, de barra rasgada) e o Manto real (`real`,
-  larga, com o debrum na coroa, a gola de pele na palha e a pedra no broche); de 25/12, o Manto do Templário (`templario`), a Capa do Assassino (`assassino`), o Manto do Paladino (`paladino`), a Capa do Gatuno (`gatuno`) o Manto de Penas da Valquíria (`valquiria`) e o Manto do Jester (`coringa`, 26/12), ver acima. Nas cores da peça, pelos papéis.
+  larga, com o debrum na coroa, a gola de pele na palha e a pedra no broche); de 25/12, o Manto do Templário (`templario`), a Capa do Assassino (`assassino`), o Manto do Paladino (`paladino`), a Capa do Gatuno (`gatuno`) o Manto de Penas da Valquíria (`valquiria`) e o Manto do Jester (`coringa`, 26/12) e o Manto do Centurião (`centuriao`, 2/1/2027), ver acima. Nas cores da peça, pelos papéis.
   - É pano de verdade: uma grade de 5 × 5 ossos filhos do `Spine2`, no esqueleto da peça (como os dedos), e a malha
     pesada em quatro deles (`prepararCapa`). A capa de pano tira a do modelo do `Detalhe` (`ehACapaDoModelo`). A
     primeira linha fica presa nas costas, e a dobra de cima passa por cima dos ombros até o pescoço (`DOBRA`).
