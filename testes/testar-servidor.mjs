@@ -125,6 +125,19 @@ try {
   const caio = await novaConta(`Caio ${sufixo}`)
   conferir('conta nova recebe sessão e código de recuperação', !!ana.token && /^[A-Z0-9-]{19}$/.test(ana.codigoRecuperacao), ana.codigoRecuperacao)
 
+  // o aceite dos termos (2/1/2027): a conta criada sem a versão (o site antigo) fica sem aceite e aceita pelo aviso
+  conferir('a conta sem o aceite tem os termos em branco no perfil', (await api('GET', '/perfil', { token: ana.token })).json?.termos === null)
+  const comAceite = await api('POST', '/contas', { corpo: { nome: `Dora ${sufixo}`, chave: derivar(`Dora ${sufixo}`, 'senha-de-teste'), termos: '2027-01-02' }, endereco: novoEndereco() })
+  conferir('a conta criada com a versão aceita a guarda', (await api('GET', '/perfil', { token: comAceite.json?.token })).json?.termos === '2027-01-02')
+  const [guardado] = consultarBanco(`SELECT termos_aceitos_em FROM usuarios WHERE nome = 'Dora ${sufixo}'`)
+  conferir('e a hora do aceite', Math.abs((guardado?.termos_aceitos_em ?? 0) - Date.now()) < 5 * 60 * 1000, String(guardado?.termos_aceitos_em))
+  const futura = await api('POST', '/termos/aceitar', { token: ana.token, corpo: { versao: '2999-01-01' } })
+  const torta = await api('POST', '/termos/aceitar', { token: ana.token, corpo: { versao: 'qualquer' } })
+  conferir('versão inventada ou do futuro é recusada', futura.status === 422 && torta.status === 422, `${futura.status} ${torta.status}`)
+  conferir('sem sessão não aceita', (await api('POST', '/termos/aceitar', { corpo: { versao: '2027-01-02' } })).status === 401)
+  const aceitou = await api('POST', '/termos/aceitar', { token: ana.token, corpo: { versao: '2027-01-02' } })
+  conferir('a conta que já existe aceita pelo aviso', aceitou.status === 200 && (await api('GET', '/perfil', { token: ana.token })).json?.termos === '2027-01-02', String(aceitou.status))
+
   // os nomes valem exatos (1/12): o mesmo nome é recusado; com outra caixa, acento, espaço ou pontuação, é outro nome
   const repetido = await api('POST', '/contas', { corpo: { nome: `Ana ${sufixo}`, chave: derivar('x', 'y') }, endereco: novoEndereco() })
   conferir('o mesmo nome, exatamente igual, é recusado', repetido.status === 409 && repetido.json?.erro === 'nome-em-uso', String(repetido.status))

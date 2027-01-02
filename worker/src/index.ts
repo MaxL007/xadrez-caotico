@@ -144,8 +144,29 @@ const FORMATO_CONVITE = new RegExp(`^[${ALFABETO_CODIGO}]{${TAMANHO_CONVITE}}$`)
 const conviteValido = (codigo: unknown): codigo is string => typeof codigo === 'string' && FORMATO_CONVITE.test(codigo)
 
 // --- contas ------------------------------------------------------------------------------
+/**
+ * A versão dos termos de uso e da privacidade que a conta aceitou: a data dos textos (VERSAO_DOS_TERMOS, em
+ * src/textos/responsavel.ts), que muda quando algo importante muda. Só a forma é conferida (e nada de data que ainda
+ * não chegou): o texto de cada versão mora no histórico do repositório.
+ */
+function versaoDosTermos(versao: unknown): string | null {
+  if (typeof versao !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(versao)) return null
+  const data = Date.parse(`${versao}T00:00:00Z`)
+  return Number.isFinite(data) && data <= Date.now() + 24 * 60 * 60 * 1000 ? versao : null
+}
+
+/** A conta que já existe aceita os termos de novo (o aviso da tela inicial, quando a versão muda). */
+async function aceitarTermos(pedido: Request, env: Ambiente) {
+  const usuario = await exigirUsuario(pedido, env)
+  const { versao } = await lerCorpo<{ versao?: unknown }>(pedido)
+  const valida = versaoDosTermos(versao)
+  if (!valida) throw new Falha(422, 'versao-invalida')
+  await env.DB.prepare('UPDATE usuarios SET termos_versao = ?1, termos_aceitos_em = ?2 WHERE id = ?3').bind(valida, Date.now(), usuario.id).run()
+  return responder({ termos: valida })
+}
+
 async function criarConta(pedido: Request, env: Ambiente) {
-  const { nome, chave } = await lerCorpo<{ nome?: unknown; chave?: unknown }>(pedido)
+  const { nome, chave, termos } = await lerCorpo<{ nome?: unknown; chave?: unknown; termos?: unknown }>(pedido)
   if (!nomeNovoValido(nome)) throw new Falha(422, 'nome-invalido')
   if (!chaveValida(chave)) throw new Falha(422, 'chave-invalida')
   const limiteDeContas = Number(env.LIMITE_CONTAS ?? CONTAS_POR_ENDERECO)
@@ -155,12 +176,15 @@ async function criarConta(pedido: Request, env: Ambiente) {
   const senha = await protegerSegredo(env, chave)
   const codigoRecuperacao = novoCodigoDeRecuperacao()
   const recuperacao = await protegerSegredo(env, codigoNormalizado(codigoRecuperacao))
+  const versaoAceita = versaoDosTermos(termos)
+  const agora = Date.now()
   try {
     // o nome exato é que é único (nome_busca); o parecido fica ao lado, pra achar a conta
     await env.DB.prepare(
-      'INSERT INTO usuarios (id, id_jogador, nome, nome_busca, nome_parecido, sal, hash, sal_recuperacao, hash_recuperacao, criado_em) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)',
+      'INSERT INTO usuarios (id, id_jogador, nome, nome_busca, nome_parecido, sal, hash, sal_recuperacao, hash_recuperacao, criado_em, termos_versao, termos_aceitos_em) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)',
     )
-      .bind(id, novoCodigo(), nomeExato(nome), nomeExato(nome), nomeParecido(nome), senha.sal, senha.hash, recuperacao.sal, recuperacao.hash, Date.now())
+      // o aceite vai junto (a tela de criar a conta mostra os termos e a privacidade); o site antigo não manda a versão
+      .bind(id, novoCodigo(), nomeExato(nome), nomeExato(nome), nomeParecido(nome), senha.sal, senha.hash, recuperacao.sal, recuperacao.hash, agora, versaoAceita, versaoAceita ? agora : null)
       .run()
   } catch (erro) {
     if (String(erro).includes('UNIQUE')) throw new Falha(409, 'nome-em-uso')
@@ -558,9 +582,9 @@ async function sairDaPresenca(pedido: Request, env: Ambiente) {
 async function lerMeuPerfil(pedido: Request, env: Ambiente) {
   const usuario = await exigirUsuario(pedido, env)
   const [eu, geral, itens, recebidas] = await Promise.all([
-    env.DB.prepare('SELECT id_jogador, nome, avatar, moldura, criado_em, tudo_liberado, personalizacao, titulo, rating, partidas_ranqueadas FROM usuarios WHERE id = ?1')
+    env.DB.prepare('SELECT id_jogador, nome, avatar, moldura, criado_em, tudo_liberado, personalizacao, titulo, rating, partidas_ranqueadas, termos_versao FROM usuarios WHERE id = ?1')
       .bind(usuario.id)
-      .first<LinhaDeJogador & { criado_em: number; tudo_liberado: number; personalizacao: string | null; titulo: string | null } & ComRating>(),
+      .first<LinhaDeJogador & { criado_em: number; tudo_liberado: number; personalizacao: string | null; titulo: string | null; termos_versao: string | null } & ComRating>(),
     env.DB.prepare(RETROSPECTO).bind(usuario.id).first<Retrospecto>(),
     env.DB.prepare('SELECT item, preco FROM itens WHERE usuario_id = ?1').bind(usuario.id).all<ItemComprado>(),
     env.DB.prepare('SELECT conquista FROM conquistas WHERE usuario_id = ?1').bind(usuario.id).all<{ conquista: string }>(),
@@ -577,6 +601,8 @@ async function lerMeuPerfil(pedido: Request, env: Ambiente) {
     conquistas: recebidas.results.map((c) => c.conquista),
     titulo: tituloValido(eu.titulo),
     rating: ratingPublico(eu),
+    // a versão dos termos que a conta aceitou (null: nunca, a conta é de antes): a tela inicial avisa quando é outra
+    termos: eu.termos_versao,
   })
 }
 
@@ -1726,6 +1752,7 @@ async function rotear(pedido: Request, env: Ambiente, url: URL): Promise<Respons
   if (metodo === 'GET' && caminho === '/registros') return listarRegistros(pedido, env, url)
   if (metodo === 'POST' && caminho === '/registros') return gravarRegistros(pedido, env)
   if (metodo === 'GET' && caminho === '/perfil') return lerMeuPerfil(pedido, env)
+  if (metodo === 'POST' && caminho === '/termos/aceitar') return aceitarTermos(pedido, env)
   if (metodo === 'POST' && caminho === '/perfil/aparencia') return mudarAparencia(pedido, env)
   if (metodo === 'POST' && caminho === '/perfil/foto') return enviarFoto(pedido, env)
   if (metodo === 'POST' && caminho === '/perfil/titulo') return mudarTitulo(pedido, env)

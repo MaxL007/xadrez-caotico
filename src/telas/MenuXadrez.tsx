@@ -13,6 +13,7 @@ import { PainelPersonalizacao } from './PainelPersonalizacao'
 import { nomeDaConquista, PainelConquistas } from './PainelConquistas'
 import { Avatar, Oticoin } from './ElementosDoJogador'
 import { useMeuTitulo } from '../conta/titulos'
+import { aceitarOsTermosNovos, useTermosPendentes } from '../conta/termos'
 import { useMinhaAparencia } from '../conta/minhaAparencia'
 import { RECOMPENSAS_POR_HORA, verificarConquistas, type Conquista, type SituacaoDasConquistas } from '../conta/conquistas'
 import { carregarPersonalizacao, type Peca } from '../conta/personalizacao'
@@ -931,6 +932,9 @@ export function MenuXadrez({
   const [voltarPara, setVoltarPara] = useState<Painel>('inicio')
   // a aba em que os documentos abrem (os termos, a privacidade ou os créditos)
   const [abaDosDocumentos, setAbaDosDocumentos] = useState<AbaDosDocumentos>('termos')
+  // os termos que mudaram depois que a conta os aceitou: o aviso na tela inicial, com Ler e Aceito
+  const termosPendentes = useTermosPendentes()
+  const [aceitandoTermos, setAceitandoTermos] = useState(false)
   // a Loja aberta por uma coleção da Personalização ("Comprar na Loja"): começa nela, e o Voltar volta pra
   // Personalização, na mesma peça e com a coleção aberta
   const [lojaDaColecao, setLojaDaColecao] = useState<{ peca: Peca; colecao: string } | null>(null)
@@ -1106,8 +1110,45 @@ export function MenuXadrez({
       )}
 
 
-      {painel === 'inicio' && (conquistasNovas.length > 0 || bonusDasAulas > 0 || premioDasVitorias > 0 || vitoriasSemPremio > 0 || pedidoNovo || aceiteNovo || textoDoLink) && (
+      {painel === 'inicio' && (termosPendentes || conquistasNovas.length > 0 || bonusDasAulas > 0 || premioDasVitorias > 0 || vitoriasSemPremio > 0 || pedidoNovo || aceiteNovo || textoDoLink) && (
         <div className="absolute left-1/2 top-[5.5rem] z-20 flex w-max max-w-[90%] -translate-x-1/2 flex-col items-center gap-2">
+          {termosPendentes && (
+            <div role="status" className={avisoFlutuante} data-aviso-termos>
+              <div className="flex max-w-xs flex-col gap-1 px-4 py-3 text-left">
+                <span>{t('privacidade.mudaram')}</span>
+                <span className="text-xs font-normal text-[#c9b48a]">{t('privacidade.mudaramTexto')}</span>
+                <span className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAbaDosDocumentos('termos')
+                      abrirPorCima('privacidade')
+                    }}
+                    className="rounded-lg border border-[#c9a24a]/60 px-3 py-1 text-[#e6c675]"
+                    data-ler-termos
+                  >
+                    {t('privacidade.ler')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={aceitandoTermos}
+                    onClick={() => {
+                      setAceitandoTermos(true)
+                      aceitarOsTermosNovos()
+                        .catch(() => {
+                          // sem internet: o aviso fica e volta na próxima visita
+                        })
+                        .finally(() => setAceitandoTermos(false))
+                    }}
+                    className="rounded-lg bg-[#e6c675] px-3 py-1 text-[#1c120a] disabled:opacity-60"
+                    data-aceitar-termos
+                  >
+                    {t('privacidade.aceitar')}
+                  </button>
+                </span>
+              </div>
+            </div>
+          )}
           {bonusDasAulas > 0 && (
             <div role="status" className={`${avisoFlutuante} px-4 py-2`} data-aviso-bonus-das-aulas>
               <Oticoin tamanho={34} girando />

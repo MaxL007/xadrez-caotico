@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { derivarChave } from '../conta/senha'
 import type { RatingNaConta } from '../jogo/rating'
 import type { Ritmo } from '../jogo/relogio'
+import { VERSAO_DOS_TERMOS } from '../textos/responsavel'
 
 // Conversa com o servidor público do jogo, na Cloudflare. Quem não entrou numa conta joga contra a
 // máquina do mesmo jeito, salvando só neste aparelho.
@@ -102,7 +103,8 @@ async function pedir<T>(metodo: string, caminho: string, corpo?: unknown): Promi
 
 // --- conta -------------------------------------------------------------------------------
 export async function criarConta(nome: string, senha: string): Promise<string> {
-  const r = await pedir<Sessao & { codigoRecuperacao: string }>('POST', '/contas', { nome, chave: await derivarChave(nome, senha) })
+  // o aceite dos termos e da privacidade vai junto: a tela de criar a conta mostra os dois antes do botão
+  const r = await pedir<Sessao & { codigoRecuperacao: string }>('POST', '/contas', { nome, chave: await derivarChave(nome, senha), termos: VERSAO_DOS_TERMOS })
   mudarSessao({ token: r.token, usuario: r.usuario })
   return r.codigoRecuperacao
 }
@@ -228,7 +230,9 @@ export type EscolhasDasPecas = Record<string, Record<string, string>>
 /** Brancas e pretas se vestem separadas (pedido do usuário, 13/12). */
 export type EscolhasPorCor = Record<'w' | 'b', EscolhasDasPecas>
 
-type MeuPerfil = Omit<Perfil, 'entreVoces'> & { tudoLiberado: boolean; personalizacao: EscolhasDasPecas; personalizacaoPorCor?: EscolhasPorCor; itens: string[]; pagos?: Record<string, number>; conquistas: string[]; titulo: string | null }
+/** `termos`: a versão dos termos de uso e da privacidade que a conta aceitou (null: a conta é de antes do aceite; o
+ * servidor antigo nem manda). */
+type MeuPerfil = Omit<Perfil, 'entreVoces'> & { tudoLiberado: boolean; personalizacao: EscolhasDasPecas; personalizacaoPorCor?: EscolhasPorCor; itens: string[]; pagos?: Record<string, number>; conquistas: string[]; titulo: string | null; termos?: string | null }
 let perfilEmCurso: Promise<MeuPerfil> | null = null
 /** `tudoLiberado`: a conta pode usar o que ainda não está aberto pra todos, como as molduras e a personalização. Quem
  * pede enquanto um pedido está a caminho recebe a mesma resposta: ao abrir o jogo, o que as peças vestem e o título
@@ -239,6 +243,8 @@ export function lerMeuPerfil(): Promise<MeuPerfil> {
   })
   return perfilEmCurso
 }
+/** A conta aceita a versão de agora dos termos (o aviso da tela inicial, quando eles mudam). */
+export const aceitarTermos = () => pedir<{ termos: string }>('POST', '/termos/aceitar', { versao: VERSAO_DOS_TERMOS })
 /** Compra um equipamento com óticoins; devolve o saldo e os itens comprados. */
 export const comprarNaLoja = (item: string) => pedir<{ oticoins: number; itens: string[]; pagos?: Record<string, number> }>('POST', '/loja/comprar', { item })
 /** A escolha vale só pra cor pedida: brancas e pretas se vestem separadas. */
