@@ -222,6 +222,10 @@ function pescocoDoRei(rei: THREE.Group, de: THREE.Vector3): THREE.Vector3 {
 export interface Rendicao {
   /** As duas peças e a arma, no mundo. */
   grupo: THREE.Group
+  rei: THREE.Group
+  atacante: THREE.Group
+  /** A arma na mão de quem ameaça (null no punho). */
+  arma: THREE.Object3D | null
   /** Os pontos que a foto tem de mostrar (as cabeças, os pés, a arma). */
   pontos: THREE.Vector3[]
   /** A ponta da arma (ou o punho) junto do pescoço. */
@@ -302,6 +306,7 @@ export function posarRendicao(atacante: THREE.Group, rei: THREE.Group, arma: Arm
   pontos.push(...[rei, atacante].map((p) => (noMundo(p, 'Head') ?? p.position.clone()).addScaledVector(CIMA, 0.16 * p.scale.y)))
 
   let ameaca = ponta
+  let armaNaMao: THREE.Object3D | null = null
   if (arma) {
     const pulsoDeVerdade = mao?.getWorldPosition(new THREE.Vector3()) ?? pulso
     const pegada = pulsoDeVerdade.addScaledVector(rumoDaArma, ATE_A_PEGADA * escala)
@@ -312,6 +317,7 @@ export function posarRendicao(atacante: THREE.Group, rei: THREE.Group, arma: Arm
     arma.objeto.position.copy(arma.pegada).negate()
     suporte.add(arma.objeto)
     grupo.add(suporte)
+    armaNaMao = suporte
     suporte.updateMatrixWorld(true)
     ameaca = pegada.clone().addScaledVector(rumoDaArma, comprimento)
     pontos.push(ameaca.clone(), pegada.clone())
@@ -322,6 +328,9 @@ export function posarRendicao(atacante: THREE.Group, rei: THREE.Group, arma: Arm
 
   return {
     grupo,
+    rei,
+    atacante,
+    arma: armaNaMao,
     pontos,
     ameaca,
     rumo,

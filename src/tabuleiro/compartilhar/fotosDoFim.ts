@@ -2,9 +2,10 @@ import * as THREE from 'three'
 import type { Chess, Move, Square } from 'chess.js'
 import { squareToPos } from '../casas'
 import { CORES_DA_PECA, FORMAS, type TipoDePeca } from '../IconeDaPeca'
-import { armaDaFoto, naPose, pecaDaFoto, posarRendicao } from './poseDaRendicao'
+import { armaDaFoto, naPose, pecaDaFoto, posarRendicao, type Rendicao } from './poseDaRendicao'
 import { atualizarCapas } from '../pecas/capa'
 import { soltarPeca } from '../pecas/juntarMalhas'
+import { ossoRPG } from '../pecas/ossos'
 
 // As imagens pra compartilhar no fim da partida (pedido do usuário, 2/1/2027): o tabuleiro com o lance que decidiu, a
 // rendição (a peça que venceu com a arma no pescoço do rei, ele de mãos pra cima) e o cartão da partida. Começaram
@@ -421,14 +422,7 @@ function fotoDaRendicao(cena: CenaDaFoto, fim: FimParaFoto): HTMLCanvasElement |
   if (rumo.lengthSq() < 0.01) rumo.copy(ondeORei).negate()
   const rendicao = posarRendicao(copiaDoAtacante, copiaDoRei, armaDaFoto(atacante.tipo, escolhasDoAtacante.arma, vencedor), ondeORei, rumo)
   try {
-    // de lado, um pouco pra frente do rei (o rosto e as mãos dele), do lado da câmera da partida
-    const deLado = new THREE.Vector3().crossVectors(CIMA, rendicao.rumo)
-    const daCamera = cena.camera.getWorldPosition(new THREE.Vector3()).sub(ondeORei)
-    if (deLado.dot(daCamera) < 0) deLado.negate()
-    const de = deLado.multiplyScalar(0.9).addScaledVector(rendicao.rumo, -0.42).addScaledVector(CIMA, 0.32)
-    const camera = new THREE.PerspectiveCamera(32, LARGURA_DA_FOTO / ALTURA_DA_FOTO, 0.05, 60)
-    const pontos = [...rendicao.pontos, ...rendicao.pontos.map((p) => p.clone().setY(0))]
-    enquadrar(camera, de, pontos, { x0: -0.86, x1: 0.86, y0: -0.46, y1: 0.86 }, LARGURA_DA_FOTO / ALTURA_DA_FOTO)
+    const camera = cameraDaRendicao(rendicao, cena.camera.getWorldPosition(new THREE.Vector3()).sub(ondeORei))
     const canvas = desenhar3D(cena, camera, LARGURA_DA_FOTO, ALTURA_DA_FOTO, {
       preparar: () => {
         const pecasVisiveis = cena.pecas.visible
@@ -449,6 +443,90 @@ function fotoDaRendicao(cena: CenaDaFoto, fim: FimParaFoto): HTMLCanvasElement |
   } finally {
     rendicao.descartar()
   }
+}
+
+/** A caixa da tela em que as peças da rendição cabem: embaixo fica a legenda. */
+const CAIXA_DA_RENDICAO = { x0: -0.88, x1: 0.88, y0: -0.46, y1: 0.88 }
+/** Os rumos da câmera da rendição, na ordem em que se tenta: quanto ela vai pra frente do rei (pro lado de quem ameaça,
+ * de onde se vê o rosto dele), de lado a lado; e de que lado (o da câmera da partida primeiro). */
+const A_FRENTE_DO_REI = [0.42, 0.2, 0, -0.2]
+
+/**
+ * A câmera da rendição: de lado, com a lente fechada e de longe (24°; com 32°, de perto, a arma perto da câmera ficava
+ * enorme), as duas peças e a arma inteiras na caixa, pelos vértices de verdade (antes, pelos pés, as cabeças e a ponta
+ * da arma: a capa, o cavalo e a cabeça da marreta saíam cortados). Entre os rumos de `A_FRENTE_DO_REI`, nos dois lados,
+ * fica o primeiro em que nada de quem ameaça passa na frente da cabeça do rei (visto pelo usuário, 2/1/2027: a cabeça
+ * da marreta, em pé na frente do pescoço, tampava o rosto dele); se nenhum, o que tampa menos. `daCamera`: do rei pra
+ * câmera da partida.
+ */
+export function cameraDaRendicao(rendicao: Rendicao, daCamera: THREE.Vector3): THREE.PerspectiveCamera {
+  const aspecto = LARGURA_DA_FOTO / ALTURA_DA_FOTO
+  const camera = new THREE.PerspectiveCamera(24, aspecto, 0.05, 80)
+  rendicao.grupo.updateMatrixWorld(true)
+  const daAmeaca = amostrasDe([rendicao.atacante, ...(rendicao.arma ? [rendicao.arma] : [])], 2500)
+  const pontos = [...amostrasDe([rendicao.rei], 1500), ...daAmeaca]
+  if (pontos.length < 3) pontos.push(...rendicao.pontos)
+  // a cabeça do rei (a esfera, 0,039 acima do osso, de raio 0,07 no tamanho do modelo); a ponta da arma encosta no
+  // pescoço de propósito e não conta como tampar
+  const escala = rendicao.rei.scale.y
+  const osso = ossoRPG(rendicao.rei, 'Head')
+  const cabeca = osso ? osso.getWorldPosition(new THREE.Vector3()).addScaledVector(CIMA, 0.039 * escala) : null
+  const tampam = daAmeaca.filter((p) => p.distanceTo(rendicao.ameaca) > 0.05 * escala)
+  const deLado = new THREE.Vector3().crossVectors(CIMA, rendicao.rumo).normalize()
+  if (deLado.dot(daCamera) < 0) deLado.negate()
+  let melhor: { folga: number; de: THREE.Vector3 } | null = null
+  for (const lado of [1, -1]) {
+    for (const aFrente of A_FRENTE_DO_REI) {
+      const de = deLado.clone().multiplyScalar(0.9 * lado).addScaledVector(rendicao.rumo, -aFrente).addScaledVector(CIMA, 0.32)
+      enquadrar(camera, de, pontos, CAIXA_DA_RENDICAO, aspecto)
+      if (!cabeca) return camera
+      const folga = folgaDaCabeca(camera, cabeca, 0.07 * escala, tampam)
+      if (folga >= 1) return camera
+      if (!melhor || folga > melhor.folga) melhor = { folga, de }
+    }
+  }
+  if (melhor) enquadrar(camera, melhor.de, pontos, CAIXA_DA_RENDICAO, aspecto)
+  return camera
+}
+
+/** Quanto o que está na frente da cabeça (mais perto da câmera) fica longe do meio dela na tela, em raios da cabeça:
+ * 1 ou mais, nada a tampa. */
+function folgaDaCabeca(camera: THREE.PerspectiveCamera, cabeca: THREE.Vector3, raio: number, pontos: THREE.Vector3[]): number {
+  const olho = camera.position
+  const ateACabeca = cabeca.distanceTo(olho)
+  const meio = cabeca.clone().project(camera)
+  // o raio na tela, em metades da altura (a unidade do y da projeção)
+  const naTela = raio / ateACabeca / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+  const p = new THREE.Vector3()
+  let menor = Infinity
+  for (const ponto of pontos) {
+    if (ponto.distanceTo(olho) >= ateACabeca) continue
+    p.copy(ponto).project(camera)
+    menor = Math.min(menor, Math.hypot((p.x - meio.x) * camera.aspect, p.y - meio.y) / naTela)
+  }
+  return menor
+}
+
+/** Uns milhares de vértices de verdade (na pose, com a pele) do que está à vista nos objetos, no mundo. */
+function amostrasDe(objetos: THREE.Object3D[], maximo: number): THREE.Vector3[] {
+  const malhas: THREE.Mesh[] = []
+  let total = 0
+  for (const objeto of objetos) {
+    objeto.traverseVisible((filho) => {
+      const malha = filho as THREE.Mesh
+      const posicoes = malha.isMesh && !(malha as THREE.InstancedMesh).isInstancedMesh ? malha.geometry?.attributes.position : undefined
+      if (!posicoes) return
+      malhas.push(malha)
+      total += posicoes.count
+    })
+  }
+  const passo = Math.max(1, Math.ceil(total / maximo))
+  const pontos: THREE.Vector3[] = []
+  for (const malha of malhas) {
+    const quantos = malha.geometry.attributes.position.count
+    for (let i = 0; i < quantos; i += passo) pontos.push(malha.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(malha.matrixWorld))
+  }
+  return pontos
 }
 
 // --- 3. o cartão ----------------------------------------------------------------------------------------------------
