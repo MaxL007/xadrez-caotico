@@ -195,7 +195,7 @@ const POSES = {
   empurra: simetrica([0.05, -0.17, 0.06], 'espalmada'),
 }
 
-const OSSOS = ['Spine', 'Spine1', 'Spine2', 'Neck', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg']
+const OSSOS = ['Spine', 'Spine1', 'Spine2', 'Neck', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']
 const CIMA = new THREE.Vector3(0, 1, 0)
 
 // --- contas -----------------------------------------------------------------------------------------------------------

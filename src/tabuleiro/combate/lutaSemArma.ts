@@ -97,7 +97,7 @@ function temposDoGolpe(golpe: GolpeSemArma, corrida: number): Tempos {
   return { pulo, acerto: pulo + 300, pouso: pulo + 680, fim: pulo + 1130 }
 }
 
-const OSSOS = ['Spine', 'Spine1', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg']
+const OSSOS = ['Spine', 'Spine1', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']
 
 // as poses, no espaço da peça (ela olha pra +z, o lado esquerdo fica em +x, e o modelo tem uns 0,75 de altura)
 const CIMA = new THREE.Vector3(0, 1, 0)

@@ -149,7 +149,7 @@ const INCLINACAO_MAXIMA = 0.24
 
 const CIMA = new THREE.Vector3(0, 1, 0)
 const LADO = new THREE.Vector3(1, 0, 0)
-const OSSOS_DA_TORRE = ['Spine', 'Spine1', 'Spine2', 'Neck', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg']
+const OSSOS_DA_TORRE = ['Spine', 'Spine1', 'Spine2', 'Neck', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']
 const OSSOS_DA_VITIMA = [...OSSOS_DO_CORPO_LARGADO, 'Head']
 
 const suave = (t: number) => t * t * (3 - 2 * t)

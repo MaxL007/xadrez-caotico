@@ -437,7 +437,7 @@ export function cavaloChegaEMontam(m: Montaria) {
   }
 }
 
-const OSSOS_DE_MONTAR = ['Spine', 'Spine1', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg']
+const OSSOS_DE_MONTAR = ['Spine', 'Spine1', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']
 /** Pé esquerdo no estribo e mãos na sela; o impulso com a perna direita passando por cima; sentar. */
 const PE_NO_ESTRIBO_MS = 450
 const POR_CIMA_MS = 1200

@@ -74,7 +74,7 @@ const MEIA_GROSSURA = 0.08
 /** Onde o peão pousa, da casa da vítima pro lado de onde ele veio (no tamanho dele). */
 const POUSO_ANTES_DA_CASA = 0.6
 
-const OSSOS = ['Spine', 'Spine1', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg']
+const OSSOS = ['Spine', 'Spine1', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']
 
 const CIMA = new THREE.Vector3(0, 1, 0)
 const LADO = new THREE.Vector3(1, 0, 0)

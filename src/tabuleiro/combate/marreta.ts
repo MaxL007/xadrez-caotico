@@ -388,7 +388,7 @@ function fundoDoPeito(vitima: THREE.Object3D, peito: THREE.Vector3, rumo: THREE.
 }
 
 /** Os ossos que a peça presa deixa cair com o peso: braços, pernas e a cabeça. */
-const OSSOS_PENDURADOS = ['Neck', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg']
+const OSSOS_PENDURADOS = ['Neck', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']
 interface PecaPresa {
   peca: THREE.Object3D
   /** A pose em que ela foi espetada: a cada quadro, o peso é posto por cima dela. */
