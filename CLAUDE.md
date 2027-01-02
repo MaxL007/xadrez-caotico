@@ -1862,8 +1862,8 @@ momentos com a análise.
   três na torre e na rainha (o peão ficou com uma: o Mangual Estrela saiu em 2/1/2027, o usuário não gostou dele), cada
   uma com o preço sugerido por nós (o usuário pode mudar), o nome e o `loja.acao`:
   - peão: Arco (`arco`, 60, de longe; era o Arco da Aurora, refeito em 2/1/2027, abaixo);
-  - torre: Montante do Bastião (`montante`, 80, guardado nas costas: a guarda alta e o corte que racha a peça e crava no
-    chão), Escudo Muralha (`escudo`, 60: a face no peito, a beira no rosto e a carga) e Âncora Abissal (`ancora`, 100,
+  - torre: Espada Antiga (`montante`, 80, guardada nas costas: a guarda alta e o corte que racha a peça e crava no
+    chão; era o Montante do Bastião, refeita em 2/1/2027, abaixo), Escudo Muralha (`escudo`, 60: a face no peito, a beira no rosto e a carga) e Âncora Abissal (`ancora`, 100,
     nas costas: o giro, o arremesso que crava, a peça girada por cima da cabeça e afundada no chão);
   - cavalo: Sabre do Galope (`sabre`, 45), Boleadeiras do Vento (`boleadeira`, 60, de longe: as bolas enrolam nas
     pernas) e Bico de Corvo (`bicoDeCorvo`, 55: o martelo no elmo, o bico no ombro e a peça puxada pro lado do cavalo);
@@ -1890,7 +1890,7 @@ momentos com a análise.
   laço do chicote), o projétil (crava na vítima ou volta pra mão) e o `final`, um só por arma (nocaute, corte no plano
   dado, tomba ou arremesso). A arma vestida fica na mão (ou guardada num osso) e some no golpe, quando a solta toma o
   lugar. Nas habilidades de longe e no Retalhamento (que corta com a lâmina de energia) a arma do arsenal some da mão e
-  volta no fim. Os sons são os `arsenal:*` (e os `montante:*`), em sons.ts.
+  volta no fim. Os sons são os `arsenal:*` (e os `montante:*`, os da Espada Antiga), em sons.ts.
 
   O Arco (pedido do usuário, 2/1/2027: o nome só "Arco", maior, com um pouco de steampunk, a aljava nas costas, a flecha
   tirada dela sem distorcer, uma flecha só e maior, o encaixe e a puxada como um momento de concentração e precisão, o
@@ -1915,6 +1915,28 @@ momentos com a análise.
   - no cavalo (`miraNoCavaleiro`: os lugares saem dos ossos do cavaleiro), a mira e a flecha vão no peito do cavaleiro, e
     o `final` com `cavaloFoge` faz o lance soltar o cavalo (`soltarOCavalo`, como na maça) antes do nocaute: o cavaleiro
     voa sozinho e o cavalo foge a galope.
+
+  A Espada Antiga (pedido do usuário, 2/1/2027: o nome no lugar de Montante do Bastião, o desenho a partir de uma imagem
+  de uma espada grande nas costas, que deu só a forma, e um roteiro de saque: soltar as tiras, a espada subir pelo
+  suporte, a mão ir ao cabo, a troca pra mão sem salto e o arco por cima do ombro). O id continua `montante` (o catálogo
+  publicado e quem comprou):
+  - a espada: a lâmina larga e reta como uma laje (0,072 de largura), com os dentes no fio, os riscos nas duas faces, o
+    sulco fino e a ponta cortada em cinzel; a placa rebitada na base, a guarda grossa de cantos quebrados com as tachas e
+    as duas argolas, o cabo comprido trançado de couro (duas hélices) e o pomo facetado de oito faces. Uns 2,4 mil
+    triângulos; a torre vestida com ela, uns 15 mil (com a marreta, 17,8 mil; sem nada, 10,4 mil);
+  - nas costas, na diagonal (o cabo acima do ombro direito, a ponta descendo pro quadril esquerdo e chegando nas costas),
+    presa por duas tiras de couro com fivela (`guardada.saque.tiras`: o que fica, na camada fixa, e a aba da frente de
+    cada uma, com a fivela, na camada da arma) no talabarte, que passa por cima da capa e a segura
+    (`talabarteDaAljava` serve às duas);
+  - o saque (`guardada.saque`, no motor): as abas abrem girando em volta da dobradiça (as do golpe são soltas, presas ao
+    osso, `colocarAbas`), a espada sobe 0,09 ao longo dela (`desliza`: a ponta sai da tira de baixo) enquanto a mão chega
+    ao cabo, passa das costas pra mão em 35 ms (`troca`, a mistura de uma matriz pra outra, também na volta) e sai num
+    arco por trás e por fora do ombro direito. A `folga` da coreografia gira a arma em volta da pegada, se preciso, pra a
+    lâmina ficar longe da cabeça, do pescoço e do ombro esquerdo, no saque, na subida do chão e na volta (`afastarALamina`).
+    No fim a espada desce pelo suporte e as abas fecham (`montante:solta`, `montante:desliza`, `montante:prende`);
+  - medido fora do navegador: a lâmina a 0,19 da cabeça no arco do saque e a 0,124 na subida do chão (a folga pede
+    0,13: a mão não alcança o giro inteiro no quadro mais rápido); a ponta anda 1, 9 e 21 mm nos três quadros de 10 ms
+    da troca, sem salto. Fotos: o expositor, a torre vestida (com e sem capa, com o peito do Centurião) e o saque.
 
   O cotovelo e o pulso (pedido do usuário, 2/1/2027, "como quando a torre saca alguma arma das costas, quero que corrija
   isso também"). O braço das peças é de pedaços rígidos (o braço, o antebraço e a mão), e o que se via era a mão virada

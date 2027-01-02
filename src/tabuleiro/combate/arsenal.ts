@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { armaNova } from '../pecas/arsenal'
-import type { ArmaNova, ArmaNovaVestida, ArmaSolta, Curva, EstadoDoDesenho, Evento, Lado, NoAlvo, OndeNaVitima, Orbita, Papel, Pose, V3 } from '../pecas/arsenal/tipos'
+import type { ArmaNova, ArmaNovaVestida, ArmaSolta, Curva, EstadoDoDesenho, Evento, FolgaDaLamina, Lado, NoAlvo, OndeNaVitima, Orbita, Papel, Pose, V3 } from '../pecas/arsenal/tipos'
 import { matrizNaMao } from '../pecas/arsenal/tipos'
 import { pedirMao } from '../pecas/dedos'
 import { materiaisDaPeca } from '../pecas/materiais'
@@ -143,6 +143,10 @@ interface Golpe {
   guardada: { osso: THREE.Object3D; matriz: THREE.Matrix4 } | null
   /** A aljava nas costas (o arco), do mesmo jeito. */
   aljava: { osso: THREE.Object3D; matriz: THREE.Matrix4 } | null
+  /** As abas das tiras que prendem a arma guardada (soltas, fora do esqueleto), com a dobradiça de cada uma. */
+  abas: { grupo: THREE.Group; ponto: THREE.Vector3; eixo: THREE.Vector3; angulo: number }[]
+  /** A arma na mão no último quadro em que a mão a segurava, pra a volta às costas sair dali sem salto. */
+  naMaoAntes: THREE.Matrix4 | null
   /** Pra onde cada cotovelo dobrou no quadro anterior (no espaço da peça), pra ele não saltar de um lado pro outro. */
   dobras: Partial<Record<Lado, THREE.Vector3>>
   miras: Mira[]
@@ -259,6 +263,18 @@ export function golpearComArmaNova(peca: THREE.Object3D, vitima: THREE.Object3D,
   const aljava = arma.aljava ? nasCostas(arma.aljava) : null
   const materiais = materiaisDaPeca(peca.userData.cor === 'b' ? 'b' : 'w') as unknown as Record<Papel, THREE.Material>
   const solta = arma.solta ? arma.solta(materiais) : soltaDeSempre(arma, materiais)
+  // as abas das tiras das costas: a malha vestida some com a arma, e estas abrem e fecham no lugar dela
+  const abas = (guardada ? (arma.guardada?.saque?.tiras?.abas ?? []) : []).map((aba) => {
+    const grupo = new THREE.Group()
+    for (const { geo, papel } of aba.pecas()) {
+      const malha = new THREE.Mesh(geo, materiais[papel])
+      malha.castShadow = true
+      grupo.add(malha)
+    }
+    grupo.matrixAutoUpdate = false
+    cena.add(grupo)
+    return { grupo, ponto: v3(aba.ponto), eixo: v3(aba.eixo).normalize(), angulo: aba.angulo }
+  })
   const soltaPar = arma.emPar ? (arma.solta ? arma.solta(materiais) : soltaDeSempre(arma, materiais)) : null
   for (const s of [solta, soltaPar]) {
     if (!s) continue
@@ -296,6 +312,8 @@ export function golpearComArmaNova(peca: THREE.Object3D, vitima: THREE.Object3D,
     maos: { Right: direita, Left: esquerda },
     guardada,
     aljava,
+    abas,
+    naMaoAntes: null,
     dobras: {},
     miras: [],
     escondidas,
@@ -337,6 +355,7 @@ function encerrar(g: Golpe) {
     s.grupo.removeFromParent()
     s.liberar?.()
   }
+  for (const a of g.abas) a.grupo.removeFromParent()
   for (const m of g.escondidas) m.visible = true
   for (const p of g.projeteis) if (!p.crava) p.objeto.removeFromParent()
   for (const m of g.miras) tirarMira(m)
@@ -457,10 +476,110 @@ function giroDaArma(peca: THREE.Object3D, rumo: V3, fio: V3 | undefined, giro: n
   return giro ? q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), giro)) : q
 }
 
-/** Onde a arma descansa agora (na mão, no clipe; ou guardada), no mundo. */
-function matrizDeRepouso(g: Golpe, mao: Mao): THREE.Matrix4 {
-  if (g.guardada) return g.guardada.osso.matrixWorld.clone().multiply(g.guardada.matriz)
+/** O fim das poses: a arma guardada volta pro lugar. */
+const fimDasPosesDe = (g: Golpe) => g.poses[g.poses.length - 1].t + (g.poses[g.poses.length - 1].segura ?? 0)
+/** Quanto a arma guardada leva pra descer pelo suporte depois de voltar, e as abas pra abrir e fechar (ms). */
+const DESCE_MS = 160
+const ABAS_MS = 110
+const ABAS_FECHAM_DE = 130
+
+/** O quanto a arma guardada já subiu pelo suporte (0 a 1): sobe antes de a mão a pegar e desce depois de ela a devolver. */
+function quantoDesliza(g: Golpe, t: number): number {
+  const d = g.arma.guardada?.saque?.desliza
+  if (!d) return 0
+  const fim = fimDasPosesDe(g)
+  if (t >= fim) return 1 - suave(Math.min(1, (t - fim) / DESCE_MS))
+  return suave(THREE.MathUtils.clamp((t - d.de) / Math.max(1, d.ate - d.de), 0, 1))
+}
+
+/** O quanto as abas das tiras estão abertas (0 a 1): abrem no começo e fecham com a arma já de volta. */
+function quantoAbrem(g: Golpe, t: number): number {
+  const fim = fimDasPosesDe(g)
+  if (t >= fim + ABAS_FECHAM_DE) return 1 - suave(Math.min(1, (t - fim - ABAS_FECHAM_DE) / ABAS_MS))
+  return suave(THREE.MathUtils.clamp((t - (g.arma.guardada?.saque?.soltaEm ?? 0)) / ABAS_MS, 0, 1))
+}
+
+/** Onde a arma descansa agora (na mão, no clipe; ou guardada, já com o que subiu pelo suporte), no mundo. */
+function matrizDeRepouso(g: Golpe, mao: Mao, t = 0): THREE.Matrix4 {
+  if (g.guardada) {
+    const nasCostas = g.guardada.osso.matrixWorld.clone().multiply(g.guardada.matriz)
+    const desliza = g.arma.guardada?.saque?.desliza
+    return desliza ? nasCostas.multiply(new THREE.Matrix4().makeTranslation(desliza.quanto * quantoDesliza(g, t), 0, 0)) : nasCostas
+  }
   return mao.osso.matrixWorld.clone().multiply(mao.parada)
+}
+
+/** As abas das tiras das costas, presas ao osso da arma guardada, abertas o quanto for. */
+function colocarAbas(g: Golpe, t: number) {
+  if (!g.guardada || g.abas.length === 0) return
+  const nasCostas = g.cena.matrixWorld.clone().invert().multiply(g.guardada.osso.matrixWorld).multiply(g.guardada.matriz)
+  const abre = quantoAbrem(g, t)
+  for (const a of g.abas) {
+    a.grupo.matrix
+      .copy(nasCostas)
+      .multiply(new THREE.Matrix4().makeTranslation(a.ponto.x, a.ponto.y, a.ponto.z))
+      .multiply(new THREE.Matrix4().makeRotationAxis(a.eixo, a.angulo * abre))
+      .multiply(new THREE.Matrix4().makeTranslation(-a.ponto.x, -a.ponto.y, -a.ponto.z))
+    a.grupo.matrixWorldNeedsUpdate = true
+  }
+}
+
+/** Entre duas matrizes da arma: o lugar em linha reta e o giro pelo caminho mais curto. */
+function misturar(a: THREE.Matrix4, b: THREE.Matrix4, k: number): THREE.Matrix4 {
+  const pa = new THREE.Vector3()
+  const qa = new THREE.Quaternion()
+  const ea = new THREE.Vector3()
+  const pb = new THREE.Vector3()
+  const qb = new THREE.Quaternion()
+  const eb = new THREE.Vector3()
+  a.decompose(pa, qa, ea)
+  b.decompose(pb, qb, eb)
+  return new THREE.Matrix4().compose(pa.lerp(pb, k), qa.slerp(qb, k), ea.lerp(eb, k))
+}
+
+/** Quanto a folga leva pra entrar e sair nas pontas de cada janela (ms). */
+const RAMPA_DA_FOLGA = 70
+
+/** A lâmina longe do corpo (o arco por cima do ombro): gira a arma em volta da pegada, pelo menor ângulo, até a lâmina
+ * ficar a `raio` de cada centro. Mexe em `giro`. */
+function afastarALamina(g: Golpe, folga: FolgaDaLamina, t: number, pegada: THREE.Vector3, giro: THREE.Quaternion) {
+  let peso = 0
+  for (const [de, ate] of folga.janelas) {
+    if (t > de && t < ate) peso = Math.max(peso, Math.min(1, (t - de) / RAMPA_DA_FOLGA, (ate - t) / RAMPA_DA_FOLGA))
+  }
+  if (peso <= 0) return
+  const s = g.peca.scale.x
+  const a = folga.lamina * s
+  const b = g.arma.ponta * s
+  for (const c of folga.centros) {
+    const osso = ossoRPG(g.peca, c.osso)
+    if (!osso) continue
+    const raio = c.raio * s
+    const w = osso.getWorldPosition(new THREE.Vector3()).addScaledVector(CIMA, (c.sobe ?? 0) * s).sub(pegada)
+    const L = w.length()
+    // a pegada dentro da esfera: girar não resolve
+    if (L <= raio) continue
+    const d = new THREE.Vector3(1, 0, 0).applyQuaternion(giro)
+    // a menor distância do centro à lâmina, com ela a `teta` do rumo do centro (cresce com o ângulo)
+    const distancia = (teta: number) => {
+      const p = L * Math.cos(teta)
+      if (p < a) return Math.sqrt(Math.max(0, a * a + L * L - 2 * a * L * Math.cos(teta)))
+      if (p > b) return Math.sqrt(Math.max(0, b * b + L * L - 2 * b * L * Math.cos(teta)))
+      return L * Math.sin(teta)
+    }
+    const teta = d.angleTo(w)
+    if (distancia(teta) >= raio) continue
+    let perto = teta
+    let longe = Math.PI
+    for (let i = 0; i < 20; i++) {
+      const meio = (perto + longe) / 2
+      if (distancia(meio) < raio) perto = meio
+      else longe = meio
+    }
+    const eixo = new THREE.Vector3().crossVectors(d, w)
+    if (eixo.lengthSq() < 1e-12) eixo.set(0, 1, 0).applyQuaternion(giro)
+    giro.premultiply(new THREE.Quaternion().setFromAxisAngle(eixo.normalize(), -(longe - teta) * peso))
+  }
 }
 
 /** Uma pose resolvida no mundo: a pegada e o giro da arma. */
@@ -589,7 +708,8 @@ function posar(g: Golpe, t: number) {
 
   // a arma: a pegada pela curva e o giro entre as duas poses
   const mao = g.maos[arma.lado]
-  const repouso = matrizDeRepouso(g, mao)
+  const repouso = matrizDeRepouso(g, mao, t)
+  colocarAbas(g, t)
   // a cabeça das flexíveis em cada pose (sem ela, a ponta da arma, decidida depois)
   const cabecaDe = (p: Pose) => cabecaDa(g, p.cabeca, t)
   const resolver = (p: Pose) => pegadaDa(g, p.mao, p.arma, p.fio, p.giro ?? 0, repouso, cabecaDe(p) ?? g.ultimaCabeca)
@@ -598,11 +718,21 @@ function posar(g: Golpe, t: number) {
   const pegada = catmull(resolver(antes).pegada, ra.pegada, rb.pegada, resolver(depois).pegada, u)
   if (tremor) pegada.add(tremor)
   const giro = ra.giro.clone().slerp(rb.giro, u)
+  if (arma.golpe.folga) afastarALamina(g, arma.golpe.folga, t, pegada, giro)
   const alvo = new THREE.Matrix4().compose(pegada, giro, new THREE.Vector3(s, s, s))
   // segurando: a arma segue a mão. Guardada, só depois de a mão chegar nela e até ela voltar pro lugar
   const segurando = !g.guardada || (t >= poses[0].t + (poses[0].segura ?? 0) && t < fimDasPoses)
   const noGolpe = g.guardada ? 1 : Math.min(1, t / entra) * Math.min(1, Math.max(0, (fimDasPoses - t) / sai))
-  const matriz = levarAMao(g, mao, alvo, peso, noGolpe, segurando ? null : repouso)
+  let matriz = levarAMao(g, mao, alvo, peso, noGolpe, segurando ? null : repouso)
+  // a troca das costas pra mão e de volta, sem salto: a arma vai em `troca` ms de onde estava pra onde fica
+  const troca = arma.guardada?.saque?.troca ?? 0
+  if (g.guardada && troca > 0) {
+    const pega = poses[0].t + (poses[0].segura ?? 0)
+    const naMao = matriz
+    if (segurando && t < pega + troca) matriz = misturar(repouso, naMao, suave((t - pega) / troca))
+    else if (!segurando && t >= fimDasPoses && t < fimDasPoses + troca && g.naMaoAntes) matriz = misturar(g.naMaoAntes, naMao, suave((t - fimDasPoses) / troca))
+    if (segurando) g.naMaoAntes = naMao.clone()
+  }
   const naPonta = pontoDaArma(matriz, arma.ponta)
   const ca = cabecaDe(a)
   const cb = cabecaDe(b)

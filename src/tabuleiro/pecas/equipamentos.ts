@@ -152,7 +152,13 @@ function partesDoArsenal(arma: ArmaNova): Parte[] {
   const pecas = arma.pecas()
   // a aljava do arco fica nas costas também no golpe (a flecha sai dela): na camada fixa
   const aljava = arma.aljava ? pecasNaMatriz(arma.aljava.pecas(), arma.aljava.matriz(), arma.aljava.osso, 'fixa') : []
-  if (arma.guardada) return [...pecasNaMatriz(pecas, arma.guardada.matriz(), arma.guardada.osso, 'arsenal'), ...aljava]
+  if (arma.guardada) {
+    // as tiras que a prendem nas costas: o que fica, e as abas, que somem com ela no golpe (o motor as abre no lugar)
+    const { osso, matriz, saque } = arma.guardada
+    const tiras = saque?.tiras
+    const presas = tiras ? [...pecasNaMatriz(tiras.fixas(), matriz(), osso, 'fixa'), ...tiras.abas.flatMap((aba) => pecasNaMatriz(aba.pecas(), matriz(), osso, 'arsenal'))] : []
+    return [...pecasNaMatriz(pecas, matriz(), osso, 'arsenal'), ...presas, ...aljava]
+  }
   const lados: Lado[] = arma.emPar ? ['Right', 'Left'] : [arma.lado]
   return [
     ...lados.flatMap((lado) =>
@@ -162,10 +168,12 @@ function partesDoArsenal(arma: ArmaNova): Parte[] {
   ]
 }
 
-/** A tira da aljava: pela reta dela nas costas (o `talabarteDoCabo` lê o eixo na segunda coluna, pra cima). */
+/** A tira da aljava, ou a da arma guardada com tiras (a Espada Antiga): pela reta dela nas costas, com o X descendo (o
+ * `talabarteDoCabo` lê o eixo na segunda coluna, pra cima). */
 function talabarteDaAljava(arma: ArmaNova, couraca: boolean, capa?: PerfilDaCapa): Talabarte | null {
-  if (!arma.aljava) return null
-  const m = arma.aljava.matriz()
+  const lugar = arma.aljava ?? (arma.guardada?.saque?.tiras ? arma.guardada : undefined)
+  if (!lugar) return null
+  const m = lugar.matriz()
   const pracima = new THREE.Vector3().setFromMatrixColumn(m, 0).negate()
   return talabarteDoCabo(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), pracima, new THREE.Vector3(1, 0, 0)).setPosition(new THREE.Vector3().setFromMatrixPosition(m)), couraca, capa)
 }

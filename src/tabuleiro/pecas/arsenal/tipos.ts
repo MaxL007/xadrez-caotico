@@ -140,6 +140,29 @@ export type Evento =
    * cabeça nas flexíveis) e chega em `ms`. */
   | { t: number; tipo: 'projetil'; qual: string; de: number | 'cabeca'; onde: OndeNaVitima; ms: number; arco?: number; gira?: number; crava?: boolean; volta?: boolean; supersonico?: boolean }
 
+/** Como a arma guardada sai das costas (pedido do usuário, 2/1/2027, com um roteiro de saque: soltar as tiras, a arma
+ * subir pelo suporte, a mão ir ao cabo, a troca pra mão sem salto e o arco por cima do ombro, `folga`). */
+export interface SaqueDasCostas {
+  /** As tiras que a prendem, no referencial dela: o que fica nas costas (`fixas`) e as abas que abrem no saque, cada uma
+   * girando `angulo` em volta da dobradiça dela (o ponto e o eixo, no referencial da arma). Fecham com a arma de volta. */
+  tiras?: { fixas: () => PecaDaArma[]; abas: { pecas: () => PecaDaArma[]; ponto: V3; eixo: V3; angulo: number }[] }
+  /** Quando as abas abrem (ms). */
+  soltaEm?: number
+  /** A arma sobe ao longo dela mesma antes de a mão a pegar (o suporte a empurra): quanto, no X dela (negativo, pro lado
+   * do cabo), e quando (ms). Desce de novo depois de a mão a devolver. */
+  desliza?: { quanto: number; de: number; ate: number }
+  /** A troca das costas pra mão (e de volta): em quanto tempo a arma vai de onde estava pra onde a mão a segura (ms). */
+  troca?: number
+}
+
+/** A lâmina longe do corpo enquanto passa por ele (o saque por cima do ombro, a volta): a arma gira em volta da pegada até
+ * a lâmina (do X `lamina` até a ponta) ficar a `raio` de cada centro (o osso, `sobe` acima dele), nas janelas (ms). */
+export interface FolgaDaLamina {
+  janelas: [number, number][]
+  lamina: number
+  centros: { osso: string; raio: number; sobe?: number }[]
+}
+
 export interface Coreografia {
   /** Até onde a peça vai: da borda da vítima até o meio de quem ataca (no tamanho do modelo). Sem ele, de longe: ela
    * só vira pra vítima. */
@@ -149,6 +172,7 @@ export interface Coreografia {
   /** Quanto as mãos levam pra entrar no golpe e pra soltar dele, no começo e no fim (ms). */
   entra?: number
   sai?: number
+  folga?: FolgaDaLamina
 }
 
 /** O desenho da arma solta, por cima do que o motor faz: a corda do arco, o leque abrindo, as boleadeiras. */
@@ -197,7 +221,7 @@ export interface ArmaNova {
   naMao: { eixo: 'dedos' | 'ombro'; giro?: number; desloca?: number }
   /** Guardada fora do golpe (nas costas, no cinto): o osso e a matriz do referencial dela no espaço do modelo. Sem ela,
    * fica sempre na mão. */
-  guardada?: { osso: string; matriz: () => THREE.Matrix4 }
+  guardada?: { osso: string; matriz: () => THREE.Matrix4; saque?: SaqueDasCostas }
   /** O que fica nas costas o tempo todo, também no golpe (a aljava do arco): o osso e o referencial no espaço do modelo
    * (a boca na origem, +X descendo pro fundo, o rumo em que as flechas entram; +Y pra fora das costas), e as partes nele. */
   aljava?: { osso: string; matriz: () => THREE.Matrix4; pecas: () => PecaDaArma[] }

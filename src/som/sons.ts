@@ -828,7 +828,30 @@ export const SONS: Record<string, (s: Saida) => number> = {
     tom(s, { freq: 2400, ate: 700, dur: 0.22, vol: 0.03 })
     return 1.1
   },
-  // o Montante do Bastião: a espada grande saindo das costas, o corte que racha a peça, a lâmina no chão e a volta
+  // a Espada Antiga (o id continua `montante`): as fivelas do suporte abrindo, a lâmina subindo pelo suporte, a espada
+  // grande saindo das costas, o corte que racha a peça, a lâmina no chão, a volta e as fivelas fechando
+  'montante:solta': (s) => {
+    for (const [i, inicio] of [0, 0.07].entries()) {
+      sopro(s, { inicio, dur: 0.012, vol: 0.2, freq: 3000 + i * 500, q: 4 })
+      pancada(s, 420, 180, 0.04, 0.12, inicio)
+    }
+    sopro(s, { inicio: 0.02, ataque: 0.03, dur: 0.18, vol: 0.07, filtro: 'lowpass', freq: 700, ate: 300 })
+    return 0.3
+  },
+  'montante:desliza': (s) => {
+    sopro(s, { ataque: 0.03, dur: 0.2, vol: 0.16, freq: 900, ate: 2400, q: 3 })
+    tom(s, { tipo: 'sawtooth', freq: 300, ate: 420, ataque: 0.03, dur: 0.18, vol: 0.02, corte: 1400 })
+    pancada(s, 160, 80, 0.08, 0.22, 0.18)
+    return 0.35
+  },
+  'montante:prende': (s) => {
+    pancada(s, 150, 70, 0.1, 0.24)
+    for (const [i, inicio] of [0.12, 0.2].entries()) {
+      sopro(s, { inicio, dur: 0.012, vol: 0.18, freq: 3400 - i * 400, q: 4 })
+      pancada(s, 460, 200, 0.04, 0.1, inicio)
+    }
+    return 0.35
+  },
   'montante:saca': (s) => {
     sopro(s, { ataque: 0.06, dur: 0.5, vol: 0.26, freq: 600, ate: 2600, q: 2.2 })
     tom(s, { tipo: 'sawtooth', freq: 140, ate: 210, ataque: 0.06, dur: 0.45, vol: 0.035, corte: 1000 })
