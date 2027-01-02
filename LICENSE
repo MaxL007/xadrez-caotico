@@ -1,0 +1,24 @@
+Xadrez Caótico
+Copyright (c) 2026-2027 os autores do Xadrez Caótico. Todos os direitos reservados.
+
+O código, os desenhos, os modelos das peças, as armaduras, as armas, os símbolos das habilidades, os textos, os sons e
+o nome Xadrez Caótico são dos autores do jogo. Este repositório é público para leitura, mas nenhuma parte dele pode
+ser copiada, modificada, distribuída, publicada, vendida ou usada em outro jogo ou produto sem autorização por
+escrito dos autores. Ver o código aqui não dá nenhuma licença de uso.
+
+O que é de terceiros continua sob a licença de cada um:
+- o motor Stockfish, em public/motor: GNU General Public License versão 3 (public/motor/COPYING.txt, com os
+  endereços do código-fonte em public/motor/LEIA-ME.txt);
+- as bibliotecas que o site usa (React, three.js, chess.js e outras): a lista com o texto de cada licença sai no
+  build, em licencas.txt no site publicado (scripts/gerar-licencas.mjs);
+- o esqueleto e as animações de base das peças vieram do Mixamo, da Adobe, e são usados nos termos dele.
+
+---
+
+Chaotic Chess
+Copyright (c) 2026-2027 the authors of Chaotic Chess. All rights reserved.
+
+The code, artwork, piece models, armors, weapons, ability symbols, texts, sounds and the name Chaotic Chess (Xadrez
+Caótico) belong to the authors of the game. This repository is public for reading only: no part of it may be copied,
+modified, distributed, published, sold or used in another game or product without written permission from the
+authors. Third-party parts keep their own licenses, as listed above.

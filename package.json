@@ -2,6 +2,7 @@
   "name": "xadrez-caotico",
   "private": true,
   "version": "0.1.0",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5184 --strictPort --host 127.0.0.1",
