@@ -724,9 +724,9 @@ function pesDoParado(peca: THREE.Object3D): Partial<Record<Lado, THREE.Vector3>>
     const osso = nome ? ossoRPG(peca, nome) : undefined
     if (!osso || (propertyName !== 'quaternion' && propertyName !== 'position')) continue
     guardar(osso)
-    const valor = trilha.createInterpolant().evaluate(0)
-    if (propertyName === 'quaternion') osso.quaternion.fromArray(valor)
-    else osso.position.fromArray(valor)
+    // a primeira chave da trilha é o primeiro quadro (antes dela, o clipe fica nela)
+    if (propertyName === 'quaternion') osso.quaternion.fromArray(trilha.values, 0)
+    else osso.position.fromArray(trilha.values, 0)
   }
   peca.updateWorldMatrix(true, true)
   const pes: Partial<Record<Lado, THREE.Vector3>> = {}
