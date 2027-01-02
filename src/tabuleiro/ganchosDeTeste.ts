@@ -154,6 +154,8 @@ export function instalarGanchosDeTeste(dependencias: DependenciasDosTestes) {
       if (piecesGroup.children.length !== casas.length) problemas.push(`cena com ${piecesGroup.children.length} peças, motor com ${casas.length}`)
       return problemas
     },
+    /** O id da peça 3D da casa: o mesmo antes e depois diz que ela não foi montada de novo (a prévia da Loja). */
+    idDaPeca: (casa: string) => pieceMeshBySquare.get(casa as Square)?.uuid ?? null,
     /** Clica numa casa como quem joga: seleciona a peça ou, fora da vez, faz ela recusar. */
     clicarCasa: (casa: string) => tentarSelecionar(casa as Square),
     /** Quanto a peça da casa está fora do centro dela e do giro de descanso. */

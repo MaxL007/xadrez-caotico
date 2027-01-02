@@ -61,7 +61,7 @@ import { registrarAprendizadoDaPartida, type ResultadoPartida as ResultadoPartid
 import { carregarPersonalizacao, ouvirPersonalizacao, personalizacaoAtual } from '../conta/personalizacao'
 import { atualizarPosturas, desfazerPosturas } from './animacoes/posturas'
 import { moverLivros } from './pecas/livroFlutuante'
-import { animarComemoracao, animarGestoAmigavel, animarRecusa, atualizarGestoRPG, POOL_GESTOS } from './animacoes/gestos'
+import { animarComemoracao, animarGestoAmigavel, animarRecusa, atualizarGestoRPG, POOL_GESTOS, voltarAoDescanso } from './animacoes/gestos'
 import { COR_DESTINO, COR_SELECIONADA, squareToPos, squareToPosPeca } from './casas'
 import { atualizarMarretadas } from './combate/marreta'
 import { garantirModelosRPG, modelosRPG } from './pecas/modelosRPG'
@@ -591,8 +591,12 @@ export function ChessBoard3D() {
     const vigia = criarVigiaDaTela()
     /** Na prévia da Loja, o que as peças vestem (o item no lugar); fora dela, null. */
     let escolhasDaPrevia: Record<string, Record<string, string>> | null = null
-    /** Na prévia, o que as pretas vestem: nada na da Loja; nas cenas do vídeo de propaganda, o que a cena manda. */
+    /** Na prévia, o que as pretas vestem: na da Loja, o mesmo da tela inicial; nas cenas do vídeo de propaganda, o que a
+     * cena manda. */
     let adversarioDaPrevia: Record<string, Record<string, string>> | null = null
+    /** Na prévia da Loja, só a peça que ataca veste o item (a casa dela, ao montar a cena; depois, nenhuma): as outras
+     * peças do mesmo tipo seguem com a roupa da tela inicial, sem ser montadas de novo. Fora da prévia, null. */
+    let vesteNaPrevia: Square | 'nenhuma' | null = null
     /** O vídeo de propaganda: quem copia cada quadro, o tamanho do desenho (o do vídeo) e a peça em foco. */
     let desenhoDaPropaganda: ((quadro: QuadroDaPropaganda) => void) | null = null
     let tamanhoDaPropaganda: { largura: number; altura: number } | null = null
@@ -787,12 +791,33 @@ export function ChessBoard3D() {
 
     // as peças usam geometria/material compartilhados (cache por tipo/cor), então aqui só
     // desmonta o grupo — nunca chama dispose(), senão quebraria as peças que ainda usam o cache
+    /** A peça que pode continuar na casa quando a prévia começa ou acaba: no grupo e à vista, no chão da casa, de pé,
+     * inteira (sem achatar) e sem habilidade nem queda em cima. */
+    function pecaLimpa(peca: THREE.Object3D, casa: Square) {
+      const { x, z } = squareToPosPeca(casa)
+      const e = peca.scale
+      return (
+        peca.parent === piecesGroup &&
+        peca.visible &&
+        !peca.userData.poseDeHabilidade &&
+        !peca.userData.foraDoColiseu &&
+        !peca.userData.imovel &&
+        Math.hypot(peca.position.x - x, peca.position.z - z) < 0.08 &&
+        Math.abs(peca.position.y - 0.05) < 0.02 &&
+        Math.abs(peca.rotation.x) < 0.02 &&
+        Math.abs(peca.rotation.z) < 0.02 &&
+        Math.abs(e.x - e.y) < 1e-4 &&
+        Math.abs(e.x - e.z) < 1e-4
+      )
+    }
+
     /** `porParteEm`: a peça nova dessa casa sai com cada equipamento numa malha própria (a da promoção, que recebe
-     * os equipamentos voando). */
-    function sincronizarPecas(recriar = false, porParteEm?: string) {
+     * os equipamentos voando). `soLimpas`: a prévia da Loja começando ou acabando; a peça que segue na casa só fica se
+     * estiver limpa (`pecaLimpa`), e volta pro descanso da casa. */
+    function sincronizarPecas(recriar = false, porParteEm?: string, soLimpas = false) {
       // na partida contra outra pessoa, as peças dela vestem o que ela comprou e equipou (o servidor manda); contra a
-      // máquina, o que foi sorteado pra ela no começo da partida. Na prévia da Loja, nada (no menu e na prévia não há
-      // partida aberta: partidaAtualRef fica vazia)
+      // máquina, o que foi sorteado pra ela no começo da partida. Na prévia da Loja, o mesmo da tela inicial
+      // (`adversarioDaPrevia`; no menu e na prévia não há partida aberta: partidaAtualRef fica vazia)
       const contraAMaquina = salaRef.current ? undefined : partidaAtualRef.current?.vestimentaDaMaquina
       // no replay, o que as peças vestiam na partida (a cor que ficou sem: quem joga, o de agora; o outro, nada)
       const doReplay = replay?.vestimentas() ?? null
@@ -826,6 +851,8 @@ export function ChessBoard3D() {
       // cria peça nova quando muda de verdade (promoção, novo jogo, modelos RPG que acabaram de
       // carregar).
       const meshesAntigos = new Map(pieceMeshBySquare)
+      // na prévia, a peça no meio de um gesto volta pro lugar antes de ser conferida
+      if (soLimpas) for (const peca of meshesAntigos.values()) voltarAoDescanso(peca)
       pieceMeshBySquare.clear()
       for (const linha of chessRef.current.board()) {
         for (const casa of linha) {
@@ -836,11 +863,15 @@ export function ChessBoard3D() {
             existente.userData.tipo === casa.type &&
             existente.userData.cor === casa.color &&
             Boolean(existente.userData.acoesRPG) === Boolean(modelosRPG[casa.type]) &&
-            (!modelosRPG[casa.type] || existente.userData.vestimenta === assinaturaDaVestimenta(casa.type, casa.color))
+            (!modelosRPG[casa.type] ||
+              existente.userData.vestimenta === assinaturaDaVestimenta(casa.type, casa.color) ||
+              (vesteNaPrevia !== null && casa.square !== vesteNaPrevia)) &&
+            (!soLimpas || pecaLimpa(existente, casa.square))
           ) {
             // a peça continua na casa: viva (uma captura cortada no meio não a deixa parada)
             delete existente.userData.imovel
             delete existente.userData.capturada
+            if (soLimpas) existente.rotation.y = casa.color === 'w' ? Math.PI : 0
             pieceMeshBySquare.set(casa.square, existente)
             meshesAntigos.delete(casa.square)
             continue
@@ -855,6 +886,12 @@ export function ChessBoard3D() {
       // a que está presa noutro lugar (na maça, voando) termina a animação dela e fica como antes
       for (const [, meshVelho] of meshesAntigos) {
         if (meshVelho.parent === piecesGroup) soltarPeca(meshVelho)
+      }
+      // na prévia, o que sobrou no grupo de uma luta cortada (a vítima ainda voando, as cópias do Ás) sai, como saía
+      // com o tabuleiro montado de novo
+      if (soLimpas) {
+        const nasCasas = new Set<THREE.Object3D>(pieceMeshBySquare.values())
+        for (const filho of [...piecesGroup.children]) if (!nasCasas.has(filho)) soltarPeca(filho)
       }
       // as capturadas na mesa: sobem, afundam e deslizam com o lance; o tabuleiro montado de novo as põe na hora. Fora
       // da prévia da Loja e da propaganda, e o +N fora das aulas (a posição delas não tem rei nem o material de sempre)
@@ -1432,20 +1469,36 @@ export function ChessBoard3D() {
     }
     renderer.domElement.addEventListener('click', onClick)
 
-    /** A prévia acabou (ou foi pulada): o tabuleiro volta pra posição de início e a câmera pra tela inicial. */
-    function encerrarPrevia() {
+    /** A prévia acabou (ou foi pulada): o tabuleiro volta pra posição de início e a câmera pra tela inicial.
+     *
+     * A Loja volta na hora (pedido do usuário, 2/1: demorava pra voltar, no fim e no Pular). Antes, o tabuleiro inteiro
+     * era montado e vestido de novo (as 32 peças, cada uma com a armadura juntada) e só depois a Loja aparecia: no
+     * celular, segundos. Agora as peças que seguem na casa de início, limpas, ficam; só são montadas a que atacou, as que
+     * andaram e as que a luta deixou fora do lugar. Isso espera dois quadros: a habilidade cortada no meio (o Coliseu,
+     * o Ás, a Palma) devolve as peças dela no laço. O vídeo de propaganda (`deUmaVez`) monta tudo na hora, como antes. */
+    function encerrarPrevia(deUmaVez = false) {
       if (!escolhasDaPrevia) return
       escolhasDaPrevia = null
       adversarioDaPrevia = null
+      vesteNaPrevia = null
       if (focoDaPropaganda) sensacao.soltarFoco()
       focoDaPropaganda = false
+      setPrevia(null)
       chessRef.current.reset()
       novoTabuleiro()
-      sincronizarPecas(true)
       limparDestaques()
       setHistorico([])
       vista.irParaVistaDoMenu()
-      setPrevia(null)
+      if (deUmaVez) {
+        sincronizarPecas(true)
+        return
+      }
+      const geracao = andamento.geracao
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (geracao === andamento.geracao && !escolhasDaPrevia) sincronizarPecas(false, undefined, true)
+        }),
+      )
     }
 
     acoesRef.current = {
@@ -1493,7 +1546,10 @@ export function ChessBoard3D() {
         const cenaDaLoja = cenaDaPrevia(jogado) ?? cenaDaPrevia(item)!
         replayDaCena.encerrar()
         setPrevia(item)
-        escolhasDaPrevia = vestimentaDaPrevia(jogado, personalizacaoAtual().porCor.w)
+        const minhas = personalizacaoAtual().porCor
+        escolhasDaPrevia = vestimentaDaPrevia(jogado, minhas.w)
+        // as pretas vestem o mesmo da tela inicial: seguem as mesmas peças, sem montar de novo
+        adversarioDaPrevia = minhas.b
         const chess = chessRef.current
         try {
           chess.loadPgn(cenaDaLoja.pgn)
@@ -1505,7 +1561,11 @@ export function ChessBoard3D() {
         selecionadaRef.current = null
         destinosRef.current = []
         novoTabuleiro()
-        sincronizarPecas(true)
+        // só a peça que ataca veste o item e é montada de novo (com as que a cena tira do lugar); as outras seguem as
+        // da tela inicial (antes, as 32 eram montadas e vestidas de novo)
+        vesteNaPrevia = cenaDaLoja.de
+        sincronizarPecas(false, undefined, true)
+        vesteNaPrevia = 'nenhuma'
         limparDestaques()
         const geracao = andamento.geracao
         // a câmera vai pra vista de jogo do lado da cena, e a peça ataca com a câmera da luta de sempre; no fim, um
@@ -1514,7 +1574,7 @@ export function ChessBoard3D() {
         window.setTimeout(() => {
           if (geracao !== andamento.geracao) return
           executarLanceComAnimacao({ from: cenaDaLoja.de, to: cenaDaLoja.para }, () => {
-            window.setTimeout(() => geracao === andamento.geracao && encerrarPrevia(), 900)
+            window.setTimeout(() => geracao === andamento.geracao && encerrarPrevia(), 300)
           })
         }, chega + 150)
       },
@@ -1595,7 +1655,7 @@ export function ChessBoard3D() {
         },
         encerrar(voltarAoMenu) {
           if (voltarAoMenu) {
-            encerrarPrevia()
+            encerrarPrevia(true)
             return
           }
           if (focoDaPropaganda) sensacao.soltarFoco()

@@ -2062,7 +2062,21 @@ momentos com a análise.
   verdade. A câmera vai pra vista de jogo do lado da cena (`vista.irParaAcao`, o tabuleiro inteiro), e a captura usa a
   câmera da luta de sempre: chega perto com quem ataca e abre com o voo (27/11: antes ia direto de perto até a captura,
   o zoom antes do golpe, visto pelo usuário). Sem partida (nada salvo) e sem resposta da máquina; "Pular" volta
-  na hora. De volta, o item aberto diz o que faz (`loja.acao.<arma>` ou o texto da habilidade), "Gostou? É seu por N",
+  na hora.
+  - A volta é rápida (pedido do usuário, 2/1/2027: demorava pra voltar pra Loja, no fim e no Pular). Antes, a prévia
+    montava e vestia de novo as 32 peças ao começar e ao acabar (`sincronizarPecas(true)`), e a Loja só voltava depois:
+    no celular, com armaduras, segundos. Agora `encerrarPrevia` devolve a Loja na hora, e as peças se acertam dois
+    quadros depois (a habilidade cortada no meio, como o Coliseu, o Ás e a Palma, devolve as peças dela no laço), com
+    `sincronizarPecas(false, undefined, true)`. Ele aproveita a peça que segue na casa se estiver limpa (`pecaLimpa`:
+    à vista, no chão da casa, de pé, inteira, sem habilidade nem queda), põe de volta no descanso e tira do grupo o que
+    sobrou (a vítima voando, as cópias do Ás).
+  - Ao começar, só a peça que ataca veste o item e é montada (`vesteNaPrevia`, a casa dela; as outras do mesmo tipo
+    seguem com a roupa da tela inicial). As pretas vestem o mesmo da tela inicial (`adversarioDaPrevia`; antes, nada).
+  - No fim natural, a Loja volta 300 ms depois do lance (eram 900). O vídeo de propaganda monta tudo na hora, como antes
+    (`encerrarPrevia(true)`).
+  - `testar-golpe-que-pesa` confere o tempo do Pular até a Loja (menos de 2 s), as peças acertadas e que os cavalos do
+    lado do rei seguem os mesmos (`idDaPeca`). Na tela do celular, ainda não medido.
+  - De volta, o item aberto diz o que faz (`loja.acao.<arma>` ou o texto da habilidade), "Gostou? É seu por N",
   e, pra quem não tem as óticoins, as três conquistas
   mais perto de sair (`maisPerto`), pra dar vontade de jogar mais.
 - O item aberto na Loja aparece vestido na peça (pedido do usuário, 29/11: mais chamativo): a vitrine da Personalização

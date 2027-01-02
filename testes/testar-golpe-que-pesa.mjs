@@ -167,7 +167,18 @@ try {
   conferir('a tela inicial olha pro meio do tabuleiro', Math.hypot(noMenu.centro[0], noMenu.centro[2]) < 0.01, noMenu.centro.map((n) => n.toFixed(3)).join(','))
 
   // =================== a prévia da Loja ===================
-  // "Ver em ação": o menu some, a captura com o item roda no tabuleiro, e a Loja volta aberta no item, com o convite
+  // "Ver em ação": o menu some, a captura com o item roda no tabuleiro, e a Loja volta aberta no item, com o convite.
+  // A Loja volta na hora e as peças se acertam logo depois (2/1: antes o tabuleiro inteiro era montado de novo antes
+  // dela voltar); as que não lutaram seguem as mesmas
+  const tabuleiroAcertado = async (ms = 5000) => {
+    const ate = Date.now() + ms
+    let problemas = await h(page, 'problemasDoTabuleiro')
+    while (problemas.length && Date.now() < ate) {
+      await page.waitForTimeout(100)
+      problemas = await h(page, 'problemasDoTabuleiro')
+    }
+    return problemas
+  }
   await h(page, 'vestirParaTeste', null)
   await page.getByRole('button', { name: 'Loja', exact: true }).click()
   await page.getByRole('tab', { name: 'Habilidades', exact: true }).click()
@@ -183,14 +194,22 @@ try {
     'depois da prévia a Loja volta no item, com o que ele faz e o convite pra comprar',
     (await page.locator('[data-gostou]').count()) === 1 && (await page.locator('[data-como-conseguir]').innerText()).includes('oito'),
   )
-  conferir('e o tabuleiro volta pra tela inicial, sem partida', (await h(page, 'cena')).menu && (await h(page, 'partidaAtual')) === null && (await h(page, 'problemasDoTabuleiro')).length === 0, JSON.stringify(await h(page, 'problemasDoTabuleiro')))
-  // pular no meio também volta
+  const depoisDaPrevia = await tabuleiroAcertado()
+  conferir('e o tabuleiro volta pra tela inicial, sem partida', (await h(page, 'cena')).menu && (await h(page, 'partidaAtual')) === null && depoisDaPrevia.length === 0, JSON.stringify(depoisDaPrevia))
+  // pular no meio também volta, na hora; as peças que não lutaram (os cavalos do lado do rei) não são montadas de novo
+  const idsAntes = [await h(page, 'idDaPeca', 'g1'), await h(page, 'idDaPeca', 'g8')]
   await page.getByRole('tab', { name: 'Armas', exact: true }).click()
   await page.locator('[data-ver-em-acao="r:arma:marreta"]').first().click()
   await page.locator('[data-previa="r:arma:marreta"]').waitFor({ timeout: 10000 })
+  const idsNaPrevia = [await h(page, 'idDaPeca', 'g1'), await h(page, 'idDaPeca', 'g8')]
+  const pulou = Date.now()
   await page.getByRole('button', { name: 'Pular', exact: true }).click()
   await page.locator('[data-item-aberto="r:arma:marreta"]').waitFor({ timeout: 10000 })
-  conferir('pulando a prévia, volta na hora', (await page.locator('[data-previa]').count()) === 0 && (await h(page, 'problemasDoTabuleiro')).length === 0)
+  const voltaDoPular = Date.now() - pulou
+  const depoisDoPular = await tabuleiroAcertado()
+  const idsDepois = [await h(page, 'idDaPeca', 'g1'), await h(page, 'idDaPeca', 'g8')]
+  conferir('pulando a prévia, a Loja volta na hora', voltaDoPular < 2000 && (await page.locator('[data-previa]').count()) === 0 && depoisDoPular.length === 0, `${voltaDoPular} ms ${JSON.stringify(depoisDoPular)}`)
+  conferir('e as peças que não lutaram seguem as mesmas, sem montar de novo', idsAntes[0] !== null && idsAntes.every((id, i) => id === idsNaPrevia[i] && id === idsDepois[i]), JSON.stringify([idsAntes, idsNaPrevia, idsDepois]))
   await page.getByRole('button', { name: 'Voltar', exact: true }).click()
 
   // =================== xeque no rei de quem joga ===================
