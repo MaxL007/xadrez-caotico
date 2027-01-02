@@ -24,7 +24,7 @@ import { botasDoGatuno, calcaDoGatuno, coleteDoGatuno, luvasDoGatuno, ombreirasD
 import { botasDaValquiria, bracaisDaValquiria, calcaDaValquiria, couracaDaValquiria, elmoDaValquiria, ombreirasDaValquiria } from './armaduraDaValquiria'
 import { daPeca, juntarGeometrias } from './juntarMalhas'
 import { armaNova } from './arsenal'
-import { matrizNaMao, type ArmaNova, type ArmaNovaVestida } from './arsenal/tipos'
+import { AFASTA_DA_CAPA, aljavaNoLugar, matrizNaMao, type ArmaNova, type ArmaNovaVestida } from './arsenal/tipos'
 import { comDetalhe, detalheDasFormas, quantosPedacos } from './detalhe'
 import { botasDoJester, calcaDoJester, capuzDoJester, couracaDoJester, luvasDoJester, ombreirasDoJester } from './armaduraDoJester'
 import { botasDoCenturiao, bracadeirasDoCenturiao, calcaDoCenturiao, couracaDoCenturiao, elmoDoCenturiao, ombreirasDoCenturiao } from './armaduraDoCenturiao'
@@ -147,11 +147,11 @@ interface Parte {
 /** O lado de uma parte em par: o expositor mostra só a do lado esquerdo, e a promoção faz voar uma pra cada lado. */
 const ladoDaParte = (parte: Parte) => parte.lado ?? (parte.pos[0] >= 0 ? 1 : -1)
 /** As armas do arsenal (pecas/arsenal): na mão (as duas, nas de par) ou guardadas, na camada delas, que o golpe esconde
- * (combate/arsenal.ts põe a arma solta no lugar). */
-function partesDoArsenal(arma: ArmaNova): Parte[] {
+ * (combate/arsenal.ts põe a arma solta no lugar). `afastaAAljava`: com capa (`AFASTA_DA_CAPA`). */
+function partesDoArsenal(arma: ArmaNova, afastaAAljava = 0): Parte[] {
   const pecas = arma.pecas()
   // a aljava do arco fica nas costas também no golpe (a flecha sai dela): na camada fixa
-  const aljava = arma.aljava ? pecasNaMatriz(arma.aljava.pecas(), arma.aljava.matriz(), arma.aljava.osso, 'fixa') : []
+  const aljava = arma.aljava ? pecasNaMatriz(arma.aljava.pecas(), aljavaNoLugar(arma.aljava, afastaAAljava), arma.aljava.osso, 'fixa') : []
   if (arma.guardada) {
     // as tiras que a prendem nas costas: o que fica, e as abas, que somem com ela no golpe (o motor as abre no lugar)
     const { osso, matriz, saque } = arma.guardada
@@ -173,6 +173,7 @@ function partesDoArsenal(arma: ArmaNova): Parte[] {
 function talabarteDaAljava(arma: ArmaNova, couraca: boolean, capa?: PerfilDaCapa): Talabarte | null {
   const lugar = arma.aljava ?? (arma.guardada?.saque?.tiras ? arma.guardada : undefined)
   if (!lugar) return null
+  // só o x e o y do lugar contam: afastada das costas, a aljava tem a mesma tira
   const m = lugar.matriz()
   const pracima = new THREE.Vector3().setFromMatrixColumn(m, 0).negate()
   return talabarteDoCabo(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), pracima, new THREE.Vector3(1, 0, 0)).setPosition(new THREE.Vector3().setFromMatrixPosition(m)), couraca, capa)
@@ -1754,9 +1755,15 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   const comCouraca = COURACAS.has(escolha('peito') ?? '')
   const capa = modeloDaCapa(tipo, escolha('capa'))
   // a arma guardada debaixo da capa (a Espada Antiga): o pano passa por cima dela e esbarra nela
-  const guardadaDaArma = armaNova(tipo, escolha('arma') ?? 'nenhuma')?.guardada
+  const armaEscolhida = armaNova(tipo, escolha('arma') ?? 'nenhuma')
+  const guardadaDaArma = armaEscolhida?.guardada
   const debaixoDaCapa = guardadaDaArma?.debaixoDaCapa ? { osso: guardadaDaArma.osso, matriz: guardadaDaArma.matriz(), ...guardadaDaArma.debaixoDaCapa } : undefined
-  const ossoDaCapa = capa ? prepararCapa(grupo, corpo, malhas, capa, comCouraca, tipo, debaixoDaCapa) : null
+  // a aljava, por cima do pano: afastada das costas, e o pano solto esbarra nela
+  const aljavaDaArma = capa ? armaEscolhida?.aljava : undefined
+  const afastaAAljava = aljavaDaArma ? AFASTA_DA_CAPA : 0
+  grupo.userData.aljavaAfastada = afastaAAljava
+  const aljavaPorCima = aljavaDaArma?.colisores ? { osso: aljavaDaArma.osso, matriz: aljavaNoLugar(aljavaDaArma, afastaAAljava), colisores: aljavaDaArma.colisores } : undefined
+  const ossoDaCapa = capa ? prepararCapa(grupo, corpo, malhas, capa, comCouraca, tipo, debaixoDaCapa, aljavaPorCima) : null
   const perfilNasCostas = capa && ossoDaCapa ? perfilDaCapa(capa, comCouraca, debaixoDaCapa?.fundo) : undefined
   if (ossoDaCapa) regras.push((v) => ehACapaDoModelo(tipo, v))
 
@@ -1809,7 +1816,7 @@ export function vestirPeca(grupo: THREE.Object3D, tipo: string, escolhas: Record
   if (tipo === 'n' && arma === 'lanca') partes.push(...daParte(lanca(), 'arma'))
   // as armas do arsenal (pedido do usuário, 27/12)
   const doArsenal = armaNova(tipo, arma)
-  if (doArsenal) partes.push(...daParte(partesDoArsenal(doArsenal), 'arma'))
+  if (doArsenal) partes.push(...daParte(partesDoArsenal(doArsenal, afastaAAljava), 'arma'))
   // a tira da aljava, por cima da capa, segurando o pano; a da arma debaixo da capa, por baixo dele, solto
   const tiraDaAljava = doArsenal && talabarteDaAljava(doArsenal, comCouraca, debaixoDaCapa ? undefined : perfilNasCostas)
   if (doArsenal && tiraDaAljava) {

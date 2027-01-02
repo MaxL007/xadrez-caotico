@@ -886,6 +886,8 @@ export function soltarOCavalo(cena: THREE.Object3D, peca: THREE.Object3D, quemBa
   })
   const cavalo = clonarComEsqueleto(peca) as THREE.Object3D
   for (const [obj, dados] of dadosGuardados) obj.userData = dados
+  // a capa do cavaleiro não esbarra mais no corpo do cavalo, que foi embora
+  peca.userData.semCavalo = true
   cena.add(cavalo)
   peca.matrixWorld.decompose(cavalo.position, cavalo.quaternion, cavalo.scale)
 

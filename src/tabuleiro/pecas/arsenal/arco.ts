@@ -225,7 +225,7 @@ export const arco: ArmaNova = {
   // a corda parada entra na arma vestida
   pecas: () => [...arcoSemCorda(), { geo: new THREE.CylinderGeometry(0.0017, 0.0017, PONTA_DE_CIMA.x - PONTA_DE_BAIXO.x, 4).rotateZ(Math.PI / 2).translate(0, PONTA_DE_CIMA.y, 0), papel: 'palha' }],
   naMao: { eixo: 'dedos', desloca: 0.0 },
-  aljava: { osso: 'Spine2', matriz: aljavaNasCostas, pecas: aljava },
+  aljava: { osso: 'Spine2', matriz: aljavaNasCostas, pecas: aljava, colisores: [{ a: [0.01, 0, 0], b: [FUNDO, 0, 0], raio: 0.024 }] },
   miraNoCavaleiro: true,
   ponta: 0.05,
   peso: 1,

@@ -842,6 +842,9 @@ interface Colisor {
   /** No passo: o meio da cápsula e até onde ela alcança dele (o teste rápido antes da conta). */
   meio: THREE.Vector3
   alcance: number
+  /** O corpo do cavalo: sai quando o cavalo foge e o cavaleiro fica sozinho (`userData.semCavalo`). */
+  doCavalo?: boolean
+  desligado?: boolean
 }
 
 /** A arma guardada debaixo da capa (a Espada Antiga): o osso, o referencial dela no espaço do modelo, o fundo da capa
@@ -850,6 +853,14 @@ export interface ArmaDebaixoDaCapa {
   osso: string
   matriz: THREE.Matrix4
   fundo: number
+  colisores: { a: [number, number, number]; b: [number, number, number]; raio: number }[]
+}
+
+/** O que fica nas costas por cima do pano (a aljava do arco): o osso, o referencial no espaço do modelo e as cápsulas
+ * (nele) em que o pano solto esbarra. */
+export interface CoisaPorCimaDaCapa {
+  osso: string
+  matriz: THREE.Matrix4
   colisores: { a: [number, number, number]; b: [number, number, number]; raio: number }[]
 }
 
@@ -915,7 +926,7 @@ const _base = new THREE.Matrix4()
  * Põe os ossos da capa na peça e estende o esqueleto das malhas do modelo com eles. Chamada ao vestir, antes de as
  * partes se ligarem aos ossos. Devolve o índice do osso de cada ponto da grade, pra pele da malha da capa.
  */
-export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, malhas: THREE.SkinnedMesh[], m: ModeloDaCapa, couraca: boolean, tipo: string, arma?: ArmaDebaixoDaCapa): ((linha: number, coluna: number) => number) | null {
+export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, malhas: THREE.SkinnedMesh[], m: ModeloDaCapa, couraca: boolean, tipo: string, arma?: ArmaDebaixoDaCapa, porCima?: CoisaPorCimaDaCapa): ((linha: number, coluna: number) => number) | null {
   const esqueleto = corpo.skeleton
   const iPai = esqueleto.bones.findIndex((osso) => nomeDoOsso(osso) === 'Spine2')
   if (iPai < 0) return null
@@ -985,7 +996,7 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
     const a = new THREE.Vector3(...colisor.a).applyMatrix4(paraOOsso)
     const b = new THREE.Vector3(...colisor.b).applyMatrix4(paraOOsso)
     const frente = colisor.tronco ? new THREE.Vector3(0, 0, 1).transformDirection(paraOOsso) : undefined
-    colisores.push({ osso: esqueleto.bones[i], a, b, raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frente, frenteNoMundo: frente && new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0 })
+    colisores.push({ osso: esqueleto.bones[i], a, b, raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frente, frenteNoMundo: frente && new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0, doCavalo: colisor.osso === 'Cavalo' })
   }
   // a arma debaixo da capa: presa ao osso dela, como as do corpo (no golpe, segue a arma solta)
   const iArma = arma ? indiceDoOsso.get(arma.osso) : undefined
@@ -994,6 +1005,15 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
     for (const c of arma.colisores) {
       const naArma = { a: new THREE.Vector3(...c.a), b: new THREE.Vector3(...c.b) }
       colisores.push({ osso: esqueleto.bones[iArma], a: naArma.a.clone().applyMatrix4(paraOOsso), b: naArma.b.clone().applyMatrix4(paraOOsso), raio: c.raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0, daArma: naArma })
+    }
+  }
+
+  // o que fica por cima do pano nas costas (a aljava): presa ao osso dela, o pano solto esbarra por baixo
+  const iPorCima = porCima ? indiceDoOsso.get(porCima.osso) : undefined
+  if (porCima && iPorCima !== undefined) {
+    const paraOOsso = esqueleto.boneInverses[iPorCima].clone().multiply(corpo.bindMatrix).multiply(porCima.matriz)
+    for (const c of porCima.colisores) {
+      colisores.push({ osso: esqueleto.bones[iPorCima], a: new THREE.Vector3(...c.a).applyMatrix4(paraOOsso), b: new THREE.Vector3(...c.b).applyMatrix4(paraOOsso), raio: c.raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0 })
     }
   }
 
@@ -1179,7 +1199,9 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
   // as cápsulas do corpo, no mundo (na pose de agora; em cada passo, levadas junto com o peito)
   const margem = (GROSSURA / 2 + FOLGA) * escala
   const armaNoGolpe = peca.userData.matrizDaArmaNova as THREE.Matrix4 | undefined
+  const semCavalo = Boolean(peca.userData.semCavalo)
   for (const c of capa.colisores) {
+    c.desligado = semCavalo && c.doCavalo
     if (c.daArma && armaNoGolpe) {
       c.noMundoA.copy(c.daArma.a).applyMatrix4(armaNoGolpe)
       c.noMundoB.copy(c.daArma.b).applyMatrix4(armaNoGolpe)
@@ -1334,7 +1356,7 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
 function paraFora(p: THREE.Vector3, colisores: Colisor[]): boolean {
   let mexeu = false
   for (const c of colisores) {
-    if (p.distanceToSquared(c.meio) > c.alcance * c.alcance) continue
+    if (c.desligado || p.distanceToSquared(c.meio) > c.alcance * c.alcance) continue
     _b.subVectors(c.noPassoB, c.noPassoA)
     const comprimento2 = _b.lengthSq()
     const s = comprimento2 > 1e-12 ? THREE.MathUtils.clamp(_a.subVectors(p, c.noPassoA).dot(_b) / comprimento2, 0, 1) : 0
@@ -1387,7 +1409,7 @@ function trechoParaFora(a: THREE.Vector3, b: THREE.Vector3, la: number, lb: numb
   const metade = a.distanceTo(b) / 2
   for (const c of colisores) {
     const perto = metade + c.alcance
-    if ((meioX - c.meio.x) ** 2 + (meioY - c.meio.y) ** 2 + (meioZ - c.meio.z) ** 2 > perto * perto) continue
+    if (c.desligado || (meioX - c.meio.x) ** 2 + (meioY - c.meio.y) ** 2 + (meioZ - c.meio.z) ** 2 > perto * perto) continue
     // os pontos mais perto entre o trecho e o eixo da cápsula
     _d1.subVectors(b, a)
     _d2.subVectors(c.noPassoB, c.noPassoA)

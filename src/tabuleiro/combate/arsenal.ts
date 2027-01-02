@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { armaNova } from '../pecas/arsenal'
 import type { ArmaNova, ArmaNovaVestida, ArmaSolta, Curva, EstadoDoDesenho, Evento, FolgaDaLamina, Lado, NoAlvo, OndeNaVitima, Orbita, Papel, Pose, V3 } from '../pecas/arsenal/tipos'
-import { matrizNaMao } from '../pecas/arsenal/tipos'
+import { aljavaNoLugar, matrizNaMao } from '../pecas/arsenal/tipos'
 import { pedirMao } from '../pecas/dedos'
 import { materiaisDaPeca } from '../pecas/materiais'
 import { dobraDoCotovelo, girarOssoNoMundo, levarBracoAte, levarPernaAte, ossoRPG, restaurarOssos, salvarOssos, type OssoSalvo } from '../pecas/ossos'
@@ -260,7 +260,9 @@ export function golpearComArmaNova(peca: THREE.Object3D, vitima: THREE.Object3D,
   }
   const guardada = arma.guardada ? nasCostas(arma.guardada) : null
   if (arma.guardada && !guardada) return false
-  const aljava = arma.aljava ? nasCostas(arma.aljava) : null
+  // com capa, a aljava fica afastada das costas (equipamentos.ts, `aljavaNoLugar`)
+  const lugarDaAljava = arma.aljava
+  const aljava = lugarDaAljava ? nasCostas({ osso: lugarDaAljava.osso, matriz: () => aljavaNoLugar(lugarDaAljava, Number(peca.userData.aljavaAfastada ?? 0)) }) : null
   const materiais = materiaisDaPeca(peca.userData.cor === 'b' ? 'b' : 'w') as unknown as Record<Papel, THREE.Material>
   const solta = arma.solta ? arma.solta(materiais) : soltaDeSempre(arma, materiais)
   // as abas das tiras das costas: a malha vestida some com a arma, e estas abrem e fecham no lugar dela

@@ -231,8 +231,10 @@ export interface ArmaNova {
    * fica sempre na mão. */
   guardada?: { osso: string; matriz: () => THREE.Matrix4; saque?: SaqueDasCostas; debaixoDaCapa?: DebaixoDaCapa }
   /** O que fica nas costas o tempo todo, também no golpe (a aljava do arco): o osso e o referencial no espaço do modelo
-   * (a boca na origem, +X descendo pro fundo, o rumo em que as flechas entram; +Y pra fora das costas), e as partes nele. */
-  aljava?: { osso: string; matriz: () => THREE.Matrix4; pecas: () => PecaDaArma[] }
+   * (a boca na origem, +X descendo pro fundo, o rumo em que as flechas entram; +Y pra fora das costas), e as partes nele.
+   * `colisores`: as cápsulas em que o pano da capa esbarra (no referencial dela); com capa, ela se afasta das costas
+   * (`AFASTA_DA_CAPA`, em equipamentos.ts) e fica por cima do pano. */
+  aljava?: { osso: string; matriz: () => THREE.Matrix4; pecas: () => PecaDaArma[]; colisores?: { a: [number, number, number]; b: [number, number, number]; raio: number }[] }
   /** No cavalo, o que a arma mira é o cavaleiro (o peito e a cabeça dele), não o animal. */
   miraNoCavaleiro?: boolean
   /** Nas armas de par: a outra fica na outra mão, espelhada. */
@@ -352,4 +354,12 @@ export function prontas(pecas: PecaDaArma[]): PecaDaArma[] {
 export function umaVez<T>(montar: () => T): () => T {
   let feito: T | null = null
   return () => (feito ??= montar())
+}
+
+/** Com capa, a aljava se afasta das costas o tanto do pano (a capa fica a 0,112 delas, bem no eixo da aljava, e uma
+ * atravessava a outra; visto pelo usuário, 2/1/2027): fica por cima dele, e o pano solto esbarra nela. */
+export const AFASTA_DA_CAPA = 0.03
+/** O referencial da aljava nas costas, `afasta` mais longe delas. */
+export function aljavaNoLugar(aljava: NonNullable<ArmaNova['aljava']>, afasta = 0): THREE.Matrix4 {
+  return new THREE.Matrix4().makeTranslation(0, 0, -afasta).multiply(aljava.matriz())
 }
