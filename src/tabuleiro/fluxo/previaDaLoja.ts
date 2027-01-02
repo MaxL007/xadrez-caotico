@@ -1,4 +1,4 @@
-import type { Square } from 'chess.js'
+import type { Chess, PieceSymbol, Square } from 'chess.js'
 import { HABILIDADES } from '../../conta/habilidades'
 
 // A prévia da Loja (pedido do usuário: uma pré-visualização das armas e habilidades que dê vontade de comprar). O botão
@@ -13,6 +13,8 @@ export interface CenaDaPrevia {
   para: Square
   /** De que lado a câmera olha (graus; 0 é do lado das brancas). */
   lado: number
+  /** A peça que leva o golpe, no lugar da que a posição põe em `para` (`vitimaDaPrevia`); sem ela, a da posição. */
+  vitima?: PieceSymbol
 }
 
 /** Uma captura pra cada peça, em campo aberto e perto da câmera. */
@@ -38,6 +40,60 @@ export function cenaDaPrevia(item: string): CenaDaPrevia | null {
 
 const PECAS_DAS_CENAS = Object.keys(CENAS)
 let ultimaPecaDeTodas: string | null = null
+
+/** As peças que podem levar o golpe na prévia (o rei não é capturado). */
+const VITIMAS: PieceSymbol[] = ['p', 'n', 'b', 'r', 'q']
+let ultimaVitima: PieceSymbol | null = null
+
+/** A peça que leva o golpe, sorteada a cada "Ver em ação", nunca a mesma da vez anterior (pedido do usuário, 2/1/2027:
+ * ver as armas e as habilidades em peças diferentes). Quem ataca continua o dono do item: a arma e a habilidade são de
+ * uma peça só (as de todas as peças já sorteiam quem ataca, `itemDaPrevia`). */
+export function vitimaDaPrevia(cena: CenaDaPrevia, sorteio: () => number = Math.random): CenaDaPrevia {
+  const outras = VITIMAS.filter((v) => v !== ultimaVitima)
+  const vitima = outras[Math.min(outras.length - 1, Math.floor(sorteio() * outras.length))]
+  ultimaVitima = vitima
+  return { ...cena, vitima }
+}
+
+/** Onde cada peça preta começa: de onde sai a peça que vira vítima, e pra onde volta a que ela substitui, pra nenhuma
+ * peça aparecer repetida (duas damas) nem sumir. */
+const CASAS_DE_SAIDA: Record<PieceSymbol, Square[]> = {
+  p: ['h7', 'g7', 'a7', 'b7', 'c7', 'd7', 'e7', 'f7'],
+  n: ['b8', 'g8'],
+  b: ['c8', 'f8'],
+  r: ['a8', 'h8'],
+  q: ['d8'],
+  k: [],
+}
+
+/** Monta no `chess` a posição da cena, com a vítima sorteada em `para`: ela sai da casa de onde começou (se ainda estiver
+ * lá) e a peça que estava em `para` volta pra uma casa de saída vazia do tipo dela. Se o lance deixar de valer (uma
+ * linha aberta que dá xeque no rei branco), fica a posição da cena como ela é. */
+export function montarACena(chess: Chess, cena: CenaDaPrevia): void {
+  const original = () => {
+    try {
+      chess.loadPgn(cena.pgn)
+    } catch {
+      chess.reset()
+    }
+  }
+  original()
+  const antes = chess.get(cena.para)
+  if (!cena.vitima || !antes || antes.color !== 'b' || antes.type === cena.vitima) return
+  const preta = (casa: string, tipo: PieceSymbol) => casa !== cena.para && chess.get(casa as Square)?.color === 'b' && chess.get(casa as Square)?.type === tipo
+  const saida = CASAS_DE_SAIDA[cena.vitima].find((c) => preta(c, cena.vitima!))
+  // o peão volta pra uma coluna sem peão preto (senão ficariam dois na mesma coluna)
+  const colunaLivre = (c: Square) => antes.type !== 'p' || ![2, 3, 4, 5, 6, 7].some((f) => preta(c[0] + f, 'p'))
+  const volta = CASAS_DE_SAIDA[antes.type].find((c) => c !== cena.para && c !== saida && !chess.get(c) && colunaLivre(c))
+  // a posição sem o histórico (a peça trocada de lugar não tem lance que a explique)
+  chess.load(chess.fen())
+  chess.remove(cena.para)
+  if (saida) chess.remove(saida)
+  if (volta) chess.put(antes, volta)
+  chess.put({ type: cena.vitima, color: 'b' }, cena.para)
+  const vale = chess.moves({ square: cena.de, verbose: true }).some((m) => m.to === cena.para)
+  if (!vale) original()
+}
 
 /** O item que a prévia joga. A habilidade de todas as peças (o Ás) sai cada vez com uma peça sorteada, nunca a mesma da
  * vez anterior, na cena dela (pedido do usuário, 18/12: o cartão da Loja fica no peão, mas a habilidade é de qualquer

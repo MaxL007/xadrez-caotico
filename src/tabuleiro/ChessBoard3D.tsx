@@ -83,7 +83,7 @@ import { andamentoNovo, type PecaPromocao } from './fluxo/andamento'
 import { garantirBilhete } from '../conta/bilhete'
 import { instalarGanchosDeTeste, vestimentaDeTeste } from './ganchosDeTeste'
 import { criarLanceAnimado } from './fluxo/lanceAnimado'
-import { cenaDaPrevia, itemDaPrevia, vestimentaDaPrevia } from './fluxo/previaDaLoja'
+import { cenaDaPrevia, itemDaPrevia, montarACena, vestimentaDaPrevia, vitimaDaPrevia } from './fluxo/previaDaLoja'
 import { criarPartidaOnline } from './fluxo/partidaOnline'
 import { EscolhaDoNovoJogo } from './EscolhaDoNovoJogo'
 import { modoAvancado } from '../app/modoAvancado'
@@ -1541,21 +1541,17 @@ export function ChessBoard3D() {
       },
       verEmAcao(item) {
         if (!cenaDaPrevia(item) || andamento.lancesEmAndamento > 0) return
-        // o Ás sai numa peça sorteada, na cena dela; a Loja volta pro cartão de onde saiu (`previa`)
+        // o Ás sai numa peça sorteada, na cena dela; a Loja volta pro cartão de onde saiu (`previa`). A peça que leva o
+        // golpe também é sorteada (`vitimaDaPrevia`)
         const jogado = itemDaPrevia(item)
-        const cenaDaLoja = cenaDaPrevia(jogado) ?? cenaDaPrevia(item)!
+        const cenaDaLoja = vitimaDaPrevia(cenaDaPrevia(jogado) ?? cenaDaPrevia(item)!)
         replayDaCena.encerrar()
         setPrevia(item)
         const minhas = personalizacaoAtual().porCor
         escolhasDaPrevia = vestimentaDaPrevia(jogado, minhas.w)
         // as pretas vestem o mesmo da tela inicial: seguem as mesmas peças, sem montar de novo
         adversarioDaPrevia = minhas.b
-        const chess = chessRef.current
-        try {
-          chess.loadPgn(cenaDaLoja.pgn)
-        } catch {
-          chess.reset()
-        }
+        montarACena(chessRef.current, cenaDaLoja)
         partidaAtualRef.current = null
         corHumanoRef.current = 'w'
         selecionadaRef.current = null
