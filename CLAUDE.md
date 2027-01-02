@@ -1974,6 +1974,15 @@ momentos com a análise.
     abre o que o corpo avança (0,24 e 0,26): o pé de trás fica plantado e o da frente dá a estocada. Medido fora do
     navegador: o pé escorregava 0,176 no golpe e agora dá passos (a base, a estocada, a volta); o pano dentro do corpo e
     da espada, de 0 a 2 pontos por quadro; as costas de perto, sem nada atravessando o pano.
+  - a corrida e o golpe na prévia da Loja (pedido do usuário, 2/1/2027: "a torre ainda está com erro durante a corrida e
+    a execução do golpe"). Correndo, o tronco inclina e a espada, presa no peito (`Spine2`), sai com a ponta pra trás das
+    pernas (uns 0,2 além do quadril); as cápsulas empurravam o pano pro lado mais perto, ele passava pra dentro dela e a
+    lâmina e a tira de baixo apareciam por cima da capa. Agora a arma guardada e o `suporte` são colisores de um lado só
+    (`debaixo` e `umLado` em capa.ts, com a `frente` apontando pro corpo, o -Z da arma): o pano do lado do corpo, até 2,5
+    raios, sai pro lado de fora, nos pontos (`paraFora`) e nos trechos (`trechoParaFora`). No golpe, com a espada na mão,
+    vale o lado mais perto, como antes (ela sai de baixo do pano empurrando). Medido fora do navegador, a torre correndo
+    com a espada e quatro capas: a espada por fora do pano, de 77 a 90 pontos por quadro pra 0; parada, andando e no
+    golpe, como antes. O que sobra de espada à vista na corrida é o alto dela, pela beira da capa, no ombro direito.
 
   Os pés no motor das armas (2/1/2027, visto na Espada Antiga): iam presos à peça, e no passo à frente (`avanca`), na
   base aberta e no giro (`vira`) escorregavam pelo chão (a Espada Antiga 0,18, o escudo 0,49, a rapieira 0,41, a
@@ -1984,6 +1993,13 @@ momentos com a análise.
   pose se desfaz. O cavaleiro fica na sela (sem pés no chão). Medido fora do navegador, em todas as armas: o pé no chão
   escorrega no máximo 0,042 (a âncora; a Espada Antiga 0,018), o que conta também os passinhos de pé quase no chão; o
   resto são passos. O escudo, que avança o golpe inteiro, anda.
+  O lugar de cada pé (`pes`, no espaço da peça) é o do Parado, não o de quando o golpe começa (`pesDoParado`: o primeiro
+  quadro do clipe nas pernas e no quadril, lido e desfeito na hora), e cada passo pisa na altura do chão dele (`chao`).
+  A peça chega andando ou correndo (`chegarPerto` em lanceAnimado: o golpe começa no mesmo quadro do `pararRPG`, com o
+  Parado só começando a entrar): presa na passada, a torre da prévia ficava com um pé 0,21 no ar o golpe inteiro. Agora
+  o pé que chegou no ar (mais de `noAr` acima do chão) pisa primeiro, mesmo perto do lugar, e o outro se ajeita logo
+  depois: a torre para em dois passos (até 0,34 s) e o golpe segue. Fora da corrida, os números das armas são os de
+  antes.
 
   O cotovelo e o pulso (pedido do usuário, 2/1/2027, "como quando a torre saca alguma arma das costas, quero que corrija
   isso também"). O braço das peças é de pedaços rígidos (o braço, o antebraço e a mão), e o que se via era a mão virada
