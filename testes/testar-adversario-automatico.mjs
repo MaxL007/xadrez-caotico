@@ -9,6 +9,19 @@
 import { createRequire } from 'module'
 import crypto from 'crypto'
 
+/** O Menu da partida (2/1/2027): com o empate ou a desistência à mão, o botão abre a lista, e o Menu inicial, o empate e
+ * a desistência ficam dentro dela; sem eles (a partida acabada, o replay), o botão vai direto pro menu. */
+async function abrirMenuDaPartida(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  if ((await botao.getAttribute('aria-expanded')) !== 'true') await botao.click()
+}
+async function irAoMenu(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  const comLista = (await botao.getAttribute('aria-haspopup')) === 'menu'
+  await botao.click()
+  if (comLista) await onde.locator('[data-ir-ao-menu]').first().click()
+}
+
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
@@ -161,7 +174,7 @@ try {
   await pretas.locator('[data-confirmar-bloqueio]').click()
   await pretas.locator('[data-bloqueado]').waitFor()
   conferir('e o bloqueio também', true)
-  await pretas.getByRole('button', { name: 'Menu', exact: true }).click()
+  await irAoMenu(pretas)
   await abrirAmigos(pretas)
   await pretas.locator('[data-bloqueados]').waitFor()
   conferir('quem foi bloqueado aparece em Amigos, com Desbloquear', (await pretas.locator('[data-bloqueados]').innerText()).includes(nomeDasBrancas))
@@ -169,7 +182,7 @@ try {
   await pretas.locator('[data-bloqueados]').waitFor({ state: 'detached' })
   conferir('desbloquear tira da lista', true)
   // quem perdeu no tempo ainda está na tela da partida terminada: volta ao menu, como a pessoa faz
-  await brancas.getByRole('button', { name: 'Menu', exact: true }).click()
+  await irAoMenu(brancas)
   await brancas.locator('[data-novo-jogo]').waitFor()
   conferir('quem perdeu volta ao menu', true)
 
@@ -220,8 +233,8 @@ try {
   await b.getByRole('button', { name: 'Jogar', exact: true }).first().click()
   await b.locator('[data-relogio="3+2"]').waitFor()
   conferir('quem aceita entra na partida com o relógio', true)
-  await b.getByRole('button', { name: 'Menu', exact: true }).click()
-  await a.getByRole('button', { name: 'Menu', exact: true }).click()
+  await irAoMenu(b)
+  await irAoMenu(a)
   await a.locator('main').getByRole('button', { name: /^Amigos/ }).waitFor()
   conferir('o aviso do aceite aparece uma vez só', (await a.locator('[data-aviso-aceite]').count()) === 0)
 

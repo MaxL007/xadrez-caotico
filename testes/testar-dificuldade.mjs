@@ -3,6 +3,19 @@
 // sempre, o fácil se distrai bem mais. Precisa do site no ar (npm run dev); o desenho 3D fica desligado.
 import { createRequire } from 'module'
 
+/** O Menu da partida (2/1/2027): com o empate ou a desistência à mão, o botão abre a lista, e o Menu inicial, o empate e
+ * a desistência ficam dentro dela; sem eles (a partida acabada, o replay), o botão vai direto pro menu. */
+async function abrirMenuDaPartida(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  if ((await botao.getAttribute('aria-expanded')) !== 'true') await botao.click()
+}
+async function irAoMenu(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  const comLista = (await botao.getAttribute('aria-haspopup')) === 'menu'
+  await botao.click()
+  if (comLista) await onde.locator('[data-ir-ao-menu]').first().click()
+}
+
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
@@ -91,7 +104,7 @@ try {
   await page.waitForFunction(() => window.__xadrez.dificuldadeDaPartida() === 'facil', null, { timeout: 60000, polling: 300 })
   conferir('continuar a partida mantém a dificuldade', true)
   // não existe mais tela normal: com a partida em andamento, o novo jogo sai do Menu
-  await botao('Menu').click()
+  await irAoMenu(page.locator('main'))
   await botao('Novo jogo').first().click()
   await page.getByRole('heading', { name: 'Com qual peça você quer jogar?' }).waitFor()
   conferir('o próximo novo jogo lembra a última dificuldade', (await page.getByRole('radio', { name: 'Fácil' }).getAttribute('aria-checked')) === 'true')

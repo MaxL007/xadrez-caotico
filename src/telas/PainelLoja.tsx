@@ -399,6 +399,15 @@ export function PainelLoja({
     .filter(([id]) => !daAbaPorPeca(id) && !daColecao(id))
     .map(([id, preco]): [string, number] => [`${peca}:${id}`, preco])
   const vistaDaColecao = (nome: string) => `${peca}:${COLECAO}:${nome}`
+  /** As coleções na ordem da grade de duas colunas: a aberta sobe pro começo da linha em que estava (e ocupa a linha
+   * toda); a outra da linha desce pra seguinte, e o resto segue. */
+  const ordemDasColecoes = (aberta: string | null) => {
+    const onde = aberta ? NOMES_DAS_COLECOES.indexOf(aberta) : -1
+    if (onde < 0) return NOMES_DAS_COLECOES
+    const outras = NOMES_DAS_COLECOES.filter((nome) => nome !== aberta)
+    const comeco = onde - (onde % 2)
+    return [...outras.slice(0, comeco), aberta as string, ...outras.slice(comeco)]
+  }
   const partesDaAberta = colecaoAberta ? partesDaColecao(personalizacao, peca, colecaoAberta) : []
   const itemDaParte = (parte: string, opcao: string) => `${peca}:${parte}:${opcao}`
   /** No fim das armaduras, os atalhos pras armas e as habilidades daquela peça. */
@@ -673,25 +682,27 @@ export function PainelLoja({
             setColecaoAberta(nome)
             setRolarAte(`[data-colecao="${nome}"]`)
           }}
-          className="flex w-full scroll-mt-2 items-center gap-3 rounded-lg border border-[#c9a24a]/40 bg-[#2a1c10] p-2 text-left transition hover:border-[#e6c675]"
+          className="flex min-w-0 scroll-mt-2 flex-col gap-1 rounded-lg border border-[#c9a24a]/40 bg-[#2a1c10] p-2 text-left transition hover:border-[#e6c675]"
           data-colecao={nome}
         >
-          <span ref={vista(vistaDaColecao(nome))} className="block aspect-square w-24 shrink-0 touch-pan-y rounded-md bg-[radial-gradient(ellipse_at_center,#3a2614_0%,#1c120a_80%)]" {...giroComODedo(vistaDaColecao(nome), true)} />
-          <span className="min-w-0 flex-1 space-y-1">
-            <span className="block truncate font-display text-base font-semibold">{t(`colecao.${nome}` as ChaveTexto)}</span>
-            {quantas}
-            {falta.faltam.length > 0 && (
+          <span ref={vista(vistaDaColecao(nome))} className="block aspect-square w-full touch-pan-y rounded-md bg-[radial-gradient(ellipse_at_center,#3a2614_0%,#1c120a_80%)]" {...giroComODedo(vistaDaColecao(nome), true)} />
+          <span className="block truncate pt-0.5 font-display text-sm font-semibold">{t(`colecao.${nome}` as ChaveTexto)}</span>
+          {quantas}
+          <span className="flex items-center justify-between gap-1">
+            {falta.faltam.length > 0 ? (
               <span className="flex items-center gap-1 text-xs text-[#e9dcc0]">
                 <Oticoin tamanho={14} />
                 {falta.preco}
               </span>
+            ) : (
+              <span />
             )}
-            <span className="block text-[0.7rem] font-semibold text-[#e6c675]">{t('colecao.ver')} ▸</span>
+            <span className="text-[0.7rem] font-semibold text-[#e6c675]">{t('colecao.ver')} ▸</span>
           </span>
         </button>
       )
     return (
-      <div key={nome} className="scroll-mt-2 space-y-2.5 rounded-xl border border-[#e6c675] bg-[#2a1c10] p-2.5" data-colecao={nome} data-colecao-aberta={nome}>
+      <div key={nome} className="col-span-2 scroll-mt-2 space-y-2.5 rounded-xl border border-[#e6c675] bg-[#2a1c10] p-2.5" data-colecao={nome} data-colecao-aberta={nome}>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="truncate font-display text-lg font-semibold">{t(`colecao.${nome}` as ChaveTexto)}</p>
@@ -864,7 +875,9 @@ export function PainelLoja({
             <div className="space-y-2" data-colecoes>
               <h4 className="border-b border-[#c9a24a]/30 pb-1.5 font-display text-base font-semibold">{t('colecao.titulo')}</h4>
               <p className="text-[0.65rem] text-[#c9b48a]">{t('colecao.explicacao')}</p>
-              {NOMES_DAS_COLECOES.map(cartaoDaColecao)}
+              {/* duas por linha (pedido do usuário, 2/1/2027); a aberta ocupa a linha inteira, no lugar da linha dela, e
+                  as outras seguem em volta sem deixar buraco */}
+              <div className="grid grid-cols-2 gap-2">{ordemDasColecoes(colecaoAberta).map(cartaoDaColecao)}</div>
             </div>
           )}
           {NOMES_DAS_COLECOES.length > 0 && armaduras.length > 0 && <h4 className="border-b border-[#c9a24a]/30 pb-1.5 pt-1 font-display text-base font-semibold">{t('colecao.outras')}</h4>}

@@ -12,6 +12,19 @@ import { createRequire } from 'module'
 import { fileURLToPath } from 'url'
 import { noBanco } from './vitorias-de-teste.mjs'
 
+/** O Menu da partida (2/1/2027): com o empate ou a desistência à mão, o botão abre a lista, e o Menu inicial, o empate e
+ * a desistência ficam dentro dela; sem eles (a partida acabada, o replay), o botão vai direto pro menu. */
+async function abrirMenuDaPartida(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  if ((await botao.getAttribute('aria-expanded')) !== 'true') await botao.click()
+}
+async function irAoMenu(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  const comLista = (await botao.getAttribute('aria-haspopup')) === 'menu'
+  await botao.click()
+  if (comLista) await onde.locator('[data-ir-ao-menu]').first().click()
+}
+
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
@@ -119,7 +132,7 @@ try {
     await h(page, 'jogar', 'e2', 'e4')
     await page.waitForFunction(() => window.__xadrez.fen().split(' ')[1] === 'w' && !window.__xadrez.ocupado(), null, { timeout: 150000, polling: 500 })
     await page.waitForTimeout(1500)
-    await page.locator('main').getByRole('button', { name: 'Menu', exact: true }).click()
+    await irAoMenu(page.locator('main'))
     await page.locator('[data-resumo-da-partida]').waitFor()
     await biaOnline()
     // a lista de amigos é conferida a cada 15 s

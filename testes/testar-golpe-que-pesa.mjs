@@ -10,6 +10,19 @@
 // Precisa do site no ar (npm run dev). O desenho 3D fica desligado; os efeitos rodam do mesmo jeito.
 import { createRequire } from 'module'
 
+/** O Menu da partida (2/1/2027): com o empate ou a desistência à mão, o botão abre a lista, e o Menu inicial, o empate e
+ * a desistência ficam dentro dela; sem eles (a partida acabada, o replay), o botão vai direto pro menu. */
+async function abrirMenuDaPartida(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  if ((await botao.getAttribute('aria-expanded')) !== 'true') await botao.click()
+}
+async function irAoMenu(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  const comLista = (await botao.getAttribute('aria-haspopup')) === 'menu'
+  await botao.click()
+  if (comLista) await onde.locator('[data-ir-ao-menu]').first().click()
+}
+
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
@@ -161,7 +174,7 @@ try {
     distanciaDoCentro(centroNaLuta, centroAntes) > 0.05 && distanciaDoCentro(centroNaPartida, centroAntes) < 0.01,
     `${centroAntes.map((n) => n.toFixed(2))} → ${centroNaLuta.map((n) => n.toFixed(2))} → ${centroNaPartida.map((n) => n.toFixed(2))}`,
   )
-  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await irAoMenu(page)
   await page.waitForTimeout(2500)
   const noMenu = await h(page, 'camera')
   conferir('a tela inicial olha pro meio do tabuleiro', Math.hypot(noMenu.centro[0], noMenu.centro[2]) < 0.01, noMenu.centro.map((n) => n.toFixed(3)).join(','))
@@ -262,7 +275,7 @@ try {
     JSON.stringify({ status: doMate?.status, golpes: doMate?.golpes, vestimenta: doMate?.vestimentaDoJogador }),
   )
   await h(assistindo, 'vestirParaTeste', {})
-  await assistindo.getByRole('button', { name: 'Menu', exact: true }).click()
+  await irAoMenu(assistindo)
   await assistindo.locator('[data-passeio="perfil"]').click()
   const secaoDasPartidas = assistindo.getByRole('button', { name: /^Partidas \(/ })
   if ((await secaoDasPartidas.getAttribute('aria-expanded')) === 'false') await secaoDasPartidas.click()

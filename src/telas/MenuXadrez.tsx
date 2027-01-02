@@ -42,18 +42,32 @@ const botaoSecundario =
   'rounded-xl border border-[#c9a24a]/70 bg-[#1c120a]/85 px-5 py-1.5 font-display text-sm font-semibold text-[#f5e6c8] shadow-lg transition hover:border-[#e6c675] hover:bg-[#3a2614] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675]'
 const avisoFlutuante = 'flex items-center gap-2 rounded-xl border border-[#e6c675] bg-[#1c120a]/95 text-sm font-semibold text-[#f5e6c8] shadow-xl'
 const painelMenu =
-  'w-full max-w-md max-h-full overflow-y-auto rounded-2xl border border-[#c9a24a]/60 bg-[#1c120a]/95 p-5 text-[#f5e6c8] shadow-2xl max-sm:fixed max-sm:inset-2 max-sm:z-20 max-sm:max-h-none max-sm:w-auto max-sm:max-w-none max-sm:bg-[#1c120a]'
+  'w-full max-w-md max-h-full overflow-y-auto rounded-2xl border border-[#c9a24a]/60 bg-[#1c120a]/95 p-4 text-[#f5e6c8] sm:p-5 shadow-2xl max-sm:fixed max-sm:inset-2 max-sm:z-20 max-sm:max-h-none max-sm:w-auto max-sm:max-w-none max-sm:bg-[#1c120a]'
 
-/** `embaixo`: o controle vai embaixo do título (as opções compridas, que não cabem do lado no celular). */
+/**
+ * Uma linha das Configurações: o título (e a dica) e o controle. O controle fica do lado enquanto o título tem ao menos
+ * 10rem; na tela estreita, desce pra baixo dele, à direita (antes o controle não encolhia e o título, espremido, quebrava
+ * palavra por palavra: pedido do usuário, 2/1/2027). `embaixo`: o controle vai sempre embaixo (as opções compridas).
+ */
 function Linha({ titulo, dica, embaixo, children }: { titulo: string; dica?: string; embaixo?: boolean; children: ReactNode }) {
   return (
-    <div className={`${embaixo ? 'block' : 'flex items-center justify-between gap-4'} border-t border-[#c9a24a]/20 py-2.5`}>
-      <div className="min-w-0">
-        <p className="text-sm font-medium">{titulo}</p>
-        {dica && <p className="text-xs text-[#c9b48a]">{dica}</p>}
+    <div className={`${embaixo ? 'block' : 'flex flex-wrap items-center justify-between gap-x-4 gap-y-2'} border-t border-[#c9a24a]/20 py-2.5`}>
+      <div className={embaixo ? '' : 'min-w-[10rem] flex-1'}>
+        <p className="break-words text-sm font-medium">{titulo}</p>
+        {dica && <p className="break-words text-xs text-[#c9b48a]">{dica}</p>}
       </div>
-      <div className={embaixo ? 'mt-2' : 'shrink-0'}>{children}</div>
+      <div className={embaixo ? 'mt-2' : 'ml-auto max-w-full'}>{children}</div>
     </div>
+  )
+}
+
+/** Um grupo das Configurações: o nome e as linhas num cartão (a primeira sem o fio de cima). */
+function SecaoDasConfiguracoes({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section aria-label={titulo} className="pt-4 first:pt-0" data-secao-config>
+      <h4 className="pb-1.5 pl-1 text-xs font-semibold text-[#e6c675]">{titulo}</h4>
+      <div className="rounded-xl border border-[#c9a24a]/25 bg-[#2a1c10]/50 px-3 [&>*:first-child]:border-t-0">{children}</div>
+    </section>
   )
 }
 
@@ -414,115 +428,125 @@ function Configuracoes({
   ]
   return (
     <>
-      <Linha titulo={t('conta.titulo')} dica={sessao ? `${t('conta.logado')} ${sessao.usuario.nome}` : t('conta.convidado')}>
-        <button type="button" className={botaoPequeno} onClick={onConta} data-abrir-conta>
-          {t(sessao ? 'menu.gerenciar' : 'menu.entrar')}
-        </button>
-      </Linha>
-      <Linha titulo={t('nivel.config')} dica={t('nivel.configDica')}>
-        <Opcoes<Nivel>
-          rotulo={t('nivel.config')}
-          valor={config.nivel ?? null}
-          opcoes={NIVEIS.map((id) => ({ id, nome: t(`nivel.${id}`) }))}
-          onMudar={(nivel) => onConfig({ nivel, ...PADROES_DO_NIVEL[nivel] })}
-        />
-      </Linha>
-      <Linha titulo={t('ajudas.titulo')} dica={t('ajudas.configDica')}>
-        <Alternador rotulo={t('ajudas.titulo')} ligado={config.ajudas} onMudar={(ajudas) => onConfig({ ajudas })} />
-      </Linha>
-      <Linha titulo={t('simbolos.titulo')} dica={t('simbolos.dica')} embaixo>
-        <Opcoes<ModoDosSimbolos>
-          rotulo={t('simbolos.titulo')}
-          valor={modoDosSimbolos(config)}
-          opcoes={MODOS_DOS_SIMBOLOS.map((id) => ({ id, nome: t(`simbolos.${id}`) }))}
-          noInicio
-          onMudar={(simbolos) => onConfig({ simbolos })}
-        />
-      </Linha>
-      <Linha titulo={t('config.qualidade')} dica={!config.qualidadeEscolhida && leveAutomaticamente() ? t('config.qualidadeAutomatica') : t(`config.qualidadeDica.${config.qualidade}`)}>
-        <Opcoes rotulo={t('config.qualidade')} valor={config.qualidade} opcoes={qualidades} onMudar={(qualidade) => onConfig({ qualidade })} />
-      </Linha>
-      <Linha titulo={t('config.som')}>
-        <Alternador rotulo={t('config.som')} ligado={config.som} onMudar={(som) => onConfig({ som })} />
-      </Linha>
-      <Linha titulo={t('config.volume')}>
-        <Volume rotulo={t('config.volume')} valor={config.volume} minimo={0.05} desligado={!config.som} onMudar={(volume) => onConfig({ volume })} />
-      </Linha>
-      {/* cada categoria por cima do volume geral; no zero, aquela categoria fica muda */}
-      <div data-volumes className="space-y-1.5 border-t border-[#c9a24a]/20 py-2.5 pl-3">
-        {(
-          [
-            ['volumeEfeitos', 'config.volumeEfeitos'],
-            ['volumePassos', 'config.volumePassos'],
-            ['volumeAmbiente', 'config.volumeAmbiente'],
-          ] as const
-        ).map(([campo, chave]) => (
-          <div key={campo} className="flex items-center justify-between gap-4">
-            <p className="text-xs text-[#e9d7b0]">{t(chave)}</p>
-            <Volume
-              rotulo={t(chave)}
-              valor={config[campo]}
-              desligado={!config.som || (campo === 'volumeAmbiente' && !config.ambiente)}
-              onMudar={(v) => onConfig({ [campo]: v } as Partial<ConfigXadrez>)}
-            />
-          </div>
-        ))}
-      </div>
-      <Linha titulo={t('config.ambiente')}>
-        <Alternador rotulo={t('config.ambiente')} ligado={config.ambiente} onMudar={(ambiente) => onConfig({ ambiente })} />
-      </Linha>
-      <AvisosComOJogoFechado t={t} idioma={config.idioma} />
-      <Linha titulo={t('config.toque')} dica={t('config.toqueDica')}>
-        <Alternador rotulo={t('config.toque')} ligado={config.toque} onMudar={(toque) => onConfig({ toque })} />
-      </Linha>
-      <Linha titulo={t('config.menosMovimento')} dica={t('config.menosMovimentoDica')}>
-        <Alternador rotulo={t('config.menosMovimento')} ligado={config.menosMovimento} onMudar={(menosMovimento) => onConfig({ menosMovimento })} />
-      </Linha>
-      <Linha titulo={t('config.escolherGolpe')} dica={t('config.escolherGolpeDica')}>
-        <Alternador rotulo={t('config.escolherGolpe')} ligado={config.escolherGolpe} onMudar={(escolherGolpe) => onConfig({ escolherGolpe })} />
-      </Linha>
-      <Linha titulo={t('config.registro')} dica={t('config.registroDica')}>
-        <Alternador rotulo={t('config.registro')} ligado={config.registro} onMudar={(registro) => onConfig({ registro })} />
-      </Linha>
-      <Linha titulo={t('config.tela')} dica={t('config.telaDica')}>
-        <Opcoes
-          rotulo={t('config.tela')}
-          valor={config.telaMovel ? 'movel' : 'fixa'}
-          opcoes={[
-            { id: 'fixa', nome: t('config.telaEstatica') },
-            { id: 'movel', nome: t('config.telaMovel') },
-          ]}
-          onMudar={(v) => onConfig({ telaMovel: v === 'movel' })}
-        />
-      </Linha>
-      <Linha titulo={t('config.idioma')}>
-        <Opcoes<Idioma> rotulo={t('config.idioma')} valor={config.idioma} opcoes={IDIOMAS} onMudar={(idioma) => onConfig({ idioma })} />
-      </Linha>
-      <Linha titulo={t('passeio.rever')}>
-        <button type="button" className={botaoPequeno} onClick={onPasseio} data-rever-passeio>
-          {t('passeio.ver')}
-        </button>
-      </Linha>
-      <Linha titulo={t('aulas.rever')}>
-        <button type="button" className={botaoPequeno} onClick={onAulas} data-rever-aulas>
-          {t('aulas.ver')}
-        </button>
-      </Linha>
-      <Linha titulo={t('privacidade.titulo')}>
-        <div className="flex flex-wrap justify-end gap-1.5">
-          <button type="button" className={botaoPequeno} onClick={() => onPrivacidade('termos')} data-abrir-termos>
-            {t('privacidade.termos')}
+      <SecaoDasConfiguracoes titulo={t('config.secao.conta')}>
+        <Linha titulo={t('conta.titulo')} dica={sessao ? `${t('conta.logado')} ${sessao.usuario.nome}` : t('conta.convidado')}>
+          <button type="button" className={botaoPequeno} onClick={onConta} data-abrir-conta>
+            {t(sessao ? 'menu.gerenciar' : 'menu.entrar')}
           </button>
-          <button type="button" className={botaoPequeno} onClick={() => onPrivacidade('privacidade')} data-abrir-privacidade>
-            {t('privacidade.privacidade')}
-          </button>
+        </Linha>
+        <AvisosComOJogoFechado t={t} idioma={config.idioma} />
+      </SecaoDasConfiguracoes>
+      <SecaoDasConfiguracoes titulo={t('config.secao.jogo')}>
+        <Linha titulo={t('config.idioma')}>
+          <Opcoes<Idioma> rotulo={t('config.idioma')} valor={config.idioma} opcoes={IDIOMAS} onMudar={(idioma) => onConfig({ idioma })} />
+        </Linha>
+        <Linha titulo={t('nivel.config')} dica={t('nivel.configDica')}>
+          <Opcoes<Nivel>
+            rotulo={t('nivel.config')}
+            valor={config.nivel ?? null}
+            opcoes={NIVEIS.map((id) => ({ id, nome: t(`nivel.${id}`) }))}
+            onMudar={(nivel) => onConfig({ nivel, ...PADROES_DO_NIVEL[nivel] })}
+          />
+        </Linha>
+        <Linha titulo={t('ajudas.titulo')} dica={t('ajudas.configDica')}>
+          <Alternador rotulo={t('ajudas.titulo')} ligado={config.ajudas} onMudar={(ajudas) => onConfig({ ajudas })} />
+        </Linha>
+        <Linha titulo={t('simbolos.titulo')} dica={t('simbolos.dica')} embaixo>
+          <Opcoes<ModoDosSimbolos>
+            rotulo={t('simbolos.titulo')}
+            valor={modoDosSimbolos(config)}
+            opcoes={MODOS_DOS_SIMBOLOS.map((id) => ({ id, nome: t(`simbolos.${id}`) }))}
+            noInicio
+            onMudar={(simbolos) => onConfig({ simbolos })}
+          />
+        </Linha>
+        <Linha titulo={t('config.escolherGolpe')} dica={t('config.escolherGolpeDica')}>
+          <Alternador rotulo={t('config.escolherGolpe')} ligado={config.escolherGolpe} onMudar={(escolherGolpe) => onConfig({ escolherGolpe })} />
+        </Linha>
+        <Linha titulo={t('config.registro')} dica={t('config.registroDica')}>
+          <Alternador rotulo={t('config.registro')} ligado={config.registro} onMudar={(registro) => onConfig({ registro })} />
+        </Linha>
+      </SecaoDasConfiguracoes>
+      <SecaoDasConfiguracoes titulo={t('config.secao.som')}>
+        <Linha titulo={t('config.som')}>
+          <Alternador rotulo={t('config.som')} ligado={config.som} onMudar={(som) => onConfig({ som })} />
+        </Linha>
+        <Linha titulo={t('config.volume')}>
+          <Volume rotulo={t('config.volume')} valor={config.volume} minimo={0.05} desligado={!config.som} onMudar={(volume) => onConfig({ volume })} />
+        </Linha>
+        {/* cada categoria por cima do volume geral; no zero, aquela categoria fica muda */}
+        <div data-volumes className="space-y-1.5 border-t border-[#c9a24a]/20 py-2.5 pl-3">
+          {(
+            [
+              ['volumeEfeitos', 'config.volumeEfeitos'],
+              ['volumePassos', 'config.volumePassos'],
+              ['volumeAmbiente', 'config.volumeAmbiente'],
+            ] as const
+          ).map(([campo, chave]) => (
+            <div key={campo} className="flex items-center justify-between gap-4">
+              <p className="text-xs text-[#e9d7b0]">{t(chave)}</p>
+              <Volume
+                rotulo={t(chave)}
+                valor={config[campo]}
+                desligado={!config.som || (campo === 'volumeAmbiente' && !config.ambiente)}
+                onMudar={(v) => onConfig({ [campo]: v } as Partial<ConfigXadrez>)}
+              />
+            </div>
+          ))}
         </div>
-      </Linha>
-      <Linha titulo={t('privacidade.creditos')}>
-        <button type="button" className={botaoPequeno} onClick={() => onPrivacidade('creditos')} data-abrir-creditos>
-          {t('privacidade.ver')}
-        </button>
-      </Linha>
+        <Linha titulo={t('config.ambiente')}>
+          <Alternador rotulo={t('config.ambiente')} ligado={config.ambiente} onMudar={(ambiente) => onConfig({ ambiente })} />
+        </Linha>
+        <Linha titulo={t('config.toque')} dica={t('config.toqueDica')}>
+          <Alternador rotulo={t('config.toque')} ligado={config.toque} onMudar={(toque) => onConfig({ toque })} />
+        </Linha>
+      </SecaoDasConfiguracoes>
+      <SecaoDasConfiguracoes titulo={t('config.secao.tela')}>
+        <Linha titulo={t('config.qualidade')} dica={!config.qualidadeEscolhida && leveAutomaticamente() ? t('config.qualidadeAutomatica') : t(`config.qualidadeDica.${config.qualidade}`)}>
+          <Opcoes rotulo={t('config.qualidade')} valor={config.qualidade} opcoes={qualidades} onMudar={(qualidade) => onConfig({ qualidade })} />
+        </Linha>
+        <Linha titulo={t('config.tela')} dica={t('config.telaDica')}>
+          <Opcoes
+            rotulo={t('config.tela')}
+            valor={config.telaMovel ? 'movel' : 'fixa'}
+            opcoes={[
+              { id: 'fixa', nome: t('config.telaEstatica') },
+              { id: 'movel', nome: t('config.telaMovel') },
+            ]}
+            onMudar={(v) => onConfig({ telaMovel: v === 'movel' })}
+          />
+        </Linha>
+        <Linha titulo={t('config.menosMovimento')} dica={t('config.menosMovimentoDica')}>
+          <Alternador rotulo={t('config.menosMovimento')} ligado={config.menosMovimento} onMudar={(menosMovimento) => onConfig({ menosMovimento })} />
+        </Linha>
+      </SecaoDasConfiguracoes>
+      <SecaoDasConfiguracoes titulo={t('config.secao.ajuda')}>
+        <Linha titulo={t('passeio.rever')}>
+          <button type="button" className={botaoPequeno} onClick={onPasseio} data-rever-passeio>
+            {t('passeio.ver')}
+          </button>
+        </Linha>
+        <Linha titulo={t('aulas.rever')}>
+          <button type="button" className={botaoPequeno} onClick={onAulas} data-rever-aulas>
+            {t('aulas.ver')}
+          </button>
+        </Linha>
+        <Linha titulo={t('privacidade.titulo')}>
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <button type="button" className={botaoPequeno} onClick={() => onPrivacidade('termos')} data-abrir-termos>
+              {t('privacidade.termos')}
+            </button>
+            <button type="button" className={botaoPequeno} onClick={() => onPrivacidade('privacidade')} data-abrir-privacidade>
+              {t('privacidade.privacidade')}
+            </button>
+          </div>
+        </Linha>
+        <Linha titulo={t('privacidade.creditos')}>
+          <button type="button" className={botaoPequeno} onClick={() => onPrivacidade('creditos')} data-abrir-creditos>
+            {t('privacidade.ver')}
+          </button>
+        </Linha>
+      </SecaoDasConfiguracoes>
       {new URLSearchParams(location.search).has('importar') && <ImportarPartidas t={t} onImportou={onImportou} />}
     </>
   )

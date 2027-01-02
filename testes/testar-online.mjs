@@ -8,6 +8,19 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+/** O Menu da partida (2/1/2027): com o empate ou a desistência à mão, o botão abre a lista, e o Menu inicial, o empate e
+ * a desistência ficam dentro dela; sem eles (a partida acabada, o replay), o botão vai direto pro menu. */
+async function abrirMenuDaPartida(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  if ((await botao.getAttribute('aria-expanded')) !== 'true') await botao.click()
+}
+async function irAoMenu(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  const comLista = (await botao.getAttribute('aria-haspopup')) === 'menu'
+  await botao.click()
+  if (comLista) await onde.locator('[data-ir-ao-menu]').first().click()
+}
+
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
@@ -405,7 +418,7 @@ try {
   await foto(bia, 'online-fim.png')
 
   // nova partida, chamada pelo perfil: desistência e lista
-  await ana.locator('main').getByRole('button', { name: 'Menu', exact: true }).first().click()
+  await irAoMenu(ana.locator('main'))
   conferir('voltando ao menu, ele preenche a página de novo', await ocupaAPagina(ana))
   await ana.locator('[data-aviso-conquista]').waitFor({ timeout: 30000 })
   conferir('convidar um amigo que aceitou rende uma conquista, com aviso no menu', (await ana.locator('[data-aviso-conquista]').innerText()).includes('Convidar um amigo'), await ana.locator('[data-aviso-conquista]').innerText())
@@ -531,13 +544,14 @@ try {
   await botao(ana, 'Partida amistosa').click()
   await botao(ana, 'Pretas').click()
   await ana.locator('[data-convite]').waitFor()
-  await bia.locator('main').getByRole('button', { name: 'Menu', exact: true }).first().click()
+  await irAoMenu(bia.locator('main'))
   await abrirAmigos(bia)
   await botao(bia, 'Jogar').click({ timeout: 30000 })
   await bia.waitForFunction(() => window.__xadrez?.sala?.()?.status === 'andamento', null, { timeout: 60000, polling: 300 })
   conferir('do perfil também dá pra chamar, e o amigo pega a outra cor', (await h(bia, 'sala')).minhaCor === 'w')
   await ana.waitForFunction(() => window.__xadrez.sala()?.status === 'andamento', null, { timeout: 30000, polling: 300 })
-  await ana.locator('main').getByRole('button', { name: 'Desistir', exact: true }).first().click()
+  await abrirMenuDaPartida(ana.locator('main'))
+  await ana.locator('main [data-desistir]').first().click()
   await ana.locator('main').getByRole('button', { name: 'Sim, desistir', exact: true }).first().click()
   await bia.waitForFunction(() => window.__xadrez.sala()?.motivo === 'desistencia', null, { timeout: 60000, polling: 300 })
   await bia.getByText('desistiu. Você venceu!').first().waitFor({ timeout: 30000 })
@@ -565,7 +579,10 @@ try {
   conferir('aceitou: os dois na partida nova, com as cores trocadas', (await h(ana, 'sala')).minhaCor === 'b')
 
   // empate combinado entre os dois
-  const pedirEmpate = (page) => page.locator('[data-pedir-empate]').first().click()
+  const pedirEmpate = async (page) => {
+    await abrirMenuDaPartida(page.locator('main'))
+    await page.locator('[data-pedir-empate]').first().click()
+  }
   await pedirEmpate(bia)
   const pedidoNaAna = ana.locator('[data-pedido-empate]')
   await pedidoNaAna.waitFor({ timeout: 30000 })
@@ -588,18 +605,18 @@ try {
   conferir('aceito, os dois veem o empate por acordo no centro da tela', (await ana.getByText(`Empate por acordo com ${nomeBia}.`).count()) >= 1)
 
   // recusar e cancelar
-  await ana.locator('main').getByRole('button', { name: 'Menu', exact: true }).first().click()
+  await irAoMenu(ana.locator('main'))
   await abrirAmigos(ana)
   await botao(ana, 'Desafiar').click()
   await botao(ana, 'Brancas').click()
   await ana.locator('[data-convite]').waitFor()
-  await bia.locator('main').getByRole('button', { name: 'Menu', exact: true }).first().click()
+  await irAoMenu(bia.locator('main'))
   await abrirAmigos(bia)
   await botao(bia, 'Recusar').click({ timeout: 30000 })
   await ana.getByText(`${nomeBia} não aceitou a partida.`).first().waitFor({ timeout: 30000 })
   conferir('recusar avisa quem chamou, na hora', (await ana.locator('[data-convite]').count()) === 0)
   conferir('recusada, a partida não oferece desistir', (await ana.locator('main').getByRole('button', { name: 'Desistir', exact: true }).count()) === 0)
-  await ana.locator('main').getByRole('button', { name: 'Menu', exact: true }).first().click()
+  await irAoMenu(ana.locator('main'))
   await abrirAmigos(ana)
   await botao(ana, 'Desafiar').click()
   await botao(ana, 'Sortear').click()
@@ -621,9 +638,10 @@ try {
   await botao(ana, 'Continuar partida').click()
   await ana.waitForFunction(() => window.__xadrez.sala() === null && !window.__xadrez.ocupado(), null, { polling: 300 })
   conferir('a partida contra a máquina continua de onde parou', (await h(ana, 'fen')).includes('4P3'), await h(ana, 'fen'))
-  await ana.locator('main').getByRole('button', { name: 'Desistir', exact: true }).first().click()
+  await abrirMenuDaPartida(ana.locator('main'))
+  await ana.locator('main [data-desistir]').first().click()
   await ana.locator('main').getByRole('button', { name: 'Sim, desistir', exact: true }).first().click()
-  await ana.locator('main').getByRole('button', { name: 'Menu', exact: true }).first().click()
+  await irAoMenu(ana.locator('main'))
   await botao(ana, 'Perfil').click()
   await ana.locator('[data-historico]').getByText('Contra a máquina').waitFor()
   await ana.locator('[data-opcao-filtro="maquina"]').click()

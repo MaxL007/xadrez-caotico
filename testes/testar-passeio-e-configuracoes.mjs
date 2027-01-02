@@ -9,6 +9,19 @@ import { createRequire } from 'module'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+/** O Menu da partida (2/1/2027): com o empate ou a desistência à mão, o botão abre a lista, e o Menu inicial, o empate e
+ * a desistência ficam dentro dela; sem eles (a partida acabada, o replay), o botão vai direto pro menu. */
+async function abrirMenuDaPartida(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  if ((await botao.getAttribute('aria-expanded')) !== 'true') await botao.click()
+}
+async function irAoMenu(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  const comLista = (await botao.getAttribute('aria-haspopup')) === 'menu'
+  await botao.click()
+  if (comLista) await onde.locator('[data-ir-ao-menu]').first().click()
+}
+
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
@@ -179,7 +192,7 @@ try {
     await page.locator('[data-passeio="novoJogo"]').click()
     await page.getByRole('radio', { name: 'Brancas', exact: true }).click()
     await page.locator('[data-iniciar-partida]').click()
-    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await irAoMenu(page)
     await page.getByRole('button', { name: 'Continuar partida' }).waitFor()
     const resumo = await page.locator('[data-resumo-da-partida]').innerText()
     conferir('com partida, o botão grande é o Continuar, com o lance e a máquina', /^Lance 1 · (Fácil|Intermediário|Difícil)$/.test(resumo), resumo)

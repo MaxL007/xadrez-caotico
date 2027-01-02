@@ -7,6 +7,19 @@ import { createRequire } from 'module'
 import crypto from 'crypto'
 import { bilhetesAntigos, MATE } from './vitorias-de-teste.mjs'
 
+/** O Menu da partida (2/1/2027): com o empate ou a desistência à mão, o botão abre a lista, e o Menu inicial, o empate e
+ * a desistência ficam dentro dela; sem eles (a partida acabada, o replay), o botão vai direto pro menu. */
+async function abrirMenuDaPartida(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  if ((await botao.getAttribute('aria-expanded')) !== 'true') await botao.click()
+}
+async function irAoMenu(onde) {
+  const botao = onde.getByRole('button', { name: 'Menu', exact: true }).first()
+  const comLista = (await botao.getAttribute('aria-haspopup')) === 'menu'
+  await botao.click()
+  if (comLista) await onde.locator('[data-ir-ao-menu]').first().click()
+}
+
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
@@ -91,14 +104,14 @@ try {
 
   // =================== fora da partida o relógio para ===================
   const aoSair = (await relogio()).w
-  await botao('Menu').click()
+  await irAoMenu(page.locator('main'))
   // 5 s no menu: se contassem, o relógio voltaria com 5 s a menos (a margem cobre o clique e a volta da partida)
   await page.waitForTimeout(5000)
   await botao('Continuar partida').click()
   await page.locator('[data-relogio="5+3"]').waitFor()
   const aoVoltar = await relogio()
   conferir('no menu o relógio para, e a partida volta com o tempo de quando saiu', aoVoltar && aoSair - aoVoltar.w < 2500, `${aoSair} → ${aoVoltar?.w}`)
-  await botao('Menu').click()
+  await irAoMenu(page.locator('main'))
 
   // =================== o seu tempo zera: a máquina vence ===================
   await h('carregarTeste', '1. e4 e5', 'w', 'facil', '3+2')

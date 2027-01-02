@@ -196,6 +196,14 @@ export function pararParaACaptura(mesh: THREE.Object3D) {
   parado.setEffectiveTimeScale(1).setEffectiveWeight(1).play()
 }
 
+/** A peça que vai pro armário do tabuleiro (ChessBoard3D, `guardarNoArmario`) volta limpa: sem gesto, sem sequência,
+ * a espada guardada e só o Parado tocando, como sai do `buildPieceMesh`. */
+export function prepararParaVoltar(mesh: THREE.Object3D) {
+  pararParaACaptura(mesh)
+  delete mesh.userData.capturada
+  delete mesh.userData.imovel
+}
+
 /** Pool de gestos possíveis nas interações entre peças aliadas — sorteado a cada interação, pra
  * não ser sempre o mesmo movimento. Mesmo sendo peças de formas geométricas simples, os gestos
  * imitam movimentos humanos de verdade. */

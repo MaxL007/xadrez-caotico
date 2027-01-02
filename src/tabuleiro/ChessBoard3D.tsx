@@ -61,7 +61,7 @@ import { registrarAprendizadoDaPartida, type ResultadoPartida as ResultadoPartid
 import { carregarPersonalizacao, ouvirPersonalizacao, personalizacaoAtual } from '../conta/personalizacao'
 import { atualizarPosturas, desfazerPosturas } from './animacoes/posturas'
 import { moverLivros } from './pecas/livroFlutuante'
-import { animarComemoracao, animarGestoAmigavel, animarRecusa, atualizarGestoRPG, POOL_GESTOS, voltarAoDescanso } from './animacoes/gestos'
+import { animarComemoracao, animarGestoAmigavel, animarRecusa, atualizarGestoRPG, POOL_GESTOS, prepararParaVoltar, voltarAoDescanso } from './animacoes/gestos'
 import { COR_DESTINO, COR_SELECIONADA, squareToPos, squareToPosPeca } from './casas'
 import { atualizarMarretadas } from './combate/marreta'
 import { garantirModelosRPG, modelosRPG } from './pecas/modelosRPG'
@@ -179,7 +179,6 @@ const VIDRO = `border border-[#c9a24a]/45 ${VIDRO_FUNDO} ${SOMBRA} text-[#f5e6c8
 const FORMA_DO_BOTAO = `inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold transition hover:bg-[#3a2614]/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675] disabled:opacity-60 ${VIDRO_FUNDO} ${SOMBRA}`
 const BOTAO_DA_PARTIDA = `${FORMA_DO_BOTAO} border-[#c9a24a]/45 text-[#f5e6c8] hover:border-[#e6c675]`
 const BOTAO_DA_DICA = `${FORMA_DO_BOTAO} border-[#c9a24a]/45 text-[#f7e7b8] hover:border-[#e6c675]`
-const BOTAO_DE_DESISTIR = `${FORMA_DO_BOTAO} border-rose-400/45 text-rose-200 hover:border-rose-300`
 const BOTAO_DOURADO =
   'inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#f0d58a] bg-gradient-to-b from-[#f0d58a] to-[#c9a24a] px-3 py-1.5 text-sm font-bold text-[#1c120a] shadow-[0_4px_14px_rgba(230,198,117,0.3)] transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f7e7b8] disabled:opacity-60'
 /** Os avisos de baixo que pedem resposta (o convite, o empate, a revanche). */
@@ -187,9 +186,10 @@ const CARTAO_DA_PARTIDA =
   'pointer-events-auto flex w-full max-w-md flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6c675]/50 bg-gradient-to-b from-[#2b1c10]/95 to-[#130b05]/95 p-3 text-[#f5e6c8] shadow-[0_12px_32px_rgba(0,0,0,0.5)]'
 
 /** Os ícones dos botões da partida (traço, na cor do texto). */
-function IconeDaPartida({ nome }: { nome: 'menu' | 'voltar' | 'bandeira' | 'dica' | 'desfazer' | 'novo' }) {
+function IconeDaPartida({ nome }: { nome: 'menu' | 'voltar' | 'casa' | 'bandeira' | 'dica' | 'desfazer' | 'novo' }) {
   const tracos: Record<typeof nome, ReactNode> = {
     menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+    casa: <path d="M4 11.5 12 4l8 7.5M6.5 9.5V20h11V9.5M10 20v-5h4v5" />,
     voltar: <path d="M15 5l-7 7 7 7" />,
     bandeira: <path d="M6 21V4m0 0h10l-2 4 2 4H6" />,
     dica: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z" />,
@@ -203,66 +203,100 @@ function IconeDaPartida({ nome }: { nome: 'menu' | 'voltar' | 'bandeira' | 'dica
   )
 }
 
-/** Desistir da partida — pede confirmação no próprio botão (funciona também na tela cheia do
- * navegador, onde as janelas de diálogo do site não aparecem). */
-function BotaoDesistir({
+/**
+ * O Menu da partida (pedido do usuário, 2/1/2027): o botão do canto abre a lista com o Menu inicial (ou a volta pro
+ * Perfil), o pedido de empate e a desistência, que antes eram botões soltos em cima do tabuleiro. Tira dois botões de
+ * cima das peças no celular e deixa o desistir a um toque a mais (com a confirmação de sempre). Sem empate nem
+ * desistência (o replay, a aula, a partida acabada), o botão vai direto, como antes.
+ */
+function MenuDaPartida({
   t,
-  confirmando,
-  onPedir,
-  onConfirmar,
-  sobreTabuleiro = false,
+  voltarAoPerfil,
+  podeEmpatar,
+  podeDesistir,
+  confirmandoDesistencia,
+  onConfirmandoDesistencia,
+  onMenuInicial,
+  onEmpate,
+  onDesistir,
 }: {
   t: Traduzir
-  confirmando: boolean
-  onPedir: (v: boolean) => void
-  onConfirmar: () => void
-  sobreTabuleiro?: boolean
+  voltarAoPerfil: boolean
+  podeEmpatar: boolean
+  podeDesistir: boolean
+  confirmandoDesistencia: boolean
+  onConfirmandoDesistencia: (v: boolean) => void
+  onMenuInicial: () => void
+  onEmpate: () => void
+  onDesistir: () => void
 }) {
-  if (!confirmando) {
+  const [aberto, setAberto] = useState(false)
+  const comLista = podeEmpatar || podeDesistir
+  useFecharComEsc(() => setAberto(false), aberto && comLista)
+  useEffect(() => {
+    if (!comLista) setAberto(false)
+  }, [comLista])
+  useEffect(() => {
+    if (!aberto) onConfirmandoDesistencia(false)
+  }, [aberto, onConfirmandoDesistencia])
+  const escolher = (acao: () => void) => () => {
+    setAberto(false)
+    acao()
+  }
+  if (!comLista)
     return (
-      <button
-        type="button"
-        onClick={() => onPedir(true)}
-        className={sobreTabuleiro ? BOTAO_DE_DESISTIR : 'rounded-lg border border-rose-300 px-3 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-50'}
-      >
-        {sobreTabuleiro && <IconeDaPartida nome="bandeira" />}
-        {t('desistir.botao')}
+      <button type="button" onClick={onMenuInicial} data-voltar-ao-perfil={voltarAoPerfil || undefined} className={`${BOTAO_DA_PARTIDA} shrink-0`}>
+        <IconeDaPartida nome={voltarAoPerfil ? 'voltar' : 'menu'} />
+        {t(voltarAoPerfil ? 'menu.voltar' : 'menu.menu')}
       </button>
     )
-  }
+  const item = 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold transition hover:bg-[#3a2614] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e6c675]'
   return (
-    <span role="group" aria-label={t('desistir.pergunta')} className={`inline-flex items-center gap-1.5 ${sobreTabuleiro ? `rounded-lg border border-rose-400/60 px-2 py-1 ${VIDRO_FUNDO} ${SOMBRA}` : ''}`}>
-      <span className={`text-sm ${sobreTabuleiro ? 'font-medium text-[#f5e6c8]' : 'text-ink-700'}`}>{t('desistir.pergunta')}</span>
-      <button type="button" onClick={onConfirmar} className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-500">
-        {t('desistir.sim')}
+    <div className="relative shrink-0" data-menu-da-partida={aberto ? 'aberto' : 'fechado'}>
+      <button type="button" aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto((a) => !a)} className={BOTAO_DA_PARTIDA}>
+        <IconeDaPartida nome="menu" />
+        {t('menu.menu')}
       </button>
-      <button
-        type="button"
-        onClick={() => onPedir(false)}
-        className={`rounded-lg px-2 py-1.5 text-sm font-medium ${sobreTabuleiro ? 'text-[#c9b48a] hover:text-[#f5e6c8]' : 'text-ink-600 hover:bg-ink-100'}`}
-      >
-        {t('desistir.nao')}
-      </button>
-    </span>
-  )
-}
-
-/** Pedir empate: à máquina, que pensa um instante e responde, ou ao adversário, que aceita ou recusa. */
-function BotaoEmpate({ t, onPedir, sobreTabuleiro = false }: { t: Traduzir; onPedir: () => void; sobreTabuleiro?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onPedir}
-      className={sobreTabuleiro ? BOTAO_DA_PARTIDA : 'rounded-lg border border-ink-300 px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50'}
-      data-pedir-empate
-    >
-      {sobreTabuleiro && (
-        <span aria-hidden className="font-display text-base leading-none text-[#e6c675]">
-          ½
-        </span>
+      {aberto && (
+        <>
+          {/* tocar fora fecha */}
+          <div aria-hidden className="fixed inset-0 z-0" onClick={() => setAberto(false)} />
+          <div role="menu" aria-label={t('menu.menu')} className={`absolute left-0 top-full z-10 mt-1.5 flex w-max min-w-[12rem] max-w-[min(20rem,85vw)] flex-col gap-0.5 rounded-xl p-1.5 ${VIDRO}`}>
+            <button type="button" role="menuitem" className={item} onClick={escolher(onMenuInicial)} data-ir-ao-menu data-voltar-ao-perfil={voltarAoPerfil || undefined}>
+              <IconeDaPartida nome={voltarAoPerfil ? 'voltar' : 'casa'} />
+              {t(voltarAoPerfil ? 'menu.voltarAoPerfil' : 'menu.menuInicial')}
+            </button>
+            {podeEmpatar && (
+              <button type="button" role="menuitem" className={item} onClick={escolher(onEmpate)} data-pedir-empate>
+                <span aria-hidden className="w-4 text-center font-display text-base leading-none text-[#e6c675]">
+                  ½
+                </span>
+                {t('empate.pedir')}
+              </button>
+            )}
+            {podeDesistir &&
+              (confirmandoDesistencia ? (
+                <div role="group" aria-label={t('desistir.pergunta')} className="space-y-1.5 rounded-lg border border-rose-400/50 p-2">
+                  <p className="text-sm font-medium">{t('desistir.pergunta')}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" onClick={escolher(onDesistir)} className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-500">
+                      {t('desistir.sim')}
+                    </button>
+                    <button type="button" onClick={() => onConfirmandoDesistencia(false)} className="rounded-lg px-2 py-1.5 text-sm font-medium text-[#c9b48a] hover:text-[#f5e6c8]">
+                      {t('desistir.nao')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" role="menuitem" className={`${item} text-rose-200`} onClick={() => onConfirmandoDesistencia(true)} data-desistir>
+                  <IconeDaPartida nome="bandeira" />
+                  {t('desistir.botao')}
+                </button>
+              ))}
+          </div>
+        </>
       )}
-      {t('empate.botao')}
-    </button>
+    </div>
   )
 }
 
@@ -811,6 +845,51 @@ export function ChessBoard3D() {
       )
     }
 
+    /**
+     * O armário: as peças que saem quando o tabuleiro é montado de novo (entrar e sair da partida, a partida nova, o
+     * replay) ficam guardadas pra voltar, pela chave do tipo, da cor e da vestimenta. Antes, cada entrada e cada saída
+     * jogavam fora as 32 peças e vestiam tudo de novo (uns 100 ms por peça de armadura pesada): a troca da tela
+     * inicial pra partida demorava (pedido do usuário, 2/1/2027: "carregamento mais rápido"). Só a peça inteira, parada
+     * na casa, entra; passando de `LUGARES_NO_ARMARIO`, as mais antigas saem de vez (`soltarPeca`).
+     */
+    const LUGARES_NO_ARMARIO = 32
+    const armario = new Map<string, THREE.Group[]>()
+    const ordemNoArmario: THREE.Group[] = []
+    const chaveDoArmario = (tipo: string, cor: string, vestimentaDaPeca: string) => `${tipo}|${cor}|${vestimentaDaPeca}`
+    function guardarNoArmario(peca: THREE.Object3D, casa: Square): boolean {
+      if (!(peca instanceof THREE.Group) || !peca.userData.acoesRPG || typeof peca.userData.vestimenta !== 'string') return false
+      if (peca.userData.capturada) return false
+      voltarAoDescanso(peca)
+      if (!pecaLimpa(peca, casa)) return false
+      prepararParaVoltar(peca)
+      peca.removeFromParent()
+      const chave = chaveDoArmario(peca.userData.tipo, peca.userData.cor, peca.userData.vestimenta)
+      armario.set(chave, [...(armario.get(chave) ?? []), peca])
+      ordemNoArmario.push(peca)
+      while (ordemNoArmario.length > LUGARES_NO_ARMARIO) {
+        const velha = ordemNoArmario.shift() as THREE.Group
+        const daChave = chaveDoArmario(velha.userData.tipo, velha.userData.cor, velha.userData.vestimenta)
+        armario.set(daChave, (armario.get(daChave) ?? []).filter((p) => p !== velha))
+        soltarPeca(velha)
+      }
+      return true
+    }
+    /** Uma peça guardada com o tipo, a cor e a vestimenta de agora, pronta pra pôr numa casa. */
+    function tirarDoArmario(tipo: string, cor: 'w' | 'b'): THREE.Group | null {
+      if (!modelosRPG[tipo]) return null
+      const chave = chaveDoArmario(tipo, cor, assinaturaDaVestimenta(tipo, cor))
+      const peca = armario.get(chave)?.pop()
+      if (!peca) return null
+      ordemNoArmario.splice(ordemNoArmario.indexOf(peca), 1)
+      peca.rotation.set(0, cor === 'w' ? Math.PI : 0, 0)
+      return peca
+    }
+    function esvaziarArmario() {
+      for (const peca of ordemNoArmario) soltarPeca(peca)
+      ordemNoArmario.length = 0
+      armario.clear()
+    }
+
     /** `porParteEm`: a peça nova dessa casa sai com cada equipamento numa malha própria (a da promoção, que recebe
      * os equipamentos voando). `soLimpas`: a prévia da Loja começando ou acabando; a peça que segue na casa só fica se
      * estiver limpa (`pecaLimpa`), e volta pro descanso da casa. */
@@ -837,9 +916,12 @@ export function ChessBoard3D() {
       // os símbolos da escolha do golpe ficam prontos antes da primeira captura (desenhados com o jogo parado)
       if (!semDesenho3D()) agendarRetratos(retratosDaVestimenta())
       if (recriar) {
-        // inclusive as que estavam caindo/sumindo de uma captura em andamento; o que é só de cada uma sai junto
-        // (`soltarPeca`: a geometria vestida ficava presa na placa de vídeo a cada tabuleiro novo)
-        for (const filho of [...piecesGroup.children]) soltarPeca(filho)
+        // as paradas nas casas vão pro armário (voltam já vestidas); as outras, inclusive as que estavam caindo ou
+        // sumindo de uma captura em andamento, saem com o que é só de cada uma (`soltarPeca`: a geometria vestida
+        // ficava presa na placa de vídeo a cada tabuleiro novo)
+        const guardadas = new Set<THREE.Object3D>()
+        for (const [casa, peca] of pieceMeshBySquare) if (guardarNoArmario(peca, casa as Square)) guardadas.add(peca)
+        for (const filho of [...piecesGroup.children]) if (!guardadas.has(filho)) soltarPeca(filho)
         piecesGroup.clear()
         pieceMeshBySquare.clear()
       }
@@ -876,7 +958,7 @@ export function ChessBoard3D() {
             meshesAntigos.delete(casa.square)
             continue
           }
-          const mesh = buildPieceMesh(casa.type, casa.color, { porParte: casa.square === porParteEm })
+          const mesh = (casa.square !== porParteEm && tirarDoArmario(casa.type, casa.color)) || buildPieceMesh(casa.type, casa.color, { porParte: casa.square === porParteEm })
           const { x, z } = squareToPosPeca(casa.square)
           mesh.position.set(x, 0.05, z)
           piecesGroup.add(mesh)
@@ -2269,6 +2351,7 @@ export function ChessBoard3D() {
       corDoPerigo.dispose()
       controls.dispose()
       sombrasDeContato.descartar()
+      esvaziarArmario()
       pecasCapturadas.descartar()
       simbolosDasPecas.descartar()
       cena.descartarReflexo()
@@ -2508,10 +2591,17 @@ export function ChessBoard3D() {
             <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-28 bg-gradient-to-b from-black/35 to-transparent" />
             <div className="pointer-events-auto flex items-start justify-between gap-2">
               <div className="flex min-w-0 items-start gap-2">
-                <button type="button" onClick={handleMenu} data-voltar-ao-perfil={voltarAoPerfil || undefined} className={`${BOTAO_DA_PARTIDA} shrink-0`}>
-                  <IconeDaPartida nome={voltarAoPerfil ? 'voltar' : 'menu'} />
-                  {t(voltarAoPerfil ? 'menu.voltar' : 'menu.menu')}
-                </button>
+                <MenuDaPartida
+                  t={t}
+                  voltarAoPerfil={voltarAoPerfil}
+                  podeEmpatar={podeEmpatar}
+                  podeDesistir={podeDesistir}
+                  confirmandoDesistencia={confirmandoDesistencia}
+                  onConfirmandoDesistencia={setConfirmandoDesistencia}
+                  onMenuInicial={handleMenu}
+                  onEmpate={handlePedirEmpate}
+                  onDesistir={handleDesistir}
+                />
                 {/* quem joga, com a cor e o título embaixo do nome (na partida online, o que a sala diz; senão, o do Perfil) */}
                 {sessao && (
                   <PlacaDoJogador
@@ -2528,8 +2618,6 @@ export function ChessBoard3D() {
               {ritmoNaTela && <RelogioDaPartida t={t} ritmo={ritmoNaTela} corDoJogador={corDoJogador} andar={andarRelogio} adversario={adversarioDaSala} />}
             </div>
             <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-              {podeDesistir && <BotaoDesistir t={t} confirmando={confirmandoDesistencia} onPedir={setConfirmandoDesistencia} onConfirmar={handleDesistir} sobreTabuleiro />}
-              {podeEmpatar && <BotaoEmpate t={t} onPedir={handlePedirEmpate} sobreTabuleiro />}
               {ajudas.dica && (
                 <button type="button" onClick={() => acoesRef.current?.darDica()} disabled={dicaNaTela === 'pensando'} className={BOTAO_DA_DICA} data-dica>
                   <IconeDaPartida nome="dica" />

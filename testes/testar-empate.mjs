@@ -24,8 +24,14 @@ await page.addInitScript(() => {
 })
 const h = (fn, ...args) => page.evaluate(({ fn, args }) => window.__xadrez[fn](...args), { fn, args })
 const esperarParar = () => page.waitForFunction(() => !window.__xadrez.ocupado(), null, { timeout: 120000, polling: 300 })
-// na tela cheia, os botões que valem são os de cima do tabuleiro (os da barra normal ficam escondidos atrás)
+// o pedido de empate fica no Menu da partida (2/1/2027): abre a lista e acha o item
 const botaoDeEmpate = () => page.locator('[data-pedir-empate]').last()
+/** O Menu da partida aberto (só quando ele é uma lista: sem empate nem desistência, o botão vai direto pro menu). */
+async function abrirMenuDaPartida() {
+  const botao = page.locator('main').getByRole('button', { name: 'Menu', exact: true }).first()
+  if ((await botao.getAttribute('aria-haspopup')) === 'menu' && (await botao.getAttribute('aria-expanded')) !== 'true') await botao.click()
+}
+const fecharMenuDaPartida = () => page.keyboard.press('Escape')
 
 try {
   await page.goto(SITE, { waitUntil: 'load', timeout: 120000 })
@@ -79,25 +85,34 @@ try {
   conferir('na tela cheia, o menu fica no alto à esquerda', menu && menu.x < 40 && menu.y < 40, JSON.stringify(menu))
   conferir('e a situação da partida fica embaixo', situacao && situacao.y > 800 * 0.8, JSON.stringify(situacao))
 
+  await abrirMenuDaPartida()
   await botaoDeEmpate().click()
   await page.locator('[data-resultado="empate"]').waitFor({ timeout: 30000 })
   conferir('a máquina perdendo aceita o empate', (await page.locator('[data-resultado="empate"]').innerText()).includes('Empate'))
   conferir('a partida fica empatada por acordo', (await page.locator('[data-resultado="empate"]').innerText()).includes('Empate por acordo.'))
-  conferir('e não dá mais pra pedir empate nem desistir', (await page.locator('[data-pedir-empate]').count()) === 0 && (await page.locator('main').getByRole('button', { name: 'Desistir', exact: true }).count()) === 0)
+  conferir(
+    'e não dá mais pra pedir empate nem desistir: o Menu vai direto',
+    (await page.locator('main').getByRole('button', { name: 'Menu', exact: true }).first().getAttribute('aria-haspopup')) === null && (await page.locator('[data-desistir]').count()) === 0,
+  )
 
   // =================== a máquina ganhando recusa ===================
   // agora quem entregou a dama foi você
   await h('carregarTeste', '1. e4 e5 2. Qh5 Nc6 3. Qxe5+ Nxe5', 'w')
   await esperarParar()
+  await abrirMenuDaPartida()
   await botaoDeEmpate().click()
   const aviso = page.locator('[data-aviso-empate]').last()
   await aviso.getByText('A máquina recusou o empate').waitFor({ timeout: 30000 })
   conferir('a máquina ganhando recusa o empate', (await page.locator('[data-resultado]').count()) === 0)
-  conferir('no mesmo lance, não dá pra pedir de novo', (await page.locator('[data-pedir-empate]').count()) === 0)
+  await abrirMenuDaPartida()
+  conferir('no mesmo lance, não dá pra pedir de novo (o Menu só tem o Menu inicial e o desistir)', (await page.locator('[data-pedir-empate]').count()) === 0 && (await page.locator('[data-desistir]').count()) === 1)
+  await fecharMenuDaPartida()
   await h('jogar', 'g1', 'f3')
   await page.waitForFunction(() => window.__xadrez.fen().split(' ')[1] === 'w' && !window.__xadrez.ocupado(), null, { timeout: 120000, polling: 300 })
+  await abrirMenuDaPartida()
   await botaoDeEmpate().waitFor({ timeout: 30000 })
   conferir('depois do próximo lance, dá pra pedir de novo', true)
+  await fecharMenuDaPartida()
 
   // =================== a vitória: a taça no centro ===================
   await h('carregarTeste', '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6', 'w')
