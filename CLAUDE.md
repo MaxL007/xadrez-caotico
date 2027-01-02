@@ -49,7 +49,7 @@ As pastas de `src` são por função:
     `lutaSemArma.ts` (socos e chute), `nocaute.ts` (a vítima jogada pela força), `lancaDoCavalo.ts` (a estocada da
     lança), `martelosDoJuizo.ts` (os Martelos do Juízo da torre), `palmaCelestial.ts` (a Palma Celestial) e as habilidades (`habilidades.ts`, com um módulo pra cada uma que tem pose própria).
 - `telas/`: `MenuXadrez.tsx` (tela inicial, painéis e a pergunta do nível), `PasseioInicial.tsx` (o passeio da primeira vez),
-  `PainelPrivacidade.tsx` (texto em `textos/privacidade.ts`), `PainelConta.tsx`, `PainelAmigos.tsx`, `PainelPerfil.tsx`,
+  `PainelDocumentos.tsx` (os termos, a privacidade e os créditos, em abas; ver "Termos, privacidade e registros"), `PainelConta.tsx`, `PainelAmigos.tsx`, `PainelPerfil.tsx`,
   `PainelConquistas.tsx`, `PainelLoja.tsx`, `PainelPersonalizacao.tsx`, `QrCode.tsx` e `ui/`. `ElementosDoJogador.tsx`
   tem o avatar com moldura, o ID e o placar que amigos e perfil dividem.
 - `conta/`: `senha.ts` (PBKDF2 no aparelho; a fórmula do sal não pode mudar sem migrar as contas), `personalizacao.ts`, `colecoes.ts`
@@ -485,7 +485,7 @@ momentos com a análise.
   de baixo deixava o desenho uns 2,5% abaixo do meio. O gerador (`scripts/oticoin/moeda.js`, `CONTORNO`) centra o contorno
   dos pixels da moeda, e os ícones de hoje foram acertados nos pixels. As imagens da moeda no jogo (o giro e os dois lados)
   sobem 2,3% na hora de mostrar (a classe `oticoin`, em index.css), pra gerar de novo não desfazer nem dobrar a correção.
-- `npm run build` roda `scripts/gerar-sw.mjs`, que grava `dist/sw.js` com a lista de arquivos e o hash de cada um. O
+- `npm run build` roda `scripts/gerar-licencas.mjs` (ver "Termos, privacidade e registros") e `scripts/gerar-sw.mjs`, que grava `dist/sw.js` com a lista de arquivos e o hash de cada um. O
   aparelho guarda tudo e, a cada versão, baixa só o que mudou. Os arquivos da versão anterior ficam mais uma rodada,
   porque uma tela aberta há tempo ainda pode pedir algum. O motor do Mestre (`public/motor/`, uns 2 MB) fica fora da
   lista: o service worker o guarda na primeira vez que ele é pedido (cache `xadrez-caotico-motor`, que fica entre as
@@ -2446,10 +2446,44 @@ momentos com a análise.
 - O código está no histórico (3b5cf6a a d3ef180), pra quando voltar: aí entra uma migração nova com a tabela, não a 0028
   de novo. Os segredos `MERCADO_PAGO_TOKEN` e `MERCADO_PAGO_ASSINATURA` saem do Worker pelo painel do Cloudflare.
 
-## Privacidade, erros, backup e testes no GitHub
+## Termos, privacidade e registros
 
-- Privacidade e termos em `src/textos/privacidade.ts` (os três idiomas; trocar a data ao mudar algo importante). O
-  contato é a página de pedidos (issues) do repositório; idade: menos de 12 anos só com responsável.
+Pedido do usuário, 2/1/2027: deixar o jogo pronto pros registros e, se quiserem vender, o mais perto de completo. O
+roteiro pra eles (INPI, marca, classificação, lojas, LGPD, vender) fica em
+`docs/registros-e-venda.md`; o que muda no código, aqui.
+
+- `LICENSE`: todos os direitos reservados (o repositório é público só pra leitura), com as exceções de terceiros;
+  `package.json` tem `"license": "UNLICENSED"`.
+- Os textos: `textos/termos.ts` (termos de uso), `textos/privacidade.ts` e `textos/creditos.ts`, nos três idiomas, do
+  tipo `Documento` (`textos/documentos.ts`: a data, a introdução e as seções, com `comoNoJogo` pras maiúsculas).
+  `textos/responsavel.ts` tem `EMAIL_DO_JOGO` (null: o contato é a página de pedidos do repositório; com um e-mail, os
+  textos e as páginas o mostram), `PAGINA_DO_PROJETO` e `VERSAO_DOS_TERMOS`. Idade: menos de 12 anos só com
+  responsável. Nada de dados de quem cuida do jogo no repositório: o nome dos titulares entra só nos formulários.
+- `telas/PainelDocumentos.tsx`: as abas Termos de uso, Privacidade e Créditos e licenças (`data-documentos`,
+  `data-aba-documento`, `data-termos`, `data-privacidade`, `data-creditos`, `data-credito`, `data-licencas`). Abre pelas
+  Configurações (a linha "Termos e privacidade", com os dois botões, e "Créditos e licenças") e, no criar a conta, pelos
+  dois links do aceite (`data-aceite-privacidade`, `data-abrir-termos`, `data-abrir-privacidade`).
+- As páginas públicas `termos.html` e `privacidade.html` (o endereço que as lojas pedem): os mesmos textos, montados
+  por `src/paginas/documento.ts` sem React, no idioma do `?idioma=`, do jogo neste aparelho ou do navegador. O Vite as
+  monta junto (`rollupOptions.input`, em vite.config.ts), e o service worker as serve sem internet.
+- `npm run build` roda `scripts/gerar-licencas.mjs`, que grava `dist/licencas.txt` com a licença de cada biblioteca de
+  produção (do package-lock), o Stockfish, as fontes e o Mixamo. Dependência nova sem crédito em `creditos.ts` faz o
+  build falhar: acrescente a linha lá (o pacote, a licença e pra que serve).
+- O aceite: criar a conta manda a versão (`termos`, no `POST /contas`) e o servidor guarda `usuarios.termos_versao` e
+  `termos_aceitos_em` (migração 0030). `/perfil` devolve `termos`; a conferência da visita o anota (`conta/termos.ts`),
+  e a tela inicial mostra o aviso (`data-aviso-termos`, com `data-ler-termos` e `data-aceitar-termos`) quando a versão
+  aceita não é a de agora; o Aceito chama `POST /termos/aceitar`. As contas de antes (NULL) veem o aviso uma vez; o
+  servidor antigo, que não manda o campo, não mostra nada. Mudou algo importante nos termos ou na privacidade: troque a
+  data nos textos e a `VERSAO_DOS_TERMOS` (o servidor só aceita datas que já chegaram).
+- O pacote pro registro do programa no INPI: `node scripts/registro/resumo-do-codigo.mjs [pasta]` (sem mudanças
+  pendentes) grava o `git archive` do commit (sem `public/motor`, que é de terceiros) e o `resumo.txt` com o SHA-512 e
+  a ficha; sai igual toda vez do mesmo commit. A pasta padrão é `../registro-do-codigo`, fora do repositório.
+- Conferido fora do navegador: as páginas no happy-dom nos três idiomas, o aceite (a conta nova sem aviso, a de antes
+  com aviso, o Aceito, o servidor antigo) e o gerador de licenças. `testar-servidor` confere as rotas e
+  `testar-passeio-e-configuracoes`, as abas e os links do criar a conta. Na tela, ainda não.
+
+## Erros, backup e testes no GitHub
+
 - Registro de erros (`app/registroDeErros.ts`, `POST /erros`, tabela `erros`): mensagem, onde, versão (o nome do
   index-XXXX.js) e o navegador resumido; sem nome, ID ou IP. Repetidos somam em `vezes`, apagados em 30 dias. Ler com
   `npx wrangler d1 execute xadrez-caotico --remote --command "SELECT vezes, mensagem, onde, versao, navegador FROM erros ORDER BY visto_em DESC LIMIT 20"`.

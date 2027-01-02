@@ -12,7 +12,9 @@ dinheiro (a empresa, os impostos, as compras) vale confirmar com um contador ou 
   commit, as datas e as linguagens. O pacote sai igual toda vez que é gerado do mesmo commit.
 - **Os termos de uso e a privacidade** dentro do jogo (Configurações) e em páginas próprias no site
   (`termos.html` e `privacidade.html`), nos três idiomas. As lojas de aplicativos pedem o endereço da privacidade.
-- **O aceite**: quem cria a conta aceita os termos e a privacidade, e o servidor guarda a versão e a data.
+- **O aceite**: quem cria a conta aceita os termos e a privacidade, e o servidor guarda a versão e a data. Quando a
+  versão muda (`VERSAO_DOS_TERMOS`, em `src/textos/responsavel.ts`), quem já tem conta vê um aviso na tela inicial,
+  com Ler e Aceito, e o aceite novo também fica guardado. As contas criadas antes de 02/01/2027 veem o aviso uma vez.
 - **Créditos e licenças** (Configurações): o que é de terceiros e a licença de cada um, com o texto inteiro das
   bibliotecas em `licencas.txt`, gerado no build.
 
@@ -69,8 +71,13 @@ com a ferramenta Bubblewrap). Vão precisar de:
 
 - a conta de desenvolvedor do Google (paga uma vez);
 - o endereço da privacidade: `<endereço do site>/privacidade.html`;
-- o formulário de segurança dos dados: o que o jogo guarda está na própria privacidade (nome de jogador, foto
-  opcional, partidas, amigos; sem e-mail, sem localização, sem contatos);
+- o formulário de segurança dos dados: o que o jogo guarda está na própria privacidade. Em resumo: nome de jogador e
+  ID, foto opcional, partidas, amigos, compras com óticoins, bloqueios e denúncias; o endereço dos avisos do aparelho e
+  o fuso horário, só com os avisos ligados; o IP por até 1 hora (limite de tentativas); relatórios de erro sem nome.
+  Nada disso é compartilhado com terceiros pra publicidade, tudo vai cifrado (HTTPS) e dá pra apagar pela própria
+  conta. Sem e-mail, sem localização, sem contatos;
+- o Stockfish (o motor do Mestre) é GPL v3: quem distribui o jogo tem de oferecer o código dele. O jogo já publica a
+  licença e o endereço do código em `public/motor/` (e nos Créditos); numa loja, mantenham os dois junto;
 - a classificação (o IARC, acima);
 - os ícones (em `public/icones`) e as imagens da loja (o vídeo de propaganda e as fotos saem de
   `?propaganda`, ver CLAUDE.md).
@@ -80,8 +87,8 @@ com a ferramenta Bubblewrap). Vão precisar de:
 - Pronto: a privacidade explica o que é guardado, pra quê, por quanto tempo e como apagar; excluir a conta apaga tudo;
   as senhas não saem do aparelho; o jogo não pede e-mail, telefone nem nome verdadeiro.
 - Falta decidir: **um contato pra pedidos sobre dados**. Hoje é a página do projeto no GitHub, que é pública. Pra
-  publicar de verdade, o ideal é um e-mail só do jogo. Ele entra em `CONTATO` (`src/textos/responsavel.ts`), e os
-  termos e a privacidade passam a mostrá-lo.
+  publicar de verdade, o ideal é um e-mail só do jogo. Ele entra em `EMAIL_DO_JOGO` (`src/textos/responsavel.ts`), e
+  os termos, a privacidade e as páginas do site passam a mostrá-lo.
 - Crianças: menores de 12 anos só com a autorização de um responsável (está nos termos e na privacidade). A lei de 2025
   de proteção de crianças no ambiente digital (o ECA Digital) proíbe caixas de recompensa aleatórias em jogos que
   crianças usam: a Loja vende itens com preço fixo, o que é outra coisa. Se um dia entrar algo sorteado, confiram antes.

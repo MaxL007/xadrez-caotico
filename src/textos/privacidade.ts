@@ -27,6 +27,8 @@ const PT: Documento = {
         'As partidas salvas, os amigos, as partidas com outras pessoas (com os lances), as óticoins, as conquistas, os itens e os equipamentos.',
         'Quando você esteve no jogo pela última vez, para a bolinha verde que seus amigos veem.',
         'A versão dos termos de uso e desta privacidade que você aceitou, e quando.',
+        'Se você ligar os avisos com o jogo fechado: o endereço que o navegador cria para os avisos deste aparelho, o idioma, o fuso horário (para chamar você só de dia) e se você quer os lembretes para jogar. Desligar os avisos ou sair da conta neste aparelho apaga esses dados.',
+        'Quem você bloqueou e as denúncias que você fez (quem, em que partida e o motivo). Se você excluir a conta, as denúncias que fez continuam, sem o seu nome.',
         'Não pedimos e-mail, telefone, endereço, data de nascimento nem o seu nome verdadeiro. Não use dados pessoais no nome de jogador.',
       ],
     },
@@ -40,7 +42,7 @@ const PT: Documento = {
     {
       titulo: 'Para que usamos',
       paragrafos: [
-        'Só para o jogo funcionar: entrar na conta, salvar partidas, jogar com outras pessoas, pagar óticoins, impedir abusos e corrigir erros.',
+        'Só para o jogo funcionar: entrar na conta, salvar partidas, jogar com outras pessoas, pagar óticoins, avisar da sua vez e chamar você para jogar (se você ligar os avisos), impedir abusos e corrigir erros.',
         'Nada é vendido nem passado para anunciantes, e o jogo não tem rastreadores de publicidade.',
       ],
     },
@@ -105,6 +107,8 @@ const EN: Documento = {
         'Your saved games, friends, games with other people (with the moves), óticoins, achievements, items and equipment.',
         'When you were last in the game, for the green dot your friends see.',
         'The version of the terms of use and of this privacy policy you accepted, and when.',
+        'If you turn on notifications with the game closed: the address your browser creates for this device’s notifications, the language, the time zone (so we only call you during the day) and whether you want reminders to play. Turning notifications off or signing out on this device deletes this data.',
+        'Who you blocked and the reports you made (who, in which game and why). If you delete your account, the reports you made remain, without your name.',
         'We do not ask for your email, phone number, address, birth date or real name. Do not put personal data in your player name.',
       ],
     },
@@ -118,7 +122,7 @@ const EN: Documento = {
     {
       titulo: 'What we use it for',
       paragrafos: [
-        'Only to make the game work: signing in, saving games, playing with other people, paying óticoins, preventing abuse and fixing errors.',
+        'Only to make the game work: signing in, saving games, playing with other people, paying óticoins, telling you it is your turn and inviting you to play (if you turn on notifications), preventing abuse and fixing errors.',
         'Nothing is sold or handed to advertisers, and the game has no advertising trackers.',
       ],
     },
@@ -183,6 +187,8 @@ const ES: Documento = {
         'Las partidas guardadas, los amigos, las partidas con otras personas (con las jugadas), las óticoins, los logros, los objetos y el equipamiento.',
         'La última vez que estuviste en el juego, para el punto verde que ven tus amigos.',
         'La versión de los términos de uso y de esta privacidad que aceptaste, y cuándo.',
+        'Si activas los avisos con el juego cerrado: la dirección que el navegador crea para los avisos de este dispositivo, el idioma, la zona horaria (para llamarte solo de día) y si quieres los recordatorios para jugar. Desactivar los avisos o cerrar sesión en este dispositivo borra estos datos.',
+        'A quién bloqueaste y las denuncias que hiciste (a quién, en qué partida y el motivo). Si eliminas tu cuenta, las denuncias que hiciste siguen, sin tu nombre.',
         'No pedimos correo, teléfono, dirección, fecha de nacimiento ni tu nombre real. No pongas datos personales en tu nombre de jugador.',
       ],
     },
@@ -196,7 +202,7 @@ const ES: Documento = {
     {
       titulo: 'Para qué lo usamos',
       paragrafos: [
-        'Solo para que el juego funcione: entrar en la cuenta, guardar partidas, jugar con otras personas, pagar óticoins, evitar abusos y corregir errores.',
+        'Solo para que el juego funcione: entrar en la cuenta, guardar partidas, jugar con otras personas, pagar óticoins, avisarte de tu turno e invitarte a jugar (si activas los avisos), evitar abusos y corregir errores.',
         'Nada se vende ni se entrega a anunciantes, y el juego no tiene rastreadores de publicidad.',
       ],
     },
