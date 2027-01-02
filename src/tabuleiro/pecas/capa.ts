@@ -856,6 +856,8 @@ export interface ArmaDebaixoDaCapa {
   matriz: THREE.Matrix4
   fundo: number
   colisores: { a: [number, number, number]; b: [number, number, number]; raio: number }[]
+  /** O que fica nas costas com a arma fora (as tiras, as abas abertas): presas ao osso, não seguem a arma. */
+  suporte?: { a: [number, number, number]; b: [number, number, number]; raio: number }[]
 }
 
 /** O que fica nas costas por cima do pano (a aljava do arco): o osso, o referencial no espaço do modelo e as cápsulas
@@ -1008,6 +1010,10 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
       const naArma = { a: new THREE.Vector3(...c.a), b: new THREE.Vector3(...c.b) }
       colisores.push({ osso: esqueleto.bones[iArma], a: naArma.a.clone().applyMatrix4(paraOOsso), b: naArma.b.clone().applyMatrix4(paraOOsso), raio: c.raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0, daArma: naArma })
     }
+    // as tiras e as abas abertas ficam nas costas quando a arma sai: o pano cai por cima delas
+    for (const c of arma.suporte ?? []) {
+      colisores.push({ osso: esqueleto.bones[iArma], a: new THREE.Vector3(...c.a).applyMatrix4(paraOOsso), b: new THREE.Vector3(...c.b).applyMatrix4(paraOOsso), raio: c.raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0 })
+    }
   }
 
   // o que fica por cima do pano nas costas (a aljava): presa ao osso dela, o pano solto esbarra por baixo
@@ -1053,7 +1059,7 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
 /** Leva pra trás da arma (pra fora das costas, -Z) cada ponto da capa parada que cairia dentro das cápsulas dela, pra o
  * pano começar por cima da arma: empurrado pro lado mais perto, o alto preso nos ombros passaria por baixo da guarda. */
 function afastarDaArma(descanso: Float32Array, arma: ArmaDebaixoDaCapa) {
-  const capsulas = arma.colisores.map((c) => ({ a: new THREE.Vector3(...c.a).applyMatrix4(arma.matriz), b: new THREE.Vector3(...c.b).applyMatrix4(arma.matriz), raio: c.raio + GROSSURA / 2 + FOLGA }))
+  const capsulas = [...arma.colisores, ...(arma.suporte ?? [])].map((c) => ({ a: new THREE.Vector3(...c.a).applyMatrix4(arma.matriz), b: new THREE.Vector3(...c.b).applyMatrix4(arma.matriz), raio: c.raio + GROSSURA / 2 + FOLGA }))
   const p = new THREE.Vector3()
   const q = new THREE.Vector3()
   const ab = new THREE.Vector3()

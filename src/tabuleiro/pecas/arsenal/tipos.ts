@@ -144,8 +144,10 @@ export type Evento =
  * subir pelo suporte, a mão ir ao cabo, a troca pra mão sem salto e o arco por cima do ombro, `folga`). */
 export interface SaqueDasCostas {
   /** As tiras que a prendem, no referencial dela: o que fica nas costas (`fixas`) e as abas que abrem no saque, cada uma
-   * girando `angulo` em volta da dobradiça dela (o ponto e o eixo, no referencial da arma). Fecham com a arma de volta. */
-  tiras?: { fixas: () => PecaDaArma[]; abas: { pecas: () => PecaDaArma[]; ponto: V3; eixo: V3; angulo: number }[] }
+   * girando `angulo` em volta da dobradiça dela (o ponto e o eixo, no referencial da arma). Fecham com a arma de volta.
+   * Com a arma debaixo da capa, a aba abre como diz `debaixoDaCapa`: deitada nas costas, por baixo do pano (abrindo pra
+   * fora, furava o pano). */
+  tiras?: { fixas: () => PecaDaArma[]; abas: { pecas: () => PecaDaArma[]; ponto: V3; eixo: V3; angulo: number; debaixoDaCapa?: { eixo: V3; angulo: number } }[] }
   /** Quando as abas abrem (ms). */
   soltaEm?: number
   /** A arma sobe ao longo dela mesma antes de a mão a pegar (o suporte a empurra): quanto, no X dela (negativo, pro lado
@@ -161,6 +163,9 @@ export interface SaqueDasCostas {
 export interface DebaixoDaCapa {
   fundo: number
   colisores: { a: V3; b: V3; raio: number }[]
+  /** O que fica nas costas com a arma fora (as tiras e as abas abertas), no referencial dela: cápsulas que não seguem a
+   * arma, pro pano cair por cima delas, e não por baixo, quando ela sai. */
+  suporte?: { a: V3; b: V3; raio: number }[]
 }
 
 /** A lâmina longe do corpo enquanto passa por ele (o saque por cima do ombro, a volta): a arma gira em volta da pegada até

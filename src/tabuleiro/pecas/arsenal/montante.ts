@@ -157,6 +157,12 @@ const Z_FRENTE = GROSSA / 2 + 0.0015 + COURO / 2
 const Z_FUNDO = -(GROSSA / 2 + 0.011 + COURO / 2)
 /** A fivela na aba da frente. */
 const Y_DA_FIVELA = -0.012
+/** Com capa, as abas abrem deitadas nas costas, girando em volta da normal delas, pra fora da lâmina: a de cima pro lado
+ * da ponta e a de baixo pro lado do cabo, as duas entre as tiras (abrindo pra fora das costas, furavam o pano). */
+const ABRE_DEITADA = 1.9
+const GIRO_DEITADA = [ABRE_DEITADA, -ABRE_DEITADA]
+/** Onde a ponta da aba aberta deitada fica, a partir da dobradiça. */
+const pontaDaAbaDeitada = (giro: number): [number, number] => [2 * Y_DA_TIRA * Math.sin(giro), -2 * Y_DA_TIRA * Math.cos(giro)]
 
 const tirasFixas = umaVez((): PecaDaArma[] =>
   emEscala(
@@ -206,10 +212,26 @@ export const montante: ArmaNova = {
         ...[1, -1].map((y) => ({ a: [0.115 * E, y * 0.024 * E, 0] as V3, b: [(PONTA - 0.07) * E, y * 0.024 * E, 0] as V3, raio: 0.016 * E })),
         { a: [((GUARDA_DE + GUARDA_ATE) / 2) * E, -0.075 * E, 0], b: [((GUARDA_DE + GUARDA_ATE) / 2) * E, 0.075 * E, 0], raio: 0.019 * E },
       ],
+      // com a espada na mão, as tiras e as abas abertas continuam nas costas: o pano cai por cima delas. As cápsulas são
+      // mais grossas que as tiras (a malha do pano, entre os pontos da grade, passaria por uma cápsula fina), e uma vai
+      // ao longo de onde a lâmina fica, de uma tira à outra
+      suporte: [
+        { a: [TIRAS[0] * E, 0, 0] as V3, b: [TIRAS[1] * E, 0, 0] as V3, raio: 0.02 * E },
+        ...TIRAS.flatMap((x, i) => {
+          const [px, py] = pontaDaAbaDeitada(GIRO_DEITADA[i])
+          return [
+            { a: [x * E, -Y_DA_TIRA * E, 0] as V3, b: [x * E, Y_DA_TIRA * E, 0] as V3, raio: 0.022 * E },
+            { a: [x * E, Y_DA_TIRA * E, 0] as V3, b: [(x + px) * E, (Y_DA_TIRA + py) * E, 0] as V3, raio: 0.018 * E },
+          ]
+        }),
+      ],
     },
     saque: {
       // a aba de cada tira gira em volta da parede do lado +Y, pra fora das costas
-      tiras: { fixas: tirasFixas, abas: TIRAS.map((x) => ({ pecas: abaDaTira(x), ponto: [x * E, Y_DA_TIRA * E, Z_FRENTE * E] as V3, eixo: [1, 0, 0] as V3, angulo: -2 })) },
+      tiras: {
+        fixas: tirasFixas,
+        abas: TIRAS.map((x, i) => ({ pecas: abaDaTira(x), ponto: [x * E, Y_DA_TIRA * E, Z_FRENTE * E] as V3, eixo: [1, 0, 0] as V3, angulo: -2, debaixoDaCapa: { eixo: [0, 0, 1] as V3, angulo: GIRO_DEITADA[i] } })),
+      },
       soltaEm: 0,
       // a espada sobe um palmo pelo suporte (uns 10% da altura da peça), o cabo se oferecendo acima do ombro
       desliza: { quanto: -0.1, de: 70, ate: 250 },
@@ -247,10 +269,11 @@ export const montante: ArmaNova = {
       { t: 840, curva: 'suave', mao: [-0.05, 0.76, 0.03], arma: [0.1, 0.72, -0.68], fio: [0, 0.69, 0.73], outra: 'cabo', agacha: 0.45, base: 0.12, torce: -0.3, inclina: -0.08, segura: 300, treme: 0.0035 },
       // a última subida antes de soltar (a antecipação)
       { t: 1240, curva: 'suave', mao: [-0.03, 0.82, 0], arma: [0.05, 0.9, -0.43], fio: [0, 0.43, 0.9], outra: 'cabo', agacha: 0.3, base: 0.12, torce: -0.36, inclina: -0.16 },
-      // o corte: a lâmina passa pela cabeça da peça, acelerando
-      { t: 1360, curva: 'entrada', mao: { alvo: 'cabeca', com: 0.3 }, arma: [0, 0.18, 1], fio: [0, -1, 0.18], outra: 'cabo', agacha: 0.55, base: 0.16, torce: 0.05, inclina: 0.18, avanca: 0.05 },
+      // o corte: a lâmina passa pela cabeça da peça, acelerando; o pé da frente avança e o de trás fica plantado (a base
+      // abre o mesmo que o corpo avança)
+      { t: 1360, curva: 'entrada', mao: { alvo: 'cabeca', com: 0.3 }, arma: [0, 0.18, 1], fio: [0, -1, 0.18], outra: 'cabo', agacha: 0.55, base: 0.24, torce: 0.05, inclina: 0.18, avanca: 0.05 },
       // e segue até o chão, a ponta cravada na frente da peça
-      { t: 1450, curva: 'saida', mao: [0, 0.34, 0.2], arma: [0, -0.62, 0.78], fio: [0, -0.78, -0.62], outra: 'cabo', agacha: 1, base: 0.18, torce: 0.1, inclina: 0.5, avanca: 0.07, segura: 420, treme: 0.002 },
+      { t: 1450, curva: 'saida', mao: [0, 0.34, 0.2], arma: [0, -0.62, 0.78], fio: [0, -0.78, -0.62], outra: 'cabo', agacha: 1, base: 0.26, torce: 0.1, inclina: 0.5, avanca: 0.07, segura: 420, treme: 0.002 },
       // levanta a espada
       { t: 2150, curva: 'suave', mao: [-0.07, 0.82, -0.03], arma: [0.1, 0.62, -0.78], fio: [0, 0.78, 0.62], agacha: 0.1, torce: -0.1 },
       // e a devolve ao suporte, que a desce de volta (e as fivelas fecham)

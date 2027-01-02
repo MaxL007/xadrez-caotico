@@ -159,6 +159,9 @@ interface Golpe {
   giroBase: number
   /** Os pés no espaço da peça, no começo: no agachar eles ficam onde estavam. */
   pes: Partial<Record<Lado, THREE.Vector3>>
+  /** Onde cada pé pisou (no mundo) e o passo em andamento (de onde, pra onde e quando começou): o pé fica preso no chão
+   * e dá um passo quando o corpo o deixa longe (`pesDoGolpe`). */
+  passos: Partial<Record<Lado, { no: THREE.Vector3; de: THREE.Vector3 | null; para: THREE.Vector3 | null; inicio: number }>>
   ultimoT: number
   numeroDoAcerto: number
   rastros: { ate: number; com: number; naCabeca: boolean; ultimo: THREE.Vector3 | null }[]
@@ -266,6 +269,8 @@ export function golpearComArmaNova(peca: THREE.Object3D, vitima: THREE.Object3D,
   const materiais = materiaisDaPeca(peca.userData.cor === 'b' ? 'b' : 'w') as unknown as Record<Papel, THREE.Material>
   const solta = arma.solta ? arma.solta(materiais) : soltaDeSempre(arma, materiais)
   // as abas das tiras das costas: a malha vestida some com a arma, e estas abrem e fecham no lugar dela
+  // debaixo da capa, as abas abrem deitadas nas costas, por baixo do pano
+  const comCapa = Boolean(peca.userData.capa && arma.guardada?.debaixoDaCapa)
   const abas = (guardada ? (arma.guardada?.saque?.tiras?.abas ?? []) : []).map((aba) => {
     const grupo = new THREE.Group()
     for (const { geo, papel } of aba.pecas()) {
@@ -275,7 +280,8 @@ export function golpearComArmaNova(peca: THREE.Object3D, vitima: THREE.Object3D,
     }
     grupo.matrixAutoUpdate = false
     cena.add(grupo)
-    return { grupo, ponto: v3(aba.ponto), eixo: v3(aba.eixo).normalize(), angulo: aba.angulo }
+    const abre = comCapa && aba.debaixoDaCapa ? aba.debaixoDaCapa : aba
+    return { grupo, ponto: v3(aba.ponto), eixo: v3(abre.eixo).normalize(), angulo: abre.angulo }
   })
   const soltaPar = arma.emPar ? (arma.solta ? arma.solta(materiais) : soltaDeSempre(arma, materiais)) : null
   for (const s of [solta, soltaPar]) {
@@ -287,12 +293,16 @@ export function golpearComArmaNova(peca: THREE.Object3D, vitima: THREE.Object3D,
   const escondidas = vestida.malhas.filter((m) => m.visible)
   for (const m of escondidas) m.visible = false
   peca.userData.poseDeHabilidade = true
-  // os pés no começo, no espaço da peça
+  // os pés no começo, no espaço da peça, e onde pisam (o cavaleiro fica na sela: sem pés no chão)
   peca.updateWorldMatrix(true, true)
   const pes: Golpe['pes'] = {}
+  const passos: Golpe['passos'] = {}
   for (const lado of ['Left', 'Right'] as const) {
-    const pe = ossoRPG(peca, `${lado}Foot`)
-    if (pe) pes[lado] = peca.worldToLocal(pe.getWorldPosition(new THREE.Vector3()))
+    const pe = tipo === 'n' ? undefined : ossoRPG(peca, `${lado}Foot`)
+    if (!pe) continue
+    const noMundo = pe.getWorldPosition(new THREE.Vector3())
+    pes[lado] = peca.worldToLocal(noMundo.clone())
+    passos[lado] = { no: noMundo, de: null, para: null, inicio: 0 }
   }
   const quadril = ossoRPG(peca, 'Hips')
   const poses = completarPoses(arma.golpe.poses)
@@ -325,6 +335,7 @@ export function golpearComArmaNova(peca: THREE.Object3D, vitima: THREE.Object3D,
     frente: FRENTE.clone().transformDirection(peca.matrixWorld).setY(0).normalize(),
     giroBase: peca.rotation.y,
     pes,
+    passos,
     ultimoT: -1,
     numeroDoAcerto: 0,
     rastros: [],
@@ -660,6 +671,82 @@ function trecho(poses: Pose[], t: number): { i: number; u: number } {
 
 const lerp = (a: number | undefined, b: number | undefined, u: number) => THREE.MathUtils.lerp(a ?? 0, b ?? 0, u)
 
+/** O quanto as poses valem em `t`: entram e saem devagar. */
+function pesoEm(g: Golpe, t: number): number {
+  const entra = g.arma.golpe.entra ?? 160
+  const sai = g.arma.golpe.sai ?? 220
+  return Math.min(1, t / entra) * Math.min(1, Math.max(0, (g.duracao - t) / sai))
+}
+
+/** Onde o pé fica em `t` (no mundo), com a peça onde as poses a põem (o passo à frente e o giro) e a base aberta. */
+function ondeFicaOPe(g: Golpe, lado: Lado, t: number): THREE.Vector3 | null {
+  const pe = g.pes[lado]
+  const pai = g.peca.parent
+  if (!pe || !pai) return null
+  const { i, u } = trecho(g.poses, t)
+  const a = g.poses[i]
+  const b = g.poses[Math.min(g.poses.length - 1, i + 1)]
+  const peso = pesoEm(g, t)
+  const base = lerp(a.base, b.base, u) * peso
+  const lugar = g.base.clone().addScaledVector(g.frente, lerp(a.avanca, b.avanca, u) * g.peca.scale.x * peso)
+  const giro = new THREE.Quaternion().setFromEuler(new THREE.Euler(g.peca.rotation.x, g.giroBase + lerp(a.vira, b.vira, u), g.peca.rotation.z, g.peca.rotation.order))
+  const matriz = new THREE.Matrix4().compose(lugar, giro, g.peca.scale).premultiply(pai.matrixWorld)
+  return pe.clone().add(new THREE.Vector3(0, 0, ((lado === 'Left' ? 1 : -1) * base) / 2)).applyMatrix4(matriz)
+}
+
+/** O passo (pedido do usuário, 2/1/2027: as pernas bugavam no golpe da Espada Antiga). Antes, os pés iam presos à peça:
+ * no passo à frente e na base aberta, escorregavam pelo chão (a Espada Antiga, 18 cm; o escudo, 49). Agora cada pé fica
+ * onde pisou até o lugar dele de daqui a um passo ficar longe (`longe`, no tamanho da peça); aí levanta (até `altura`,
+ * menos no passo curto) e pisa em `ms` onde vai estar um pouco depois (`mira` passos à frente, pra o avanço do corte ser
+ * um passo só), um pé por vez, o mais longe primeiro. Com as poses acabando, o pé volta pro lugar de sempre num passinho
+ * (`noFim`), em vez de escorregar quando a pose se desfaz. */
+const PASSO = { ms: 170, longe: 0.04, noFim: 0.012, altura: 0.045, mira: 1.5 }
+
+/** Onde cada pé vai agora: o lugar em que pisou ou, no meio do passo, o arco até o próximo. */
+function pesDoGolpe(g: Golpe, t: number): Partial<Record<Lado, THREE.Vector3>> {
+  const s = g.peca.scale.x
+  const alvos: Partial<Record<Lado, THREE.Vector3>> = {}
+  for (const lado of ['Left', 'Right'] as const) {
+    const p = g.passos[lado]
+    if (!p) continue
+    if (p.de && p.para) {
+      const u = (t - p.inicio) / PASSO.ms
+      if (u < 1) {
+        const altura = Math.min(PASSO.altura * s, 0.8 * Math.hypot(p.para.x - p.de.x, p.para.z - p.de.z))
+        alvos[lado] = p.de.clone().lerp(p.para, suave(u)).addScaledVector(CIMA, Math.sin(Math.PI * u) * altura)
+        continue
+      }
+      p.no.copy(p.para)
+      p.de = null
+      p.para = null
+    }
+    alvos[lado] = p.no.clone()
+  }
+  if ((['Left', 'Right'] as const).some((lado) => g.passos[lado]?.para)) return alvos
+  let passo: { lado: Lado; para: THREE.Vector3 } | null = null
+  const ultima = g.poses[g.poses.length - 1]
+  let maior = (t + PASSO.ms >= ultima.t ? PASSO.noFim : PASSO.longe) * s
+  for (const lado of ['Left', 'Right'] as const) {
+    const p = g.passos[lado]
+    const daqui = p && ondeFicaOPe(g, lado, t + PASSO.ms)
+    if (!p || !daqui) continue
+    const longe = Math.hypot(daqui.x - p.no.x, daqui.z - p.no.z)
+    if (longe > maior) {
+      maior = longe
+      passo = { lado, para: (ondeFicaOPe(g, lado, t + PASSO.ms * PASSO.mira) ?? daqui).setY(p.no.y) }
+    }
+  }
+  if (passo) {
+    const p = g.passos[passo.lado]
+    if (p) {
+      p.de = p.no.clone()
+      p.para = passo.para
+      p.inicio = t
+    }
+  }
+  return alvos
+}
+
 function posar(g: Golpe, t: number) {
   const { peca, arma, poses } = g
   const s = peca.scale.x
@@ -672,7 +759,7 @@ function posar(g: Golpe, t: number) {
   const entra = arma.golpe.entra ?? 160
   const sai = arma.golpe.sai ?? 220
   const fimDasPoses = poses[poses.length - 1].t + (poses[poses.length - 1].segura ?? 0)
-  const peso = Math.min(1, t / entra) * Math.min(1, Math.max(0, (g.duracao - t) / sai))
+  const peso = pesoEm(g, t)
   // a pose parada treme em dois (o "ma")
   const parada = u === 0 && (a.treme ?? 0) > 0 && t >= a.t
   const desenho = Math.floor(t / QUADRO_EM_DOIS)
@@ -683,21 +770,24 @@ function posar(g: Golpe, t: number) {
   peca.position.copy(g.base).addScaledVector(g.frente, lerp(a.avanca, b.avanca, u) * s * peso)
   peca.updateWorldMatrix(true, true)
   const agacha = lerp(a.agacha, b.agacha, u) * peso
-  const base = lerp(a.base, b.base, u) * peso
-  if (g.quadril && (agacha > 0.001 || Math.abs(base) > 0.001)) {
+  if (g.quadril && (g.passos.Left || g.passos.Right)) {
     // o giro dos pés no mundo, antes de as pernas dobrarem: eles continuam chatos no chão
     const giroDosPes = (['Left', 'Right'] as const).map((lado) => {
       const pe = ossoRPG(peca, `${lado}Foot`)
       return pe ? ([pe, pe.getWorldQuaternion(new THREE.Quaternion())] as const) : null
     })
-    const pai = g.quadril.osso.parent as THREE.Object3D
-    const noMundo = g.quadril.osso.getWorldPosition(new THREE.Vector3()).addScaledVector(CIMA, -AGACHA * agacha * s)
-    g.quadril.osso.position.copy(pai.worldToLocal(noMundo))
-    g.quadril.osso.updateWorldMatrix(false, true)
+    if (agacha > 0.001) {
+      const pai = g.quadril.osso.parent as THREE.Object3D
+      const noMundo = g.quadril.osso.getWorldPosition(new THREE.Vector3()).addScaledVector(CIMA, -AGACHA * agacha * s)
+      g.quadril.osso.position.copy(pai.worldToLocal(noMundo))
+      g.quadril.osso.updateWorldMatrix(false, true)
+    }
+    // os pés presos onde pisaram (a base abre o esquerdo à frente e o direito atrás, ou o contrário, com ela negativa, e
+    // o passo à frente leva o corpo): cada um dá o passo quando fica longe
+    const alvos = pesDoGolpe(g, t)
     for (const lado of ['Left', 'Right'] as const) {
-      const pe = g.pes[lado]
-      // a base: o pé esquerdo à frente e o direito atrás (ou o contrário, com ela negativa)
-      if (pe) levarPernaAte(peca, lado, peca.localToWorld(pe.clone().add(new THREE.Vector3(0, 0, ((lado === 'Left' ? 1 : -1) * base) / 2))), 1)
+      const alvo = alvos[lado]
+      if (alvo) levarPernaAte(peca, lado, alvo, peso)
     }
     for (const par of giroDosPes) {
       if (!par) continue
