@@ -1835,6 +1835,12 @@ export function ChessBoard3D() {
             camera,
             pecas: piecesGroup,
             esconder: () => [highlightGroup, xequeMesh, ...['simbolos-das-pecas', 'pecas-capturadas'].flatMap((nome) => scene.getObjectByName(nome) ?? [])],
+            luz: dirLight,
+            // as manchas de contato (sem a sombra de verdade) só debaixo das cópias; depois, como o laço as põe
+            manchas: (copias) => {
+              sombrasDeContato.atualizar(copias, !dirLight.castShadow)
+              return () => sombrasDeContato.atualizar(piecesGroup.children, !dirLight.castShadow, pecasCapturadas.pecas)
+            },
             redesenhar: () => renderer.render(scene, camera),
           },
           { chess: chessRef.current, vencedor, corHumano, escolhas: escolhasDaCor, textos },

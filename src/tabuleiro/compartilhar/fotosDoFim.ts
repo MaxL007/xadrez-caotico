@@ -18,6 +18,12 @@ import { soltarPeca } from '../pecas/juntarMalhas'
 // navegador apresentar o quadro, sem precisar guardar o desenho) e tudo volta como estava, com o quadro normal
 // desenhado de novo na hora, pra tela não piscar. A redução alisa as bordas e os detalhes finos, com ou sem o
 // antisserrilhado do jogo (que a qualidade baixa desliga).
+//
+// Na mesma hora, pra foto (e desfeito depois): a sombra de verdade (média e alta) cobre só o que a foto mostra de perto
+// (`apertarASombra`: o mapa do jogo se espalha pelo tabuleiro e pela mesa, e numa foto de duas peças a sombra saía
+// borrada); sem ela (baixa), as cópias das peças ganham a mancha de contato do jogo (`manchas`), senão flutuavam; e as
+// texturas do tabuleiro vão ao filtro máximo da placa (`filtroNoMaximo`: a baixa usa um mais leve, que borra a madeira
+// vista de lado).
 
 export const LARGURA_DA_FOTO = 540
 export const ALTURA_DA_FOTO = 675
@@ -37,6 +43,10 @@ export interface CenaDaFoto {
   pecas: THREE.Object3D
   /** O que some em toda foto (os símbolos, as casas marcadas, o anel do xeque, as peças capturadas na mesa). */
   esconder: () => THREE.Object3D[]
+  /** A luz da sombra de verdade (desligada na qualidade baixa). */
+  luz: THREE.DirectionalLight
+  /** Sem a sombra de verdade, as manchas de contato só debaixo destas peças (as cópias da foto); devolve o que desfaz. */
+  manchas: (pecas: THREE.Object3D[]) => () => void
   /** O quadro normal, desenhado de novo depois da foto. */
   redesenhar: () => void
 }
@@ -79,9 +89,18 @@ export async function fotoDoFim(tipo: TipoDeFoto, cena: CenaDaFoto, fim: FimPara
 
 // --- o desenho 3D ---------------------------------------------------------------------------------------------------
 
+interface OpcoesDoDesenho {
+  /** Mexe na cena só durante o desenho (devolve o que desfaz). */
+  preparar?: () => () => void
+  /** O que projeta sombra na foto: a sombra de verdade cobre só isso (com uma folga). */
+  sombraEm?: { pontos: THREE.Vector3[]; folga: number }
+  /** As peças da foto que não estão no tabuleiro (as cópias): as manchas de contato ficam só debaixo delas. */
+  manchasEm?: THREE.Object3D[]
+}
+
 /** Desenha a cena com a câmera dada num canvas de `largura` × `altura` pontos (`NITIDEZ` pixels por ponto), e devolve
- * o renderizador como estava. `preparar` mexe na cena só durante o desenho (devolve o que desfaz). */
-function desenhar3D(cena: CenaDaFoto, camera: THREE.PerspectiveCamera, largura: number, altura: number, preparar?: () => () => void): HTMLCanvasElement | null {
+ * o renderizador como estava. */
+function desenhar3D(cena: CenaDaFoto, camera: THREE.PerspectiveCamera, largura: number, altura: number, opcoes: OpcoesDoDesenho = {}): HTMLCanvasElement | null {
   const { renderer, scene } = cena
   const tamanho = renderer.getSize(new THREE.Vector2())
   const razao = renderer.getPixelRatio()
@@ -91,10 +110,15 @@ function desenhar3D(cena: CenaDaFoto, camera: THREE.PerspectiveCamera, largura: 
   canvas.height = Math.round(altura * NITIDEZ)
   const contexto = canvas.getContext('2d')
   if (!contexto) return null
-  let desfazer: (() => void) | undefined
+  // o que a foto mudou, desfeito de trás pra frente: as manchas por último, com as peças de verdade já à vista
+  const desfazer: (() => void)[] = []
   try {
     for (const o of escondidos) o.visible = false
-    desfazer = preparar?.()
+    if (opcoes.manchasEm) desfazer.push(cena.manchas(opcoes.manchasEm))
+    if (opcoes.preparar) desfazer.push(opcoes.preparar())
+    scene.updateMatrixWorld()
+    if (opcoes.sombraEm && cena.luz.castShadow) desfazer.push(apertarASombra(cena.luz, opcoes.sombraEm.pontos, opcoes.sombraEm.folga))
+    desfazer.push(filtroNoMaximo(renderer, scene, cena.pecas))
     const [l, a] = pixelsDoDesenho(renderer, canvas.width, canvas.height)
     renderer.setPixelRatio(1)
     renderer.setSize(l, a, false)
@@ -106,7 +130,6 @@ function desenhar3D(cena: CenaDaFoto, camera: THREE.PerspectiveCamera, largura: 
     }
     camera.aspect = largura / altura
     camera.updateProjectionMatrix()
-    scene.updateMatrixWorld()
     // o jogo refaz as sombras de tantos em tantos quadros (o laço do ChessBoard3D): a foto refaz na hora, com as cópias
     renderer.shadowMap.needsUpdate = true
     renderer.render(scene, camera)
@@ -116,8 +139,8 @@ function desenhar3D(cena: CenaDaFoto, camera: THREE.PerspectiveCamera, largura: 
   } catch {
     return null
   } finally {
-    desfazer?.()
     for (const o of escondidos) o.visible = true
+    for (const d of desfazer.reverse()) d()
     renderer.setPixelRatio(razao)
     renderer.setSize(tamanho.x, tamanho.y, false)
     renderer.shadowMap.needsUpdate = true
@@ -135,6 +158,64 @@ function pixelsDoDesenho(renderer: THREE.WebGLRenderer, largura: number, altura:
     Math.min(renderer.capabilities.maxTextureSize, Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)), janela?.[0] ?? Infinity, janela?.[1] ?? Infinity) || 4096
   const escala = Math.max(1, Math.min(SUPERAMOSTRA, limite / largura, limite / altura))
   return [Math.floor(largura * escala), Math.floor(altura * escala)]
+}
+
+/**
+ * Aperta a câmera da sombra em volta dos `pontos` (o que projeta sombra na foto), com a `folga` pra beira esfumada: o
+ * mapa do jogo cobre o tabuleiro e a mesa em volta (13 × 13), e na foto de duas peças de perto cada ponto dele virava
+ * um borrão. Nunca fica maior que a de sempre. O que fica fora dela sai sem sombra (nada na foto projeta sombra lá).
+ * Devolve o que desfaz.
+ */
+function apertarASombra(luz: THREE.DirectionalLight, pontos: THREE.Vector3[], folga: number): () => void {
+  const camera = luz.shadow.camera
+  const antes = { left: camera.left, right: camera.right, top: camera.top, bottom: camera.bottom }
+  const desfazer = () => {
+    Object.assign(camera, antes)
+    camera.updateProjectionMatrix()
+  }
+  // a câmera da sombra na luz, olhando pro alvo (o que o desenho faz antes de desenhar a sombra)
+  luz.shadow.updateMatrices(luz)
+  const caixa = new THREE.Box3()
+  for (const p of pontos) caixa.expandByPoint(p.clone().applyMatrix4(camera.matrixWorldInverse))
+  camera.left = Math.max(antes.left, caixa.min.x - folga)
+  camera.right = Math.min(antes.right, caixa.max.x + folga)
+  camera.bottom = Math.max(antes.bottom, caixa.min.y - folga)
+  camera.top = Math.min(antes.top, caixa.max.y + folga)
+  if (caixa.isEmpty() || camera.left >= camera.right || camera.bottom >= camera.top) {
+    desfazer()
+    return () => {}
+  }
+  camera.updateProjectionMatrix()
+  return desfazer
+}
+
+/** As texturas do que não é peça (as casas, a moldura, a mesa, as coordenadas) no filtro máximo da placa, só na foto: a
+ * qualidade baixa usa um mais leve, e a madeira vista de lado (o fundo da rendição e do tabuleiro) borrava. Na média e na
+ * alta já estão no máximo, e nada muda. Trocar o filtro manda a textura de novo pra placa (uns milissegundos cada, pra
+ * umas vinte). Devolve o que desfaz. */
+function filtroNoMaximo(renderer: THREE.WebGLRenderer, scene: THREE.Scene, pecas: THREE.Object3D): () => void {
+  const maximo = renderer.capabilities.getMaxAnisotropy()
+  const trocadas = new Map<THREE.Texture, number>()
+  const olhar = (objeto: THREE.Object3D) => {
+    if (objeto === pecas) return
+    const materiais = (objeto as THREE.Mesh).material
+    for (const material of Array.isArray(materiais) ? materiais : materiais ? [materiais] : []) {
+      const mapa = (material as THREE.MeshStandardMaterial).map
+      if (mapa?.image && mapa.anisotropy < maximo && !trocadas.has(mapa)) trocadas.set(mapa, mapa.anisotropy)
+    }
+    for (const filho of objeto.children) olhar(filho)
+  }
+  olhar(scene)
+  for (const mapa of trocadas.keys()) {
+    mapa.anisotropy = maximo
+    mapa.needsUpdate = true
+  }
+  return () => {
+    for (const [mapa, anisotropia] of trocadas) {
+      mapa.anisotropy = anisotropia
+      mapa.needsUpdate = true
+    }
+  }
 }
 
 /**
@@ -182,6 +263,9 @@ function ladoDaCamera(cena: CenaDaFoto, corHumano: 'w' | 'b'): number {
   const z = cena.camera.getWorldPosition(new THREE.Vector3()).z
   return Math.abs(z) > 0.5 ? Math.sign(z) : corHumano === 'w' ? 1 : -1
 }
+
+const cantosDaCaixa = (caixa: THREE.Box3) =>
+  [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? caixa.max.x : caixa.min.x, i & 2 ? caixa.max.y : caixa.min.y, i & 4 ? caixa.max.z : caixa.min.z))
 
 const noChao = (casa: string, y = 0) => {
   const { x, z } = squareToPos(casa)
@@ -270,9 +354,13 @@ function fotoDoTabuleiro(cena: CenaDaFoto, fim: FimParaFoto): HTMLCanvasElement 
   cantos.push(new THREE.Vector3(0, 0.9, -4 * lado))
   enquadrar(camera, new THREE.Vector3(0, 1.75, 1 * lado), cantos, { x0: -0.97, x1: 0.97, y0: -0.5, y1: 0.97 }, LARGURA_DA_FOTO / ALTURA_DA_FOTO)
   const marcas = marcasDoLance(fim.chess, fim.vencedor)
-  const canvas = desenhar3D(cena, camera, LARGURA_DA_FOTO, ALTURA_DA_FOTO, () => {
-    cena.scene.add(marcas.grupo)
-    return () => marcas.descartar()
+  const canvas = desenhar3D(cena, camera, LARGURA_DA_FOTO, ALTURA_DA_FOTO, {
+    preparar: () => {
+      cena.scene.add(marcas.grupo)
+      return () => marcas.descartar()
+    },
+    // a sombra só no tabuleiro com a moldura e as peças de pé (a mesa em volta não aparece)
+    sombraEm: { pontos: cantosDaCaixa(new THREE.Box3(new THREE.Vector3(-4.8, 0, -4.8), new THREE.Vector3(4.8, 1.8, 4.8))), folga: 0.2 },
   })
   if (!canvas) return null
   const lance = ultimoLance(fim.chess)
@@ -341,14 +429,19 @@ function fotoDaRendicao(cena: CenaDaFoto, fim: FimParaFoto): HTMLCanvasElement |
     const camera = new THREE.PerspectiveCamera(32, LARGURA_DA_FOTO / ALTURA_DA_FOTO, 0.05, 60)
     const pontos = [...rendicao.pontos, ...rendicao.pontos.map((p) => p.clone().setY(0))]
     enquadrar(camera, de, pontos, { x0: -0.86, x1: 0.86, y0: -0.46, y1: 0.86 }, LARGURA_DA_FOTO / ALTURA_DA_FOTO)
-    const canvas = desenhar3D(cena, camera, LARGURA_DA_FOTO, ALTURA_DA_FOTO, () => {
-      const pecasVisiveis = cena.pecas.visible
-      cena.pecas.visible = false
-      cena.scene.add(rendicao.grupo)
-      return () => {
-        cena.pecas.visible = pecasVisiveis
-        rendicao.grupo.removeFromParent()
-      }
+    const canvas = desenhar3D(cena, camera, LARGURA_DA_FOTO, ALTURA_DA_FOTO, {
+      preparar: () => {
+        const pecasVisiveis = cena.pecas.visible
+        cena.pecas.visible = false
+        cena.scene.add(rendicao.grupo)
+        return () => {
+          cena.pecas.visible = pecasVisiveis
+          rendicao.grupo.removeFromParent()
+        }
+      },
+      // a folga cobre o que os pontos não marcam: a capa, o cavalo de lado, a mão erguida
+      sombraEm: { pontos: rendicao.pontos, folga: 0.5 },
+      manchasEm: [copiaDoAtacante, copiaDoRei],
     })
     if (!canvas) return null
     legenda(canvas, fim.textos.titulo, fim.textos.detalhe, '', fim)
@@ -384,21 +477,25 @@ function retratoDoHeroi(cena: CenaDaFoto, fim: FimParaFoto, largura: number, alt
     const camera = new THREE.PerspectiveCamera(30, largura / altura, 0.05, 60)
     // de baixo, quase rente ao tabuleiro: a peça fica grande contra o fundo escuro
     enquadrar(camera, new THREE.Vector3(0.2, -0.02, lado), pontos, { x0: -0.6, x1: 0.6, y0: -0.92, y1: 0.86 }, largura / altura)
-    return desenhar3D(cena, camera, largura, altura, () => {
-      const { scene } = cena
-      const fundo = scene.background
-      const neblina = scene.fog
-      const pecasVisiveis = cena.pecas.visible
-      cena.pecas.visible = false
-      scene.background = new THREE.Color(0x2a1a0e)
-      scene.fog = new THREE.Fog(0x2a1a0e, 4, 16)
-      scene.add(grupo)
-      return () => {
-        scene.background = fundo
-        scene.fog = neblina
-        cena.pecas.visible = pecasVisiveis
-        grupo.removeFromParent()
-      }
+    return desenhar3D(cena, camera, largura, altura, {
+      preparar: () => {
+        const { scene } = cena
+        const fundo = scene.background
+        const neblina = scene.fog
+        const pecasVisiveis = cena.pecas.visible
+        cena.pecas.visible = false
+        scene.background = new THREE.Color(0x2a1a0e)
+        scene.fog = new THREE.Fog(0x2a1a0e, 4, 16)
+        scene.add(grupo)
+        return () => {
+          scene.background = fundo
+          scene.fog = neblina
+          cena.pecas.visible = pecasVisiveis
+          grupo.removeFromParent()
+        }
+      },
+      sombraEm: { pontos: cantosDaCaixa(caixa), folga: 0.25 },
+      manchasEm: [copia],
     })
   } finally {
     soltarPeca(copia)
