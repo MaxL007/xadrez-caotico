@@ -889,7 +889,7 @@ momentos com a análise.
     meia volta): o pano entrava até 0,10 no corpo e agora fica no 0,035 da capa parada (a dobra nos ombros); girando, a
     capa abre pro lado e, parado, cai atrás.
   - O talabarte das armas das costas passa por cima dela e prende o que fica acima da tira (`prenderNaTira`): na torre
-    sempre; no bispo, na rainha e no rei, só com a tira à vista. O perfil da capa (`perfilDaCapa`) diz onde a tira
+    sempre (menos a Espada Antiga, que fica debaixo da capa); no bispo, na rainha e no rei, só com a tira à vista. O perfil da capa (`perfilDaCapa`) diz onde a tira
     contorna as costas.
   - As cópias do `SkeletonUtils.clone` (o corte ao meio, o cavalo solto) levam os ossos da capa, sem a simulação. Os
     quadrados da Personalização ficam em 5 e 4 (no cavalo, 6 e 6). Custa uns 0,5 a 1 ms por quadro com 12 capas.
@@ -1920,23 +1920,32 @@ momentos com a análise.
   de uma espada grande nas costas, que deu só a forma, e um roteiro de saque: soltar as tiras, a espada subir pelo
   suporte, a mão ir ao cabo, a troca pra mão sem salto e o arco por cima do ombro). O id continua `montante` (o catálogo
   publicado e quem comprou):
-  - a espada: a lâmina larga e reta como uma laje (0,072 de largura), com os dentes no fio, os riscos nas duas faces, o
+  - a espada: a lâmina larga e reta como uma laje (0,086 de largura e 0,5 da pegada à ponta: 20% maior que a primeira,
+    pedido do usuário no mesmo dia; `E` em montante.ts cresce a forma, as tiras, a pegada e as cápsulas juntas), com os dentes no fio, os riscos nas duas faces, o
     sulco fino e a ponta cortada em cinzel; a placa rebitada na base, a guarda grossa de cantos quebrados com as tachas e
     as duas argolas, o cabo comprido trançado de couro (duas hélices) e o pomo facetado de oito faces. Uns 2,4 mil
     triângulos; a torre vestida com ela, uns 15 mil (com a marreta, 17,8 mil; sem nada, 10,4 mil);
   - nas costas, na diagonal (o cabo acima do ombro direito, a ponta descendo pro quadril esquerdo e chegando nas costas),
     presa por duas tiras de couro com fivela (`guardada.saque.tiras`: o que fica, na camada fixa, e a aba da frente de
-    cada uma, com a fivela, na camada da arma) no talabarte, que passa por cima da capa e a segura
-    (`talabarteDaAljava` serve às duas);
+    cada uma, com a fivela, na camada da arma) no talabarte (`talabarteDaAljava` serve às duas);
+  - debaixo da capa (pedido do usuário, 2/1/2027: a espada por cima da capa o tempo todo não seguia a física;
+    `guardada.debaixoDaCapa`): o pano passa a 0,142 das costas (`fundoDe` com o mínimo da arma), a tira vai por baixo
+    dele sem prendê-lo, e a capa esbarra em quatro cápsulas da espada (a lâmina, os dois fios e a guarda; capa.ts, os
+    colisores com `daArma`). A capa parada começa por trás delas (`afastarDaArma`: o alto preso nos ombros passaria por
+    baixo da guarda), os ossos ligados à capa lisa, e a malha acompanha. Parada, a capa cobre a lâmina (o cabo, o pomo e
+    a ponta da guarda, mais largos que o alto dela, saem pelo ombro direito); andando, o pano balança e a lâmina aparece
+    pela beira. No golpe, as cápsulas seguem a espada solta (`userData.matrizDaArmaNova`, posto pelo motor): ela sai de
+    baixo do pano empurrando-o, e o pano volta a cobri-la no fim;
   - o saque (`guardada.saque`, no motor): as abas abrem girando em volta da dobradiça (as do golpe são soltas, presas ao
     osso, `colocarAbas`), a espada sobe 0,09 ao longo dela (`desliza`: a ponta sai da tira de baixo) enquanto a mão chega
     ao cabo, passa das costas pra mão em 35 ms (`troca`, a mistura de uma matriz pra outra, também na volta) e sai num
     arco por trás e por fora do ombro direito. A `folga` da coreografia gira a arma em volta da pegada, se preciso, pra a
     lâmina ficar longe da cabeça, do pescoço e do ombro esquerdo, no saque, na subida do chão e na volta (`afastarALamina`).
     No fim a espada desce pelo suporte e as abas fecham (`montante:solta`, `montante:desliza`, `montante:prende`);
-  - medido fora do navegador: a lâmina a 0,19 da cabeça no arco do saque e a 0,124 na subida do chão (a folga pede
-    0,13: a mão não alcança o giro inteiro no quadro mais rápido); a ponta anda 1, 9 e 21 mm nos três quadros de 10 ms
-    da troca, sem salto. Fotos: o expositor, a torre vestida (com e sem capa, com o peito do Centurião) e o saque.
+  - medido fora do navegador (a espada maior): a lâmina a 0,19 da cabeça no arco do saque e a 0,145 na subida do chão; a
+    ponta anda 3, 16 e 31 mm nos três quadros de 10 ms da troca, sem salto. A capa do Centurião parada, com a espada: o
+    pano a 0,13 a 0,18 das costas, por cima dela (sem ela, 0,08 a 0,11). Fotos: o expositor, a torre vestida (com e sem
+    capa, com o peito do Centurião), a capa parada e andando, de perto em três capas, e o saque com e sem capa.
 
   O cotovelo e o pulso (pedido do usuário, 2/1/2027, "como quando a torre saca alguma arma das costas, quero que corrija
   isso também"). O braço das peças é de pedaços rígidos (o braço, o antebraço e a mão), e o que se via era a mão virada

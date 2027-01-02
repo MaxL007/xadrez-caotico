@@ -132,7 +132,9 @@ const DEBRUM = 0.016
 /** O alto da capa dobrado por cima dos ombros: o comprimento do pano que dobra, e quanto o alto avança e sobe. */
 const DOBRA = { comprimento: 0.055, avanca: 0.05, sobe: 0.012 }
 
-const fundoDe = (couraca: boolean) => (couraca ? FUNDO_COM_COURACA : FUNDO)
+/** A distância das costas ao pano: com a couraça, mais longe; com uma arma por baixo (a Espada Antiga), pelo menos o
+ * `minimo` que ela pede. */
+const fundoDe = (couraca: boolean, minimo = 0) => Math.max(couraca ? FUNDO_COM_COURACA : FUNDO, minimo)
 
 /** O meio do pano no ponto (u, v) da capa parada: u de -1 (o lado direito da peça, -X) a 1, v de 0 (os ombros) a 1 (a
  * barra). Os cantos de cima abraçam os ombros (mais pra frente e um pouco mais baixos), e o alto dobra por cima deles até
@@ -181,8 +183,8 @@ function fimDaColuna(m: ModeloDaCapa, j: number): number {
 }
 
 /** Como a capa parada passa nas costas, pra a tira das armas passar por cima dela (suporteNasCostas.ts). */
-export function perfilDaCapa(m: ModeloDaCapa, couraca: boolean): PerfilNasCostas {
-  const fundo = fundoDe(couraca)
+export function perfilDaCapa(m: ModeloDaCapa, couraca: boolean, fundoMinimo = 0): PerfilNasCostas {
+  const fundo = fundoDe(couraca, fundoMinimo)
   return {
     meiaLargura: m.largura[0] + (m.largura[1] - m.largura[0]) * 0.35,
     fundo: (y) => {
@@ -195,8 +197,8 @@ export function perfilDaCapa(m: ModeloDaCapa, couraca: boolean): PerfilNasCostas
 
 /** Monta as malhas: o pano por papel (as duas faces e a borda) e o que fica duro, preso ao peito (a gola e os broches).
  * `osso` dá o índice do osso da grade (linha, coluna) no esqueleto; sem ele, a malha sai sem pele (o expositor). */
-function montarCapa(m: ModeloDaCapa, couraca: boolean, osso?: (linha: number, coluna: number) => number) {
-  const fundo = fundoDe(couraca)
+function montarCapa(m: ModeloDaCapa, couraca: boolean, osso?: (linha: number, coluna: number) => number, fundoMinimo = 0) {
+  const fundo = fundoDe(couraca, fundoMinimo)
   const comprimento = ALTO - m.barra
   const porPapel = new Map<PapelDaCapa, Montagem>()
   const montagem = (papel: PapelDaCapa) => {
@@ -816,6 +818,18 @@ interface Colisor {
   /** No passo da simulação (o corpo entre o quadro de antes e o de agora). */
   noPassoA: THREE.Vector3
   noPassoB: THREE.Vector3
+  /** Nas cápsulas da arma guardada debaixo da capa: as pontas no referencial da arma. No golpe, seguem a arma solta
+   * (`userData.matrizDaArmaNova`, no mundo), e o pano é empurrado por ela saindo de baixo dele. */
+  daArma?: { a: THREE.Vector3; b: THREE.Vector3 }
+}
+
+/** A arma guardada debaixo da capa (a Espada Antiga): o osso, o referencial dela no espaço do modelo, o fundo da capa
+ * por cima dela e as cápsulas em que o pano esbarra (no referencial da arma). */
+export interface ArmaDebaixoDaCapa {
+  osso: string
+  matriz: THREE.Matrix4
+  fundo: number
+  colisores: { a: [number, number, number]; b: [number, number, number]; raio: number }[]
 }
 
 /** A capa viva de uma peça (`userData.capa`). */
@@ -876,14 +890,14 @@ const _base = new THREE.Matrix4()
  * Põe os ossos da capa na peça e estende o esqueleto das malhas do modelo com eles. Chamada ao vestir, antes de as
  * partes se ligarem aos ossos. Devolve o índice do osso de cada ponto da grade, pra pele da malha da capa.
  */
-export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, malhas: THREE.SkinnedMesh[], m: ModeloDaCapa, couraca: boolean, tipo: string): ((linha: number, coluna: number) => number) | null {
+export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, malhas: THREE.SkinnedMesh[], m: ModeloDaCapa, couraca: boolean, tipo: string, arma?: ArmaDebaixoDaCapa): ((linha: number, coluna: number) => number) | null {
   const esqueleto = corpo.skeleton
   const iPai = esqueleto.bones.findIndex((osso) => nomeDoOsso(osso) === 'Spine2')
   if (iPai < 0) return null
   const pai = esqueleto.bones[iPai]
   const doModelo = esqueleto.boneInverses[iPai].clone().multiply(corpo.bindMatrix)
   const semLigacao = corpo.bindMatrix.clone().invert()
-  const fundo = fundoDe(couraca)
+  const fundo = fundoDe(couraca, arma?.fundo)
   const descanso = new Float32Array(COLUNAS * LINHAS * 3)
   const p = new THREE.Vector3()
   for (let l = 0; l < LINHAS; l++) {
@@ -946,6 +960,18 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
     const b = new THREE.Vector3(...colisor.b).applyMatrix4(paraOOsso)
     colisores.push({ osso: esqueleto.bones[i], a, b, raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3() })
   }
+  // a arma debaixo da capa: presa ao osso dela, como as do corpo (no golpe, segue a arma solta)
+  const iArma = arma ? indiceDoOsso.get(arma.osso) : undefined
+  if (arma && iArma !== undefined) {
+    const paraOOsso = esqueleto.boneInverses[iArma].clone().multiply(corpo.bindMatrix).multiply(arma.matriz)
+    for (const c of arma.colisores) {
+      const naArma = { a: new THREE.Vector3(...c.a), b: new THREE.Vector3(...c.b) }
+      colisores.push({ osso: esqueleto.bones[iArma], a: naArma.a.clone().applyMatrix4(paraOOsso), b: naArma.b.clone().applyMatrix4(paraOOsso), raio: c.raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), daArma: naArma })
+    }
+  }
+
+  // com a arma debaixo, o pano parado passa por trás dela (os ossos já estão ligados à capa lisa: a malha acompanha)
+  if (arma) afastarDaArma(descanso, arma)
 
   const total = COLUNAS * LINHAS
   const viva: CapaViva = {
@@ -971,6 +997,28 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
   return (linha, coluna) => base + linha * COLUNAS + coluna
 }
 
+/** Leva pra trás da arma (pra fora das costas, -Z) cada ponto da capa parada que cairia dentro das cápsulas dela, pra o
+ * pano começar por cima da arma: empurrado pro lado mais perto, o alto preso nos ombros passaria por baixo da guarda. */
+function afastarDaArma(descanso: Float32Array, arma: ArmaDebaixoDaCapa) {
+  const capsulas = arma.colisores.map((c) => ({ a: new THREE.Vector3(...c.a).applyMatrix4(arma.matriz), b: new THREE.Vector3(...c.b).applyMatrix4(arma.matriz), raio: c.raio + GROSSURA / 2 + FOLGA }))
+  const p = new THREE.Vector3()
+  const q = new THREE.Vector3()
+  const ab = new THREE.Vector3()
+  for (let i = 0; i < descanso.length; i += 3) {
+    p.fromArray(descanso, i)
+    for (const c of capsulas) {
+      ab.subVectors(c.b, c.a)
+      q.subVectors(p, c.a)
+      const s = ab.lengthSq() > 1e-12 ? THREE.MathUtils.clamp(q.dot(ab) / ab.lengthSq(), 0, 1) : 0
+      q.copy(c.a).addScaledVector(ab, s)
+      const deLado = Math.hypot(p.x - q.x, p.y - q.y)
+      if (deLado >= c.raio) continue
+      p.z = Math.min(p.z, q.z - Math.sqrt(c.raio * c.raio - deLado * deLado))
+    }
+    p.toArray(descanso, i)
+  }
+}
+
 /** As tiras que passam por cima da capa nas costas (a das armas): o pano acima delas fica preso nas costas enquanto a
  * tira está lá (sempre, na torre com a arma nas costas; na luta de mãos, no bispo, na rainha e no rei). */
 export function prenderNaTira(grupo: THREE.Object3D, tiras: Talabarte[], sempre: boolean) {
@@ -987,8 +1035,8 @@ export function prenderNaTira(grupo: THREE.Object3D, tiras: Talabarte[], sempre:
 
 /** As malhas da capa (o pano por papel, com a pele) e o que fica duro no peito (a gola, os broches), no espaço do
  * modelo. */
-export function malhasDaCapa(m: ModeloDaCapa, couraca: boolean, osso: (linha: number, coluna: number) => number) {
-  const { porPapel, duras } = montarCapa(m, couraca, osso)
+export function malhasDaCapa(m: ModeloDaCapa, couraca: boolean, osso: (linha: number, coluna: number) => number, fundoMinimo = 0) {
+  const { porPapel, duras } = montarCapa(m, couraca, osso, fundoMinimo)
   return { pano: [...porPapel].map(([papel, montada]) => ({ papel, geo: montada.geometria() })), duras }
 }
 
@@ -1102,9 +1150,15 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
 
   // as cápsulas do corpo, no mundo (na pose de agora; em cada passo, levadas junto com o peito)
   const margem = (GROSSURA / 2 + FOLGA) * escala
+  const armaNoGolpe = peca.userData.matrizDaArmaNova as THREE.Matrix4 | undefined
   for (const c of capa.colisores) {
-    c.noMundoA.copy(c.a).applyMatrix4(c.osso.matrixWorld)
-    c.noMundoB.copy(c.b).applyMatrix4(c.osso.matrixWorld)
+    if (c.daArma && armaNoGolpe) {
+      c.noMundoA.copy(c.daArma.a).applyMatrix4(armaNoGolpe)
+      c.noMundoB.copy(c.daArma.b).applyMatrix4(armaNoGolpe)
+    } else {
+      c.noMundoA.copy(c.a).applyMatrix4(c.osso.matrixWorld)
+      c.noMundoB.copy(c.b).applyMatrix4(c.osso.matrixWorld)
+    }
     c.raioNoMundo = c.raio * escala + margem
   }
   const chao = peca.getWorldPosition(_a).y + margem

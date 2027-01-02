@@ -155,6 +155,14 @@ export interface SaqueDasCostas {
   troca?: number
 }
 
+/** A arma guardada que fica debaixo da capa (pedido do usuário, 2/1/2027: a espada por cima da capa o tempo todo não
+ * seguia a física): o pano passa a `fundo` das costas, por cima dela, e esbarra nas cápsulas (no referencial da arma),
+ * que seguem a arma também no golpe. A tira dela vai por baixo do pano e não o prende. */
+export interface DebaixoDaCapa {
+  fundo: number
+  colisores: { a: V3; b: V3; raio: number }[]
+}
+
 /** A lâmina longe do corpo enquanto passa por ele (o saque por cima do ombro, a volta): a arma gira em volta da pegada até
  * a lâmina (do X `lamina` até a ponta) ficar a `raio` de cada centro (o osso, `sobe` acima dele), nas janelas (ms). */
 export interface FolgaDaLamina {
@@ -221,7 +229,7 @@ export interface ArmaNova {
   naMao: { eixo: 'dedos' | 'ombro'; giro?: number; desloca?: number }
   /** Guardada fora do golpe (nas costas, no cinto): o osso e a matriz do referencial dela no espaço do modelo. Sem ela,
    * fica sempre na mão. */
-  guardada?: { osso: string; matriz: () => THREE.Matrix4; saque?: SaqueDasCostas }
+  guardada?: { osso: string; matriz: () => THREE.Matrix4; saque?: SaqueDasCostas; debaixoDaCapa?: DebaixoDaCapa }
   /** O que fica nas costas o tempo todo, também no golpe (a aljava do arco): o osso e o referencial no espaço do modelo
    * (a boca na origem, +X descendo pro fundo, o rumo em que as flechas entram; +Y pra fora das costas), e as partes nele. */
   aljava?: { osso: string; matriz: () => THREE.Matrix4; pecas: () => PecaDaArma[] }

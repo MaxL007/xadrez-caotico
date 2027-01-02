@@ -12,7 +12,10 @@ import { anelEmX, caixaEm, chapa, cilindroEmX, esferaEm, type ArmaNova, type Pec
 // do ombro, a lâmina longe da cabeça (`folga`). Daí a guarda do teto, a carga tremendo e o corte vertical que racha a
 // peça e crava a ponta no chão; o zanshin, e a volta: a espada desce pelo suporte e as fivelas fecham.
 
-/** Do meio da pegada (a mão direita, perto da guarda) até a ponta. */
+/** O tamanho da espada (pedido do usuário, 2/1/2027: maior): as medidas abaixo são as de antes, e a forma inteira, as
+ * tiras, a pegada e as cápsulas da capa crescem juntas. */
+const E = 1.2
+/** Do meio da pegada (a mão direita, perto da guarda) até a ponta (no tamanho de antes). */
 const PONTA = 0.42
 /** A meia largura e a grossura da lâmina. */
 const MEIA = 0.036
@@ -79,8 +82,11 @@ function pomo(): THREE.BufferGeometry {
   return facetado
 }
 
+/** As partes no tamanho da espada. */
+const emEscala = (pecas: PecaDaArma[]): PecaDaArma[] => prontas(pecas.map((p) => ({ ...p, geo: p.geo.scale(E, E, E) })))
+
 const pecas = umaVez((): PecaDaArma[] =>
-  prontas([
+  emEscala([
     // o pomo, com o anel dourado onde ele é mais largo
     { geo: pomo(), papel: 'armadura' },
     { geo: anelEmX(0.0225, 0.0024, CABO_DE - 0.016, 8), papel: 'coroa' },
@@ -153,7 +159,7 @@ const Z_FUNDO = -(GROSSA / 2 + 0.011 + COURO / 2)
 const Y_DA_FIVELA = -0.012
 
 const tirasFixas = umaVez((): PecaDaArma[] =>
-  prontas(
+  emEscala(
     TIRAS.flatMap((x) => [
       { geo: caixaEm(LARGURA_DA_TIRA, 2 * Y_DA_TIRA + COURO, COURO, x, 0, Z_FUNDO), papel: 'palha' as const },
       ...[1, -1].map((y) => ({ geo: caixaEm(LARGURA_DA_TIRA, COURO, Z_FRENTE - Z_FUNDO + COURO, x, y * Y_DA_TIRA, (Z_FRENTE + Z_FUNDO) / 2), papel: 'palha' as const })),
@@ -165,7 +171,7 @@ const tirasFixas = umaVez((): PecaDaArma[] =>
 const abaDaTira = (x: number) =>
   umaVez((): PecaDaArma[] => {
     const z = Z_FRENTE + COURO / 2 + 0.0012
-    return prontas([
+    return emEscala([
       { geo: caixaEm(LARGURA_DA_TIRA, 2 * Y_DA_TIRA + COURO, COURO, x, 0, Z_FRENTE), papel: 'palha' },
       ...[1, -1].map((s) => ({ geo: caixaEm(0.0025, 0.016, 0.0024, x + s * 0.0095, Y_DA_FIVELA, z), papel: 'coroa' as const })),
       ...[1, -1].map((s) => ({ geo: caixaEm(0.021, 0.0025, 0.0024, x, Y_DA_FIVELA + s * 0.0068, z), papel: 'coroa' as const })),
@@ -180,27 +186,38 @@ export const montante: ArmaNova = {
   pecas,
   naMao: { eixo: 'dedos' },
   // atravessada nas costas: a pegada atrás do ombro direito e a ponta descendo pro quadril esquerdo, de chapa nas costas
-  // e chegando nelas (o tronco afina pra baixo: reta, a ponta ficava longe do corpo)
+  // e chegando nelas (o tronco afina pra baixo: reta, a ponta ficava longe do corpo; inclinada demais, a ponta maior
+  // entraria nas pernas andando)
   guardada: {
     osso: 'Spine2',
     matriz: () => {
-      const x = new THREE.Vector3(0.4, -1, 0.1).normalize()
+      const x = new THREE.Vector3(0.4, -1, 0.06).normalize()
       const z = new THREE.Vector3(0, 0, -1)
       z.addScaledVector(x, -z.dot(x)).normalize()
       const y = new THREE.Vector3().crossVectors(z, x)
-      return new THREE.Matrix4().makeBasis(x, y, z).setPosition(-0.1, 0.625, -0.12)
+      return new THREE.Matrix4().makeBasis(x, y, z).setPosition(-0.1, 0.64, -0.12)
+    },
+    // debaixo da capa: o pano passa por cima dela e esbarra na lâmina, nos fios e na guarda (e, no golpe, na espada
+    // saindo de baixo dele); parado, cobre a espada, e andando ou correndo levanta e a mostra
+    debaixoDaCapa: {
+      fundo: 0.142,
+      colisores: [
+        { a: [0.06 * E, 0, 0], b: [(PONTA - 0.02) * E, 0, 0], raio: 0.02 * E },
+        ...[1, -1].map((y) => ({ a: [0.115 * E, y * 0.024 * E, 0] as V3, b: [(PONTA - 0.07) * E, y * 0.024 * E, 0] as V3, raio: 0.016 * E })),
+        { a: [((GUARDA_DE + GUARDA_ATE) / 2) * E, -0.075 * E, 0], b: [((GUARDA_DE + GUARDA_ATE) / 2) * E, 0.075 * E, 0], raio: 0.019 * E },
+      ],
     },
     saque: {
       // a aba de cada tira gira em volta da parede do lado +Y, pra fora das costas
-      tiras: { fixas: tirasFixas, abas: TIRAS.map((x) => ({ pecas: abaDaTira(x), ponto: [x, Y_DA_TIRA, Z_FRENTE] as V3, eixo: [1, 0, 0] as V3, angulo: -2 })) },
+      tiras: { fixas: tirasFixas, abas: TIRAS.map((x) => ({ pecas: abaDaTira(x), ponto: [x * E, Y_DA_TIRA * E, Z_FRENTE * E] as V3, eixo: [1, 0, 0] as V3, angulo: -2 })) },
       soltaEm: 0,
       // a espada sobe um palmo pelo suporte (uns 10% da altura da peça), o cabo se oferecendo acima do ombro
-      desliza: { quanto: -0.09, de: 70, ate: 250 },
+      desliza: { quanto: -0.1, de: 70, ate: 250 },
       troca: 35,
     },
   },
-  segundaPegada: -0.062,
-  ponta: PONTA,
+  segundaPegada: -0.062 * E,
+  ponta: PONTA * E,
   peso: 1.6,
   expositor: { giro: [0, 0, Math.PI / 2] },
   golpe: {
@@ -214,7 +231,7 @@ export const montante: ArmaNova = {
         [300, 860],
         [1880, 2450],
       ],
-      lamina: PLACA_ATE,
+      lamina: PLACA_ATE * E,
       centros: [
         { osso: 'Head', raio: 0.13, sobe: 0.04 },
         { osso: 'Neck', raio: 0.09 },
