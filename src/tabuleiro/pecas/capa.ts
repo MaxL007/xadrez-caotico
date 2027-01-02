@@ -844,6 +844,8 @@ interface Colisor {
   alcance: number
   /** O corpo do cavalo: sai quando o cavalo foge e o cavaleiro fica sozinho (`userData.semCavalo`). */
   doCavalo?: boolean
+  /** A arma do golpe (`userData.armaNaCapa`, do motor do arsenal): do cabo até a ponta, no mundo; sem golpe, desligada. */
+  naMao?: boolean
   desligado?: boolean
 }
 
@@ -1016,6 +1018,9 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
       colisores.push({ osso: esqueleto.bones[iPorCima], a: new THREE.Vector3(...c.a).applyMatrix4(paraOOsso), b: new THREE.Vector3(...c.b).applyMatrix4(paraOOsso), raio: c.raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0 })
     }
   }
+
+  // a arma do golpe (uma só, refeita a cada quadro): o osso não conta
+  colisores.push({ osso: pai, a: new THREE.Vector3(), b: new THREE.Vector3(), raio: 0, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0, naMao: true, desligado: true })
 
   // com a arma debaixo, o pano parado passa por trás dela (os ossos já estão ligados à capa lisa: a malha acompanha)
   if (arma) afastarDaArma(descanso, arma)
@@ -1200,7 +1205,17 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
   const margem = (GROSSURA / 2 + FOLGA) * escala
   const armaNoGolpe = peca.userData.matrizDaArmaNova as THREE.Matrix4 | undefined
   const semCavalo = Boolean(peca.userData.semCavalo)
+  const armaNaCapa = peca.userData.armaNaCapa as { matriz: THREE.Matrix4; ponta: number; raio: number } | undefined
   for (const c of capa.colisores) {
+    if (c.naMao) {
+      c.desligado = !armaNaCapa
+      if (armaNaCapa) {
+        c.noMundoA.set(0, 0, 0).applyMatrix4(armaNaCapa.matriz)
+        c.noMundoB.set(armaNaCapa.ponta, 0, 0).applyMatrix4(armaNaCapa.matriz)
+        c.raioNoMundo = armaNaCapa.raio * _e.setFromMatrixColumn(armaNaCapa.matriz, 0).length() + margem
+      }
+      continue
+    }
     c.desligado = semCavalo && c.doCavalo
     if (c.daArma && armaNoGolpe) {
       c.noMundoA.copy(c.daArma.a).applyMatrix4(armaNoGolpe)

@@ -359,6 +359,7 @@ function encerrar(g: Golpe) {
   }
   for (const a of g.abas) a.grupo.removeFromParent()
   delete g.peca.userData.matrizDaArmaNova
+  delete g.peca.userData.armaNaCapa
   for (const m of g.escondidas) m.visible = true
   for (const p of g.projeteis) if (!p.crava) p.objeto.removeFromParent()
   for (const m of g.miras) tirarMira(m)
@@ -777,8 +778,10 @@ function posar(g: Golpe, t: number) {
     }
   }
 
-  // a arma no mundo, pra a capa esbarrar nela (a que fica debaixo da capa sai de baixo do pano empurrando-o)
+  // a arma no mundo, pra a capa esbarrar nela (a que fica debaixo da capa sai de baixo do pano empurrando-o); as outras,
+  // do cabo até o que acerta, empurram o pano quando passam pelas costas (antes, atravessavam a capa)
   if (g.guardada) g.peca.userData.matrizDaArmaNova = matriz
+  else g.peca.userData.armaNaCapa = { matriz, ponta: arma.ponta, raio: 0.022 }
   // o desenho da arma (a corda, a corrente) depois das duas mãos: a corda do arco vai até a outra
   colocar(g, g.solta, matriz, a, b, u, t, cabeca)
   g.ultimaCabeca = cabeca
