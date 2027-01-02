@@ -26,6 +26,14 @@ const ALCANCE = 0.9
 const FOLGA_NO_PESCOCO = 0.012
 /** O raio do pescoço, pra ponta ficar na frente dele e não dentro. */
 const RAIO_DO_PESCOCO = 0.034
+/** As armas de cabeça grande (medida perto da ponta, de 0,18 a 0,51 de largura; a cabeça do rei tem 0,14): encostam
+ * por baixo do queixo, a cabeça em pé contra o peito do rei. Na frente do pescoço, ela tampava o rosto dele (visto pelo
+ * usuário, 2/1/2027, com a marreta). */
+const CABECA_GRANDE = new Set(['marreta', 'machado', 'maca', 'martelos', 'ancora', 'bicoDeCorvo'])
+/** Quanto o peito do rei fica na frente do pescoço: a cabeça da arma encosta nele, não dentro. */
+const PEITO_A_FRENTE = 0.05
+/** Entre o alto da cabeça da arma e o queixo. */
+const ABAIXO_DO_QUEIXO = 0.02
 
 export interface ArmaDaFoto {
   objeto: THREE.Object3D
@@ -34,6 +42,8 @@ export interface ArmaDaFoto {
   ponta: THREE.Vector3
   /** A largura da arma (a lâmina de lado, a cabeça do martelo): fica pra cima na foto. */
   largura: THREE.Vector3
+  /** Nas de `CABECA_GRANDE`, a largura da cabeça (no referencial do objeto); nas outras, 0. */
+  cabeca: number
   descartar: () => void
 }
 
@@ -75,11 +85,15 @@ export function armaDaFoto(tipo: string, arma: string | undefined, cor: 'w' | 'b
       malha.castShadow = true
       objeto.add(malha)
     }
+    const pegada = new THREE.Vector3()
+    const ponta = new THREE.Vector3(nova.ponta, 0, 0)
+    const largura = new THREE.Vector3(0, 1, 0)
     return {
       objeto,
-      pegada: new THREE.Vector3(),
-      ponta: new THREE.Vector3(nova.ponta, 0, 0),
-      largura: new THREE.Vector3(0, 1, 0),
+      pegada,
+      ponta,
+      largura,
+      cabeca: CABECA_GRANDE.has(arma) ? larguraDaCabeca(objeto, pegada, ponta, largura) : 0,
       descartar: () => geometrias.forEach((g) => g.dispose()),
     }
   }
@@ -97,7 +111,33 @@ export function armaDaFoto(tipo: string, arma: string | undefined, cor: 'w' | 'b
   const { meio, comprimento, largura, de, ate } = eixos
   const naPonta = meio.clone().addScaledVector(comprimento, jeito.ponta > 0 ? ate : de)
   const noCabo = meio.clone().addScaledVector(comprimento, jeito.ponta > 0 ? de : ate)
-  return { objeto, pegada: noCabo.clone().lerp(naPonta, jeito.pegada), ponta: naPonta, largura, descartar: () => {} }
+  const pegada = noCabo.clone().lerp(naPonta, jeito.pegada)
+  const cabeca = CABECA_GRANDE.has(arma) ? larguraDaCabeca(objeto, pegada, naPonta, largura) : 0
+  return { objeto, pegada, ponta: naPonta, largura, cabeca, descartar: () => {} }
+}
+
+/** A largura da cabeça da arma: o que fica nos 40% do comprimento perto da ponta, medido na largura. */
+function larguraDaCabeca(objeto: THREE.Object3D, pegada: THREE.Vector3, ponta: THREE.Vector3, largura: THREE.Vector3): number {
+  objeto.updateMatrixWorld(true)
+  const ao = ponta.clone().sub(pegada)
+  const comprimento = ao.length()
+  ao.normalize()
+  const lado = largura.clone().addScaledVector(ao, -largura.dot(ao)).normalize()
+  let de = Infinity
+  let ate = -Infinity
+  const v = new THREE.Vector3()
+  objeto.traverse((filho) => {
+    const posicoes = (filho as THREE.Mesh).isMesh ? ((filho as THREE.Mesh).geometry.attributes.position as THREE.BufferAttribute | undefined) : undefined
+    if (!posicoes) return
+    for (let i = 0; i < posicoes.count; i++) {
+      v.fromBufferAttribute(posicoes, i).applyMatrix4(filho.matrixWorld).sub(pegada)
+      if (v.dot(ao) < 0.6 * comprimento) continue
+      const x = v.dot(lado)
+      de = Math.min(de, x)
+      ate = Math.max(ate, x)
+    }
+  })
+  return ate > de ? ate - de : 0
 }
 
 /** O comprimento da arma (o dado, ou o eixo em que os vértices mais se espalham, com o sinal pra cima, ou pra +X na
@@ -254,6 +294,14 @@ export function posarRendicao(atacante: THREE.Group, rei: THREE.Group, arma: Arm
 
   const escala = atacante.scale.y
   const comprimento = arma ? arma.ponta.distanceTo(arma.pegada) * escala : 0
+  // onde a ponta vai: na frente do pescoço; com a cabeça grande, mais embaixo, contra o peito, com o alto dela no queixo
+  const abaixo = arma?.cabeca ? (arma.cabeca / 2 + ABAIXO_DO_QUEIXO) * escala : 0
+  const alvoDaArma = (de: THREE.Vector3) => {
+    const pescoco = pescocoDoRei(rei, de)
+    if (!abaixo) return pescoco
+    const paraQuemAmeaca = de.clone().sub(pescoco).setY(0).normalize()
+    return pescoco.addScaledVector(CIMA, -abaixo).addScaledVector(paraQuemAmeaca, PEITO_A_FRENTE * rei.scale.y)
+  }
   const braco = BRACO * escala
   // quanto vai do ombro ao pescoço: o braço quase esticado, a mão e a arma (ou o punho encostando)
   const doOmbro = ALCANCE * braco + ATE_A_PEGADA * escala + comprimento + (arma ? FOLGA_NO_PESCOCO * escala : -0.01 * escala)
@@ -267,8 +315,7 @@ export function posarRendicao(atacante: THREE.Group, rei: THREE.Group, arma: Arm
     atacante.updateMatrixWorld(true)
     const ombro = noMundo(atacante, 'RightArm')
     if (!ombro) break
-    const pescoco = pescocoDoRei(rei, ombro)
-    const ate = pescoco.clone().sub(ombro)
+    const ate = alvoDaArma(ombro).sub(ombro)
     const aoLongo = ate.dot(rumo)
     const resto = ate.lengthSq() - aoLongo * aoLongo
     const preciso = Math.sqrt(Math.max(0, doOmbro * doOmbro - resto))
@@ -281,8 +328,9 @@ export function posarRendicao(atacante: THREE.Group, rei: THREE.Group, arma: Arm
 
   const ombro = noMundo(atacante, 'RightArm') ?? atacante.position.clone()
   const pescoco = pescocoDoRei(rei, ombro)
-  const rumoDaArma = pescoco.clone().sub(ombro).normalize()
-  const ponta = pescoco.clone().addScaledVector(rumoDaArma, -(arma ? FOLGA_NO_PESCOCO : 0.01) * escala)
+  const alvo = alvoDaArma(ombro)
+  const rumoDaArma = alvo.clone().sub(ombro).normalize()
+  const ponta = alvo.clone().addScaledVector(rumoDaArma, -(arma ? FOLGA_NO_PESCOCO : 0.01) * escala)
   const pulso = ponta.clone().addScaledVector(rumoDaArma, -(comprimento + ATE_A_PEGADA * escala))
   levarBracoAte(atacante, 'Right', pulso, 1, dobraDoCotovelo(atacante, 'Right', pulso))
   const mao = ossoRPG(atacante, 'RightHand')
