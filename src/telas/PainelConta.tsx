@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import type { AbaDosDocumentos } from '../textos/documentos'
 import type { ChaveTexto, Traduzir } from '../textos/idiomas'
 import { useResumoDaNuvem } from '../dados/db'
 import { criarConta, entrarNaConta, ErroDoServidor, excluirConta, recuperarConta, sairDaConta, useSessao } from '../dados/servidor'
@@ -104,13 +105,13 @@ export function PainelConta({
   t,
   onConcluir,
   onCodigoNaTela,
-  privacidade,
+  documentos,
 }: {
   t: Traduzir
   onConcluir?: () => void
   onCodigoNaTela?: (naTela: boolean) => void
-  /** A privacidade e os termos, que quem cria conta pode ler ali mesmo, sem perder o que já digitou. */
-  privacidade?: ReactNode
+  /** Os termos e a privacidade (a aba pedida), que quem cria conta pode ler ali mesmo, sem perder o que já digitou. */
+  documentos?: (aba: AbaDosDocumentos) => ReactNode
 }) {
   const sessao = useSessao()
   const [modo, setModo] = useState<'entrar' | 'criar' | 'recuperar'>('entrar')
@@ -121,7 +122,7 @@ export function PainelConta({
   const [erro, setErro] = useState<ChaveTexto | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [codigoNovo, setCodigoNovo] = useState<string | null>(null)
-  const [lendoPrivacidade, setLendoPrivacidade] = useState(false)
+  const [lendo, setLendo] = useState<AbaDosDocumentos | null>(null)
 
   function mostrarCodigo(codigo: string) {
     setCodigoNovo(codigo)
@@ -142,13 +143,13 @@ export function PainelConta({
     )
   }
   if (sessao) return <Conectado t={t} />
-  if (lendoPrivacidade) {
+  if (lendo && documentos) {
     return (
       <div className="space-y-3">
-        <button type="button" className={botaoLink} onClick={() => setLendoPrivacidade(false)} data-voltar-conta>
+        <button type="button" className={botaoLink} onClick={() => setLendo(null)} data-voltar-conta>
           ← {t('privacidade.voltarConta')}
         </button>
-        {privacidade}
+        {documentos(lendo)}
       </div>
     )
   }
@@ -198,10 +199,16 @@ export function PainelConta({
       {modo === 'criar' && (
         <p className="text-xs text-[#c9b48a]" data-aceite-privacidade>
           {t('privacidade.aceite')}{' '}
-          {privacidade && (
-            <button type="button" className={`${botaoLink} text-[#e6c675]`} onClick={() => setLendoPrivacidade(true)} data-abrir-privacidade>
-              {t('privacidade.titulo')}
-            </button>
+          {documentos && (
+            <>
+              <button type="button" className={`${botaoLink} text-[#e6c675]`} onClick={() => setLendo('termos')} data-abrir-termos>
+                {t('privacidade.termos')}
+              </button>{' '}
+              {t('privacidade.e')}{' '}
+              <button type="button" className={`${botaoLink} text-[#e6c675]`} onClick={() => setLendo('privacidade')} data-abrir-privacidade>
+                {t('privacidade.privacidade')}
+              </button>
+            </>
           )}
         </p>
       )}

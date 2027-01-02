@@ -6,7 +6,7 @@ import { PainelConta } from './PainelConta'
 import { LeitorDeQrCode, QrCode } from './QrCode'
 import { linkDoConvite, receberConviteLido, type ResultadoDoConvite } from '../conta/conviteDeAmizade'
 import { PainelConquistas } from './PainelConquistas'
-import { PainelPrivacidade } from './PainelPrivacidade'
+import { PainelDocumentos } from './PainelDocumentos'
 import { RITMOS, type Ritmo } from '../jogo/relogio'
 import { ratingNaTela, type RatingNaConta } from '../jogo/rating'
 import { CONQUISTAS, type Contagem } from '../conta/conquistas'
@@ -636,7 +636,7 @@ export function PainelAmigos({
     return (
       <div className="space-y-3">
         <p className="text-sm font-medium">{t('amigos.precisaConta')}</p>
-        <PainelConta t={t} onConcluir={() => setNaTelaDaConta(false)} onCodigoNaTela={onCodigoNaTela} privacidade={<PainelPrivacidade idioma={idioma} />} />
+        <PainelConta t={t} onConcluir={() => setNaTelaDaConta(false)} onCodigoNaTela={onCodigoNaTela} documentos={(aba) => <PainelDocumentos idioma={idioma} abaInicial={aba} />} />
       </div>
     )
   }

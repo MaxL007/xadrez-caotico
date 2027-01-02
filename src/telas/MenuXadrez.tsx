@@ -17,7 +17,8 @@ import { useMinhaAparencia } from '../conta/minhaAparencia'
 import { RECOMPENSAS_POR_HORA, verificarConquistas, type Conquista, type SituacaoDasConquistas } from '../conta/conquistas'
 import { carregarPersonalizacao, type Peca } from '../conta/personalizacao'
 import { PainelLoja } from './PainelLoja'
-import { PainelPrivacidade } from './PainelPrivacidade'
+import type { AbaDosDocumentos } from '../textos/documentos'
+import { PainelDocumentos } from './PainelDocumentos'
 import { marcarPasseioVisto, PasseioInicial, passeioJaVisto, passeioNaAutomacao } from './PasseioInicial'
 import { BONUS_DO_TUTORIAL, receberBonusDasAulas } from '../conta/tutorial'
 import { instalarAplicativo, useAplicativo } from '../app/aplicativo'
@@ -398,7 +399,7 @@ function Configuracoes({
   config: ConfigXadrez
   onConfig: (m: Partial<ConfigXadrez>) => void
   onImportou: () => void
-  onPrivacidade: () => void
+  onPrivacidade: (aba: AbaDosDocumentos) => void
   onPasseio: () => void
   onAulas: () => void
   /** A conta: entrar, ou sair, trocar a senha e excluir (antes era o botão do nome, no canto da tela inicial). */
@@ -507,8 +508,18 @@ function Configuracoes({
         </button>
       </Linha>
       <Linha titulo={t('privacidade.titulo')}>
-        <button type="button" className={botaoPequeno} onClick={onPrivacidade} data-abrir-privacidade>
-          {t('privacidade.ler')}
+        <div className="flex flex-wrap justify-end gap-1.5">
+          <button type="button" className={botaoPequeno} onClick={() => onPrivacidade('termos')} data-abrir-termos>
+            {t('privacidade.termos')}
+          </button>
+          <button type="button" className={botaoPequeno} onClick={() => onPrivacidade('privacidade')} data-abrir-privacidade>
+            {t('privacidade.privacidade')}
+          </button>
+        </div>
+      </Linha>
+      <Linha titulo={t('privacidade.creditos')}>
+        <button type="button" className={botaoPequeno} onClick={() => onPrivacidade('creditos')} data-abrir-creditos>
+          {t('privacidade.ver')}
         </button>
       </Linha>
       {new URLSearchParams(location.search).has('importar') && <ImportarPartidas t={t} onImportou={onImportou} />}
@@ -918,6 +929,8 @@ export function MenuXadrez({
   // a privacidade, a conta e as conquistas voltam pra tela de onde foram abertas (as Configurações, o Perfil ou a tela
   // inicial)
   const [voltarPara, setVoltarPara] = useState<Painel>('inicio')
+  // a aba em que os documentos abrem (os termos, a privacidade ou os créditos)
+  const [abaDosDocumentos, setAbaDosDocumentos] = useState<AbaDosDocumentos>('termos')
   // a Loja aberta por uma coleção da Personalização ("Comprar na Loja"): começa nela, e o Voltar volta pra
   // Personalização, na mesma peça e com a coleção aberta
   const [lojaDaColecao, setLojaDaColecao] = useState<{ peca: Peca; colecao: string } | null>(null)
@@ -937,7 +950,10 @@ export function MenuXadrez({
       config={config}
       onConfig={onConfig}
       onImportou={onImportou}
-      onPrivacidade={() => abrirPorCima('privacidade')}
+      onPrivacidade={(aba) => {
+        setAbaDosDocumentos(aba)
+        abrirPorCima('privacidade')
+      }}
       onConta={() => abrirPorCima('conta')}
       onPasseio={() => {
         setPainel('inicio')
@@ -1204,8 +1220,8 @@ export function MenuXadrez({
               }}
             />
           )}
-          {painel === 'conta' && <PainelConta t={t} onConcluir={() => setPainel('inicio')} onCodigoNaTela={setMostrandoCodigo} privacidade={<PainelPrivacidade idioma={config.idioma} />} />}
-          {painel === 'privacidade' && <PainelPrivacidade idioma={config.idioma} />}
+          {painel === 'conta' && <PainelConta t={t} onConcluir={() => setPainel('inicio')} onCodigoNaTela={setMostrandoCodigo} documentos={(aba) => <PainelDocumentos idioma={config.idioma} abaInicial={aba} />} />}
+          {painel === 'privacidade' && <PainelDocumentos key={abaDosDocumentos} idioma={config.idioma} abaInicial={abaDosDocumentos} />}
           {painel === 'perfil' && (
             <PainelPerfil
               t={t}

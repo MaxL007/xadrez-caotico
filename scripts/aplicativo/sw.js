@@ -79,8 +79,16 @@ self.addEventListener('fetch', (evento) => {
     return
   }
   if (pedido.mode === 'navigate') {
-    // a página vem sempre da rede quando há internet: assim ninguém fica com o jogo velho falando com o servidor novo
-    evento.respondWith(fetch(pedido).catch(async () => (await caches.match(enderecoDe('index.html'))) ?? Response.error()))
+    // a página vem sempre da rede quando há internet: assim ninguém fica com o jogo velho falando com o servidor novo.
+    // Sem internet, a própria página guardada (termos.html, privacidade.html) e, pro resto, o jogo
+    evento.respondWith(
+      fetch(pedido).catch(
+        async () =>
+          (await caches.match(pedido, { ignoreSearch: true })) ??
+          (await caches.match(enderecoDe('index.html'))) ??
+          Response.error(),
+      ),
+    )
     return
   }
   evento.respondWith(
