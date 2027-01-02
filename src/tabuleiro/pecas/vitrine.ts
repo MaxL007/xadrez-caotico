@@ -37,7 +37,10 @@ export function montarVitrine(tipo: string, escolhas: Record<string, string>, co
 /** O equipamento sozinho, pro expositor da Personalização: a marreta vem de criarMarreta, a katana e os cajados de
  * sempre são recortados do próprio modelo, e o resto é montado em código. */
 export function montarExpositor(tipo: string, parte: string, opcao: string, cor: 'w' | 'b' = 'w'): THREE.Object3D | null {
-  if (parte === 'arma' && tipo === 'r') return opcao === 'martelos' ? parDeMartelos(cor) : ARMAS_DA_TORRE.includes(opcao) ? criarMarreta(cor, opcao) : null
+  // as armas de sempre da torre vêm de criarMarreta; as do arsenal (a Espada Antiga, o Escudo, a Âncora) seguem pro
+  // equipamentoSozinho, como as das outras peças (antes, ficavam sem nada no expositor: visto pelo usuário, 2/1/2027)
+  if (parte === 'arma' && tipo === 'r' && opcao === 'martelos') return parDeMartelos(cor)
+  if (parte === 'arma' && tipo === 'r' && ARMAS_DA_TORRE.includes(opcao)) return criarMarreta(cor, opcao)
   // a habilidade especial aparece como o símbolo dela, e o bloco como as placas, num medalhão claro (no fundo escuro dos
   // cartões, o aço do símbolo sumia)
   if (parte === 'golpe') {
