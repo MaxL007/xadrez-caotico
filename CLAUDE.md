@@ -888,6 +888,24 @@ momentos com a análise.
     Conferido fora do navegador, com o suporte girando como na Loja (sozinho, o dedo rápido, muito rápido e o pulo de
     meia volta): o pano entrava até 0,10 no corpo e agora fica no 0,035 da capa parada (a dobra nos ombros); girando, a
     capa abre pro lado e, parado, cai atrás.
+  - A capa não atravessa o corpo nem o que vai por cima dela (pedido do usuário, 2/1/2027: "a capa ainda está
+    sobrepondo algumas coisas no jogo"). Antes, só as partículas batiam nas cápsulas, e o pano passava entre elas:
+    - as arestas de estrutura também batem (`trechos`, `trechoParaFora`: o ponto mais perto entre a aresta e o eixo da
+      cápsula, empurrado pelos dois lados pelo peso de cada ponta, no máximo um tanto por passo);
+    - o plano do tronco (`PLANO_DO_TRONCO`): acima do quadril o pano não passa pra frente das costas, e acima dos ombros o
+      plano vai pra trás da cabeça (no mortal, o pano passava pela cabeça). O contato é sem quique (o passo de antes é
+      puxado junto), senão a capa ficava grudada no plano;
+    - a aljava fica por cima da capa (afastada `AFASTA_DA_CAPA`, `aljavaNoLugar`, em arsenal/tipos.ts) e entra como
+      cápsula (`colisores` da `aljava`, `CoisaPorCimaDaCapa` em `prepararCapa`): o pano passa por baixo dela;
+    - a arma do golpe empurra o pano: enquanto o arsenal posa uma arma na mão, ela vira uma cápsula do cabo à ponta
+      (`userData.armaNaCapa`, lida a cada quadro; a arma guardada não conta);
+    - o cavalo que foge (`userData.semCavalo`, de `soltarOCavalo`) desliga a cápsula do corpo do cavalo: o cavaleiro
+      jogado não fica com o pano em cima de um cavalo que não está mais ali;
+    - cada cápsula tem a esfera que a envolve (`meio`, `alcance`), e o que está longe dela nem é conferido.
+
+    Medido fora do navegador (os vértices da capa dentro das cápsulas do corpo, a Capa do Assassino nas seis peças e em
+    todos os clipes): de milhares pra uns 40 somados; o mortal não tem mais nenhum, e o que sobra é a corrida (3, até
+    0,037, na coxa) e a morte (deitada no chão). Custo: com 12 capas correndo, de 1,17 pra 1,39 ms por quadro.
   - O talabarte das armas das costas passa por cima dela e prende o que fica acima da tira (`prenderNaTira`): na torre
     sempre (menos a Espada Antiga, que fica debaixo da capa); no bispo, na rainha e no rei, só com a tira à vista. O perfil da capa (`perfilDaCapa`) diz onde a tira
     contorna as costas.
@@ -2025,6 +2043,25 @@ momentos com a análise.
   mede nos triângulos da arma onde a haste cruza o meio das costas (`hasteNoMeio`), recua a arma pra fora da tira
   (por cima da capa) e põe ali a presilha. A tira cruza a arma em X, passando pelo ombro da mão da arma, e é de couro
   (a palha), porque a túnica dessas peças já é o detalhe; a da torre é o detalhe, como a bandoleira de kunais.
+- As pernas no IK (pedido do usuário, 2/1/2027: a perna das peças às vezes bugava na execução de algumas habilidades).
+  `levarPernaAte` (ossos.ts) era o IK de dois ossos geral, que dobrava o joelho pra qualquer lado: nas habilidades, o
+  joelho virava até 53° pra fora da dobradiça, e o pé no chão ficava inclinado como a canela. Agora:
+  - o joelho é uma dobradiça (`DOBRADICA_DO_JOELHO`, o x do osso da canela): o ângulo sai da lei dos cossenos e a canela
+    só gira nele; a coxa aponta o tornozelo pro alvo e o joelho pro polo (`POLO_DO_JOELHO`: pra frente, um pouco pra
+    cima e pra fora, 70% no quadril e 30% na peça);
+  - o pé no chão (`peNoChao`: perto do chão da peça ou do tampo, pro pouso do Coliseu, em que a peça desce) fica
+    assentado: a sola (`SOLA`, medida no Parado) deita no chão (`assentarOPe`), menos quando a canela deita (a ponta do
+    pé, o calcanhar levantado);
+  - com o peso pela metade (a pose entrando), o pé que está no chão não afunda: o peso sobe até ele ficar no chão
+    (uma bisseção de 7 passos);
+  - os pés (`LeftFoot`, `RightFoot`) entraram nas listas de ossos guardados de cada habilidade que mexe nas pernas
+    (a luta sem arma, a marreta, o Espiral, o Puxão, o Coliseu, o Oito Encadeado, o Ás, a promoção e o corpo largado),
+    pra a pose do pé ser desfeita a cada quadro.
+
+  Medido fora do navegador, nas habilidades de verdade (o joelho fora da dobradiça, o joelho pra trás, o pé afundando e
+  a sola inclinada no chão): o Coliseu de 18° pra 0 fora da dobradiça (a sola de 78° pra 38°, o pé de trás na ponta,
+  no avanço do pouso), o Puxão de 19° pra 0 (o pé afundava 0,076, agora 0,015; a ponta do pé no alto, 65°, é a pose),
+  os socos de 10° pra 0 (o joelho pra trás, de 4° pra 0), o chute de 9° pra 0; o iaido já era 0. Na tela, ainda não.
 - Sem arma (`userData.arma === 'nenhuma'`), toda peça menos o cavalo, que pisoteia com as patas, vai até a vítima e luta
   com o corpo (`src/tabuleiro/combate/lutaSemArma.ts`): o soco ou a voadora, sorteados, com sons próprios (`chute:ar` no
   pulo, `soco` e `chute` no acerto). A pose vai osso por osso por cima do clipe, com o IK de dois ossos de
@@ -2086,7 +2123,10 @@ momentos com a análise.
   dentro dele; presa, vai junto com a maça, `poseDaMaca`, mole, com braços e pernas caindo pro chão e a cabeça tombada,
   `pendurar`, e cai ao sacudir; num cavalo, a maça pega
   o cavaleiro e o cavalo foge a galope e pula pra fora do tabuleiro, `soltarOCavalo`: a malha é dividida pelo osso que
-  mais puxa cada vértice, os do Mixamo são do cavaleiro e os outros, do animal), cajado (o raio), cristal (convocado a 75° do tabuleiro, dentro da casa), cetro (a bola de fogo
+  mais puxa cada vértice, os do Mixamo são do cavaleiro e os outros, do animal; os ossos da capa, `Capa…`, não têm o
+  prefixo, mas são filhos do `Spine2`, então vão com o cavaleiro, `ossoDoCavaleiro`: bug visto pelo usuário, 2/1/2027, na
+  flecha do arco, a capa ficava em cima do cavalo que fugia; o mesmo na maça e no cavalo sozinho da promoção,
+  `esconderCavaleiro`), cajado (o raio), cristal (convocado a 75° do tabuleiro, dentro da casa), cetro (a bola de fogo
   que sai da mão do cetro e explode na peça, `lancarPoderDoBispo` com a saída e a cor do fogo; pedido do usuário, 1/12: a
   gravidade que afundava a peça virou a Presença do Rei, e `afundarPelaGravidade` ficou sem uso) e lua (tornado que a
   arremessa pra fora do tabuleiro). O recorte pede `renderer.localClippingEnabled`.
@@ -2161,6 +2201,13 @@ momentos com a análise.
     sobrou (a vítima voando, as cópias do Ás).
   - Ao começar, só a peça que ataca veste o item e é montada (`vesteNaPrevia`, a casa dela; as outras do mesmo tipo
     seguem com a roupa da tela inicial). As pretas vestem o mesmo da tela inicial (`adversarioDaPrevia`; antes, nada).
+  - A peça que leva o golpe é sorteada a cada vez (pedido do usuário, 2/1/2027: ver as armas e as habilidades em peças
+    diferentes): peão, cavalo, bispo, torre ou dama, nunca a mesma da vez anterior (`vitimaDaPrevia`). `montarACena`
+    carrega a cena, tira a peça sorteada da casa de onde começou e a põe no lugar da vítima, e a que estava ali volta pra
+    casa dela (o peão, numa coluna sem peão), pra não aparecerem duas damas; se o lance deixar de valer, fica a cena de
+    sempre. Quem ataca continua o dono do item (a arma e a habilidade são de uma peça só); as de todas as peças também
+    sorteiam quem ataca (`itemDaPrevia`). Conferido fora do navegador, com o chess.js: as 30 combinações valem, sem peça
+    repetida.
   - No fim natural, a Loja volta 300 ms depois do lance (eram 900). O vídeo de propaganda monta tudo na hora, como antes
     (`encerrarPrevia(true)`).
   - `testar-golpe-que-pesa` confere o tempo do Pular até a Loja (menos de 2 s), as peças acertadas e que os cavalos do
