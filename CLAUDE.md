@@ -1964,6 +1964,26 @@ momentos com a análise.
     ponta anda 3, 16 e 31 mm nos três quadros de 10 ms da troca, sem salto. A capa do Centurião parada, com a espada: o
     pano a 0,13 a 0,18 das costas, por cima dela (sem ela, 0,08 a 0,11). Fotos: o expositor, a torre vestida (com e sem
     capa, com o peito do Centurião), a capa parada e andando, de perto em três capas, e o saque com e sem capa.
+  - o golpe com capa e as pernas (pedido do usuário, 2/1/2027: "certos bugs, tipo com a capa e a perna na hora da
+    execução"). As abas das tiras abriam pra fora das costas (`angulo` -2) e furavam o pano do saque até a espada voltar.
+    Com capa, cada aba abre deitada nas costas (`debaixoDaCapa` da aba: girando em volta da normal das costas, pra fora
+    da lâmina, a de cima pro lado da ponta e a de baixo pro lado do cabo). Com a espada na mão, o pano descia até as
+    costas e ficava por baixo das tiras e das abas abertas: as cápsulas do `suporte` (uma ao longo de onde a lâmina fica,
+    uma em cada tira, uma em cada aba aberta, mais grossas que elas, porque a malha do pano passa entre os pontos da
+    grade de uma cápsula fina) ficam presas ao osso e não seguem a espada, e o pano cai por cima delas. No corte, a base
+    abre o que o corpo avança (0,24 e 0,26): o pé de trás fica plantado e o da frente dá a estocada. Medido fora do
+    navegador: o pé escorregava 0,176 no golpe e agora dá passos (a base, a estocada, a volta); o pano dentro do corpo e
+    da espada, de 0 a 2 pontos por quadro; as costas de perto, sem nada atravessando o pano.
+
+  Os pés no motor das armas (2/1/2027, visto na Espada Antiga): iam presos à peça, e no passo à frente (`avanca`), na
+  base aberta e no giro (`vira`) escorregavam pelo chão (a Espada Antiga 0,18, o escudo 0,49, a rapieira 0,41, a
+  alabarda 0,21). Agora cada pé fica onde pisou (`passos` no golpe) e dá o passo quando o lugar dele daqui a um passo
+  (`ondeFicaOPe`) fica longe (`PASSO`: 0,04 do tamanho, 170 ms, o pé subindo até 0,045, menos no passo curto), um pé por
+  vez, o mais longe primeiro, e pisa onde vai estar um pouco depois (meio passo à frente), pra o avanço ser um passo só.
+  Com as poses acabando, o pé volta pro lugar de sempre num passinho (a partir de 0,012), em vez de escorregar quando a
+  pose se desfaz. O cavaleiro fica na sela (sem pés no chão). Medido fora do navegador, em todas as armas: o pé no chão
+  escorrega no máximo 0,042 (a âncora; a Espada Antiga 0,018), o que conta também os passinhos de pé quase no chão; o
+  resto são passos. O escudo, que avança o golpe inteiro, anda.
 
   O cotovelo e o pulso (pedido do usuário, 2/1/2027, "como quando a torre saca alguma arma das costas, quero que corrija
   isso também"). O braço das peças é de pedaços rígidos (o braço, o antebraço e a mão), e o que se via era a mão virada
@@ -2804,6 +2824,14 @@ em `src/tabuleiro/sensacao/golpeQuePesa.ts`).
 - O fim da partida aparece no centro (`ResultadoDaPartida.tsx`): na vitória, uma taça 3D com renderizador próprio, na
   resolução da tela e transparente, pra não depender da qualidade do tabuleiro.
 - A aba de lances (`PainelDeLances.tsx`) é uma lingueta na borda direita, com uma coluna pra cada lado.
+  Quem joga a arrasta pra onde achar melhor (pedido do usuário, 2/1/2027): pela lingueta ou pelo alto da lista aberta
+  (com o `data-mover-lances`, que também move pelas setas do teclado; o Home a devolve pra borda direita). Um toque
+  parado abre e fecha; o dedo andando mais de 6 px arrasta. A menos de 24 px de uma borda, ela gruda nela
+  (`data-lugar-dos-lances`: `direita`, `esquerda` ou `solta`), e a lista abre do lado com mais espaço, no meio da altura
+  da lingueta, sem sair da caixa do tabuleiro. O lugar (o meio da lingueta, em frações da caixa) fica no aparelho
+  (`xadrezCaotico:lugarDoRegistro`) e vale na partida, no replay e na outra orientação da tela. Conferido no happy-dom,
+  com o painel de verdade e as medidas postas à mão (o toque, o arrasto, o clique depois do arrasto, grudar na borda, o
+  alto da lista, a beira da caixa, o teclado e o lugar guardado). Na tela, ainda não.
   Cada lance aparece como a pessoa lê (`lanceEmPartes` e `LanceNaTela`; pedido do usuário, 4/12: "sinais e letras a
   mais"): o desenho da peça que andou, o peão também (pedido do usuário, 13/12), e a casa aonde ela foi. Saem os sinais
   da notação (x, +, #, =) e as letras que só desempatam (a coluna do peão que captura, a coluna ou a fila de onde a peça
