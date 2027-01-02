@@ -805,15 +805,24 @@ const PULA_DA_BEIRADA = 4.2
 const COMECA_A_SUMIR = 4.4
 const SUMIU = 5.3
 
-/** Divide a malha do cavalo montado em duas pelo osso que mais puxa cada vértice: os do Mixamo são do cavaleiro, os
- * outros (Cavalo, Cauda, as patas, o pescoço), do animal. As duas partes usam os mesmos dados dos vértices; só a lista
- * de triângulos muda, então a malha das outras peças, que é a mesma, fica inteira. */
+/** O osso é do cavaleiro: um do Mixamo, ou pendurado num deles (os da capa, filhos do `Spine2`; bug visto pelo usuário,
+ * 2/1/2027: a capa ia embora com o cavalo que fugia). */
+function ossoDoCavaleiro(osso: THREE.Object3D | undefined): boolean {
+  for (let o = osso; o && (o as THREE.Bone).isBone; o = o.parent ?? undefined) if (o.name.startsWith('mixamorig')) return true
+  return false
+}
+
+/** Divide a malha do cavalo montado em duas pelo osso que mais puxa cada vértice: os do Mixamo (e os pendurados neles,
+ * como os da capa) são do cavaleiro, os outros (Cavalo, Cauda, as patas, o pescoço), do animal. As duas partes usam os
+ * mesmos dados dos vértices; só a lista de triângulos muda, então a malha das outras peças, que é a mesma, fica
+ * inteira. */
 function dividirCavaleiro(malha: THREE.SkinnedMesh): { cavalo: THREE.BufferGeometry; cavaleiro: THREE.BufferGeometry } {
   const geo = malha.geometry
   const ossos = geo.getAttribute('skinIndex')
   const pesos = geo.getAttribute('skinWeight')
   const total = geo.getAttribute('position').count
   const doCavalo = new Uint8Array(total)
+  const doCavaleiroPorOsso = malha.skeleton.bones.map((osso) => ossoDoCavaleiro(osso))
   for (let v = 0; v < total; v++) {
     let maior = -1
     let osso = 0
@@ -824,7 +833,7 @@ function dividirCavaleiro(malha: THREE.SkinnedMesh): { cavalo: THREE.BufferGeome
         osso = ossos.getComponent(v, k)
       }
     }
-    doCavalo[v] = malha.skeleton.bones[osso]?.name.startsWith('mixamorig') ? 0 : 1
+    doCavalo[v] = doCavaleiroPorOsso[osso] ? 0 : 1
   }
   const ordem = geo.index ? Array.from(geo.index.array) : Array.from({ length: total }, (_, i) => i)
   const cavalo: number[] = []

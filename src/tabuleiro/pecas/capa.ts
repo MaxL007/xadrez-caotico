@@ -783,6 +783,8 @@ interface ColisorNoModelo {
   a: [number, number, number]
   b: [number, number, number]
   raio: number
+  /** O tronco: o pano não passa pra frente dele (`Colisor.frente`). */
+  tronco?: boolean
 }
 const espelhar = (c: ColisorNoModelo): ColisorNoModelo => ({ ...c, osso: c.osso.replace('Left', 'Right'), a: [-c.a[0], c.a[1], c.a[2]], b: [-c.b[0], c.b[1], c.b[2]] })
 const DE_UM_LADO: ColisorNoModelo[] = [
@@ -793,8 +795,8 @@ const DE_UM_LADO: ColisorNoModelo[] = [
   { osso: 'LeftHand', a: [0.332, 0.562, 0], b: [0.385, 0.558, 0], raio: 0.03 },
 ]
 const DO_CORPO: ColisorNoModelo[] = [
-  { osso: 'Spine', a: [0, 0.33, 0], b: [0, 0.49, 0], raio: 0.086 },
-  { osso: 'Spine2', a: [0, 0.49, 0], b: [0, 0.585, 0], raio: 0.1 },
+  { osso: 'Spine', a: [0, 0.33, 0], b: [0, 0.49, 0], raio: 0.086, tronco: true },
+  { osso: 'Spine2', a: [0, 0.49, 0], b: [0, 0.585, 0], raio: 0.1, tronco: true },
   { osso: 'Head', a: [0, 0.7, 0], b: [0, 0.7, 0], raio: 0.08 },
   ...DE_UM_LADO,
   ...DE_UM_LADO.map(espelhar),
@@ -805,6 +807,16 @@ const DO_CAVALO: ColisorNoModelo[] = [{ osso: 'Cavalo', a: [0, 0.41, -0.16], b: 
 const RAIO_COM_COURACA = 0.115
 /** A folga do pano até o corpo (além da meia grossura). */
 const FOLGA = 0.004
+/** Acima do quadril (no espaço do modelo, pelo peito), o pano não passa pra frente do plano do tronco: preso nas
+ * costas, ele não tem como chegar na frente do peito sem atravessar o corpo. Abaixo, cai livre (atrás das pernas, na
+ * reverência, no cavalo). Dos ombros pra cima, o plano recua pra trás da cabeça: no mortal, o pano passava por cima
+ * dela, ficava na frente do peito e voltava por dentro do corpo; com o plano no meio da cabeça, ficava equilibrado em
+ * pé em cima dela. */
+const PLANO_DO_TRONCO = { acimaDe: 0.33, frente: -0.02, ombros: 0.6, cabeca: 0.7, atrasDaCabeca: -0.1 }
+function frenteDoPlano(y: number): number {
+  const { frente, ombros, cabeca, atrasDaCabeca } = PLANO_DO_TRONCO
+  return frente + (atrasDaCabeca - frente) * THREE.MathUtils.clamp((y - ombros) / (cabeca - ombros), 0, 1)
+}
 
 interface Colisor {
   osso: THREE.Bone
@@ -821,6 +833,15 @@ interface Colisor {
   /** Nas cápsulas da arma guardada debaixo da capa: as pontas no referencial da arma. No golpe, seguem a arma solta
    * (`userData.matrizDaArmaNova`, no mundo), e o pano é empurrado por ela saindo de baixo dele. */
   daArma?: { a: THREE.Vector3; b: THREE.Vector3 }
+  /** No tronco: a frente do corpo no espaço do osso (e, a cada quadro, no mundo). O pano não passa pra frente dele: nas
+   * cápsulas redondas, com o corpo inclinado (a corrida, o mortal, a queda), ele escorregava pelos lados e terminava
+   * pendurado na frente da barriga, como se atravessasse o corpo. */
+  frente?: THREE.Vector3
+  frenteNoMundo?: THREE.Vector3
+  frenteNoPasso: THREE.Vector3
+  /** No passo: o meio da cápsula e até onde ela alcança dele (o teste rápido antes da conta). */
+  meio: THREE.Vector3
+  alcance: number
 }
 
 /** A arma guardada debaixo da capa (a Espada Antiga): o osso, o referencial dela no espaço do modelo, o fundo da capa
@@ -852,6 +873,10 @@ interface CapaViva {
   alvoAntes: Float32Array
   livre: Float32Array
   varetas: { a: Uint16Array; b: Uint16Array; comprimento: Float32Array; rigidez: Float32Array }
+  /** Os trechos da grade (de lado e de cima pra baixo) que também batem nas cápsulas: a malha entre dois pontos é
+   * quase a reta entre eles, e ela atravessava a cabeça e o tronco com os dois pontos do lado de fora (no mortal, o
+   * pano passando por cima da cabeça). */
+  trechos: { a: Uint16Array; b: Uint16Array }
   colisores: Colisor[]
   /** A simulação começou (senão, a próxima começa da capa parada). */
   viva: boolean
@@ -943,6 +968,7 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
   }
   // as da linha de cima, presas as duas pontas, não contam
   const varetas = pares.filter(([a, b]) => a >= COLUNAS || b >= COLUNAS)
+  const trechos = varetas.filter(([, , rigidez]) => rigidez === 1)
   const comprimento = new Float32Array(varetas.length)
   varetas.forEach(([a, b], i) => {
     comprimento[i] = Math.hypot(descanso[a * 3] - descanso[b * 3], descanso[a * 3 + 1] - descanso[b * 3 + 1], descanso[a * 3 + 2] - descanso[b * 3 + 2])
@@ -958,7 +984,8 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
     const raio = couraca && colisor.osso === 'Spine2' ? RAIO_COM_COURACA : colisor.raio
     const a = new THREE.Vector3(...colisor.a).applyMatrix4(paraOOsso)
     const b = new THREE.Vector3(...colisor.b).applyMatrix4(paraOOsso)
-    colisores.push({ osso: esqueleto.bones[i], a, b, raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3() })
+    const frente = colisor.tronco ? new THREE.Vector3(0, 0, 1).transformDirection(paraOOsso) : undefined
+    colisores.push({ osso: esqueleto.bones[i], a, b, raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frente, frenteNoMundo: frente && new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0 })
   }
   // a arma debaixo da capa: presa ao osso dela, como as do corpo (no golpe, segue a arma solta)
   const iArma = arma ? indiceDoOsso.get(arma.osso) : undefined
@@ -966,7 +993,7 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
     const paraOOsso = esqueleto.boneInverses[iArma].clone().multiply(corpo.bindMatrix).multiply(arma.matriz)
     for (const c of arma.colisores) {
       const naArma = { a: new THREE.Vector3(...c.a), b: new THREE.Vector3(...c.b) }
-      colisores.push({ osso: esqueleto.bones[iArma], a: naArma.a.clone().applyMatrix4(paraOOsso), b: naArma.b.clone().applyMatrix4(paraOOsso), raio: c.raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), daArma: naArma })
+      colisores.push({ osso: esqueleto.bones[iArma], a: naArma.a.clone().applyMatrix4(paraOOsso), b: naArma.b.clone().applyMatrix4(paraOOsso), raio: c.raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0, daArma: naArma })
     }
   }
 
@@ -988,6 +1015,7 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
     alvoAntes: new Float32Array(total * 3),
     livre: new Float32Array(total).map((_, i) => (i < COLUNAS ? 0 : 1)),
     varetas: { a: Uint16Array.from(varetas, (v) => v[0]), b: Uint16Array.from(varetas, (v) => v[1]), comprimento, rigidez: Float32Array.from(varetas, (v) => v[2]) },
+    trechos: { a: Uint16Array.from(trechos, (v) => v[0]), b: Uint16Array.from(trechos, (v) => v[1]) },
     colisores,
     viva: false,
     mAntes: new THREE.Matrix4(),
@@ -1159,6 +1187,7 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
       c.noMundoA.copy(c.a).applyMatrix4(c.osso.matrixWorld)
       c.noMundoB.copy(c.b).applyMatrix4(c.osso.matrixWorld)
     }
+    if (c.frente && c.frenteNoMundo) c.frenteNoMundo.copy(c.frente).transformDirection(c.osso.matrixWorld)
     c.raioNoMundo = c.raio * escala + margem
   }
   const chao = peca.getWorldPosition(_a).y + margem
@@ -1181,9 +1210,13 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
     // o corpo neste passo, entre o de antes (ou de onde o pano passou a sentir o giro) e o de agora
     _mPasso.compose(_pPasso.copy(_pA).lerp(_pB, f), _qPasso.copy(_qA).slerp(_qB, f), _sPasso.copy(_sA).lerp(_sB, f))
     _doFim.multiplyMatrices(_mPasso, _inversa)
+    _paraOModelo.copy(_mPasso).invert()
     for (const c of capa.colisores) {
       c.noPassoA.copy(c.noMundoA).applyMatrix4(_doFim)
       c.noPassoB.copy(c.noMundoB).applyMatrix4(_doFim)
+      if (c.frenteNoMundo) c.frenteNoPasso.copy(c.frenteNoMundo).transformDirection(_doFim)
+      c.meio.addVectors(c.noPassoA, c.noPassoB).multiplyScalar(0.5)
+      c.alcance = c.noPassoA.distanceTo(c.noPassoB) / 2 + c.raioNoMundo * (c.frenteNoMundo ? 2.5 : 1)
     }
     for (let i = 0; i < total; i++) {
       const k = i * 3
@@ -1233,21 +1266,23 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
       if (naTira && presos[i]) continue
       const k = i * 3
       _p.fromArray(pos, k)
-      for (const c of capa.colisores) {
-        _b.subVectors(c.noPassoB, c.noPassoA)
-        const comprimento2 = _b.lengthSq()
-        const s = comprimento2 > 1e-12 ? THREE.MathUtils.clamp(_a.subVectors(_p, c.noPassoA).dot(_b) / comprimento2, 0, 1) : 0
-        _a.copy(c.noPassoA).addScaledVector(_b, s)
-        _s.subVectors(_p, _a)
-        const d = _s.length()
-        if (d >= c.raioNoMundo) continue
-        if (d < 1e-9) _s.copy(_costas)
-        else _s.divideScalar(d)
-        const entra = c.raioNoMundo - d
-        _p.addScaledVector(_s, entra)
-        ant[k] += _s.x * entra
-        ant[k + 1] += _s.y * entra
-        ant[k + 2] += _s.z * entra
+      _antes.copy(_p)
+      if (paraFora(_p, capa.colisores)) {
+        ant[k] += _p.x - _antes.x
+        ant[k + 1] += _p.y - _antes.y
+        ant[k + 2] += _p.z - _antes.z
+      }
+      _noModelo.copy(_p).applyMatrix4(_paraOModelo)
+      const limite = frenteDoPlano(_noModelo.y)
+      if (_noModelo.y > PLANO_DO_TRONCO.acimaDe && _noModelo.z > limite) {
+        // no plano, o pano para de ir pra frente (guardando a velocidade, ficava prensado nele, em pé)
+        _noModelo.z = limite
+        _p.copy(_noModelo).applyMatrix4(_mPasso)
+        _antes.fromArray(ant, k).applyMatrix4(_paraOModelo)
+        if (_antes.z < limite) {
+          _antes.z = limite
+          _antes.applyMatrix4(_mPasso).toArray(ant, k)
+        }
       }
       if (_p.y < chao) {
         ant[k + 1] = chao
@@ -1256,6 +1291,26 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
         ant[k + 2] += (_p.z - ant[k + 2]) * 0.3
       }
       _p.toArray(pos, k)
+    }
+    // os trechos entre os pontos: o ponto mais perto de cada cápsula sai dela, e os dois pontos andam na proporção
+    const trechos = capa.trechos
+    for (let n = 0; n < trechos.a.length; n++) {
+      const ia = trechos.a[n]
+      const ib = trechos.b[n]
+      const la = ia < COLUNAS || (naTira && presos[ia]) ? 0 : 1
+      const lb = ib < COLUNAS || (naTira && presos[ib]) ? 0 : 1
+      if (la + lb === 0) continue
+      _pA2.fromArray(pos, ia * 3)
+      _pB2.fromArray(pos, ib * 3)
+      if (!trechoParaFora(_pA2, _pB2, la, lb, capa.colisores, 0.05 * escala)) continue
+      for (let e = 0; e < 3; e++) {
+        const da = _pA2.getComponent(e) - pos[ia * 3 + e]
+        const db = _pB2.getComponent(e) - pos[ib * 3 + e]
+        pos[ia * 3 + e] += da
+        ant[ia * 3 + e] += da
+        pos[ib * 3 + e] += db
+        ant[ib * 3 + e] += db
+      }
     }
   }
   alvoAntes.set(alvo)
@@ -1273,6 +1328,108 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
       _local.decompose(osso.position, osso.quaternion, osso.scale)
     }
   }
+}
+
+/** O pano pra fora das cápsulas do corpo e pra trás do tronco (`Colisor.frente`); diz se mexeu. */
+function paraFora(p: THREE.Vector3, colisores: Colisor[]): boolean {
+  let mexeu = false
+  for (const c of colisores) {
+    if (p.distanceToSquared(c.meio) > c.alcance * c.alcance) continue
+    _b.subVectors(c.noPassoB, c.noPassoA)
+    const comprimento2 = _b.lengthSq()
+    const s = comprimento2 > 1e-12 ? THREE.MathUtils.clamp(_a.subVectors(p, c.noPassoA).dot(_b) / comprimento2, 0, 1) : 0
+    _a.copy(c.noPassoA).addScaledVector(_b, s)
+    _s.subVectors(p, _a)
+    if (c.frenteNoMundo && s > 0 && s < 1) {
+      // na frente do meio do tronco e dentro da largura dele: vai pras costas, no mesmo lado (perto da beira do corpo,
+      // onde o pano chega escorregando, o salto é pequeno). Longe na frente, é o pano voando (o mortal): fica.
+      const frente = _s.dot(c.frenteNoPasso)
+      if (frente > 0 && frente < c.raioNoMundo * 2.5) {
+        _lado2.copy(_s).addScaledVector(c.frenteNoPasso, -frente)
+        const deLado = _lado2.length()
+        if (deLado < c.raioNoMundo) {
+          p.copy(_a).add(_lado2).addScaledVector(c.frenteNoPasso, -Math.sqrt(c.raioNoMundo * c.raioNoMundo - deLado * deLado))
+          mexeu = true
+          continue
+        }
+      }
+    }
+    const d = _s.length()
+    if (d >= c.raioNoMundo) continue
+    if (d < 1e-9) _s.copy(_costas)
+    else _s.divideScalar(d)
+    p.addScaledVector(_s, c.raioNoMundo - d)
+    mexeu = true
+  }
+  return mexeu
+}
+const _antes = new THREE.Vector3()
+const _noModelo = new THREE.Vector3()
+const _paraOModelo = new THREE.Matrix4()
+const _lado2 = new THREE.Vector3()
+const _pA2 = new THREE.Vector3()
+const _pB2 = new THREE.Vector3()
+const _d1 = new THREE.Vector3()
+const _d2 = new THREE.Vector3()
+const _r = new THREE.Vector3()
+const _c1 = new THREE.Vector3()
+const _c2 = new THREE.Vector3()
+
+/** O trecho de `a` a `b` (o quanto cada ponta anda: `la`, `lb`, 0 na presa) pra fora das cápsulas: o ponto do trecho
+ * mais perto do eixo de cada uma sai até a beira dela, e as pontas andam pelo peso delas nesse ponto (até `maximo` por
+ * passo, pra ponta perto da presa não saltar). Diz se mexeu. */
+function trechoParaFora(a: THREE.Vector3, b: THREE.Vector3, la: number, lb: number, colisores: Colisor[], maximo: number): boolean {
+  let mexeu = false
+  _d1.addVectors(a, b).multiplyScalar(0.5)
+  const meioX = _d1.x
+  const meioY = _d1.y
+  const meioZ = _d1.z
+  const metade = a.distanceTo(b) / 2
+  for (const c of colisores) {
+    const perto = metade + c.alcance
+    if ((meioX - c.meio.x) ** 2 + (meioY - c.meio.y) ** 2 + (meioZ - c.meio.z) ** 2 > perto * perto) continue
+    // os pontos mais perto entre o trecho e o eixo da cápsula
+    _d1.subVectors(b, a)
+    _d2.subVectors(c.noPassoB, c.noPassoA)
+    _r.subVectors(a, c.noPassoA)
+    const aa = _d1.lengthSq()
+    const ee = _d2.lengthSq()
+    const f = _d2.dot(_r)
+    if (aa < 1e-12) continue
+    const cc = _d1.dot(_r)
+    let s: number
+    let t = 0
+    if (ee < 1e-12) s = THREE.MathUtils.clamp(-cc / aa, 0, 1)
+    else {
+      const bb = _d1.dot(_d2)
+      const denominador = aa * ee - bb * bb
+      s = denominador > 1e-12 ? THREE.MathUtils.clamp((bb * f - cc * ee) / denominador, 0, 1) : 0
+      t = (bb * s + f) / ee
+      if (t < 0) {
+        t = 0
+        s = THREE.MathUtils.clamp(-cc / aa, 0, 1)
+      } else if (t > 1) {
+        t = 1
+        s = THREE.MathUtils.clamp((bb - cc) / aa, 0, 1)
+      }
+    }
+    _c1.copy(a).addScaledVector(_d1, s)
+    _c2.copy(c.noPassoA).addScaledVector(_d2, t)
+    _s.subVectors(_c1, _c2)
+    const d = _s.length()
+    if (d >= c.raioNoMundo) continue
+    if (d < 1e-9) _s.copy(_costas)
+    else _s.divideScalar(d)
+    const wa = (1 - s) * la
+    const wb = s * lb
+    const soma = wa * (1 - s) + wb * s
+    if (soma < 1e-6) continue
+    const lambda = (c.raioNoMundo - d) / soma
+    a.addScaledVector(_s, Math.min(maximo, lambda * wa))
+    b.addScaledVector(_s, Math.min(maximo, lambda * wb))
+    mexeu = true
+  }
+  return mexeu
 }
 
 /** A capa volta a ficar parada no corpo (a próxima simulação começa dela): a peça que muda de lugar de uma vez. */
