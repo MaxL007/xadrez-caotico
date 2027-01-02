@@ -389,10 +389,15 @@ gosto, pra ele avaliar (o cartão).
   (`data-foto-escolhida`), o tamanho em KB, o Compartilhar do aparelho (`navigator.share` com o arquivo,
   `data-enviar-foto`, só onde o navegador compartilha arquivos) e o Baixar (`data-baixar-foto`). No empate, sem a
   rendição.
-- As três saem de `acoesRef.fotoDoFim` (`compartilhar/fotosDoFim.ts`), em 540 × 675 (o 4:5 dos aplicativos) e JPEG de
-  qualidade 0,5. O 3D é do renderizador do jogo: ele muda de tamanho só pra foto (`desenhar3D`), desenha com a câmera
-  da foto, a imagem é copiada pro canvas na mesma hora e tudo volta, com o quadro normal desenhado de novo (sem piscar) e
-  as sombras refeitas (o laço só as refaz de tantos em tantos quadros). Somem na foto os símbolos, as casas marcadas, o
+- As três saem de `acoesRef.fotoDoFim` (`compartilhar/fotosDoFim.ts`), em 1080 × 1350 (o 4:5 dos aplicativos) e JPEG
+  de qualidade 0,85, uns 150 a 300 KB. Começaram em 540 × 675 e JPEG 0,5 (uns 30 KB), mas saíam desfocadas (visto pelo
+  usuário, 2/1/2027: o aplicativo aumenta a imagem pra tela, e as bordas do 3D serrilhavam). O desenho é em pontos, nas
+  medidas de antes, com `NITIDEZ` (2) pixels por ponto; o desfoque da sombra do texto não segue a escala e vai
+  multiplicado. O 3D é do renderizador do jogo: ele muda de tamanho só pra foto (`desenhar3D`), com `SUPERAMOSTRA` (2)
+  vezes os pixels da imagem em cada lado (2160 × 2700, até o limite da placa, `pixelsDoDesenho`, ou o que o navegador
+  der), desenha com a câmera da foto, a imagem é reduzida pro canvas na mesma hora (a redução alisa as bordas, com ou
+  sem o antisserrilhado do jogo) e tudo volta, com o quadro normal desenhado de novo (sem piscar) e as sombras refeitas
+  (o laço só as refaz de tantos em tantos quadros). Somem na foto os símbolos, as casas marcadas, o
   anel do xeque e as peças capturadas da mesa. `enquadrar` acha a distância e o alvo pra os pontos caberem na caixa da
   tela pedida.
   - O tabuleiro: de cima (uns 60°), do lado de quem joga, com a casa de onde a peça saiu, a de chegada e a seta do
@@ -415,7 +420,7 @@ gosto, pra ele avaliar (o cartão).
     capturas e contra quem; e "Jogue grátis · <endereço>" embaixo. No empate, o rei de quem joga, parado.
 - Conferido fora do navegador: as poses da rendição desenhadas em quadros (as armas das seis peças, o cavalo de lado, o punho) e a
   folha no happy-dom (as três em ordem, a que falha, o Baixar, o Esc, o empate com duas). O `testar-golpe-que-pesa` (no
-  CI, com o desenho ligado) confere as três no mate do pastor, no tamanho e abaixo de 160 KB, e as imprime no log
+  CI, com o desenho ligado) confere as três no mate do pastor, em 1080 × 1350 e abaixo de 600 KB, e as imprime no log
   (`FOTO <tipo> <base64>`) e em `testes/saidas/compartilhar`. Na tela, ainda não.
 
 ## Replay

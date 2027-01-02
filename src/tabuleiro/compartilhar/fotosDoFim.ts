@@ -7,16 +7,25 @@ import { atualizarCapas } from '../pecas/capa'
 import { soltarPeca } from '../pecas/juntarMalhas'
 
 // As imagens pra compartilhar no fim da partida (pedido do usuário, 2/1/2027): o tabuleiro com o lance que decidiu, a
-// rendição (a peça que venceu com a arma no pescoço do rei, ele de mãos pra cima) e o cartão da partida. Pequenas de
-// propósito: 540 × 675 (o 4:5 dos aplicativos) em JPEG de qualidade 0,5, uns 30 a 60 KB.
+// rendição (a peça que venceu com a arma no pescoço do rei, ele de mãos pra cima) e o cartão da partida. Começaram
+// pequenas (540 × 675, JPEG 0,5) e saíam desfocadas (visto pelo usuário, 2/1/2027): o aplicativo que mostra aumenta a
+// imagem pra largura da tela, e as bordas do 3D serrilhavam. Agora saem em 1080 × 1350 (o 4:5 dos aplicativos, no
+// tamanho que eles guardam), JPEG 0,85, uns 150 a 300 KB.
 //
-// O 3D sai do renderizador do jogo: ele muda de tamanho só pra foto, desenha a cena com a câmera da foto, a imagem é
-// copiada pro canvas na mesma hora (antes de o navegador apresentar o quadro, sem precisar guardar o desenho) e tudo
-// volta como estava, com o quadro normal desenhado de novo na hora, pra tela não piscar.
+// O desenho é feito em pontos, nas medidas de antes (`LARGURA_DA_FOTO` × `ALTURA_DA_FOTO`), com `NITIDEZ` pixels por
+// ponto. O 3D sai do renderizador do jogo: ele muda de tamanho só pra foto (com `SUPERAMOSTRA` vezes os pixels da
+// imagem em cada lado), desenha a cena com a câmera da foto, a imagem é reduzida pro canvas na mesma hora (antes de o
+// navegador apresentar o quadro, sem precisar guardar o desenho) e tudo volta como estava, com o quadro normal
+// desenhado de novo na hora, pra tela não piscar. A redução alisa as bordas e os detalhes finos, com ou sem o
+// antisserrilhado do jogo (que a qualidade baixa desliga).
 
 export const LARGURA_DA_FOTO = 540
 export const ALTURA_DA_FOTO = 675
-const QUALIDADE = 0.5
+/** Pixels por ponto: a imagem sai com 1080 × 1350. */
+const NITIDEZ = 2
+/** O 3D desenhado com o dobro dos pixels da imagem em cada lado (quatro por pixel) e reduzido. */
+const SUPERAMOSTRA = 2
+const QUALIDADE = 0.85
 export type TipoDeFoto = 'tabuleiro' | 'rendicao' | 'cartao'
 
 export interface CenaDaFoto {
@@ -70,31 +79,40 @@ export async function fotoDoFim(tipo: TipoDeFoto, cena: CenaDaFoto, fim: FimPara
 
 // --- o desenho 3D ---------------------------------------------------------------------------------------------------
 
-/** Desenha a cena com a câmera dada num canvas do tamanho pedido, e devolve o renderizador como estava. `preparar`
- * mexe na cena só durante o desenho (devolve o que desfaz). */
+/** Desenha a cena com a câmera dada num canvas de `largura` × `altura` pontos (`NITIDEZ` pixels por ponto), e devolve
+ * o renderizador como estava. `preparar` mexe na cena só durante o desenho (devolve o que desfaz). */
 function desenhar3D(cena: CenaDaFoto, camera: THREE.PerspectiveCamera, largura: number, altura: number, preparar?: () => () => void): HTMLCanvasElement | null {
   const { renderer, scene } = cena
   const tamanho = renderer.getSize(new THREE.Vector2())
   const razao = renderer.getPixelRatio()
   const escondidos = cena.esconder().filter((o) => o.visible)
   const canvas = document.createElement('canvas')
-  canvas.width = largura
-  canvas.height = altura
+  canvas.width = Math.round(largura * NITIDEZ)
+  canvas.height = Math.round(altura * NITIDEZ)
   const contexto = canvas.getContext('2d')
   if (!contexto) return null
   let desfazer: (() => void) | undefined
   try {
     for (const o of escondidos) o.visible = false
     desfazer = preparar?.()
+    const [l, a] = pixelsDoDesenho(renderer, canvas.width, canvas.height)
     renderer.setPixelRatio(1)
-    renderer.setSize(largura, altura, false)
+    renderer.setSize(l, a, false)
+    // sem memória pra tanto, o navegador dá um desenho menor que o pedido: fica nesse
+    const gl = renderer.getContext()
+    if (gl.drawingBufferWidth < l || gl.drawingBufferHeight < a) {
+      const k = Math.min(gl.drawingBufferWidth / l, gl.drawingBufferHeight / a)
+      renderer.setSize(Math.max(1, Math.floor(l * k)), Math.max(1, Math.floor(a * k)), false)
+    }
     camera.aspect = largura / altura
     camera.updateProjectionMatrix()
     scene.updateMatrixWorld()
     // o jogo refaz as sombras de tantos em tantos quadros (o laço do ChessBoard3D): a foto refaz na hora, com as cópias
     renderer.shadowMap.needsUpdate = true
     renderer.render(scene, camera)
-    contexto.drawImage(renderer.domElement, 0, 0, largura, altura)
+    contexto.imageSmoothingEnabled = true
+    contexto.imageSmoothingQuality = 'high'
+    contexto.drawImage(renderer.domElement, 0, 0, canvas.width, canvas.height)
   } catch {
     return null
   } finally {
@@ -106,6 +124,17 @@ function desenhar3D(cena: CenaDaFoto, camera: THREE.PerspectiveCamera, largura: 
     cena.redesenhar()
   }
   return canvas
+}
+
+/** Os pixels do desenho 3D pra uma imagem de `largura` × `altura` pixels: `SUPERAMOSTRA` vezes em cada lado, até o que a
+ * placa de vídeo aceita (no celular, 4096 ou mais; a foto pede 2160 × 2700). */
+function pixelsDoDesenho(renderer: THREE.WebGLRenderer, largura: number, altura: number): [number, number] {
+  const gl = renderer.getContext()
+  const janela = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as ArrayLike<number> | null
+  const limite =
+    Math.min(renderer.capabilities.maxTextureSize, Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)), janela?.[0] ?? Infinity, janela?.[1] ?? Infinity) || 4096
+  const escala = Math.max(1, Math.min(SUPERAMOSTRA, limite / largura, limite / altura))
+  return [Math.floor(largura * escala), Math.floor(altura * escala)]
 }
 
 /**
@@ -380,10 +409,14 @@ async function cartaoDaPartida(cena: CenaDaFoto, fim: FimParaFoto): Promise<HTML
   const L = LARGURA_DA_FOTO
   const A = ALTURA_DA_FOTO
   const canvas = document.createElement('canvas')
-  canvas.width = L
-  canvas.height = A
+  canvas.width = L * NITIDEZ
+  canvas.height = A * NITIDEZ
   const c = canvas.getContext('2d')
   if (!c) return null
+  // tudo em pontos; o desfoque da sombra não segue a escala, e vai vezes NITIDEZ
+  c.scale(NITIDEZ, NITIDEZ)
+  c.imageSmoothingEnabled = true
+  c.imageSmoothingQuality = 'high'
   await document.fonts?.ready
   // o fundo: o marrom escuro do jogo, mais claro em cima, com riscos dourados bem fracos
   const fundo = c.createRadialGradient(L / 2, A * 0.3, 40, L / 2, A * 0.45, A * 0.8)
@@ -424,7 +457,7 @@ async function cartaoDaPartida(cena: CenaDaFoto, fim: FimParaFoto): Promise<HTML
   c.save()
   cantosRedondos(c, janela.x, janela.y, janela.l, janela.a, 18)
   c.clip()
-  if (retrato) c.drawImage(retrato, janela.x, janela.y)
+  if (retrato) c.drawImage(retrato, janela.x, janela.y, janela.l, janela.a)
   else {
     c.fillStyle = '#2a1a0e'
     c.fillRect(janela.x, janela.y, janela.l, janela.a)
@@ -445,7 +478,7 @@ async function cartaoDaPartida(cena: CenaDaFoto, fim: FimParaFoto): Promise<HTML
   c.fillStyle = fim.vencedor && fim.vencedor === fim.corHumano ? OURO_FORTE : CREME
   c.font = '800 50px Sora, system-ui, sans-serif'
   c.shadowColor = 'rgba(0,0,0,0.8)'
-  c.shadowBlur = 14
+  c.shadowBlur = 14 * NITIDEZ
   c.fillText(fim.textos.titulo, L / 2, janela.y + janela.a - 18)
   c.shadowBlur = 0
   c.fillStyle = CREME
@@ -557,8 +590,11 @@ function desenharPeca(c: CanvasRenderingContext2D, tipo: TipoDePeca, cor: 'w' | 
 function legenda(canvas: HTMLCanvasElement, titulo: string, detalhe: string, lance: string, fim: FimParaFoto) {
   const c = canvas.getContext('2d')
   if (!c) return
-  const L = canvas.width
-  const A = canvas.height
+  // em pontos, como o cartão
+  const L = canvas.width / NITIDEZ
+  const A = canvas.height / NITIDEZ
+  c.save()
+  c.setTransform(NITIDEZ, 0, 0, NITIDEZ, 0, 0)
   const faixa = c.createLinearGradient(0, A * 0.66, 0, A)
   faixa.addColorStop(0, 'rgba(28,18,10,0)')
   faixa.addColorStop(0.35, 'rgba(28,18,10,0.82)')
@@ -570,7 +606,7 @@ function legenda(canvas: HTMLCanvasElement, titulo: string, detalhe: string, lan
   c.fillStyle = fim.vencedor && fim.vencedor === fim.corHumano ? OURO_FORTE : CREME
   c.font = '800 42px Sora, system-ui, sans-serif'
   c.shadowColor = 'rgba(0,0,0,0.7)'
-  c.shadowBlur = 10
+  c.shadowBlur = 10 * NITIDEZ
   c.fillText(titulo, 28, A - 96)
   c.shadowBlur = 0
   c.fillStyle = CREME
@@ -585,6 +621,7 @@ function legenda(canvas: HTMLCanvasElement, titulo: string, detalhe: string, lan
   c.strokeStyle = 'rgba(230,198,117,0.55)'
   c.lineWidth = 1.5
   c.strokeRect(10, 10, L - 20, A - 20)
+  c.restore()
 }
 
 function enfeite(c: CanvasRenderingContext2D, x: number, y: number, largura: number) {

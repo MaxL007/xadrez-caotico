@@ -381,8 +381,8 @@ try {
     ),
   )
   conferir(
-    'as três imagens pra compartilhar saem (o tabuleiro, a rendição e o cartão), em 540 × 675 e pequenas',
-    fotos.length === 3 && fotos.every((f) => f.estado === 'pronta' && f.largura === 540 && f.altura === 675 && f.kb < 160),
+    'as três imagens pra compartilhar saem (o tabuleiro, a rendição e o cartão), em 1080 × 1350 e abaixo de 600 KB',
+    fotos.length === 3 && fotos.every((f) => f.estado === 'pronta' && f.largura === 1080 && f.altura === 1350 && f.kb < 600),
     JSON.stringify(fotos.map(({ base64: _, ...f }) => f)),
   )
   mkdirSync('testes/saidas/compartilhar', { recursive: true })
