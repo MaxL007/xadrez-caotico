@@ -24,6 +24,9 @@ As pastas de `src` são por função:
   `ResultadoDaPartida.tsx`, `PainelDeLances.tsx`, `RelogioDaPartida.tsx`, `EscolhaDoNovoJogo.tsx` e
   `MenuDoAdversario.tsx` (bloquear/denunciar), o que aparece por cima dela. `ganchosDeTeste.ts` é o `window.__xadrez`,
   só em desenvolvimento.
+  - `tabuleiro/compartilhar/`: as imagens do fim da partida (ver "As imagens do fim"): `fotosDoFim.ts` (as três, tiradas
+    pelo renderizador do jogo), `poseDaRendicao.ts` (as cópias das peças e a pose) e `CompartilharPartida.tsx` (a escolha
+    e o Compartilhar).
   - `tabuleiro/cena/`: `montarCena.ts` (desenho, luzes, mesa, casas, coordenadas, grupos e as qualidades) e
     `vistaDaCamera.ts` (o giro da câmera, as coordenadas que viram junto, o enquadramento e o ajuste de tamanho).
   - `tabuleiro/fluxo/`: `andamento.ts` (o que muda a cada lance: `geracao` invalida animações de um tabuleiro antigo,
@@ -174,6 +177,14 @@ As pastas de `src` são por função:
 - Embaixo, o botão grande: com partida em andamento, "Continuar" com o lance e a máquina (ou o ritmo da blitz) embaixo
   (`partidaEmAndamento`, a mesma que ele retoma; nome acessível "Continuar partida") e o "Novo jogo" menor; sem partida,
   "Jogar", que é o novo jogo. Os testes acham o novo jogo por `[data-novo-jogo]` (o que estiver na tela).
+- Duas ou mais partidas em andamento (pedido do usuário, 2/1/2027: escolher qual retomar): o Continuar leva a mais
+  recente, e ao lado do "Novo jogo" aparece "Outras partidas (N)" (`data-outras-partidas`), que abre o painel com todas
+  (`data-partidas-em-andamento`; cada uma, `data-partida-em-andamento`, com a cor, o lance, o adversário e há quanto
+  tempo). O MenuXadrez recebe a lista (`partidasEmAndamento`), e `handleContinuar` retoma a escolhida.
+- As Configurações em cinco grupos (pedido do usuário, 2/1/2027: nas telas menores, os textos quebravam): Conta e avisos,
+  Jogo, Som e vibração, Tela, Ajuda e informações (`SecaoDasConfiguracoes`, `data-secao-config`, cada uma num cartão).
+  Cada linha (`Linha`) quebra: o título fica com a largura que precisa, e o controle desce pra linha de baixo quando não
+  cabe ao lado, sem cortar o texto; o painel tem menos margem no celular.
 - A escolha do novo jogo (`EscolhaDoNovoJogo.tsx`) não começa a partida ao tocar na cor (pedido do usuário, 13/12): a cor
   é um botão de escolha (`role="radio"`, lembrada em `config.cor`), e a partida começa no "Iniciar partida"
   (`data-iniciar-partida`; na revanche, "Chamar <nome>"), com o resumo do que foi escolhido em cima
@@ -231,12 +242,26 @@ As pastas de `src` são por função:
 - Nas cores do jogo (pedido do usuário, 13/12: melhorar a tela da partida), como o menu e o novo jogo: tudo por cima do
   tabuleiro é o vidro escuro com o fio dourado (`VIDRO`, `BOTAO_DA_PARTIDA` em ChessBoard3D). No alto, o Menu (ou
   Voltar) com o ícone, a placa de quem joga com a cor dele (`PlacaDoJogador`) e o título, e as ações com ícone
-  (Desistir em vermelho, Empate com o ½, Dica, Desfazer, o Novo jogo em dourado cheio, `BOTAO_DOURADO`); embaixo, a
+  (Dica, Desfazer, o Novo jogo em dourado cheio, `BOTAO_DOURADO`); embaixo, a
   situação (vermelha no xeque) e o "Contra <nome>", e os cartões que pedem resposta (o convite, o empate, a revanche,
   `CARTAO_DA_PARTIDA`). A escolha da promoção também é escura e dourada. Uma sombra leve no alto e embaixo deixa os
   botões legíveis em cima de qualquer casa. Cada elemento leva uma cor só de cada propriedade (borda, texto, sombra):
   duas da mesma, quem ganha é a ordem do CSS do Tailwind, não a das classes. Nada de `backdrop-blur` nos botões: cada camada desfocada por cima do 3D é refeita a cada
   quadro, o que pesa no celular; o fundo é só mais opaco.
+- O Menu da partida (pedido do usuário, 2/1/2027; `MenuDaPartida` em ChessBoard3D): o botão do canto abre a lista
+  (`data-menu-da-partida`, `aria-haspopup="menu"`) com o Menu inicial (ou "Voltar ao perfil", `data-ir-ao-menu`), o
+  "Pedir empate" (`data-pedir-empate`) e o Desistir (`data-desistir`, com a confirmação ali mesmo). Saíram os botões
+  soltos de desistir e de empate: tiram espaço do tabuleiro no celular, e desistir sem querer ficou mais difícil; a Dica e
+  o Desfazer continuam à vista, porque quem aprende usa o tempo todo. Sem empate nem desistência (a partida acabada, o
+  replay, a aula), o botão vai direto pro menu, como antes. Os testes usam `irAoMenu` e `abrirMenuDaPartida` (copiados em
+  cada teste que precisa).
+- As peças guardadas (pedido do usuário, 2/1/2027: entrar e sair da partida mais rápido). Montar o tabuleiro de novo
+  (`sincronizarPecas(true)`: a partida nova, o Continuar, a volta pro menu) jogava fora as 32 peças vestidas e montava
+  todas de novo (uns 100 ms cada uma com armadura pesada). Agora a peça que sai vai pro armário (`guardarNoArmario`: no
+  descanso, sem as marcas de captura, fora da cena), pela chave tipo, cor e vestimenta, e a que entra sai de lá
+  (`tirarDoArmario`) quando a roupa é a mesma; só a que não está lá é montada. Cabem `LUGARES_NO_ARMARIO` (32); a mais
+  antiga é solta (`soltarPeca`). O armário esvazia quando o tabuleiro sai. Custa a memória de até 32 peças vestidas a
+  mais. Na tela, ainda não medido.
 - Os símbolos sobre as peças (pedido do usuário, 14/12: facilitar a identificação de cada peça; `cena/simbolosDasPecas.ts`).
   - O desenho de cada peça é o do registro de lances (`FORMAS`, em IconeDaPeca), num atlas só: claro com o contorno
     dourado nas brancas, escuro com o contorno dourado nas pretas, com um halo escuro pra ler em cima de qualquer casa.
@@ -350,6 +375,48 @@ As pastas de `src` são por função:
 - A partida aberta pelo Perfil troca o botão Menu por Voltar (`voltarAoPerfil` no ChessBoard3D), que reabre o menu no
   Perfil como estava: as seções abertas, os filtros, quantas à vista e a partida tocada no meio da tela (`lembrado`, em
   `PainelPerfil.tsx`). Qualquer outra partida aberta (Continuar, Novo jogo, Amigos) volta a ser Menu.
+
+## As imagens do fim
+
+Pedido do usuário, 2/1/2027: compartilhar uma imagem do jogo depois da vitória ou da derrota, pequena, em três tipos: o
+tabuleiro mostrando como venceu, a peça do mate com a arma no pescoço do rei (ele de mãos pra cima) e uma do nosso
+gosto, pra ele avaliar (o cartão).
+
+- O "Compartilhar" fica no resultado (`data-compartilhar`, ao lado do Novo jogo) e, com o resultado fechado, no alto da
+  partida (`data-compartilhar-fim`), até o tabuleiro mudar (`fimParaCompartilhar` no ChessBoard3D, que some junto com o
+  resultado nos tabuleiros novos, também no da sala). Abre `CompartilharPartida` (`data-compartilhar-partida`): as
+  imagens montadas uma depois da outra (`data-foto`, com `data-estado` preparando, pronta ou falhou), a escolhida grande
+  (`data-foto-escolhida`), o tamanho em KB, o Compartilhar do aparelho (`navigator.share` com o arquivo,
+  `data-enviar-foto`, só onde o navegador compartilha arquivos) e o Baixar (`data-baixar-foto`). No empate, sem a
+  rendição.
+- As três saem de `acoesRef.fotoDoFim` (`compartilhar/fotosDoFim.ts`), em 540 × 675 (o 4:5 dos aplicativos) e JPEG de
+  qualidade 0,5. O 3D é do renderizador do jogo: ele muda de tamanho só pra foto (`desenhar3D`), desenha com a câmera
+  da foto, a imagem é copiada pro canvas na mesma hora e tudo volta, com o quadro normal desenhado de novo (sem piscar) e
+  as sombras refeitas (o laço só as refaz de tantos em tantos quadros). Somem na foto os símbolos, as casas marcadas, o
+  anel do xeque e as peças capturadas da mesa. `enquadrar` acha a distância e o alvo pra os pontos caberem na caixa da
+  tela pedida.
+  - O tabuleiro: de cima (uns 60°), do lado de quem joga, com a casa de onde a peça saiu, a de chegada e a seta do
+    lance em 3D (as peças na frente delas) e, no mate, o rei em vermelho; embaixo, a faixa com o resultado, a situação,
+    o último lance ("23. Dh7#") e o nome do jogo.
+  - A rendição (`poseDaRendicao.ts`): cópias montadas só pra foto (`pecaDaFoto`, vestidas como no tabuleiro, sem a arma
+    e no detalhe inteiro); as de verdade ficam escondidas por um instante. Quem ameaça é a peça do último lance, se foi
+    de quem venceu (no mate, a que deu o mate), senão a mais forte dele perto do rei. O rei vira pra ela, ergue as mãos
+    abertas (IK acima dos ombros), o queixo e o peito um pouco pra trás. Quem ameaça fica à distância do braço quase
+    esticado mais a arma (nunca dentro do rei; o cavalo de lado, com o lado direito do cavaleiro pro rei, senão a cabeça
+    do cavalo batia nele), o braço vai ao pulso certo e a mão vira no rumo do pescoço. A arma vai solta na mão
+    (`armaDaFoto`): a do arsenal no referencial dela (a pegada na origem, a ponta em `ponta`); as de sempre pela peça do
+    expositor, em pé, com `DE_SEMPRE` (qual filho é a arma, de que lado fica a ponta, onde a mão pega; nas tortas, o
+    comprimento medido pelos vértices). O arco, o escudo e as de corda (`SEM_PONTA`), e a peça sem arma, ameaçam com o
+    punho. A câmera fica de lado, um pouco pra frente do rei. A capa assenta na pose antes da foto.
+  - O cartão (o do nosso gosto, pra o usuário avaliar): o marrom e o dourado do jogo, a moldura dupla, o nome do jogo; a
+    peça de quem venceu comemorando (o clipe `Comemorar`, com a arma que veste), de baixo, no fundo escuro (o fundo e a
+    névoa da cena trocados só na foto), numa janela de cantos redondos com o resultado em cima; a situação; o tabuleiro em
+    miniatura com o último lance e o rei vencido marcados (os desenhos do `IconeDaPeca` em `Path2D`); os lances, as
+    capturas e contra quem; e "Jogue grátis · <endereço>" embaixo. No empate, o rei de quem joga, parado.
+- Conferido fora do navegador: as poses da rendição desenhadas em quadros (as armas das seis peças, o cavalo de lado, o punho) e a
+  folha no happy-dom (as três em ordem, a que falha, o Baixar, o Esc, o empate com duas). O `testar-golpe-que-pesa` (no
+  CI, com o desenho ligado) confere as três no mate do pastor, no tamanho e abaixo de 160 KB, e as imprime no log
+  (`FOTO <tipo> <base64>`) e em `testes/saidas/compartilhar`. Na tela, ainda não.
 
 ## Replay
 
@@ -860,8 +927,10 @@ momentos com a análise.
   - "Comprar na Loja" abre a Loja na mesma peça com a coleção aberta (`lojaDaColecao` no MenuXadrez, `colecaoInicial`
     na Loja); o Voltar da Loja volta pra Personalização, na peça e na coleção de onde saiu. Pela barra, a Loja começa
     com as coleções fechadas.
-  - Na Loja, a aba Armaduras mostra as coleções primeiro (`data-colecoes`): fechada, a peça vestida com o conjunto (a
-    vista `peça:colecao:nome` no palco), quantas partes tem e o preço do que falta; aberta, a peça grande pra girar
+  - Na Loja, a aba Armaduras mostra as coleções primeiro (`data-colecoes`), duas por linha (pedido do usuário,
+    2/1/2027): fechada, o cartão em pé com a peça vestida com o conjunto (a vista `peça:colecao:nome` no palco),
+    quantas partes tem, o preço do que falta e o "Ver"; aberta, ela ocupa a linha inteira e vai pro começo da linha em
+    que estava (`ordemDasColecoes`), com a peça grande pra girar
     com o dedo, os cartões das partes e "Comprar o que falta" (`data-comprar-o-que-falta`), pelo preço somado, sem
     desconto (escolha do usuário): uma compra por parte, na ordem, parando no primeiro erro (as que saíram ficam). Uma
     coleção aberta por vez. Embaixo, "Outras armaduras": as que não fazem parte de nenhuma.

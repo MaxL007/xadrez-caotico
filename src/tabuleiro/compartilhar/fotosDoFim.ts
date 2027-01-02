@@ -8,7 +8,7 @@ import { soltarPeca } from '../pecas/juntarMalhas'
 
 // As imagens pra compartilhar no fim da partida (pedido do usuário, 2/1/2027): o tabuleiro com o lance que decidiu, a
 // rendição (a peça que venceu com a arma no pescoço do rei, ele de mãos pra cima) e o cartão da partida. Pequenas de
-// propósito: 540 × 675 (o 4:5 dos aplicativos) em JPEG de qualidade baixa, uns 40 a 70 KB.
+// propósito: 540 × 675 (o 4:5 dos aplicativos) em JPEG de qualidade 0,5, uns 30 a 60 KB.
 //
 // O 3D sai do renderizador do jogo: ele muda de tamanho só pra foto, desenha a cena com a câmera da foto, a imagem é
 // copiada pro canvas na mesma hora (antes de o navegador apresentar o quadro, sem precisar guardar o desenho) e tudo
@@ -16,7 +16,7 @@ import { soltarPeca } from '../pecas/juntarMalhas'
 
 export const LARGURA_DA_FOTO = 540
 export const ALTURA_DA_FOTO = 675
-const QUALIDADE = 0.6
+const QUALIDADE = 0.5
 export type TipoDeFoto = 'tabuleiro' | 'rendicao' | 'cartao'
 
 export interface CenaDaFoto {
@@ -533,7 +533,9 @@ function desenharPeca(c: CanvasRenderingContext2D, tipo: TipoDePeca, cor: 'w' | 
     const caminho = new Path2D()
     if ('d' in parte) caminho.addPath(new Path2D(parte.d))
     else if ('r' in parte) caminho.arc(parte.cx, parte.cy, parte.r, 0, Math.PI * 2)
-    else caminho.roundRect(parte.x, parte.y, parte.w, parte.h, parte.rx)
+    // o roundRect não existe nos navegadores mais velhos
+    else if (typeof caminho.roundRect === 'function') caminho.roundRect(parte.x, parte.y, parte.w, parte.h, parte.rx)
+    else caminho.rect(parte.x, parte.y, parte.w, parte.h)
     c.fill(caminho)
     c.stroke(caminho)
   }
