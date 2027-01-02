@@ -2394,8 +2394,8 @@ export function ChessBoard3D() {
     acoesRef.current?.mostrarMenu()
   }
 
-  function handleContinuar() {
-    const partida = partidasEmAndamento[0]
+  /** O "Continuar" (a mais recente) ou a partida escolhida entre as em andamento. */
+  function handleContinuar(partida: PartidaXadrez | undefined = partidasEmAndamento[0]) {
     if (partida) handleRetomarPartida(partida)
   }
 
@@ -2530,7 +2530,7 @@ export function ChessBoard3D() {
             t={t}
             config={config}
             onConfig={mudarConfig}
-            partidaEmAndamento={partidasEmAndamento[0] ?? null}
+            partidasEmAndamento={partidasEmAndamento}
             partidasTerminadas={partidasFinalizadas}
             partidasContraMaquina={partidasContraMaquina}
             onVerDoPerfil={(partida) => {
@@ -2547,9 +2547,9 @@ export function ChessBoard3D() {
               acoesRef.current?.assistir(partida)
             }}
             voltandoAoPerfil={voltarAoPerfil}
-            onContinuar={() => {
+            onContinuar={(partida) => {
               setVoltarAoPerfil(false)
-              handleContinuar()
+              handleContinuar(partida)
             }}
             onNovoJogo={handleNovoJogo}
             onAbrirSala={(codigo) => {

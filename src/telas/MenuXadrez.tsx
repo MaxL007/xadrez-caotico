@@ -552,7 +552,7 @@ function Configuracoes({
   )
 }
 
-type Painel = 'inicio' | 'loja' | 'personalizacao' | 'conta' | 'amigos' | 'perfil' | 'privacidade' | 'conquistas' | 'configuracoes'
+type Painel = 'inicio' | 'loja' | 'personalizacao' | 'conta' | 'amigos' | 'perfil' | 'privacidade' | 'conquistas' | 'configuracoes' | 'partidas'
 
 const TITULOS: Record<Exclude<Painel, 'inicio'>, ChaveTexto> = {
   loja: 'menu.loja',
@@ -563,6 +563,7 @@ const TITULOS: Record<Exclude<Painel, 'inicio'>, ChaveTexto> = {
   privacidade: 'privacidade.titulo',
   conquistas: 'menu.conquistas',
   configuracoes: 'menu.configuracoes',
+  partidas: 'menu.partidasEmAndamento',
 }
 
 /** O lance em que a partida está: o da posição guardada, ou contado no PGN nas partidas de antes dela. */
@@ -575,6 +576,49 @@ function lanceDaPartida(partida: PartidaXadrez): number {
     .split(/\s+/)
     .filter((parte) => parte && !/^\d+\.+$/.test(parte) && !['1-0', '0-1', '1/2-1/2', '*'].includes(parte)).length
   return Math.floor(meiosLances / 2) + 1
+}
+
+/** Há quanto tempo a partida foi jogada pela última vez ("há 3 horas"), no idioma do jogo. */
+function haQuanto(idioma: Idioma, quando: number): string {
+  const formato = new Intl.RelativeTimeFormat(idioma, { numeric: 'auto' })
+  const minutos = Math.round((quando - Date.now()) / 60000)
+  if (Math.abs(minutos) < 60) return formato.format(minutos, 'minute')
+  const horas = Math.round(minutos / 60)
+  if (Math.abs(horas) < 24) return formato.format(horas, 'hour')
+  const dias = Math.round(horas / 24)
+  if (Math.abs(dias) < 30) return formato.format(dias, 'day')
+  return new Date(quando).toLocaleDateString(idioma)
+}
+
+/** A escolha da partida pra retomar (pedido do usuário, 2/1/2027: com mais de um jogo começado, qual continuar). Cada
+ * linha: a cor de quem joga, o lance, a máquina (ou o ritmo) e quando foi jogada; a mais recente em cima. */
+function EscolhaDaPartida({ t, idioma, partidas, onContinuar }: { t: Traduzir; idioma: Idioma; partidas: PartidaXadrez[]; onContinuar: (partida: PartidaXadrez) => void }) {
+  return (
+    <ul className="space-y-2" data-partidas-em-andamento>
+      {partidas.map((partida) => (
+        <li key={partida.id}>
+          <button
+            type="button"
+            onClick={() => onContinuar(partida)}
+            className="flex w-full items-center gap-3 rounded-xl border border-[#c9a24a]/40 bg-[#2a1c10] p-3 text-left transition hover:border-[#e6c675]"
+            data-partida-em-andamento={partida.id}
+          >
+            <span
+              aria-hidden
+              className={`h-7 w-7 shrink-0 rounded-full border-2 border-[#c9a24a] ${partida.corJogador === 'w' ? 'bg-[#f5e6c8]' : 'bg-[#1c120a]'}`}
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block break-words text-sm font-semibold">{resumoDaPartida(t, partida)}</span>
+              <span className="block break-words text-xs text-[#c9b48a]">
+                {t(partida.corJogador === 'w' ? 'menu.voceDeBrancas' : 'menu.voceDePretas')} · {haQuanto(idioma, partida.atualizadaEm)}
+              </span>
+            </span>
+            <span className="shrink-0 text-xs font-semibold text-[#e6c675]">{t('menu.continuarCurto')} ▸</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 /** Embaixo do "Continuar": em que lance a partida está, e contra que máquina (ou em que ritmo, na blitz). */
@@ -718,7 +762,7 @@ export function MenuXadrez({
   t,
   config,
   onConfig,
-  partidaEmAndamento,
+  partidasEmAndamento,
   partidasTerminadas,
   partidasContraMaquina,
   onContinuar,
@@ -738,12 +782,13 @@ export function MenuXadrez({
   t: Traduzir
   config: ConfigXadrez
   onConfig: (m: Partial<ConfigXadrez>) => void
-  /** A partida em andamento que o "Continuar" retoma (a mais recente), ou null. */
-  partidaEmAndamento: PartidaXadrez | null
+  /** As partidas contra a máquina em andamento, a mais recente primeiro: o "Continuar" retoma a primeira, e com duas
+   * ou mais aparece a escolha (pedido do usuário, 2/1/2027). */
+  partidasEmAndamento: PartidaXadrez[]
   partidasTerminadas: PartidaXadrez[]
   /** Todas as partidas contra a máquina, também as em andamento: é delas que saem as conquistas. */
   partidasContraMaquina: PartidaXadrez[]
-  onContinuar: () => void
+  onContinuar: (partida: PartidaXadrez) => void
   onNovoJogo: () => void
   onAbrirSala: (codigo: string) => void
   /** A peça vestida, sozinha, pra vitrine da Personalização. */
@@ -769,6 +814,7 @@ export function MenuXadrez({
   const { amigos, atualizar: atualizarAmigos } = useAmigos()
   const novidades = (amigos?.convitesRecebidos.length ?? 0) + (amigos?.partidasRecebidas.length ?? 0)
   const amigosOnline = amigos?.amigos.filter((a) => a.online).length ?? 0
+  const partidaEmAndamento = partidasEmAndamento[0] ?? null
   const temPartida = partidaEmAndamento !== null
   const idDoResumoDaPartida = useId()
   const [painel, setPainel] = useState<Painel>(voltandoAoPerfil ? 'perfil' : 'inicio')
@@ -1065,7 +1111,7 @@ export function MenuXadrez({
           <div className="flex w-full flex-col items-center gap-3 [@media(max-height:520px)]:flex-row-reverse [@media(max-height:520px)]:items-end [@media(max-height:520px)]:justify-between">
             <div className="flex flex-col items-center gap-2">
               {partidaEmAndamento ? (
-                <button type="button" className={botaoJogar} onClick={onContinuar} aria-label={t('menu.continuar')} aria-describedby={idDoResumoDaPartida} data-jogar>
+                <button type="button" className={botaoJogar} onClick={() => onContinuar(partidaEmAndamento)} aria-label={t('menu.continuar')} aria-describedby={idDoResumoDaPartida} data-jogar>
                   <span className="flex items-center gap-2 text-2xl font-bold leading-tight [@media(max-height:520px)]:text-xl">
                     <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
                       <path d="M7 4.5v15l12-7.5Z" />
@@ -1087,9 +1133,16 @@ export function MenuXadrez({
                 </button>
               )}
               {temPartida && (
-                <button type="button" className={botaoSecundario} onClick={onNovoJogo} data-novo-jogo data-passeio="novoJogo">
-                  {t('menu.novoJogo')}
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button type="button" className={botaoSecundario} onClick={onNovoJogo} data-novo-jogo data-passeio="novoJogo">
+                    {t('menu.novoJogo')}
+                  </button>
+                  {partidasEmAndamento.length > 1 && (
+                    <button type="button" className={botaoSecundario} onClick={() => setPainel('partidas')} data-outras-partidas>
+                      {t('menu.outrasPartidas', { n: partidasEmAndamento.length })}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -1261,6 +1314,17 @@ export function MenuXadrez({
               </button>
             )}
           </div>
+          {painel === 'partidas' && (
+            <EscolhaDaPartida
+              t={t}
+              idioma={config.idioma}
+              partidas={partidasEmAndamento}
+              onContinuar={(partida) => {
+                setPainel('inicio')
+                onContinuar(partida)
+              }}
+            />
+          )}
           {painel === 'loja' && (
             <PainelLoja
               t={t}
