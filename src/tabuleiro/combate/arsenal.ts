@@ -157,11 +157,11 @@ interface Golpe {
   /** A frente da peça no começo (no mundo, deitada) e o giro dela: o `vira` gira por cima. */
   frente: THREE.Vector3
   giroBase: number
-  /** Os pés no espaço da peça, no começo: no agachar eles ficam onde estavam. */
+  /** O lugar de cada pé no espaço da peça: o do Parado (`pesDoParado`), em que as poses abrem a base. */
   pes: Partial<Record<Lado, THREE.Vector3>>
-  /** Onde cada pé pisou (no mundo) e o passo em andamento (de onde, pra onde e quando começou): o pé fica preso no chão
-   * e dá um passo quando o corpo o deixa longe (`pesDoGolpe`). */
-  passos: Partial<Record<Lado, { no: THREE.Vector3; de: THREE.Vector3 | null; para: THREE.Vector3 | null; inicio: number }>>
+  /** Onde cada pé pisou (no mundo), a altura do chão dele (a do Parado) e o passo em andamento (de onde, pra onde e quando
+   * começou): o pé fica preso no chão e dá um passo quando o corpo o deixa longe (`pesDoGolpe`). */
+  passos: Partial<Record<Lado, { no: THREE.Vector3; chao: number; de: THREE.Vector3 | null; para: THREE.Vector3 | null; inicio: number }>>
   ultimoT: number
   numeroDoAcerto: number
   rastros: { ate: number; com: number; naCabeca: boolean; ultimo: THREE.Vector3 | null }[]
@@ -293,16 +293,21 @@ export function golpearComArmaNova(peca: THREE.Object3D, vitima: THREE.Object3D,
   const escondidas = vestida.malhas.filter((m) => m.visible)
   for (const m of escondidas) m.visible = false
   peca.userData.poseDeHabilidade = true
-  // os pés no começo, no espaço da peça, e onde pisam (o cavaleiro fica na sela: sem pés no chão)
+  // os pés: onde estão agora e o lugar deles no Parado (o cavaleiro fica na sela: sem pés no chão). A peça pode chegar
+  // correndo (a prévia da Loja, a torre que corre até a peça), com um pé no ar e os dois no meio da passada: preso onde
+  // estava, aquele pé ficava no ar o golpe inteiro (pedido do usuário, 2/1/2027). O do ar pisa primeiro (`pesDoGolpe`)
   peca.updateWorldMatrix(true, true)
+  const noParado = tipo === 'n' ? null : pesDoParado(peca)
   const pes: Golpe['pes'] = {}
   const passos: Golpe['passos'] = {}
   for (const lado of ['Left', 'Right'] as const) {
     const pe = tipo === 'n' ? undefined : ossoRPG(peca, `${lado}Foot`)
     if (!pe) continue
     const noMundo = pe.getWorldPosition(new THREE.Vector3())
-    pes[lado] = peca.worldToLocal(noMundo.clone())
-    passos[lado] = { no: noMundo, de: null, para: null, inicio: 0 }
+    const lugar = noParado?.[lado] ?? peca.worldToLocal(noMundo.clone())
+    pes[lado] = lugar
+    const chao = Math.min(noMundo.y, peca.localToWorld(lugar.clone()).y)
+    passos[lado] = { no: noMundo, chao, de: null, para: null, inicio: 0 }
   }
   const quadril = ossoRPG(peca, 'Hips')
   const poses = completarPoses(arma.golpe.poses)
@@ -700,7 +705,42 @@ function ondeFicaOPe(g: Golpe, lado: Lado, t: number): THREE.Vector3 | null {
  * menos no passo curto) e pisa em `ms` onde vai estar um pouco depois (`mira` passos à frente, pra o avanço do corte ser
  * um passo só), um pé por vez, o mais longe primeiro. Com as poses acabando, o pé volta pro lugar de sempre num passinho
  * (`noFim`), em vez de escorregar quando a pose se desfaz. */
-const PASSO = { ms: 170, longe: 0.04, noFim: 0.012, altura: 0.045, mira: 1.5 }
+const PASSO = { ms: 170, longe: 0.04, noFim: 0.012, altura: 0.045, mira: 1.5, noAr: 0.008 }
+
+/** Os pés no Parado, no espaço da peça: o primeiro quadro do clipe nas pernas e no quadril, lido e desfeito na hora. Null
+ * sem o clipe. */
+function pesDoParado(peca: THREE.Object3D): Partial<Record<Lado, THREE.Vector3>> | null {
+  const acoes = peca.userData.acoesRPG as Record<string, THREE.AnimationAction> | undefined
+  const clipe = acoes?.Parado?.getClip()
+  if (!clipe) return null
+  const NAS_PERNAS = ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']
+  const mudados: { osso: THREE.Object3D; posicao: THREE.Vector3; giro: THREE.Quaternion }[] = []
+  const guardar = (osso: THREE.Object3D) => {
+    if (!mudados.some((m) => m.osso === osso)) mudados.push({ osso, posicao: osso.position.clone(), giro: osso.quaternion.clone() })
+  }
+  for (const trilha of clipe.tracks) {
+    const { nodeName, propertyName } = THREE.PropertyBinding.parseTrackName(trilha.name)
+    const nome = NAS_PERNAS.find((n) => nodeName.endsWith(n))
+    const osso = nome ? ossoRPG(peca, nome) : undefined
+    if (!osso || (propertyName !== 'quaternion' && propertyName !== 'position')) continue
+    guardar(osso)
+    const valor = trilha.createInterpolant().evaluate(0)
+    if (propertyName === 'quaternion') osso.quaternion.fromArray(valor)
+    else osso.position.fromArray(valor)
+  }
+  peca.updateWorldMatrix(true, true)
+  const pes: Partial<Record<Lado, THREE.Vector3>> = {}
+  for (const lado of ['Left', 'Right'] as const) {
+    const pe = ossoRPG(peca, `${lado}Foot`)
+    if (pe) pes[lado] = peca.worldToLocal(pe.getWorldPosition(new THREE.Vector3()))
+  }
+  for (const m of mudados) {
+    m.osso.position.copy(m.posicao)
+    m.osso.quaternion.copy(m.giro)
+  }
+  peca.updateWorldMatrix(true, true)
+  return pes
+}
 
 /** Onde cada pé vai agora: o lugar em que pisou ou, no meio do passo, o arco até o próximo. */
 function pesDoGolpe(g: Golpe, t: number): Partial<Record<Lado, THREE.Vector3>> {
@@ -730,10 +770,12 @@ function pesDoGolpe(g: Golpe, t: number): Partial<Record<Lado, THREE.Vector3>> {
     const p = g.passos[lado]
     const daqui = p && ondeFicaOPe(g, lado, t + PASSO.ms)
     if (!p || !daqui) continue
-    const longe = Math.hypot(daqui.x - p.no.x, daqui.z - p.no.z)
+    // o pé que ficou no ar (a peça chegou correndo) desce primeiro, mesmo perto do lugar
+    const noAr = p.no.y - p.chao
+    const longe = Math.hypot(daqui.x - p.no.x, daqui.z - p.no.z) + (noAr > PASSO.noAr * s ? noAr + PASSO.longe * s : 0)
     if (longe > maior) {
       maior = longe
-      passo = { lado, para: (ondeFicaOPe(g, lado, t + PASSO.ms * PASSO.mira) ?? daqui).setY(p.no.y) }
+      passo = { lado, para: (ondeFicaOPe(g, lado, t + PASSO.ms * PASSO.mira) ?? daqui).setY(p.chao) }
     }
   }
   if (passo) {

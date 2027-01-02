@@ -844,6 +844,13 @@ interface Colisor {
   alcance: number
   /** O corpo do cavalo: sai quando o cavalo foge e o cavaleiro fica sozinho (`userData.semCavalo`). */
   doCavalo?: boolean
+  /** A arma guardada debaixo do pano e o suporte dela: a `frente` aponta pro corpo, e o pano fica sempre do lado de fora
+   * (também nos trechos entre os pontos). Na corrida, o tronco inclina e a ponta da Espada Antiga, presa no peito, sai
+   * pra trás das pernas: empurrado pro lado mais perto, o pano passava pra dentro dela e a lâmina aparecia por cima da
+   * capa (pedido do usuário, 2/1/2027). */
+  debaixo?: boolean
+  /** Neste quadro, o pano só sai pra um lado (`frente`): o tronco sempre, a arma guardada fora do golpe. */
+  umLado?: boolean
   /** A arma do golpe (`userData.armaNaCapa`, do motor do arsenal): do cabo até a ponta, no mundo; sem golpe, desligada. */
   naMao?: boolean
   desligado?: boolean
@@ -1006,13 +1013,15 @@ export function prepararCapa(grupo: THREE.Object3D, corpo: THREE.SkinnedMesh, ma
   const iArma = arma ? indiceDoOsso.get(arma.osso) : undefined
   if (arma && iArma !== undefined) {
     const paraOOsso = esqueleto.boneInverses[iArma].clone().multiply(corpo.bindMatrix).multiply(arma.matriz)
+    // o corpo, visto da arma: o -Z dela (o +Z sai das costas)
+    const praDentro = () => new THREE.Vector3(0, 0, -1).transformDirection(paraOOsso)
     for (const c of arma.colisores) {
       const naArma = { a: new THREE.Vector3(...c.a), b: new THREE.Vector3(...c.b) }
-      colisores.push({ osso: esqueleto.bones[iArma], a: naArma.a.clone().applyMatrix4(paraOOsso), b: naArma.b.clone().applyMatrix4(paraOOsso), raio: c.raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0, daArma: naArma })
+      colisores.push({ osso: esqueleto.bones[iArma], a: naArma.a.clone().applyMatrix4(paraOOsso), b: naArma.b.clone().applyMatrix4(paraOOsso), raio: c.raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frente: praDentro(), frenteNoMundo: new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0, daArma: naArma, debaixo: true })
     }
     // as tiras e as abas abertas ficam nas costas quando a arma sai: o pano cai por cima delas
     for (const c of arma.suporte ?? []) {
-      colisores.push({ osso: esqueleto.bones[iArma], a: new THREE.Vector3(...c.a).applyMatrix4(paraOOsso), b: new THREE.Vector3(...c.b).applyMatrix4(paraOOsso), raio: c.raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0 })
+      colisores.push({ osso: esqueleto.bones[iArma], a: new THREE.Vector3(...c.a).applyMatrix4(paraOOsso), b: new THREE.Vector3(...c.b).applyMatrix4(paraOOsso), raio: c.raio, noMundoA: new THREE.Vector3(), noMundoB: new THREE.Vector3(), raioNoMundo: 0, noPassoA: new THREE.Vector3(), noPassoB: new THREE.Vector3(), frente: praDentro(), frenteNoMundo: new THREE.Vector3(), frenteNoPasso: new THREE.Vector3(), meio: new THREE.Vector3(), alcance: 0, debaixo: true })
     }
   }
 
@@ -1231,6 +1240,8 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
       c.noMundoB.copy(c.b).applyMatrix4(c.osso.matrixWorld)
     }
     if (c.frente && c.frenteNoMundo) c.frenteNoMundo.copy(c.frente).transformDirection(c.osso.matrixWorld)
+    // no golpe, a arma sai de baixo do pano e o empurra pro lado mais perto
+    c.umLado = Boolean(c.frenteNoMundo) && !(c.daArma && armaNoGolpe)
     c.raioNoMundo = c.raio * escala + margem
   }
   const chao = peca.getWorldPosition(_a).y + margem
@@ -1259,7 +1270,7 @@ function simular(capa: CapaViva, peca: THREE.Object3D, segundos: number, agora: 
       c.noPassoB.copy(c.noMundoB).applyMatrix4(_doFim)
       if (c.frenteNoMundo) c.frenteNoPasso.copy(c.frenteNoMundo).transformDirection(_doFim)
       c.meio.addVectors(c.noPassoA, c.noPassoB).multiplyScalar(0.5)
-      c.alcance = c.noPassoA.distanceTo(c.noPassoB) / 2 + c.raioNoMundo * (c.frenteNoMundo ? 2.5 : 1)
+      c.alcance = c.noPassoA.distanceTo(c.noPassoB) / 2 + c.raioNoMundo * (c.umLado ? 2.5 : 1)
     }
     for (let i = 0; i < total; i++) {
       const k = i * 3
@@ -1383,7 +1394,7 @@ function paraFora(p: THREE.Vector3, colisores: Colisor[]): boolean {
     const s = comprimento2 > 1e-12 ? THREE.MathUtils.clamp(_a.subVectors(p, c.noPassoA).dot(_b) / comprimento2, 0, 1) : 0
     _a.copy(c.noPassoA).addScaledVector(_b, s)
     _s.subVectors(p, _a)
-    if (c.frenteNoMundo && s > 0 && s < 1) {
+    if (c.umLado && s > 0 && s < 1) {
       // na frente do meio do tronco e dentro da largura dele: vai pras costas, no mesmo lado (perto da beira do corpo,
       // onde o pano chega escorregando, o salto é pequeno). Longe na frente, é o pano voando (o mortal): fica.
       const frente = _s.dot(c.frenteNoPasso)
@@ -1459,6 +1470,23 @@ function trechoParaFora(a: THREE.Vector3, b: THREE.Vector3, la: number, lb: numb
     _c1.copy(a).addScaledVector(_d1, s)
     _c2.copy(c.noPassoA).addScaledVector(_d2, t)
     _s.subVectors(_c1, _c2)
+    if (c.debaixo && c.umLado && t > 0 && t < 1) {
+      // a arma guardada: o trecho do lado do corpo sai pro lado de fora, como os pontos (`paraFora`)
+      const frente = _s.dot(c.frenteNoPasso)
+      _lado2.copy(_s).addScaledVector(c.frenteNoPasso, -frente)
+      const deLado2 = _lado2.lengthSq()
+      if (frente > 0 && frente < c.raioNoMundo * 2.5 && deLado2 < c.raioNoMundo * c.raioNoMundo) {
+        const wa = (1 - s) * la
+        const wb = s * lb
+        const soma = wa * (1 - s) + wb * s
+        if (soma < 1e-6) continue
+        const lambda = (frente + Math.sqrt(c.raioNoMundo * c.raioNoMundo - deLado2)) / soma
+        a.addScaledVector(c.frenteNoPasso, -Math.min(maximo, lambda * wa))
+        b.addScaledVector(c.frenteNoPasso, -Math.min(maximo, lambda * wb))
+        mexeu = true
+        continue
+      }
+    }
     const d = _s.length()
     if (d >= c.raioNoMundo) continue
     if (d < 1e-9) _s.copy(_costas)
