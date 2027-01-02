@@ -152,6 +152,7 @@ export function ResultadoDaPartida({
   nivel = null,
   onNovoJogo,
   onFechar,
+  onCompartilhar,
 }: {
   t: Traduzir
   fim: FimDaPartida
@@ -169,6 +170,8 @@ export function ResultadoDaPartida({
   nivel?: NivelNoFim | null
   onNovoJogo: () => void
   onFechar: () => void
+  /** As imagens do fim pra compartilhar (compartilhar/CompartilharPartida.tsx). */
+  onCompartilhar?: () => void
 }) {
   const venceu = fim === 'venceu'
   // a taça cabe no meio da tela sem cobrir o tabuleiro inteiro
@@ -221,15 +224,40 @@ export function ResultadoDaPartida({
         {rating && <RatingNoResultado t={t} fim={rating.fim} cor={rating.cor} />}
         {nivel && <NivelNoResultado t={t} nivel={nivel} />}
         <p className="mt-1 max-w-[18rem] text-center text-xs font-medium text-[#f5e6c8] [text-shadow:0_2px_8px_rgba(0,0,0,0.9)]">{detalhe}</p>
-        <button
-          type="button"
-          onClick={onNovoJogo}
-          className="mt-3 rounded-xl border border-[#e6c675] bg-[#c9a24a] px-5 py-2 font-display text-sm font-semibold text-[#1c120a] shadow-lg transition hover:bg-[#e6c675]"
-        >
-          {t('menu.novoJogo')}
-        </button>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={onNovoJogo}
+            className="rounded-xl border border-[#e6c675] bg-[#c9a24a] px-5 py-2 font-display text-sm font-semibold text-[#1c120a] shadow-lg transition hover:bg-[#e6c675]"
+          >
+            {t('menu.novoJogo')}
+          </button>
+          {onCompartilhar && (
+            <button
+              type="button"
+              onClick={onCompartilhar}
+              className="flex items-center gap-1.5 rounded-xl border border-[#e6c675] bg-[#1c120a]/85 px-4 py-2 font-display text-sm font-semibold text-[#e6c675] shadow-lg transition hover:bg-[#3a2614]"
+              data-compartilhar
+            >
+              <IconeDeCompartilhar />
+              {t('compartilhar.botao')}
+            </button>
+          )}
+        </div>
       </div>
     </div>
+  )
+}
+
+/** O ícone de compartilhar: três pontos ligados. */
+export function IconeDeCompartilhar() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="18" cy="5" r="2.6" />
+      <circle cx="6" cy="12" r="2.6" />
+      <circle cx="18" cy="19" r="2.6" />
+      <path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4" />
+    </svg>
   )
 }
 

@@ -9,6 +9,7 @@
 // e o Assistir do Perfil a passa de novo, com o mesmo golpe, sem salvar nada, e com a análise do Stockfish.
 // Precisa do site no ar (npm run dev). O desenho 3D fica desligado; os efeitos rodam do mesmo jeito.
 import { createRequire } from 'module'
+import { mkdirSync, writeFileSync } from 'fs'
 
 /** O Menu da partida (2/1/2027): com o empate ou a desistência à mão, o botão abre a lista, e o Menu inicial, o empate e
  * a desistência ficam dentro dela; sem eles (a partida acabada, o replay), o botão vai direto pro menu. */
@@ -355,6 +356,47 @@ try {
   const depoisDaLuta = (await h(desenhando, 'programasDaPlaca')).programas
   const novos = depoisDaLuta.filter((p) => !antesDaLuta.includes(p))
   conferir('a primeira luta com habilidade não monta programa novo na placa de vídeo (os efeitos já estavam prontos)', antesDaLuta.length > 5 && novos.length === 0, `${antesDaLuta.length} antes (preparados em ${preparou} s); novos: ${novos.join(' | ')}`)
+
+  // as imagens do fim pra compartilhar (compartilhar/), montadas no 3D de verdade: as três, no tamanho pequeno. Saem no
+  // log (FOTO <tipo> <base64>), pra serem vistas fora do CI
+  const vitoria = desenhando.locator('[data-resultado="venceu"]')
+  await vitoria.waitFor({ timeout: 60000 })
+  await vitoria.locator('[data-compartilhar]').click()
+  const folha = desenhando.locator('[data-compartilhar-partida]')
+  await folha.waitFor({ timeout: 10000 })
+  await desenhando.waitForFunction(() => [...document.querySelectorAll('[data-compartilhar-partida] [data-foto]')].every((b) => b.getAttribute('data-estado') !== 'preparando'), null, { timeout: 240000, polling: 500 })
+  const fotos = await desenhando.evaluate(() =>
+    Promise.all(
+      [...document.querySelectorAll('[data-compartilhar-partida] [data-foto]')].map(async (botao) => {
+        const tipo = botao.getAttribute('data-foto')
+        const estado = botao.getAttribute('data-estado')
+        const img = botao.querySelector('img')
+        if (!img) return { tipo, estado }
+        await img.decode().catch(() => {})
+        const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer())
+        let binario = ''
+        for (const byte of bytes) binario += String.fromCharCode(byte)
+        return { tipo, estado, largura: img.naturalWidth, altura: img.naturalHeight, kb: Math.round(bytes.length / 1024), base64: btoa(binario) }
+      }),
+    ),
+  )
+  conferir(
+    'as três imagens pra compartilhar saem (o tabuleiro, a rendição e o cartão), em 540 × 675 e pequenas',
+    fotos.length === 3 && fotos.every((f) => f.estado === 'pronta' && f.largura === 540 && f.altura === 675 && f.kb < 160),
+    JSON.stringify(fotos.map(({ base64: _, ...f }) => f)),
+  )
+  mkdirSync('testes/saidas/compartilhar', { recursive: true })
+  for (const foto of fotos) {
+    if (!foto.base64) continue
+    writeFileSync(`testes/saidas/compartilhar/${foto.tipo}.jpg`, Buffer.from(foto.base64, 'base64'))
+    console.log(`FOTO ${foto.tipo} ${foto.base64}`)
+  }
+  await folha.locator('[data-foto="cartao"]').click()
+  conferir('tocar numa imagem a mostra grande, e o Baixar leva ela', (await folha.locator('[data-foto-escolhida]').getAttribute('data-foto-escolhida')) === 'cartao' && (await folha.locator('[data-baixar-foto]').getAttribute('download')) === 'xadrez-caotico-cartao.jpg')
+  await desenhando.keyboard.press('Escape')
+  await folha.waitFor({ state: 'detached', timeout: 10000 })
+  await vitoria.getByRole('button', { name: 'Fechar' }).first().click()
+  conferir('fechado o resultado, o Compartilhar fica no alto da partida', await desenhando.locator('[data-compartilhar-fim]').isVisible())
   await desenhando.context().close()
 
   conferir('nenhum erro na página', erros.length === 0, erros.join(' | '))

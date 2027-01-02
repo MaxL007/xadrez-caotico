@@ -14,7 +14,9 @@ import { AULAS, conferirAula, passarAVezDeVolta } from './fluxo/aulas'
 import { CartaoDaAula, type EstadoDaAula } from './CartaoDaAula'
 import { marcarTutorialConcluido, receberBonusDasAulas } from '../conta/tutorial'
 import { PREMIO_DA_VITORIA, recompensaDaVitoria, RECOMPENSAS_POR_HORA, type RecompensaDaVitoria, verificarConquistas } from '../conta/conquistas'
-import { type FimDaPartida, ResultadoDaPartida } from './ResultadoDaPartida'
+import { type FimDaPartida, IconeDeCompartilhar, ResultadoDaPartida } from './ResultadoDaPartida'
+import { fotoDoFim, type FimParaFoto, type TipoDeFoto } from './compartilhar/fotosDoFim'
+import { CompartilharPartida } from './compartilhar/CompartilharPartida'
 import { type MostradorDoRelogio, RelogioDaPartida } from './RelogioDaPartida'
 import { RelogioDeXadrez, type Ritmo } from '../jogo/relogio'
 import { PainelDeLances } from './PainelDeLances'
@@ -67,7 +69,7 @@ import { atualizarMarretadas } from './combate/marreta'
 import { garantirModelosRPG, modelosRPG } from './pecas/modelosRPG'
 import { buildPieceMesh } from './pecas/montarPeca'
 import { soltarPeca } from './pecas/juntarMalhas'
-import { assinaturaDaVestimenta, definirVestimenta, vestimenta } from './pecas/vestimenta'
+import { assinaturaDaVestimenta, definirVestimenta, escolhasDaCor, vestimenta } from './pecas/vestimenta'
 import { ehGolpeDaCaptura, golpesQuePodem, habilidadesQuePodem, textoDoNome } from '../conta/habilidades'
 import { guardarUltimoGolpe, ultimoGolpe } from '../jogo/ultimoGolpe'
 import { montarExpositor, montarVitrine } from './pecas/vitrine'
@@ -350,6 +352,8 @@ export function ChessBoard3D() {
     replay: Replay
     /** O vídeo de propaganda (app/propaganda): as cenas, o tamanho do desenho e a cópia de cada quadro. */
     propaganda: ControleDaPropaganda
+    /** A imagem do fim da partida pra compartilhar (compartilhar/fotosDoFim.ts), em JPEG pequeno; null sem o que mostrar. */
+    fotoDoFim: (tipo: TipoDeFoto, fim: FimDaPartida, textos: FimParaFoto['textos']) => Promise<Blob | null>
   } | null>(null)
   // a aula aberta no tabuleiro (null fora delas); o tabuleiro lê a ref nos lances
   const [aula, setAula] = useState<EstadoDaAula | null>(null)
@@ -455,6 +459,12 @@ export function ChessBoard3D() {
   const resolverHabilidadeRef = useRef<((id: string | null) => void) | null>(null)
   useFecharComEsc(() => resolverHabilidadeRef.current?.(null), habilidadesNaEscolha !== null)
   const [resultadoOverlay, setResultadoOverlay] = useState<FimDaPartida | null>(null)
+  // o fim da partida que dá pra compartilhar (compartilhar/): fica depois de fechar o resultado, até o tabuleiro mudar
+  const [fimParaCompartilhar, setFimParaCompartilhar] = useState<FimDaPartida | null>(null)
+  const [compartilhando, setCompartilhando] = useState(false)
+  useEffect(() => {
+    if (resultadoOverlay) setFimParaCompartilhar(resultadoOverlay)
+  }, [resultadoOverlay])
   // a vitória contra a máquina paga, ou não (3 recompensas por hora): a taça só diz depois de perguntar ao servidor
   const [recompensa, setRecompensa] = useState<RecompensaDaVitoria | null>(null)
   // partida do jogador em andamento (dá pra desistir) — atualizado a cada lance
@@ -1307,7 +1317,11 @@ export function ChessBoard3D() {
       vista,
       setRitmoNaTela,
       setTela,
-      setResultadoOverlay,
+      // o tabuleiro novo da sala também esquece o fim da partida de antes (o compartilhar)
+      setResultadoOverlay: (fim: FimDaPartida | null) => {
+        setResultadoOverlay(fim)
+        if (!fim) setFimParaCompartilhar(null)
+      },
       setCorDoJogador,
       novoTabuleiro,
       sincronizarPecas,
@@ -1591,6 +1605,7 @@ export function ChessBoard3D() {
         setTela('jogo')
         andamento.comemoracaoDisparada = false
         setResultadoOverlay(null)
+        setFimParaCompartilhar(null)
         // a blitz volta com o tempo que restava no último lance (o tempo fora da partida não conta)
         const relogioSalvo = partidaAtualRef.current?.relogio
         relogioRef.current = relogioSalvo ? new RelogioDeXadrez(relogioSalvo) : null
@@ -1751,6 +1766,7 @@ export function ChessBoard3D() {
         setCorDoJogador(partida.corJogador)
         andamento.comemoracaoDisparada = false
         setResultadoOverlay(null)
+        setFimParaCompartilhar(null)
         setTela('jogo')
         selecionadaRef.current = null
         destinosRef.current = []
@@ -1770,6 +1786,7 @@ export function ChessBoard3D() {
         setCorDoJogador('w')
         andamento.comemoracaoDisparada = false
         setResultadoOverlay(null)
+        setFimParaCompartilhar(null)
         setTela('jogo')
         // a posição da aula pode não ter rei: o chess.js aceita assim, e os lances valem do mesmo jeito
         chessRef.current.load(definicao.fen, { skipValidation: true })
@@ -1806,6 +1823,22 @@ export function ChessBoard3D() {
           destacarSelecao(jogada.from, [jogada.to])
           setDicaNaTela('marcada')
         }, 60)
+      },
+      fotoDoFim(tipo, fim, textos) {
+        const corHumano = corHumanoRef.current
+        const vencedor = fim === 'venceu' ? corHumano : fim === 'empate' ? null : corHumano === 'w' ? 'b' : 'w'
+        return fotoDoFim(
+          tipo,
+          {
+            renderer,
+            scene,
+            camera,
+            pecas: piecesGroup,
+            esconder: () => [highlightGroup, xequeMesh, ...['simbolos-das-pecas', 'pecas-capturadas'].flatMap((nome) => scene.getObjectByName(nome) ?? [])],
+            redesenhar: () => renderer.render(scene, camera),
+          },
+          { chess: chessRef.current, vencedor, corHumano, escolhas: escolhasDaCor, textos },
+        )
       },
       desfazer() {
         const chess = chessRef.current
@@ -1850,6 +1883,7 @@ export function ChessBoard3D() {
         corHumanoRef.current = 'w'
         andamento.comemoracaoDisparada = false
         setResultadoOverlay(null)
+        setFimParaCompartilhar(null)
         setTela('menu')
         chessRef.current.reset()
         selecionadaRef.current = null
@@ -2379,6 +2413,23 @@ export function ChessBoard3D() {
     handleMenu()
   }
 
+  /** Os textos das imagens do fim, no idioma do jogo (compartilhar/fotosDoFim.ts). */
+  function textosDaFoto(fim: FimDaPartida): FimParaFoto['textos'] {
+    const dificuldade = partidaAtualRef.current?.dificuldade
+    return {
+      titulo: t(fim === 'venceu' ? 'resultado.vitoria' : fim === 'empate' ? 'resultado.empate' : 'resultado.derrota'),
+      detalhe: statusTexto,
+      jogo: 'Xadrez Caótico',
+      endereco: `${window.location.host}${window.location.pathname}`.replace(/\/$/, ''),
+      jogue: t('foto.jogue'),
+      ultimoLance: (lance) => t('foto.ultimoLance', { lance }),
+      lances: t('foto.lances'),
+      capturas: t('foto.capturas'),
+      contra: t('foto.contra'),
+      adversario: sala ? adversarioDaSala || '' : dificuldade ? t('foto.maquina', { nivel: t(`dificuldade.${dificuldade}`) }) : t('foto.maquinaSo'),
+    }
+  }
+
   function handleNovoJogo() {
     setRevancheFalhou(false)
     // o resultado da partida (a taça) fica por cima da escolha de cor: sai antes
@@ -2630,6 +2681,13 @@ export function ChessBoard3D() {
                   {t('ajuda.desfazer')}
                 </button>
               )}
+              {/* o resultado fechado: as imagens do fim continuam a um toque */}
+              {fimParaCompartilhar && !resultadoOverlay && !aula && !replay && (
+                <button type="button" onClick={() => setCompartilhando(true)} className={BOTAO_DA_PARTIDA} data-compartilhar-fim>
+                  <IconeDeCompartilhar />
+                  {t('compartilhar.botao')}
+                </button>
+              )}
               {!podeDesistir && !resultadoOverlay && !aula && !replay && sala?.status !== 'aguardando' && (
                 <button type="button" onClick={handleNovoJogo} className={BOTAO_DOURADO}>
                   <IconeDaPartida nome="novo" />
@@ -2797,6 +2855,16 @@ export function ChessBoard3D() {
             nivel={nivelNoFim}
             onNovoJogo={handleNovoJogo}
             onFechar={() => setResultadoOverlay(null)}
+            onCompartilhar={() => setCompartilhando(true)}
+          />
+        )}
+
+        {compartilhando && fimParaCompartilhar && tela === 'jogo' && (
+          <CompartilharPartida
+            t={t}
+            fim={fimParaCompartilhar}
+            gerar={(tipo) => acoesRef.current?.fotoDoFim(tipo, fimParaCompartilhar, textosDaFoto(fimParaCompartilhar)) ?? Promise.resolve(null)}
+            onFechar={() => setCompartilhando(false)}
           />
         )}
 
