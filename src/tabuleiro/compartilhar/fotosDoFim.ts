@@ -64,9 +64,15 @@ export interface FimParaFoto {
     jogo: string
     endereco: string
     jogue: string
-    ultimoLance: (lance: string) => string
-    lances: string
-    capturas: string
+    /** O lance em palavras ("Lance 28: torre preta de d8 para d1, capturando o bispo"; a notação "Rd1#" não dizia nada
+     * pra quem não a conhece, e o R, de "rook", parecia o do rei: visto pelo usuário, 2/1/2027). `numero`: o lance na
+     * partida, contando os das duas cores, como na aba de lances. */
+    descreverLance: (lance: Move, numero: number) => string
+    seusLances: string
+    lancesNaPartida: string
+    pecasCapturadas: string
+    /** "Você 3 · adversário 2": as peças que cada um capturou. */
+    placarDeCapturas: (eu: number, ele: number) => string
     contra: string
     adversario: string
   }
@@ -364,16 +370,14 @@ function fotoDoTabuleiro(cena: CenaDaFoto, fim: FimParaFoto): HTMLCanvasElement 
     sombraEm: { pontos: cantosDaCaixa(new THREE.Box3(new THREE.Vector3(-4.8, 0, -4.8), new THREE.Vector3(4.8, 1.8, 4.8))), folga: 0.2 },
   })
   if (!canvas) return null
-  const lance = ultimoLance(fim.chess)
-  legenda(canvas, fim.textos.titulo, fim.textos.detalhe, lance ? fim.textos.ultimoLance(numeroDoLance(fim.chess, lance)) : '', fim)
+  legenda(canvas, fim.textos.titulo, fim.textos.detalhe, lanceEmPalavras(fim), fim)
   return canvas
 }
 
-/** "23. Dh7#" ou "23… Dh7#". */
-function numeroDoLance(chess: Chess, lance: Move): string {
-  const meios = chess.history().length
-  const numero = Math.ceil(meios / 2)
-  return `${numero}${lance.color === 'w' ? '.' : '…'} ${lance.san}`
+/** O último lance em palavras, ou '' sem lance. */
+function lanceEmPalavras(fim: FimParaFoto): string {
+  const lance = ultimoLance(fim.chess)
+  return lance ? fim.textos.descreverLance(lance, fim.chess.history().length) : ''
 }
 
 // --- 2. a rendição --------------------------------------------------------------------------------------------------
@@ -626,8 +630,15 @@ async function cartaoDaPartida(cena: CenaDaFoto, fim: FimParaFoto): Promise<HTML
   c.fillText(fim.textos.jogo, L / 2, 62)
   enfeite(c, L / 2, 78, 120)
 
+  // embaixo da janela vêm a situação e o último lance em palavras, até duas linhas cada; com mais de duas no todo, a
+  // janela encolhe pra elas caberem
+  c.font = FONTE_DA_SITUACAO
+  const situacao = linhasQueCabem(c, fim.textos.detalhe, L - 90).slice(0, 2)
+  c.font = FONTE_DO_LANCE
+  const lance = linhasQueCabem(c, lanceEmPalavras(fim), L - 90).slice(0, 2)
+
   // o herói, numa janela de cantos redondos
-  const janela = { x: 38, y: 96, l: L - 76, a: 300 }
+  const janela = { x: 38, y: 96, l: L - 76, a: 282 - 20 * Math.max(0, situacao.length + lance.length - 2) }
   const retrato = retratoDoHeroi(cena, fim, janela.l, janela.a)
   c.save()
   cantosRedondos(c, janela.x, janela.y, janela.l, janela.a, 18)
@@ -656,32 +667,40 @@ async function cartaoDaPartida(cena: CenaDaFoto, fim: FimParaFoto): Promise<HTML
   c.shadowBlur = 14 * NITIDEZ
   c.fillText(fim.textos.titulo, L / 2, janela.y + janela.a - 18)
   c.shadowBlur = 0
+  // a situação e, embaixo, o último lance
+  const embaixo = janela.y + janela.a + 30
   c.fillStyle = CREME
-  c.font = '500 17px Inter, system-ui, sans-serif'
-  linhasQueCabem(c, fim.textos.detalhe, L - 90).slice(0, 2).forEach((linha, i) => c.fillText(linha, L / 2, janela.y + janela.a + 32 + i * 22))
+  c.font = FONTE_DA_SITUACAO
+  situacao.forEach((linha, i) => c.fillText(linha, L / 2, embaixo + i * 22))
+  c.fillStyle = OURO
+  c.font = FONTE_DO_LANCE
+  lance.forEach((linha, i) => c.fillText(linha, L / 2, embaixo + situacao.length * 22 + 2 + i * 18))
 
-  // embaixo: o tabuleiro em miniatura, com o último lance, e os números da partida
-  const lado = 152
-  const mini = { x: 52, y: 470 }
+  // embaixo: o tabuleiro em miniatura, com o último lance, e os números da partida: os lances de quem joga e os da
+  // partida inteira, separados, e quantas peças cada lado capturou
+  const lado = 136
+  const mini = { x: 56, y: 480 }
   tabuleiroEmMiniatura(c, fim, mini.x, mini.y, lado)
-  const lances = fim.chess.history().length
-  const sobraram = { w: 0, b: 0 }
-  for (const linha of fim.chess.board()) for (const casa of linha) if (casa) sobraram[casa.color]++
+  const lances = fim.chess.history({ verbose: true })
+  const meus = lances.filter((l) => l.color === fim.corHumano)
+  const minhasCapturas = meus.filter((l) => l.captured).length
+  const capturas = lances.filter((l) => l.captured).length
   const dados: [string, string][] = [
-    [fim.textos.lances, String(Math.ceil(lances / 2))],
-    [fim.textos.capturas, `${16 - sobraram.b} × ${16 - sobraram.w}`],
+    [fim.textos.seusLances, String(meus.length)],
+    [fim.textos.lancesNaPartida, String(lances.length)],
+    [fim.textos.pecasCapturadas, fim.textos.placarDeCapturas(minhasCapturas, capturas - minhasCapturas)],
     [fim.textos.contra, fim.textos.adversario],
   ]
   c.textAlign = 'left'
-  const xDosDados = mini.x + lado + 30
+  const xDosDados = mini.x + lado + 28
   dados.forEach(([rotulo, valor], i) => {
-    const y = mini.y + 20 + i * 50
+    const y = mini.y + 10 + i * 35
     c.fillStyle = '#c9b48a'
-    c.font = '600 13px Inter, system-ui, sans-serif'
-    c.fillText(rotulo, xDosDados, y)
+    c.font = '600 12px Inter, system-ui, sans-serif'
+    c.fillText(cortar(c, rotulo, L - xDosDados - 36), xDosDados, y)
     c.fillStyle = CREME
-    c.font = '700 21px Sora, system-ui, sans-serif'
-    c.fillText(cortar(c, valor, L - xDosDados - 40), xDosDados, y + 25)
+    c.font = '700 18px Sora, system-ui, sans-serif'
+    c.fillText(cortar(c, valor, L - xDosDados - 36), xDosDados, y + 20)
   })
 
   // o convite, embaixo de tudo
@@ -691,6 +710,9 @@ async function cartaoDaPartida(cena: CenaDaFoto, fim: FimParaFoto): Promise<HTML
   c.fillText(`${fim.textos.jogue} · ${fim.textos.endereco}`, L / 2, A - 34)
   return canvas
 }
+
+const FONTE_DA_SITUACAO = '500 17px Inter, system-ui, sans-serif'
+const FONTE_DO_LANCE = '600 14px Inter, system-ui, sans-serif'
 
 function tabuleiroEmMiniatura(c: CanvasRenderingContext2D, fim: FimParaFoto, x: number, y: number, lado: number) {
   const casa = lado / 8
@@ -776,23 +798,28 @@ function legenda(canvas: HTMLCanvasElement, titulo: string, detalhe: string, lan
   faixa.addColorStop(1, 'rgba(16,10,5,0.96)')
   c.fillStyle = faixa
   c.fillRect(0, A * 0.66, L, A * 0.34)
+  // com o lance (a frase inteira, numa linha própria), o resto sobe
+  const acima = lance ? 14 : 0
   c.textAlign = 'left'
   c.textBaseline = 'alphabetic'
   c.fillStyle = fim.vencedor && fim.vencedor === fim.corHumano ? OURO_FORTE : CREME
   c.font = '800 42px Sora, system-ui, sans-serif'
   c.shadowColor = 'rgba(0,0,0,0.7)'
   c.shadowBlur = 10 * NITIDEZ
-  c.fillText(titulo, 28, A - 96)
+  c.fillText(titulo, 28, A - 96 - acima)
   c.shadowBlur = 0
   c.fillStyle = CREME
   c.font = '500 17px Inter, system-ui, sans-serif'
-  c.fillText(cortar(c, detalhe, L - 56), 28, A - 66)
+  c.fillText(cortar(c, detalhe, L - 56), 28, A - 66 - acima)
+  if (lance) {
+    // numa linha só: o lance comprido (a captura com a promoção) vai com a letra menor
+    c.fillStyle = OURO
+    c.fillText(encolherPraCaber(c, lance, L - 56, (px) => `600 ${px}px Inter, system-ui, sans-serif`, 15, 12), 28, A - 44)
+  }
   c.fillStyle = OURO
-  c.font = '600 15px Inter, system-ui, sans-serif'
-  if (lance) c.fillText(cortar(c, lance, L / 2), 28, A - 32)
   c.textAlign = 'right'
-  c.font = '700 15px Sora, system-ui, sans-serif'
-  c.fillText(fim.textos.jogo, L - 28, A - 32)
+  c.font = `700 ${lance ? 13 : 15}px Sora, system-ui, sans-serif`
+  c.fillText(fim.textos.jogo, L - 28, lance ? A - 20 : A - 32)
   c.strokeStyle = 'rgba(230,198,117,0.55)'
   c.lineWidth = 1.5
   c.strokeRect(10, 10, L - 20, A - 20)
@@ -836,6 +863,16 @@ function cortar(c: CanvasRenderingContext2D, texto: string, largura: number): st
   let fim = texto.length
   while (fim > 1 && c.measureText(`${texto.slice(0, fim)}…`).width > largura) fim--
   return `${texto.slice(0, fim)}…`
+}
+
+/** Põe a fonte do maior tamanho, de `maior` a `menor`, em que o texto cabe na largura; nem no menor, ele vai cortado. */
+function encolherPraCaber(c: CanvasRenderingContext2D, texto: string, largura: number, fonte: (px: number) => string, maior: number, menor: number): string {
+  for (let px = maior; px > menor; px--) {
+    c.font = fonte(px)
+    if (c.measureText(texto).width <= largura) return texto
+  }
+  c.font = fonte(menor)
+  return cortar(c, texto, largura)
 }
 
 /** O texto quebrado em linhas que cabem na largura. */

@@ -400,9 +400,16 @@ gosto, pra ele avaliar (o cartão).
   (o laço só as refaz de tantos em tantos quadros). Somem na foto os símbolos, as casas marcadas, o
   anel do xeque e as peças capturadas da mesa. `enquadrar` acha a distância e o alvo pra os pontos caberem na caixa da
   tela pedida.
+  - Só durante a foto (`OpcoesDoDesenho`), e tudo volta depois: a câmera da sombra da luz (`cena.luz`) encolhe em volta
+    do que aparece (`sombraEm`, `apertarASombra`: nunca maior que a de sempre), o que deixa a sombra do close nítida; as
+    texturas vão ao filtro máximo da placa (`filtroNoMaximo`: só a qualidade baixa o reduz); e, na baixa, que não tem
+    sombra, as manchas de contato vão pra debaixo das cópias (`manchasEm`, `cena.manchas`).
+  - O último lance vai em palavras, no idioma do jogo (`descreverLance` nos textos, `foto.lance`: "Lance 7: dama branca
+    de h5 para f7, capturando o peão", com o roque e a promoção), não na notação: o usuário não entendeu o "Rd1#" (a
+    torre, em inglês, que se lia como rei).
   - O tabuleiro: de cima (uns 60°), do lado de quem joga, com a casa de onde a peça saiu, a de chegada e a seta do
     lance em 3D (as peças na frente delas) e, no mate, o rei em vermelho; embaixo, a faixa com o resultado, a situação,
-    o último lance ("23. Dh7#") e o nome do jogo.
+    o último lance em palavras (numa linha; o comprido vai com a letra menor, `encolherPraCaber`) e o nome do jogo.
   - A rendição (`poseDaRendicao.ts`): cópias montadas só pra foto (`pecaDaFoto`, vestidas como no tabuleiro, sem a arma
     e no detalhe inteiro); as de verdade ficam escondidas por um instante. Quem ameaça é a peça do último lance, se foi
     de quem venceu (no mate, a que deu o mate), senão a mais forte dele perto do rei. O rei vira pra ela, ergue as mãos
@@ -412,14 +419,23 @@ gosto, pra ele avaliar (o cartão).
     (`armaDaFoto`): a do arsenal no referencial dela (a pegada na origem, a ponta em `ponta`); as de sempre pela peça do
     expositor, em pé, com `DE_SEMPRE` (qual filho é a arma, de que lado fica a ponta, onde a mão pega; nas tortas, o
     comprimento medido pelos vértices). O arco, o escudo e as de corda (`SEM_PONTA`), e a peça sem arma, ameaçam com o
-    punho. A câmera fica de lado, um pouco pra frente do rei. A capa assenta na pose antes da foto.
+    punho. A arma de cabeça grande (`CABECA_GRANDE`: marreta, machado, maça, martelos, âncora, bico de corvo) vai com a
+    cabeça embaixo do queixo, encostada no peito (`larguraDaCabeca`, medida nos vértices); na frente do pescoço, tapava
+    o rosto do rei (visto pelo usuário, 2/1/2027). A câmera (`cameraDaRendicao`, fov 24) enquadra os vértices de verdade
+    das duas peças e da arma (`amostrasDe`), de um lado e do outro e de mais pra frente a mais pra trás do rei
+    (`A_FRENTE_DO_REI`), e fica com a primeira em que nada de quem ameaça, fora a ponta da arma, passa na frente da
+    cabeça do rei (`folgaDaCabeca`). A capa assenta na pose antes da foto.
   - O cartão (o do nosso gosto, pra o usuário avaliar): o marrom e o dourado do jogo, a moldura dupla, o nome do jogo; a
     peça de quem venceu comemorando (o clipe `Comemorar`, com a arma que veste), de baixo, no fundo escuro (o fundo e a
     névoa da cena trocados só na foto), numa janela de cantos redondos com o resultado em cima; a situação; o tabuleiro em
-    miniatura com o último lance e o rei vencido marcados (os desenhos do `IconeDaPeca` em `Path2D`); os lances, as
-    capturas e contra quem; e "Jogue grátis · <endereço>" embaixo. No empate, o rei de quem joga, parado.
-- Conferido fora do navegador: as poses da rendição desenhadas em quadros (as armas das seis peças, o cavalo de lado, o punho) e a
-  folha no happy-dom (as três em ordem, a que falha, o Baixar, o Esc, o empate com duas). O `testar-golpe-que-pesa` (no
+    miniatura com o último lance e o rei vencido marcados (os desenhos do `IconeDaPeca` em `Path2D`); o último lance em
+    palavras (até duas linhas; com mais linhas no todo, a janela encolhe); os números, cada um com o nome inteiro (pedido
+    do usuário, 2/1/2027: "Lances" não dizia de quem): "Seus lances", "Lances na partida", "Peças capturadas" (você e o
+    adversário, pelos lances com captura) e "Contra"; e "Jogue grátis · <endereço>" embaixo. No empate, o rei de quem joga, parado.
+- Conferido fora do navegador: as poses da rendição desenhadas em quadros (as armas das seis peças, o cavalo de lado, o
+  punho; a câmera nova com as armas pesadas, de 5 a 28 ms pra escolher), onde cada texto cai nos três idiomas (nada
+  saindo da imagem nem encostando em outro), a foto com um renderizador falso (os tamanhos, a sombra, o filtro e as
+  manchas, tudo de volta depois) e a folha no happy-dom (as três em ordem, a que falha, o Baixar, o Esc, o empate com duas). O `testar-golpe-que-pesa` (no
   CI, com o desenho ligado) confere as três no mate do pastor, em 1080 × 1350 e abaixo de 600 KB, e as imprime no log
   (`FOTO <tipo> <base64>`) e em `testes/saidas/compartilhar`. Na tela, ainda não.
 

@@ -2428,9 +2428,17 @@ export function ChessBoard3D() {
       jogo: 'Xadrez Caótico',
       endereco: `${window.location.host}${window.location.pathname}`.replace(/\/$/, ''),
       jogue: t('foto.jogue'),
-      ultimoLance: (lance) => t('foto.ultimoLance', { lance }),
-      lances: t('foto.lances'),
-      capturas: t('foto.capturas'),
+      // o lance em palavras, não na notação (o "Rd1#" se lia como rei, e era a torre)
+      descreverLance: (lance, numero) => {
+        const captura = lance.captured && lance.captured !== 'k' ? t(`foto.capturando.${lance.captured}`) : ''
+        const roque = /[kq]/.test(lance.flags) ? t('foto.roque') : ''
+        const extra = captura + roque + (lance.promotion ? t('foto.promocao') : '')
+        return t('foto.lance', { n: numero, peca: t(`foto.peca.${lance.color}${lance.piece}`), de: lance.from, para: lance.to, extra })
+      },
+      seusLances: t('foto.seusLances'),
+      lancesNaPartida: t('foto.lancesNaPartida'),
+      pecasCapturadas: t('foto.pecasCapturadas'),
+      placarDeCapturas: (eu, ele) => t('foto.placarDeCapturas', { eu, ele }),
       contra: t('foto.contra'),
       adversario: sala ? adversarioDaSala || '' : dificuldade ? t('foto.maquina', { nivel: t(`dificuldade.${dificuldade}`) }) : t('foto.maquinaSo'),
     }
