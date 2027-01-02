@@ -135,8 +135,8 @@ try {
   const torta = await api('POST', '/termos/aceitar', { token: ana.token, corpo: { versao: 'qualquer' } })
   conferir('versão inventada ou do futuro é recusada', futura.status === 422 && torta.status === 422, `${futura.status} ${torta.status}`)
   conferir('sem sessão não aceita', (await api('POST', '/termos/aceitar', { corpo: { versao: '2027-01-02' } })).status === 401)
-  const aceitou = await api('POST', '/termos/aceitar', { token: ana.token, corpo: { versao: '2027-01-02' } })
-  conferir('a conta que já existe aceita pelo aviso', aceitou.status === 200 && (await api('GET', '/perfil', { token: ana.token })).json?.termos === '2027-01-02', String(aceitou.status))
+  const aceitouOsTermos = await api('POST', '/termos/aceitar', { token: ana.token, corpo: { versao: '2027-01-02' } })
+  conferir('a conta que já existe aceita pelo aviso', aceitouOsTermos.status === 200 && (await api('GET', '/perfil', { token: ana.token })).json?.termos === '2027-01-02', String(aceitouOsTermos.status))
 
   // os nomes valem exatos (1/12): o mesmo nome é recusado; com outra caixa, acento, espaço ou pontuação, é outro nome
   const repetido = await api('POST', '/contas', { corpo: { nome: `Ana ${sufixo}`, chave: derivar('x', 'y') }, endereco: novoEndereco() })
